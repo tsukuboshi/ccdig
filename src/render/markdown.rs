@@ -54,12 +54,19 @@ fn write_view(view: &View<'_>, zone: &TimeZone, lang: Lang) -> Result<String, Fa
         for item in &section.items {
             out.push_str(&item_heading(item, zone, lang)?);
             let written = body(&item.body, lang);
-            let listed = options(item.options, lang);
-            let text = [written.trim_start_matches('\n'), listed.as_str()]
-                .into_iter()
-                .filter(|part| !part.is_empty())
-                .collect::<Vec<_>>()
-                .join("\n");
+            let listed = options(&view::questions(item, lang), lang);
+            let plan = beside(words::plan(lang), item.plan);
+            let output = beside(words::output(lang), item.output);
+            let text = [
+                written.trim_start_matches('\n'),
+                listed.as_str(),
+                plan.as_str(),
+                output.as_str(),
+            ]
+            .into_iter()
+            .filter(|part| !part.is_empty())
+            .collect::<Vec<_>>()
+            .join("\n");
             if text.is_empty() {
                 out.push('\n');
             } else {
@@ -141,7 +148,8 @@ fn body(body: &Body<'_>, lang: Lang) -> String {
 /// it as a task list under it, the ones the user picked checked, each
 /// description in a paragraph of its own under its label, and its preview
 /// in a text block under that. What the user typed is one more option,
-/// checked, and their notes follow the options.
+/// checked, in a text block when it runs over lines, and their notes
+/// follow the options.
 fn options(asked: &[Asked], lang: Lang) -> String {
     let mut out = String::new();
     for one in asked {
@@ -166,13 +174,16 @@ fn options(asked: &[Asked], lang: Lang) -> String {
             }
         }
         if !one.typed.is_empty() {
-            out.extend([
-                "  - [x] ",
-                words::typed(lang),
-                ": ",
-                &escape_inline(&one_line(&one.typed)),
-                "\n",
-            ]);
+            out.extend(["  - [x] ", words::typed(lang), ":"]);
+            // Words typed over several lines keep them, in a text block.
+            if one.typed.contains('\n') {
+                out.extend([
+                    "\n\n",
+                    &indented(&fenced("text", &clean_text(&one.typed)), "    "),
+                ]);
+            } else {
+                out.extend([" ", &escape_inline(&one.typed), "\n"]);
+            }
         }
         if !one.notes.is_empty() {
             out.extend([
@@ -185,6 +196,16 @@ fn options(asked: &[Asked], lang: Lang) -> String {
         }
     }
     out
+}
+
+/// `text`, which a prompt carries beside its own, such as the plan it
+/// approved or what its shell command wrote, in a text block under a line
+/// that names it as `name`, or nothing when it is empty.
+fn beside(name: &str, text: &str) -> String {
+    if text.is_empty() {
+        return String::new();
+    }
+    format!("- {name}\n\n{}", fenced("text", &clean_text(text)))
 }
 
 /// `text` on one line, escaped so that it starts a paragraph and nothing

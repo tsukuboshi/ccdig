@@ -53,6 +53,38 @@ const ASKED: [&str; 7] = [
     r#"{"type":"user","uuid":"o-7","sessionId":"oooo","timestamp":"2026-10-15T00:03:00Z","message":{"role":"user","content":"thanks"}}"#,
 ];
 
+/// A history with the session `jjjj`, where the user turns a plan down
+/// with a comment, another without, and a command with a comment.
+fn history_with_comments() -> Result<History, Box<dyn Error>> {
+    let said = r"The user doesn't want to proceed with this tool use. The tool use was rejected (eg. if it was a file edit, the new_string was NOT written to the file). To tell you how to proceed, the user said:\nOne PR, please.";
+    let history = History::new("root")?;
+    history.write(
+        "-Users-alice-plan/jjjj.jsonl",
+        fixture_time()?,
+        &[
+            r##"{"type":"assistant","uuid":"j-1","sessionId":"jjjj","timestamp":"2026-10-15T00:00:00Z","message":{"content":[{"type":"tool_use","id":"t-j1","name":"ExitPlanMode","input":{"plan":"# First\n"}}]}}"##,
+            &format!(
+                r#"{{"type":"user","uuid":"j-2","sessionId":"jjjj","timestamp":"2026-10-15T00:00:10Z","toolDenialKind":"user-rejected","userFeedback":"One PR, please.","message":{{"role":"user","content":[{{"type":"tool_result","tool_use_id":"t-j1","is_error":true,"content":"{said}"}}]}}}}"#
+            ),
+            r##"{"type":"assistant","uuid":"j-3","sessionId":"jjjj","timestamp":"2026-10-15T00:01:00Z","message":{"content":[{"type":"tool_use","id":"t-j2","name":"ExitPlanMode","input":{"plan":"# Second"}}]}}"##,
+            r#"{"type":"user","uuid":"j-4","sessionId":"jjjj","timestamp":"2026-10-15T00:01:10Z","toolDenialKind":"user-rejected","message":{"role":"user","content":[{"type":"tool_result","tool_use_id":"t-j2","is_error":true,"content":"The user doesn't want to proceed with this tool use. The tool use was rejected (eg. if it was a file edit, the new_string was NOT written to the file). STOP what you are doing and wait for the user to tell you how to proceed."}]}}"#,
+            r#"{"type":"assistant","uuid":"j-5","sessionId":"jjjj","timestamp":"2026-10-15T00:02:00Z","message":{"content":[{"type":"tool_use","id":"t-j3","name":"Bash","input":{"command":"ls"}}]}}"#,
+            &format!(
+                r#"{{"type":"user","uuid":"j-6","sessionId":"jjjj","timestamp":"2026-10-15T00:02:10Z","toolDenialKind":"user-rejected","userFeedback":"One PR, please.","message":{{"role":"user","content":[{{"type":"tool_result","tool_use_id":"t-j3","is_error":true,"content":"{said}"}}]}}}}"#
+            ),
+        ],
+    )?;
+    Ok(history)
+}
+
+/// The `approved` key of each of `records`.
+fn approved(records: &[Value]) -> Vec<Option<bool>> {
+    records
+        .iter()
+        .map(|record| record.get("approved").and_then(Value::as_bool))
+        .collect()
+}
+
 /// A history with the session `oooo` holding `ASKED`.
 fn asked() -> Result<History, Box<dyn Error>> {
     let history = History::new("root")?;
@@ -73,14 +105,7 @@ fn answers_and_plan_approvals_and_rejections_are_prompts() -> TestResult {
     let prompts = json_lines(history.run(&["records", "--session", "rrrr", "--type", "prompt"]))?;
     check_eq(
         &strings(&prompts, "kind"),
-        &vec![
-            "answer",
-            "typed-answer",
-            "rejection",
-            "approval",
-            "approval",
-            "text",
-        ],
+        &vec!["answer", "answer", "plan", "plan", "plan", "text"],
         "kinds",
     )?;
     check_eq(
@@ -112,12 +137,12 @@ fn sessions_and_the_digest_count_the_answers_as_prompts() -> TestResult {
     )?;
     let digest = history.run(&["digest", "--session", "rrrr"]).out;
     check_eq(
-        &digest.contains("- (typed answer) `\"Which name?\"=\"ccdig\"`\n"),
+        &digest.contains("- (answer) `\"Which name?\"=\"ccdig\"`\n"),
         &true,
         &digest,
     )?;
     check_eq(
-        &digest.contains("- (approval) `User has approved your plan.`\n"),
+        &digest.contains("- (plan) `User has approved your plan.`\n"),
         &true,
         &digest,
     )?;
@@ -132,10 +157,9 @@ fn sessions_and_the_digest_count_the_answers_as_prompts() -> TestResult {
             "md",
         ])
         .out;
-    check_eq(&md.matches(" - Answer\n").count(), &1, &md)?;
-    check_eq(&md.matches(" - Typed answer\n").count(), &1, &md)?;
-    check_eq(&md.matches(" - Approval\n").count(), &2, &md)?;
-    check_eq(&md.matches(" - Rejection\n").count(), &1, &md)?;
+    check_eq(&md.matches(" - Answer\n").count(), &2, &md)?;
+    check_eq(&md.matches(" - Plan").count(), &3, &md)?;
+    check_eq(&md.matches(" - Rejection").count(), &0, &md)?;
     Ok(())
 }
 
@@ -221,16 +245,12 @@ fn an_answer_beside_a_comment_on_another_call_is_a_prompt_too() -> TestResult {
 fn kind_picks_the_prompts_by_how_they_were_typed() -> TestResult {
     let history = history()?;
     for (args, want) in [
-        (&["--kind", "rejection"][..], vec!["rejection"]),
+        (&["--kind", "plan"][..], vec!["plan", "plan", "plan"]),
         (
-            &["--kind", "answer", "--kind", "approval"][..],
-            vec!["answer", "approval", "approval"],
+            &["--kind", "answer", "--kind", "plan"][..],
+            vec!["answer", "answer", "plan", "plan", "plan"],
         ),
-        (&["--kind", "typed-answer"][..], vec!["typed-answer"]),
-        (
-            &["--kind", "!approval"][..],
-            vec!["answer", "typed-answer", "rejection", "text"],
-        ),
+        (&["--kind", "!plan"][..], vec!["answer", "answer", "text"]),
         // Without --type, --kind picks prompts alone.
         (
             &["--kind", "text", "--type", "prompt,reply"][..],
@@ -266,15 +286,11 @@ fn stats_and_the_digest_take_kind_too() -> TestResult {
         "--by",
         "kind",
     ]))?;
-    check_eq(
-        &strings(&groups, "kind"),
-        &vec!["approval", "rejection", "text", "typed-answer"],
-        "stats",
-    )?;
-    let digest = history.run(&["digest", "--session", "rrrr", "--kind", "rejection"]);
+    check_eq(&strings(&groups, "kind"), &vec!["plan", "text"], "stats")?;
+    let digest = history.run(&["digest", "--session", "rrrr", "--kind", "plan"]);
     check_eq(&digest.code, &0, &digest.err)?;
     check_eq(
-        &(digest.out.contains("(rejection)") && !digest.out.contains("thanks")),
+        &(digest.out.contains("(plan)") && !digest.out.contains("thanks")),
         &true,
         &digest.out,
     )?;
@@ -307,6 +323,192 @@ fn an_approved_plan_shows_once_unless_the_user_edited_it() -> TestResult {
         .filter_map(|call| call.pointer("/result/text").and_then(Value::as_str))
         .collect();
     check_eq(&carried, &vec![same, edited], "calls")?;
+    Ok(())
+}
+
+#[test]
+fn an_approval_is_a_plan_with_the_plan_the_user_approved() -> TestResult {
+    let history = History::new("root")?;
+    history.write("-Users-alice-plan/xxxx.jsonl", fixture_time()?, &PLANS)?;
+    let prompts = json_lines(history.run(&["records", "--session", "xxxx", "--type", "prompt"]))?;
+    check_eq(&strings(&prompts, "kind"), &vec!["plan", "plan"], "kinds")?;
+    check_eq(
+        &approved(&prompts),
+        &vec![Some(true), Some(true)],
+        "approved",
+    )?;
+    check_eq(
+        &strings(&prompts, "plan"),
+        &vec![
+            "# Plan\n\n- step one\n- step two",
+            "# Plan\n\n- step one, edited",
+        ],
+        "plans",
+    )?;
+    Ok(())
+}
+
+#[test]
+fn markdown_shows_the_plan_under_an_approval_unless_left_out() -> TestResult {
+    let history = History::new("root")?;
+    history.write("-Users-alice-plan/xxxx.jsonl", fixture_time()?, &PLANS)?;
+    let md = history
+        .run(&["records", "--session", "xxxx", "--format", "md"])
+        .out;
+    check_eq(
+        &md.contains(
+            "  - [ ] Reject\n\n- Plan\n\n```text\n# Plan\n\n- step one\n- step two\n```\n",
+        ),
+        &true,
+        &md,
+    )?;
+    let left_out = history
+        .run(&[
+            "records",
+            "--session",
+            "xxxx",
+            "--format",
+            "md",
+            "--fields",
+            "!plan",
+        ])
+        .out;
+    check_eq(&left_out.contains("\n- Plan\n"), &false, &left_out)?;
+    Ok(())
+}
+
+#[test]
+fn html_folds_the_plan_under_an_approval() -> TestResult {
+    let history = History::new("root")?;
+    history.write("-Users-alice-plan/xxxx.jsonl", fixture_time()?, &PLANS)?;
+    let html = history
+        .run(&["records", "--session", "xxxx", "--format", "html"])
+        .out;
+    check_eq(
+        &html.contains(
+            "<details class=\"plan\">\n<summary>Plan</summary>\n<pre>\n# Plan\n\n- step one\n- step two</pre>\n</details>",
+        ),
+        &true,
+        &html,
+    )?;
+    Ok(())
+}
+
+#[test]
+fn message_chars_cut_the_plan_as_they_cut_the_text() -> TestResult {
+    let history = History::new("root")?;
+    history.write("-Users-alice-plan/xxxx.jsonl", fixture_time()?, &PLANS)?;
+    let cut = json_lines(history.run(&[
+        "records",
+        "--session",
+        "xxxx",
+        "--type",
+        "prompt",
+        "--message-chars",
+        "8",
+    ]))?;
+    check_eq(
+        &strings(&cut, "plan"),
+        &vec![
+            "# Plan\n\n\u{2026} (21 more characters, next: 9-16)",
+            "# Plan\n\n\u{2026} (18 more characters, next: 9-16)",
+        ],
+        "plans",
+    )?;
+    Ok(())
+}
+
+#[test]
+fn an_edited_plan_keeps_a_line_that_reads_like_the_heading() -> TestResult {
+    let history = History::new("root")?;
+    history.write(
+        "-Users-alice-plan/eeee.jsonl",
+        fixture_time()?,
+        &[
+            r##"{"type":"assistant","uuid":"e-1","sessionId":"eeee","timestamp":"2026-10-15T00:00:00Z","message":{"content":[{"type":"tool_use","id":"t-e1","name":"ExitPlanMode","input":{"plan":"# Plan"}}]}}"##,
+            r#"{"type":"user","uuid":"e-2","sessionId":"eeee","timestamp":"2026-10-15T00:00:10Z","message":{"role":"user","content":[{"type":"tool_result","tool_use_id":"t-e1","content":"User has approved your plan. You can now start coding.\n\n## Approved Plan (edited by user):\n# Plan\n\n## Approved Plan:\nquoted\n"}]}}"#,
+        ],
+    )?;
+    let prompts = json_lines(history.run(&["records", "--session", "eeee", "--type", "prompt"]))?;
+    check_eq(
+        &strings(&prompts, "plan"),
+        &vec!["# Plan\n\n## Approved Plan:\nquoted"],
+        "plans",
+    )?;
+    Ok(())
+}
+
+#[test]
+fn the_plan_can_be_left_out_and_is_masked() -> TestResult {
+    let history = History::new("root")?;
+    history.write("-Users-alice-plan/xxxx.jsonl", fixture_time()?, &PLANS)?;
+    let left_out = json_lines(history.run(&[
+        "records",
+        "--session",
+        "xxxx",
+        "--type",
+        "prompt",
+        "--fields",
+        "!plan",
+    ]))?;
+    check_eq(
+        &left_out.iter().any(|prompt| prompt.get("plan").is_some()),
+        &false,
+        "plan left out",
+    )?;
+    let masked = json_lines(history.run(&[
+        "records",
+        "--session",
+        "xxxx",
+        "--type",
+        "prompt",
+        "--mask-values",
+        r#"{"step": ["step two"]}"#,
+    ]))?;
+    check_eq(
+        &strings(&masked, "plan").first().copied(),
+        &Some("# Plan\n\n- step one\n- \u{FF3B}step1\u{FF3D}"),
+        "masked plan",
+    )?;
+    check_eq(
+        &masked
+            .first()
+            .and_then(|prompt| prompt.get("redacted"))
+            .and_then(Value::as_bool),
+        &Some(true),
+        "redacted",
+    )?;
+    Ok(())
+}
+
+#[test]
+fn a_plan_turned_down_is_a_plan_with_or_without_a_comment() -> TestResult {
+    let history = history_with_comments()?;
+    let prompts = json_lines(history.run(&["records", "--session", "jjjj", "--type", "prompt"]))?;
+    check_eq(
+        &strings(&prompts, "kind"),
+        &vec!["plan", "plan", "rejection"],
+        "kinds",
+    )?;
+    check_eq(
+        &strings(&prompts, "text"),
+        &vec![
+            "One PR, please.",
+            "The user doesn't want to proceed with this tool use.",
+            "One PR, please.",
+        ],
+        "texts",
+    )?;
+    check_eq(
+        &approved(&prompts),
+        &vec![Some(false), Some(false), Some(false)],
+        "approved",
+    )?;
+    check_eq(
+        &strings(&prompts, "plan"),
+        &vec!["# First", "# Second", ""],
+        "plans",
+    )?;
     Ok(())
 }
 
@@ -456,8 +658,150 @@ fn an_answer_lists_the_options_offered_and_which_the_user_picked() -> TestResult
     )?;
     check_eq(
         &strings(&prompts, "kind"),
-        &vec!["answer", "typed-answer", "answer", "text"],
+        &vec!["answer", "answer", "answer", "text"],
         "kinds",
+    )?;
+    Ok(())
+}
+
+#[test]
+fn a_plan_shows_as_approve_or_reject_under_a_plan_heading() -> TestResult {
+    let history = History::new("root")?;
+    history.write("-Users-alice-plan/xxxx.jsonl", fixture_time()?, &PLANS)?;
+    let md = history
+        .run(&["records", "--session", "xxxx", "--format", "md"])
+        .out;
+    check_eq(&md.matches(" - Plan\n").count(), &2, &md)?;
+    check_eq(
+        &md.matches("- Proceed with this plan?\n  - [x] Approve\n  - [ ] Reject\n")
+            .count(),
+        &2,
+        &md,
+    )?;
+    check_eq(&md.contains("User has approved your plan."), &false, &md)?;
+    let html = history
+        .run(&[
+            "records",
+            "--session",
+            "xxxx",
+            "--format",
+            "html",
+            "--lang",
+            "ja",
+        ])
+        .out;
+    check_eq(
+        &html
+            .matches("<strong>\u{627f}\u{8a8d}</strong> <span class=\"badge ok\">\u{9078}\u{629e}</span>")
+            .count(),
+        &2,
+        &html,
+    )?;
+    let commented = history_with_comments()?
+        .run(&["records", "--session", "jjjj", "--format", "md"])
+        .out;
+    check_eq(
+        &(
+            commented.matches(" - Plan\n").count(),
+            commented.matches(" - Prompt\n").count(),
+            commented.matches(" - Rejection").count(),
+        ),
+        &(2, 1, 0),
+        &commented,
+    )?;
+    check_eq(
+        &commented.contains("  - [ ] Approve\n  - [x] Reject\n  - [x] Typed: One PR, please.\n"),
+        &true,
+        &commented,
+    )?;
+    check_eq(
+        &commented.contains("The user doesn't want to proceed"),
+        &false,
+        &commented,
+    )?;
+    Ok(())
+}
+
+#[test]
+fn a_comment_over_several_lines_keeps_its_lines_in_markdown() -> TestResult {
+    let said = r"The user doesn't want to proceed with this tool use. The tool use was rejected (eg. if it was a file edit, the new_string was NOT written to the file). To tell you how to proceed, the user said:\nOne PR.\nKeep the tests.";
+    let history = History::new("root")?;
+    history.write(
+        "-Users-alice-plan/llll.jsonl",
+        fixture_time()?,
+        &[
+            r##"{"type":"assistant","uuid":"l-1","sessionId":"llll","timestamp":"2026-10-15T00:00:00Z","message":{"content":[{"type":"tool_use","id":"t-l1","name":"ExitPlanMode","input":{"plan":"# Plan"}}]}}"##,
+            &format!(
+                r#"{{"type":"user","uuid":"l-2","sessionId":"llll","timestamp":"2026-10-15T00:00:10Z","toolDenialKind":"user-rejected","userFeedback":"One PR.\nKeep the tests.","message":{{"role":"user","content":[{{"type":"tool_result","tool_use_id":"t-l1","is_error":true,"content":"{said}"}}]}}}}"#
+            ),
+        ],
+    )?;
+    let md = history
+        .run(&["records", "--session", "llll", "--format", "md"])
+        .out;
+    check_eq(
+        &md.contains("  - [x] Typed:\n\n    ```text\n    One PR.\n    Keep the tests.\n    ```\n"),
+        &true,
+        &md,
+    )?;
+    Ok(())
+}
+
+#[test]
+fn a_comment_stays_out_when_fields_leave_the_text_out() -> TestResult {
+    let md = history_with_comments()?
+        .run(&[
+            "records",
+            "--session",
+            "jjjj",
+            "--format",
+            "md",
+            "--fields",
+            "kind,approved",
+        ])
+        .out;
+    check_eq(
+        &(
+            md.contains("  - [x] Reject\n"),
+            md.contains("One PR, please."),
+        ),
+        &(true, false),
+        &md,
+    )?;
+    Ok(())
+}
+
+#[test]
+fn a_question_turned_down_with_a_comment_is_an_answer_with_nothing_picked() -> TestResult {
+    let said = r"The user doesn't want to proceed with this tool use. The tool use was rejected (eg. if it was a file edit, the new_string was NOT written to the file). To tell you how to proceed, the user said:\nAsk me later.";
+    let history = History::new("root")?;
+    history.write(
+        "-Users-alice-plan/kkkk.jsonl",
+        fixture_time()?,
+        &[
+            r#"{"type":"assistant","uuid":"k-1","sessionId":"kkkk","timestamp":"2026-10-15T00:00:00Z","message":{"content":[{"type":"tool_use","id":"t-k1","name":"AskUserQuestion","input":{"questions":[{"question":"Which branch?","header":"Branch","multiSelect":false,"options":[{"label":"main"},{"label":"develop"}]}]}}]}}"#,
+            &format!(
+                r#"{{"type":"user","uuid":"k-2","sessionId":"kkkk","timestamp":"2026-10-15T00:00:10Z","toolDenialKind":"user-rejected","userFeedback":"Ask me later.","message":{{"role":"user","content":[{{"type":"tool_result","tool_use_id":"t-k1","is_error":true,"content":"{said}"}}]}}}}"#
+            ),
+        ],
+    )?;
+    let prompts = json_lines(history.run(&["records", "--session", "kkkk", "--type", "prompt"]))?;
+    check_eq(&strings(&prompts, "kind"), &vec!["answer"], "kinds")?;
+    check_eq(&strings(&prompts, "text"), &vec!["Ask me later."], "texts")?;
+    let picked: Vec<Option<&Value>> = prompts
+        .iter()
+        .map(|prompt| prompt.pointer("/options/0/choices/1/picked"))
+        .collect();
+    check_eq(&picked, &vec![Some(&Value::Bool(false))], "picked")?;
+    let md = history
+        .run(&["records", "--session", "kkkk", "--format", "md"])
+        .out;
+    check_eq(
+        &(md.contains(
+            "- Which branch?\n  - [ ] main\n  - [ ] develop\n  - [x] Typed: Ask me later.\n",
+        ) && !md.contains("```text\nAsk me later.")),
+        &true,
+        &md,
     )?;
     Ok(())
 }

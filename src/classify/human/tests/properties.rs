@@ -16,7 +16,6 @@ const TAGS: &[&str] = &[
     "<task-notification>",
     "<system-reminder>",
     "<local-command-stdout>",
-    "<bash-input>",
     "<bash-stdout>",
     "<bash-stderr>",
     "<user-prompt-submit-hook>",

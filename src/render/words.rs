@@ -362,25 +362,21 @@ pub fn turn(lang: Lang, turn: usize) -> String {
 pub const fn label(lang: Lang, label: Label) -> &'static str {
     match (lang, label) {
         (Lang::En, Label::Answer) => "Answer",
-        (Lang::En, Label::Approval) => "Approval",
+        (Lang::En, Label::Plan) => "Plan",
         (Lang::En, Label::Call) => "Tool call",
         (Lang::En, Label::Prompt) => "Prompt",
-        (Lang::En, Label::Rejection) => "Rejection",
         (Lang::En, Label::Reply) => "Reply",
         (Lang::En, Label::Result) => "Tool result",
         (Lang::En, Label::Summary) => "Summary",
         (Lang::En, Label::Thinking) => "Thinking",
-        (Lang::En, Label::TypedAnswer) => "Typed answer",
         (Lang::Ja, Label::Answer) => "回答",
-        (Lang::Ja, Label::Approval) => "承認",
+        (Lang::Ja, Label::Plan) => "プラン",
         (Lang::Ja, Label::Call) => "ツール呼び出し",
         (Lang::Ja, Label::Prompt) => "プロンプト",
-        (Lang::Ja, Label::Rejection) => "却下",
         (Lang::Ja, Label::Reply) => "返答",
         (Lang::Ja, Label::Result) => "ツール結果",
         (Lang::Ja, Label::Summary) => "要約",
         (Lang::Ja, Label::Thinking) => "思考",
-        (Lang::Ja, Label::TypedAnswer) => "自由記述の回答",
     }
 }
 
@@ -398,6 +394,47 @@ pub const fn notes(lang: Lang) -> &'static str {
     match lang {
         Lang::En => "Notes",
         Lang::Ja => "メモ",
+    }
+}
+
+/// The question ccdig asks for a plan Claude Code showed, as it does not
+/// record the words it showed.
+pub const fn plan_question(lang: Lang) -> &'static str {
+    match lang {
+        Lang::En => "Proceed with this plan?",
+        Lang::Ja => "このプランで進めますか？",
+    }
+}
+
+/// The option of going on with a plan.
+pub const fn approve(lang: Lang) -> &'static str {
+    match lang {
+        Lang::En => "Approve",
+        Lang::Ja => "承認",
+    }
+}
+
+/// The option of turning a plan down.
+pub const fn reject(lang: Lang) -> &'static str {
+    match lang {
+        Lang::En => "Reject",
+        Lang::Ja => "差し戻し",
+    }
+}
+
+/// What a shell command the user typed wrote is called.
+pub const fn output(lang: Lang) -> &'static str {
+    match lang {
+        Lang::En => "Output",
+        Lang::Ja => "出力",
+    }
+}
+
+/// What the plan a prompt approved or turned down is called.
+pub const fn plan(lang: Lang) -> &'static str {
+    match lang {
+        Lang::En => "Plan",
+        Lang::Ja => "プラン",
     }
 }
 
@@ -529,18 +566,17 @@ pub fn lines(
 }
 
 /// What the digest writes before a prompt of `kind`, with a space after
-/// it, or nothing for a prompt typed as plain text or a slash command.
+/// it, or nothing for a prompt typed as plain text, a slash command, or a
+/// shell command, whose `/` or `!` tells it.
 pub const fn prompt_mark(lang: Lang, kind: Kind) -> &'static str {
     match (lang, kind) {
-        (_, Kind::Slash | Kind::Text) => "",
+        (_, Kind::Bash | Kind::Slash | Kind::Text) => "",
         (Lang::En, Kind::Answer) => "(answer) ",
-        (Lang::En, Kind::Approval) => "(approval) ",
+        (Lang::En, Kind::Plan) => "(plan) ",
         (Lang::En, Kind::Rejection) => "(rejection) ",
-        (Lang::En, Kind::TypedAnswer) => "(typed answer) ",
         (Lang::Ja, Kind::Answer) => "(回答) ",
-        (Lang::Ja, Kind::Approval) => "(承認) ",
+        (Lang::Ja, Kind::Plan) => "(プラン) ",
         (Lang::Ja, Kind::Rejection) => "(却下) ",
-        (Lang::Ja, Kind::TypedAnswer) => "(自由記述の回答) ",
     }
 }
 

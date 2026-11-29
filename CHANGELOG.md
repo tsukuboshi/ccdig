@@ -10,15 +10,43 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
-- A prompt of kind `answer` or `typed-answer` has a new `options` key: the
-  questions Claude Code asked, each with the options it offered, their
-  descriptions and previews, whether the user picked each, and what the
-  user typed and their notes, read from the answers Claude Code records
-  apart from the text and masked as text is. `--grep` does not search
-  them. Markdown and HTML show an answer by its options in place of its
-  text, the picked ones marked, and HTML folds each preview. The other prompts,
-  and the answers of a version that records none, have it empty. The
-  schema is now 12.
+- A prompt of kind `answer` has a new `options` key: the questions
+  Claude Code asked, each with the options it offered, their descriptions
+  and previews, whether the user picked each, and what the user typed and
+  their notes, read from the answers Claude Code records apart from the
+  text and masked as text is. `--grep` does not search them. Markdown and
+  HTML show an answer by its options in place of its text, the picked ones
+  marked, and HTML folds each preview. The other prompts, and the answers
+  of a version that records none, have it empty. The schema is now 12.
+- A new kind of prompt, `plan`, is what the user answered when
+  `ExitPlanMode` showed them a plan, with two new keys: `approved`,
+  whether they approved it, and `plan`, the plan approved, as the user
+  edited it when they did, or turned down, masked as text is and cut by
+  `--message-chars`. `--grep` does not search the plan. Markdown and HTML
+  show a `plan` in place of its text as a question with the options
+  `Approve` and `Reject`, the one the user took marked, and the plan under
+  it, which HTML folds.
+- A shell command the user typed with `!` is a prompt of the new kind
+  `bash`, its text `!` and then the command, where it was left out as a
+  line the harness wrote, with a new
+  key, `output`: what the command wrote, its standard output and then its
+  standard error, read from the line after, masked as text is and cut by
+  `--tool-chars`. `--grep` does not search the output. Markdown shows it
+  under the command, and HTML folds it there. Such a command counts toward
+  `turn`, so the turns after one in a session go up by one. The filter is
+  now `strict-v6`.
+
+### Changed
+
+- The kinds `approval` and `typed-answer` are gone: a plan approved is a
+  `plan`, and an answer the user typed in their own words is an `answer`,
+  whose `options` hold what they typed. A comment on an `AskUserQuestion`
+  call turned down is an `answer`, its questions listed with none picked,
+  and one on an `ExitPlanMode` call a `plan`; a plan turned down without
+  a comment is a `plan` too. `rejection` is left for the comments on the
+  other calls.
+- Markdown and HTML head the prompts `Prompt`, `Answer`, or `Plan`; a
+  `rejection` is headed `Prompt`.
 
 ## [0.0.7] - 2026-11-28
 

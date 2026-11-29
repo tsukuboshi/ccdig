@@ -45,9 +45,7 @@ where
         let Some(found) = find(id) else {
             return;
         };
-        let mut counts = Counts::default();
-        let (text, changed) = mask.text(&found.text, &mut counts);
-        *redacted |= changed;
+        let (text, counts) = masked(mask, &found.text, redacted);
         *slot = Some(Outcome {
             is_error: found.is_error,
             denial: found.denial.clone(),
@@ -109,6 +107,23 @@ where
     /// kind that does not.
     pub fn usage_mut(&mut self) -> Option<&mut Option<Usage>> {
         self.0.usage_mut()
+    }
+
+    /// Gives a shell command what `find` says it wrote, masked as text is,
+    /// and what that counted added to the record's.
+    pub fn write_output<'found, F>(&mut self, mask: &Mask, find: F)
+    where
+        F: FnOnce(&str) -> Option<&'found str>,
+    {
+        let Some((line, slot, redacted)) = self.0.output_mut() else {
+            return;
+        };
+        let Some(found) = find(line) else {
+            return;
+        };
+        let (text, counts) = masked(mask, found, redacted);
+        *slot = text;
+        self.0.masked_mut().merge(&counts);
     }
 }
 
@@ -247,4 +262,13 @@ fn numbers(json: &str) -> Vec<&str> {
         found.extend(json.get(from..));
     }
     found
+}
+
+/// `text` masked by `mask`, with what masking counted, marking `redacted`
+/// when masking changed it.
+fn masked(mask: &Mask, text: &str, redacted: &mut bool) -> (String, Counts) {
+    let mut counts = Counts::default();
+    let (masked, changed) = mask.text(text, &mut counts);
+    *redacted |= changed;
+    (masked, counts)
 }

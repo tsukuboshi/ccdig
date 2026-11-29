@@ -28,6 +28,10 @@ const TYPED: &str = "The user answered: ";
 /// and is not the one in the call's input.
 const APPROVED_PLAN: &str = "\n## Approved Plan:\n";
 
+/// What Claude Code writes on the line before the plan the user approved
+/// after editing it.
+const EDITED_PLAN: &str = "\n## Approved Plan (edited by user):\n";
+
 /// What stands in a result for an approved plan that is the one in the
 /// call's input.
 const PLAN_IN_INPUT: &str = "(the plan in the call's input)";
@@ -42,14 +46,17 @@ const AFTER_ANSWERS: [&str; 2] = [
 /// What the user answered.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum Response {
-    /// The answers to the questions, each an option picked.
+    /// The answers to the questions, the options picked or the words the
+    /// user typed.
     Answer(String),
-    /// A plan approved.
-    Approval(String),
-    /// A plan turned down without a comment.
-    Rejection(String),
-    /// The answers to the questions, one typed in the user's own words.
-    TypedAnswer(String),
+    /// A plan approved, or turned down without a comment, with the first
+    /// sentence of what Claude Code wrote of it.
+    Plan {
+        /// Whether the user approved the plan.
+        approved: bool,
+        /// The first sentence of Claude Code's text.
+        text: String,
+    },
 }
 
 /// What the user answered with the result `answer` of a call to `tool`, or
@@ -59,11 +66,18 @@ pub enum Response {
 pub fn response(tool: &str, answer: Answer<'_>) -> Option<Response> {
     match tool {
         ASK if !answer.is_error => Some(answers(answer.text)),
-        PLAN if !answer.is_error => Some(Response::Approval(first_sentence(answer.text))),
+        PLAN if !answer.is_error => Some(Response::Plan {
+            approved: true,
+            text: first_sentence(answer.text),
+        }),
         PLAN => {
             let turned_down = denial(answer);
-            (turned_down.kind == USER_REJECTED && turned_down.comment.is_none())
-                .then(|| Response::Rejection(first_sentence(answer.text)))
+            (turned_down.kind == USER_REJECTED && turned_down.comment.is_none()).then(|| {
+                Response::Plan {
+                    approved: false,
+                    text: first_sentence(answer.text),
+                }
+            })
         }
         _ => None,
     }
@@ -80,16 +94,35 @@ pub fn without_repeated_plan(tool: &str, plan: Option<&str>, text: &str) -> Opti
         .then(|| [before, APPROVED_PLAN, PLAN_IN_INPUT].concat())
 }
 
-/// The answers in `text`, without Claude Code's words around them, typed
-/// when Claude Code says the user typed one; all of `text`, as picked, when
-/// it is not in a form Claude Code has written.
+/// The plan the user approved, from `text`, the result of the call that
+/// showed it: as edited when they edited it, without its final line
+/// breaks; `None` when the result does not repeat it, as in the versions
+/// of Claude Code before it did.
+///
+/// The plan is what follows whichever of the two headings comes first in
+/// `text`, the one with the longest rest. A plan can hold a line that
+/// reads like the other heading, so taking a heading by a fixed order
+/// would cut the plan there.
+pub fn approved_plan(text: &str) -> Option<&str> {
+    [APPROVED_PLAN, EDITED_PLAN]
+        .iter()
+        .filter_map(|heading| {
+            let at = text.find(heading)?;
+            text.get(at.saturating_add(heading.len())..)
+        })
+        // The heading that comes first leaves the longest rest.
+        .max_by_key(|plan| plan.len())
+        .map(str::trim_end)
+}
+
+/// The answers in `text`, without Claude Code's words around them; all of
+/// `text` when it is not in a form Claude Code has written.
 fn answers(text: &str) -> Response {
     let start = text.trim_start();
-    let (rest, typed) = if let Some(rest) = start.strip_prefix(TYPED) {
-        (rest, true)
-    } else if let Some(rest) = start.strip_prefix(PICKED) {
-        (rest, false)
-    } else {
+    let Some(rest) = start
+        .strip_prefix(TYPED)
+        .or_else(|| start.strip_prefix(PICKED))
+    else {
         return Response::Answer(text.trim().to_owned());
     };
     let end = AFTER_ANSWERS
@@ -97,12 +130,7 @@ fn answers(text: &str) -> Response {
         .filter_map(|suffix| rest.rfind(suffix))
         .min()
         .unwrap_or(rest.len());
-    let found = rest.get(..end).unwrap_or(rest).trim().to_owned();
-    if typed {
-        Response::TypedAnswer(found)
-    } else {
-        Response::Answer(found)
-    }
+    Response::Answer(rest.get(..end).unwrap_or(rest).trim().to_owned())
 }
 
 /// The first sentence of `text`, which says what happened: up to the first

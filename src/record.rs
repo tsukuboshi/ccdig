@@ -20,7 +20,7 @@ pub const FIRST_MATCH_CHARS: usize = 200;
 
 /// The keys a line of `records` can have, in the order the kinds write
 /// them, for `--fields`.
-pub const RECORD_KEYS: [&str; 34] = [
+pub const RECORD_KEYS: [&str; 37] = [
     "type",
     "agent",
     "agent_version",
@@ -42,6 +42,9 @@ pub const RECORD_KEYS: [&str; 34] = [
     "kind",
     "command",
     "options",
+    "plan",
+    "approved",
+    "output",
     "permission_mode",
     "superseded",
     "model",
@@ -163,22 +166,21 @@ pub struct Head {
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Kind {
-    /// The answers the user picked for Claude Code's questions from the
-    /// options it offered.
+    /// What the user answered when Claude Code asked them questions: the
+    /// options picked or the words typed, or the comment they turned the
+    /// questions down with.
     Answer,
-    /// A plan the user approved.
-    Approval,
-    /// What the user typed when they turned a tool call down, or a plan
-    /// they turned down without a comment.
+    /// A shell command the user typed with `!`.
+    Bash,
+    /// What the user answered when Claude Code showed them a plan: the
+    /// plan approved, or turned down with a comment or without.
+    Plan,
+    /// What the user typed when they turned a tool call down.
     Rejection,
     /// A slash command, folded back into what was typed.
     Slash,
     /// Plain text.
     Text,
-    /// The answers to Claude Code's questions when the user typed one of
-    /// them in their own words rather than picking an option.
-    #[serde(rename = "typed-answer")]
-    TypedAnswer,
 }
 
 /// A question Claude Code asked the user, with the options it offered.
@@ -259,6 +261,10 @@ pub struct Search {
     clippy::arbitrary_source_item_ordering,
     reason = "the JSON keys follow the declaration order"
 )]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "each bool is a key of the JSON, or what one is read from"
+)]
 pub struct Prompt {
     /// The shared keys.
     #[serde(flatten)]
@@ -275,6 +281,17 @@ pub struct Prompt {
     /// else they wrote; empty for the other kinds, and for an answer whose
     /// line does not record the answers apart from its text.
     pub options: Vec<Asked>,
+    /// For a plan approved or turned down, the plan, masked: the one the
+    /// user approved, as edited when they edited it, or the one they
+    /// turned down; empty for the other kinds.
+    pub plan: String,
+    /// For a plan, whether the user approved it; `false` for the other
+    /// kinds.
+    pub approved: bool,
+    /// For a shell command, what it wrote, masked: its standard output,
+    /// then its standard error; empty for the other kinds, and when Claude
+    /// Code recorded nothing it wrote.
+    pub output: String,
     /// The permission mode the line was written in, such as `plan` or
     /// `auto`, or empty when the line does not say, as for slash commands.
     pub permission_mode: String,
@@ -282,7 +299,7 @@ pub struct Prompt {
     /// file: one that follows the same line, as when they press Esc and
     /// edit the prompt, or interrupt the reply and send it again.
     pub superseded: bool,
-    /// Whether masking changed the text or the options.
+    /// Whether masking changed the text, the options or the plan.
     pub redacted: bool,
     /// Where the line is.
     pub source: Source,
@@ -304,6 +321,11 @@ pub struct Prompt {
     /// read the replies; not written.
     #[serde(skip)]
     pub after: String,
+    /// Whether the text is what the user typed when they turned down the
+    /// call the prompt answers, rather than what Claude Code wrote of
+    /// their answer; not written.
+    #[serde(skip)]
+    pub commented: bool,
 }
 
 /// What the Markdown writers need of every kind of record.
@@ -717,21 +739,21 @@ impl Kind {
     pub const ALL: [Self; 6] = [
         Self::Text,
         Self::Slash,
+        Self::Bash,
         Self::Rejection,
         Self::Answer,
-        Self::TypedAnswer,
-        Self::Approval,
+        Self::Plan,
     ];
 
     /// The name the `kind` key writes.
     pub const fn name(self) -> &'static str {
         match self {
             Self::Answer => "answer",
-            Self::Approval => "approval",
+            Self::Bash => "bash",
+            Self::Plan => "plan",
             Self::Rejection => "rejection",
             Self::Slash => "slash",
             Self::Text => "text",
-            Self::TypedAnswer => "typed-answer",
         }
     }
 }
@@ -878,10 +900,19 @@ impl Default for Search {
 
 impl Turn {
     /// Cuts the record's texts, and the lines `matches` lists of them, to
-    /// what `cuts` keeps: a prompt's, a reply's, a summary's, or a
-    /// thinking block's to `message`, and a tool's input and output to
+    /// what `cuts` keeps: a prompt's and its plan, a reply's, a summary's,
+    /// or a thinking block's to `message`, and a tool's input and output,
+    /// and what a shell command wrote, to
     /// `tool`, with the notes of each cut in `lang`.
     pub fn cut(&mut self, cuts: Cuts, lang: Lang) {
+        if let Self::Prompt(ref mut prompt) = *self {
+            if let Some(span) = cuts.message {
+                prompt.plan = cut_span(&prompt.plan, span, lang);
+            }
+            if let Some(span) = cuts.tool {
+                prompt.output = cut_span(&prompt.output, span, lang);
+            }
+        }
         let (given, own_text, own_input, search) = match *self {
             Self::Prompt(ref mut prompt) => (
                 cuts.message,

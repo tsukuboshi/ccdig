@@ -168,6 +168,17 @@ pub fn escape_html(text: &str) -> String {
     escaped
 }
 
+/// Turns the entities `escape_html` writes back into the characters, as
+/// Claude Code writes the output of a shell command with them. `&amp;`
+/// goes last, so that an entity it spells out stays one.
+pub fn unescape_html(text: &str) -> String {
+    text.replace("&lt;", "<")
+        .replace("&gt;", ">")
+        .replace("&quot;", "\"")
+        .replace("&#39;", "'")
+        .replace("&amp;", "&")
+}
+
 /// Wraps `text`, on one line, in a backtick run longer than any inside it,
 /// padded with spaces when the run is longer than one. `CommonMark` ends a
 /// code span only at a run of the same length.

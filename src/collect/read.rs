@@ -448,9 +448,10 @@ fn tally(entry: &Entry, query: &Query, responses: &mut HashSet<String>, used: &m
 /// of `query` and the line holds a record: a reply or tool call, a prompt,
 /// a tool result, or a summary, not a line the harness wrote.
 fn later(last: Option<Stamp>, entry: &Entry, query: &Query) -> Option<Stamp> {
-    let holds_a_record = entry.role == Role::Assistant
-        || entry.content.has_tool_result
-        || matches!(classify(entry), Reason::Human | Reason::CompactSummary);
+    let holds_a_record = entry.role == Role::Assistant || entry.content.has_tool_result || {
+        let reason = classify(entry);
+        reason.is_typed() || reason == Reason::CompactSummary
+    };
     match entry.timestamp {
         Some(timestamp)
             if holds_a_record
@@ -481,6 +482,7 @@ where
         .into_iter()
         .filter_map(|(block, mut draft)| {
             draft.answer(mask, |id| picker.outcome(id));
+            draft.write_output(mask, |line| picker.output(line));
             let superseded = picker.superseded(draft.record());
             if superseded {
                 draft.mark_superseded();

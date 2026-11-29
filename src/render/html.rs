@@ -350,7 +350,9 @@ impl Writer<'_> {
             Body::Text(ref passage) => {
                 self.headline(page, item, at)?;
                 text(page, passage, item.label, self.lang);
-                options(page, item.options, self.lang);
+                options(page, &view::questions(item, self.lang), self.lang);
+                folded(page, "plan", words::plan(self.lang), item.plan);
+                folded(page, "output", words::output(self.lang), item.output);
             }
             Body::Result(ref result) => {
                 self.headline(page, item, at)?;
@@ -802,15 +804,13 @@ fn tool_name(page: &mut Page, tool: Tool<'_>, lang: Lang) {
 const fn class(label: Label) -> &'static str {
     match label {
         Label::Answer => "answer",
-        Label::Approval => "approval",
+        Label::Plan => "plan",
         Label::Call => "call",
         Label::Prompt => "prompt",
-        Label::Rejection => "rejection",
         Label::Reply => "reply",
         Label::Result => "result",
         Label::Summary => "summary",
         Label::Thinking => "thinking",
-        Label::TypedAnswer => "typed-answer",
     }
 }
 
@@ -827,13 +827,9 @@ fn text(page: &mut Page, passage: &Passage<'_>, label: Label, lang: Lang) {
                 page.prose(&prose::render(body));
                 page.tag("</div>\n");
             }
-            Label::Answer
-            | Label::Approval
-            | Label::Call
-            | Label::Prompt
-            | Label::Rejection
-            | Label::Result
-            | Label::TypedAnswer => preformatted(page, body),
+            Label::Answer | Label::Call | Label::Plan | Label::Prompt | Label::Result => {
+                preformatted(page, body);
+            }
         },
     }
 }
@@ -893,6 +889,23 @@ fn options(page: &mut Page, asked: &[Asked], lang: Lang) {
         }
         page.tag("</div>\n");
     }
+}
+
+/// `text`, which a prompt carries beside its own, such as the plan it
+/// approved or what its shell command wrote, folded under a summary that
+/// names it as `name` in a block of `class`, as it can run long; nothing
+/// when it is empty.
+fn folded(page: &mut Page, class: &'static str, name: &str, text: &str) {
+    if text.is_empty() {
+        return;
+    }
+    page.tag("<details class=\"");
+    page.tag(class);
+    page.tag("\">\n<summary>");
+    page.text(name);
+    page.tag("</summary>\n");
+    preformatted(page, text);
+    page.tag("</details>\n");
 }
 
 /// The badge that marks an option the user picked.

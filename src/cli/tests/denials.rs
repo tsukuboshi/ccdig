@@ -141,7 +141,7 @@ fn a_comment_on_a_turned_down_call_is_a_prompt() -> TestResult {
     let history = history_with_denials()?;
     let prompts = records(&history, &["records", "--type", "prompt"])?;
     check_eq(&strings(&prompts, "text"), &vec!["One PR, please."], "text")?;
-    check_eq(&strings(&prompts, "kind"), &vec!["rejection"], "kind")?;
+    check_eq(&strings(&prompts, "kind"), &vec!["plan"], "kind")?;
     check_eq(&strings(&prompts, "command"), &vec![""], "command")?;
     // The result of the same line stays.
     let both = records(&history, &["records", "--type", "prompt,result"])?;
@@ -188,7 +188,7 @@ fn markdown_and_the_digest_tell_a_comment_on_a_turned_down_call() -> TestResult 
     check_eq(&markdown.code, &0, "markdown exit")?;
     check_eq(
         &(
-            markdown.out.contains(" Rejection"),
+            markdown.out.contains(" Plan"),
             markdown.out.contains(" Prompt"),
         ),
         &(true, false),
@@ -197,7 +197,7 @@ fn markdown_and_the_digest_tell_a_comment_on_a_turned_down_call() -> TestResult 
     let digest = history.run_week(&["digest", "--session", "dddd"]);
     check_eq(&digest.code, &0, "digest exit")?;
     check_eq(
-        &digest.out.contains("- (rejection) `One PR, please.`\n"),
+        &digest.out.contains("- (plan) `One PR, please.`\n"),
         &true,
         "digest line",
     )?;
