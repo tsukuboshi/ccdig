@@ -274,6 +274,65 @@ fn the_day_range_applies_to_the_timestamp() -> TestResult {
 }
 
 #[test]
+fn hits_lists_every_including_pattern_that_matches_in_order() -> TestResult {
+    let grep = patterns(&["commit", "!push", "^re"], &["COMMIT"])?;
+    for (text, want) in [
+        ("commit and push", vec![0, 2]),
+        ("review", vec![1]),
+        ("review the commit", vec![0, 1, 2]),
+        ("nothing", vec![]),
+    ] {
+        check_eq(&grep.hits(text), &want, text)?;
+    }
+    Ok(())
+}
+
+#[test]
+fn verdict_hits_agrees_with_verdict_and_lists_the_hits_once() -> TestResult {
+    let facts = record()?;
+    for (name, grep, branch, want, indices) in [
+        (
+            "hit",
+            &["tests", "nothing", "FAILED"][..],
+            "main",
+            Verdict::Hit,
+            vec![0, 2],
+        ),
+        ("near", &["nothing"][..], "main", Verdict::Near, vec![]),
+        (
+            "left out by a pattern",
+            &["tests", "!FAILED"][..],
+            "main",
+            Verdict::Out,
+            vec![],
+        ),
+        (
+            "left out by a filter",
+            &["tests"][..],
+            "dev",
+            Verdict::Out,
+            vec![],
+        ),
+        (
+            "no including pattern",
+            &["!nothing"][..],
+            "main",
+            Verdict::Hit,
+            vec![],
+        ),
+    ] {
+        let query = Query {
+            grep: patterns(grep, &[])?,
+            branches: names(&[branch]),
+            ..Query::default()
+        };
+        check_eq(&query.verdict(&facts), &want, name)?;
+        check_eq(&query.verdict_hits(&facts), &(want, indices), name)?;
+    }
+    Ok(())
+}
+
+#[test]
 fn an_invalid_pattern_is_a_grep_failure() -> TestResult {
     let message = compile_grep("(", false)
         .err()

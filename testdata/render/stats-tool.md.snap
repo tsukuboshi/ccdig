@@ -5,6 +5,6 @@ source: src/testing.rs
 
 - Groups: 1
 
-| Tool | Count | Chars | Sessions | First | Last | Input | Output | Cache read | Cache creation |
-| --- | ---: | ---: | ---: | --- | --- | ---: | ---: | ---: | ---: |
-|  | 1 | 0 | 2 | 2026-10-14 00:05 UTC | 2026-10-14 00:05 UTC |  |  |  |  |
+| Tool | Count | Chars | Sessions | Weeks | First | Last | Input | Output | Cache read | Cache creation |
+| --- | ---: | ---: | ---: | ---: | --- | --- | ---: | ---: | ---: | ---: |
+|  | 1 | 0 | 2 | 1 | 2026-10-14 00:05 UTC | 2026-10-14 00:05 UTC |  |  |  |  |

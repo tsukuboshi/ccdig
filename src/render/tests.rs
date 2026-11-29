@@ -17,9 +17,9 @@ use super::markdown;
 use super::view::Fact;
 use super::words;
 use crate::record::{
-    AGENT, Asked, Choice, Group, Head, Kind, MatchLine, Outcome, Prompt, RECORD_KEYS, Reply,
-    SESSION_KEYS, STATS_KEYS, Search, Session, Source, Spawned, Summary, ToolCall, ToolResult,
-    Touch, Turn,
+    AGENT, Asked, Choice, Group, GroupUsage, Head, Kind, MatchLine, Outcome, Prompt, RECORD_KEYS,
+    Reply, SESSION_KEYS, STATS_KEYS, Search, Session, Source, Spawned, Summary, ToolCall,
+    ToolResult, Touch, Turn,
 };
 use crate::redact::Counts;
 use crate::stats::{By, Grouping, columns, tally};
@@ -181,9 +181,10 @@ fn sample_groups() -> Result<Vec<Group>, Box<dyn Error>> {
             empty: None,
             chars: 3_456,
             sessions: None,
+            weeks: Some(1),
             first: at("2026-10-13T01:23:45.678Z")?,
             last: at("2026-10-13T02:00:00Z")?,
-            usage: Some(Usage {
+            usage: GroupUsage::Tokens(Usage {
                 input: 10,
                 output: 2_000,
                 cache_read: 30_000,
@@ -196,9 +197,10 @@ fn sample_groups() -> Result<Vec<Group>, Box<dyn Error>> {
             empty: None,
             chars: 0,
             sessions: None,
+            weeks: Some(1),
             first: at("2026-10-14T00:05:00Z")?,
             last: at("2026-10-14T00:05:00Z")?,
-            usage: None,
+            usage: GroupUsage::Null,
         },
     ])
 }
@@ -396,6 +398,41 @@ fn stats_by_a_key_without_a_value_leaves_the_cell_empty_and_counts_sessions() ->
             Lang::En,
         )?,
     )
+}
+
+#[test]
+fn stats_by_week_without_usage_have_its_days_and_no_token_columns() -> TestResult {
+    let group = Group {
+        keys: serde_json::from_value(json!({
+            "week": "2026-W53",
+            "week_start": "2026-12-28",
+            "week_end": "2027-01-03",
+        }))?,
+        sessions: Some(1),
+        weeks: None,
+        usage: GroupUsage::Omitted,
+        ..sample_groups()?.swap_remove(1)
+    };
+    let out = markdown::stats(
+        &[group],
+        &columns(&[By::Week]),
+        &TimeZone::UTC,
+        &Fields::default(),
+        Lang::En,
+    )?;
+    check_eq(
+        &out.lines().nth(4),
+        &Some("| Week | Week start | Week end | Count | Chars | Sessions | First | Last |"),
+        &out,
+    )?;
+    check_eq(
+        &out.lines().nth(6),
+        &Some(
+            "| `2026-W53` | `2026-12-28` | `2027-01-03` | 1 | 0 | 1 | 2026-10-14 00:05 UTC | 2026-10-14 00:05 UTC |",
+        ),
+        &out,
+    )?;
+    Ok(())
 }
 
 #[test]
@@ -813,6 +850,7 @@ fn the_new_kinds_as_json_lines_and_markdown() -> TestResult {
 /// A record the search matched, listing `lines` as `(field, line, text, hit)`.
 fn found(lines: &[(&str, usize, &str, bool)]) -> Search {
     Search {
+        hits: Vec::new(),
         matched: true,
         matches: lines
             .iter()
@@ -829,6 +867,7 @@ fn found(lines: &[(&str, usize, &str, bool)]) -> Search {
 /// A record `--around` added as context.
 fn context() -> Search {
     Search {
+        hits: Vec::new(),
         matched: false,
         matches: Vec::new(),
     }
@@ -1212,13 +1251,14 @@ fn the_keys_fields_takes_are_the_keys_stats_writes() -> TestResult {
         By::Kind,
         By::Denial,
         By::Status,
+        By::Grep,
         By::Day,
         By::Week,
         By::Month,
     ];
     let every_but_sessions: Vec<&str> = STATS_KEYS
         .into_iter()
-        .filter(|key| *key != "sessions")
+        .filter(|key| !matches!(*key, "sessions" | "weeks"))
         .collect();
     // With every `--by` key and `--type thinking`, and with neither.
     for (keys, empty, want) in [
@@ -1226,12 +1266,16 @@ fn the_keys_fields_takes_are_the_keys_stats_writes() -> TestResult {
         (
             &[][..],
             false,
-            vec!["count", "chars", "sessions", "first", "last", "usage"],
+            vec![
+                "count", "chars", "sessions", "weeks", "first", "last", "usage",
+            ],
         ),
     ] {
         let grouping = Grouping {
             by: keys.to_vec(),
             empty,
+            usage: true,
+            weeks: true,
             ..Grouping::default()
         };
         let groups = tally(&records, &grouping, &TimeZone::UTC)?;

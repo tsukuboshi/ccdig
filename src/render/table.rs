@@ -7,7 +7,7 @@ use serde_json::Value;
 use super::json::Fields;
 use super::view::count_types;
 use super::words::{self, SESSION_COLUMNS};
-use crate::record::{Group, Session};
+use crate::record::{Group, GroupUsage, Session};
 use crate::text::Lang;
 use crate::when::Stamp;
 
@@ -142,7 +142,8 @@ pub fn sessions<'records>(
 /// The table of `ccdig stats`: a column for each of `columns`, the keys
 /// before `count`, then the counts, the times, and the tokens, each when
 /// `fields` keeps its key, `usage` for the tokens, headed in `lang`. A key
-/// without a value, and tokens that are `null`, leave the cell empty.
+/// without a value, and tokens that are `null`, leave the cell empty; the
+/// tokens have no columns when the lines do not write `usage`.
 pub fn stats<'records>(
     groups: &'records [Group],
     columns: &[&str],
@@ -150,7 +151,9 @@ pub fn stats<'records>(
     lang: Lang,
 ) -> Stats<'records> {
     let sessions = Group::writes_sessions(columns);
+    let weeks = Group::writes_weeks(columns);
     let empty = groups.iter().any(|group| group.empty.is_some());
+    let usage = groups.iter().any(|group| !group.usage.is_omitted());
     let mut names: Vec<&str> = columns.to_vec();
     names.push("count");
     if empty {
@@ -160,14 +163,13 @@ pub fn stats<'records>(
     if sessions {
         names.push("sessions");
     }
-    names.extend([
-        "first",
-        "last",
-        "input",
-        "output",
-        "cache_read",
-        "cache_creation",
-    ]);
+    if weeks {
+        names.push("weeks");
+    }
+    names.extend(["first", "last"]);
+    if usage {
+        names.extend(["input", "output", "cache_read", "cache_creation"]);
+    }
     let kept: Vec<bool> = names
         .iter()
         .map(|name| {
@@ -206,9 +208,13 @@ pub fn stats<'records>(
             if sessions {
                 cells.push(Cell::Count(group.sessions.unwrap_or_default()));
             }
+            if weeks {
+                cells.push(Cell::Count(group.weeks.unwrap_or_default()));
+            }
             cells.extend([Cell::Time(group.first), Cell::Time(group.last)]);
             match group.usage {
-                Some(tokens) => cells.extend(
+                GroupUsage::Omitted => {}
+                GroupUsage::Tokens(tokens) => cells.extend(
                     [
                         tokens.input,
                         tokens.output,
@@ -217,7 +223,7 @@ pub fn stats<'records>(
                     ]
                     .map(Cell::Tokens),
                 ),
-                None => cells.extend([Cell::Empty; 4]),
+                GroupUsage::Null => cells.extend([Cell::Empty; 4]),
             }
             cells
                 .into_iter()

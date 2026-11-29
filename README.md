@@ -410,18 +410,30 @@ ccdig stats --by skill --type reply,call --since 2026-11-01 --sort output
 
 # Plans the user turned down, per week
 ccdig stats --by week --type result --tool ExitPlanMode --status error
+
+# How many prompts each pattern matches, and in how many sessions and weeks
+ccdig stats --type prompt --kind text --igrep 'commit' --igrep '^continue' --by grep
 ```
 
 | Flag | Does |
 | --- | --- |
-| `--by KEY` | Groups by these keys, comma-separated or repeated, in that order: `session`, `project`, `branch`, `type`, `tool`, `skill`, `subagent`, `model`, `kind`, `denial`, `status`, `day`, `week`, or `month`. Without it, all the records are one group, and nothing is written when there are none |
+| `--by KEY` | Groups by these keys, comma-separated or repeated, in that order: `session`, `project`, `branch`, `type`, `tool`, `skill`, `subagent`, `model`, `kind`, `denial`, `status`, `grep`, `day`, `week`, or `month`. Without it, all the records are one group, and nothing is written when there are none |
 | `--min-count N` | Leaves out the groups with fewer than N records, counting the thinking blocks without text with `--type thinking` |
-| `--sort SORT` | `count` (default), `chars`, `output`, or `cache_read`, the most first, or `key`, by the values of the keys. Groups that tie are in the order of their keys |
+| `--sort SORT` | `count` (default), `chars`, `output`, or `cache_read`, the most first, or `key`, by the values of the keys, those of `grep` in the order the patterns were typed. Groups that tie are in the order of their keys |
 | `--limit N` | Keeps the first N groups after sorting |
 
 - `day` is written as `2026-11-25`, `week` as the ISO 8601 week from
   Monday, `2026-W48`, and `month` as `2026-11`, all in the zone `--tz`
-  names.
+  names. `week` is followed by `week_start` and `week_end`, its Monday and
+  Sunday, as `2026-11-23` and `2026-11-29`.
+- `grep` makes a group of each `--grep` and `--igrep` pattern without a
+  leading `!`, its value the pattern as typed, so the patterns are counted
+  in one read of the history. A record two patterns match is in both
+  groups, and the counts can add up to more than the records; the same
+  pattern given twice is one group. With `--sort key`, the groups follow
+  the order the patterns were typed, the `--grep` ones first. It needs
+  such a pattern, and the same pattern given to both `--grep` and
+  `--igrep` is an error, as both would be one group.
 - `kind` is how a prompt was typed, as in the `kind` key, and `model`
   that of a reply, a thinking block, or a tool call. `denial` and `status` are those of a
   tool result, in the words `--denial` and `--status` take, so
@@ -447,8 +459,9 @@ A record has these keys, in this order:
 | `empty` | With `--type thinking`, how many thinking blocks kept no text, which `count` and `chars` leave out; not written otherwise |
 | `chars` | How many characters of text they have, after masking: a tool call's input as compact JSON, and the text of the other kinds. Tokens depend on the model, so `usage` holds them instead. `--tool-chars` cuts each string in an input, so it measures something else |
 | `sessions` | How many sessions the records are in; not written with `--by session` |
+| `weeks` | How many ISO 8601 weeks the records are in, in the zone `--tz` names; not written with `--by week` or `--by day` |
 | `first`, `last` | The times of the first and the last record, written as `timestamp` is |
-| `usage` | The tokens; see Tokens |
+| `usage` | The tokens; see Tokens. Not written when `--type` picks none of `reply`, `call`, and `thinking` |
 
 ### digest
 
@@ -470,6 +483,13 @@ and counts toward `--max-session-chars`.
 | `--max-prompt-chars N` | 300 | Truncates each prompt to N characters |
 | `--max-session-chars N` | 2000 | Lists at most N characters per session |
 
+Run from inside Claude Code, `--session '!current'` leaves out the
+session it runs in:
+
+```sh
+ccdig digest --kind text --since 2026-11-16 --session '!current'
+```
+
 ### version
 
 `ccdig version` prints the installed version. With `--format json` it
@@ -477,7 +497,7 @@ prints the version together with `schema` and `filter`, described under
 JSON envelope:
 
 ```json
-{"version":"0.0.8","schema":12,"filter":"strict-v6"}
+{"version":"0.0.8","schema":13,"filter":"strict-v6"}
 ```
 
 ## Shared options
@@ -780,10 +800,12 @@ the first four `Prompt`, an `answer` `Answer`, and a `plan` `Plan`.
 - A `stats` record adds up in `usage` the tokens its records carry, so
   each response counts once, and only when a record of it is kept; the
   sum is not that of `sessions`. With `--by tool`, `type`, `kind`,
-  `denial`, or `status`, the
+  `denial`, `status`, or `grep`, the
   records of one response are in different groups, so `usage` is `null`,
   and `--sort output` and `--sort cache_read` are errors. It is `null`
-  too when no record carries tokens, as with `--type prompt`.
+  too when no record carries tokens, and not written when `--type` picks
+  none of the types that carry them, as with `--type prompt`; then
+  `--fields usage`, `--sort output`, and `--sort cache_read` are errors.
 
 ### JSON envelope
 
@@ -791,7 +813,7 @@ the first four `Prompt`, an `answer` `Answer`, and a `plan` `Plan`.
 run:
 
 ```json
-{"schema":12,"filter":"strict-v6","ccdig":"0.0.8",
+{"schema":13,"filter":"strict-v6","ccdig":"0.0.8",
  "run":{"since":"2026-10-05","until":"2026-10-11","tz":"Asia/Tokyo",
         "mask":["email","user"],"mask_values":["repo","person"],
         "no_mask":false},

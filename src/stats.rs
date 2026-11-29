@@ -10,7 +10,7 @@ use jiff::tz::TimeZone;
 use serde_json::Value;
 
 use crate::failure::Failure;
-use crate::record::{Group, Record as _, Turn};
+use crate::record::{Group, GroupUsage, Record as _, Turn};
 use crate::transcript::entry::Usage;
 use crate::when::Stamp;
 
@@ -23,6 +23,9 @@ pub enum By {
     Day,
     /// Why a tool call did not run, from its result.
     Denial,
+    /// The patterns of `--grep` and `--igrep` without a leading `!` that
+    /// matched the record, each a group of its own.
+    Grep,
     /// How a prompt was typed.
     Kind,
     /// The model of a reply or a tool call.
@@ -61,8 +64,17 @@ pub struct Grouping {
     pub limit: Option<usize>,
     /// The fewest records a group needs to be kept.
     pub min_count: usize,
+    /// The patterns of `--grep` then `--igrep` without a leading `!`, as
+    /// typed, which `--by grep` writes for the indices a record's search
+    /// holds.
+    pub patterns: Vec<String>,
     /// The order of the groups.
     pub sort: Sort,
+    /// Whether the lines write `usage`: when a type picked carries tokens,
+    /// a reply, a call, or a thinking block.
+    pub usage: bool,
+    /// Whether `--fields` keeps `weeks`, so the lines count them.
+    pub weeks: bool,
 }
 
 /// The order of the groups: the most first, or by key.
@@ -75,7 +87,8 @@ pub enum Sort {
     /// The most records first.
     #[default]
     Count,
-    /// By the values of the keys, in order, `null` last.
+    /// By the values of the keys, in order, `null` last; `--by grep` in
+    /// the order its patterns were typed.
     Key,
     /// The most output tokens first.
     Output,
@@ -97,9 +110,21 @@ impl Sort {
 /// without keeping it.
 struct CharCount(usize);
 
-/// The values of a group's keys, in order, each `(true, "")` for `null`, so
-/// that `null` sorts after every value.
-type Key = Vec<(bool, String)>;
+/// The values of a group's keys, in order.
+type Key = Vec<Part>;
+
+/// The value of one key of a group, ordered by its fields in turn.
+#[derive(Clone, Debug, Eq, Ord, PartialEq, PartialOrd)]
+struct Part {
+    /// Whether the value is `null`, so that `null` sorts after every value.
+    none: bool,
+    /// With `--by grep`, the place of the first pattern with the text
+    /// among those typed, so that its groups keep that order; 0 for the
+    /// other keys.
+    rank: usize,
+    /// The value, empty for `null`.
+    text: String,
+}
 
 /// What one group has added up so far.
 struct Tally<'records> {
@@ -120,6 +145,16 @@ struct Tally<'records> {
     sessions: HashSet<&'records str>,
     /// The tokens the records carry, `None` until one does.
     usage: Option<Usage>,
+    /// The ISO 8601 weeks seen, when the line writes `weeks`.
+    weeks: HashSet<(i16, i8)>,
+}
+
+/// The values of one key for a record.
+enum Values {
+    /// Several, as `--by grep` gives a record two patterns match.
+    Many(Vec<Part>),
+    /// One, `null` included.
+    One(Part),
 }
 
 impl By {
@@ -129,6 +164,7 @@ impl By {
             Self::Branch => "branch",
             Self::Day => "day",
             Self::Denial => "denial",
+            Self::Grep => "grep",
             Self::Kind => "kind",
             Self::Model => "model",
             Self::Month => "month",
@@ -145,17 +181,19 @@ impl By {
 
     /// Whether the key can put the records of one response in different
     /// groups, so a response's tokens belong to none of them: a reply and
-    /// the tool calls of one response have different types and tools.
+    /// the tool calls of one response have different types and tools, and
+    /// different patterns can match them.
     pub const fn splits_responses(self) -> bool {
         matches!(
             self,
-            Self::Denial | Self::Kind | Self::Status | Self::Tool | Self::Type
+            Self::Denial | Self::Grep | Self::Kind | Self::Status | Self::Tool | Self::Type
         )
     }
 
-    /// The value of the key for `turn`, `None` when it has none or it is
-    /// empty.
-    fn value(self, turn: &Turn, zone: &TimeZone) -> Result<Option<String>, Failure> {
+    /// The values of the key for `turn`, `null` when it has none or it is
+    /// empty: one, but with `--by grep` one for each of `patterns` that
+    /// matched it, the same text once.
+    fn values(self, turn: &Turn, zone: &TimeZone, patterns: &[String]) -> Result<Values, Failure> {
         let head = turn.head();
         let text = match self {
             Self::Branch => head.git_branch.clone(),
@@ -168,6 +206,7 @@ impl By {
                 | Turn::Summary(_)
                 | Turn::Thinking(_) => String::new(),
             },
+            Self::Grep => return Ok(grep_values(turn, patterns)),
             Self::Kind => match *turn {
                 Turn::Prompt(ref prompt) => prompt.kind.name().to_owned(),
                 Turn::Call(_)
@@ -209,7 +248,7 @@ impl By {
             Self::Type => turn.type_name().to_owned(),
             Self::Week => head.timestamp.week_label(zone)?,
         };
-        Ok(Some(text).filter(|value| !value.is_empty()))
+        Ok(Values::One(Part::of(text)))
     }
 }
 
@@ -227,9 +266,13 @@ impl<'records> Tally<'records> {
         Some(text).filter(|value| !value.is_empty())
     }
 
-    /// Adds `turn` to the group.
-    fn add(&mut self, turn: &'records Turn) {
+    /// Adds `turn` to the group, and its week in `weeks`, the zone, when
+    /// the line writes them.
+    fn add(&mut self, turn: &'records Turn, weeks: Option<&TimeZone>) {
         let head = turn.head();
+        if let Some(zone) = weeks {
+            self.weeks.insert(head.timestamp.week_of(zone));
+        }
         if is_empty_thinking(turn) {
             self.empty = self.empty.saturating_add(1);
         } else {
@@ -252,36 +295,46 @@ impl<'records> Tally<'records> {
     }
 
     /// The line of the group whose keys have the values in `key`, grouped
-    /// as `grouping` says.
-    fn group(self, key: Key, grouping: &Grouping) -> Group {
+    /// as `grouping` says, with the days of its week in `zone`.
+    fn group(self, key: Key, grouping: &Grouping, zone: &TimeZone) -> Result<Group, Failure> {
         let by = &grouping.by;
         let names = columns(by);
-        let mut values = key.into_iter().map(|(none, text)| (!none).then_some(text));
+        let days = if by.contains(&By::Week) {
+            Some(self.lead.head().timestamp.week_bounds(zone)?)
+        } else {
+            None
+        };
+        let mut values = key
+            .into_iter()
+            .map(|part| (!part.none).then_some(part.text));
         let keys = names
             .iter()
             .map(|&name| {
-                let value = if by.iter().any(|given| given.name() == name) {
-                    values.next().flatten()
-                } else {
-                    self.about_session(name)
+                let value = match name {
+                    "week_start" => days.as_ref().map(|week| week.0.clone()),
+                    "week_end" => days.as_ref().map(|week| week.1.clone()),
+                    _ if by.iter().any(|given| given.name() == name) => values.next().flatten(),
+                    _ => self.about_session(name),
                 };
                 (name.to_owned(), value.map_or(Value::Null, Value::String))
             })
             .collect();
-        Group {
+        let splits = by.iter().any(|given| given.splits_responses());
+        Ok(Group {
             keys,
             count: self.count,
             empty: grouping.empty.then_some(self.empty),
             chars: self.chars,
             sessions: Group::writes_sessions(&names).then_some(self.sessions.len()),
+            weeks: (grouping.weeks && Group::writes_weeks(&names)).then_some(self.weeks.len()),
             first: self.first,
             last: self.last,
-            usage: if by.iter().any(|given| given.splits_responses()) {
-                None
-            } else {
-                self.usage
+            usage: match (grouping.usage, splits, self.usage) {
+                (false, _, _) => GroupUsage::Omitted,
+                (true, false, Some(tokens)) => GroupUsage::Tokens(tokens),
+                (true, true, _) | (true, false, None) => GroupUsage::Null,
             },
-        }
+        })
     }
 
     /// A group of `turn` alone.
@@ -296,6 +349,32 @@ impl<'records> Tally<'records> {
             lead: turn,
             sessions: HashSet::new(),
             usage: None,
+            weeks: HashSet::new(),
+        }
+    }
+}
+
+impl Part {
+    /// The value `null`.
+    const fn null() -> Self {
+        Self {
+            none: true,
+            rank: 0,
+            text: String::new(),
+        }
+    }
+
+    /// The value of a key other than `--by grep`: `text`, or `null` when
+    /// it is empty.
+    fn of(text: String) -> Self {
+        if text.is_empty() {
+            Self::null()
+        } else {
+            Self {
+                none: false,
+                rank: 0,
+                text,
+            }
         }
     }
 }
@@ -314,10 +393,17 @@ impl io::Write for CharCount {
 }
 
 /// The keys a line of `--by` names before `count`: the keys themselves,
-/// then, with `session` among them, `session_title`, `project` unless it
-/// is one of them, and `file`.
+/// `week` followed by `week_start` and `week_end`, then, with `session`
+/// among them, `session_title`, `project` unless it is one of them, and
+/// `file`.
 pub fn columns(by: &[By]) -> Vec<&'static str> {
-    let mut names: Vec<&str> = by.iter().map(|key| key.name()).collect();
+    let mut names: Vec<&str> = Vec::new();
+    for key in by {
+        names.push(key.name());
+        if *key == By::Week {
+            names.extend(["week_start", "week_end"]);
+        }
+    }
     if by.contains(&By::Session) {
         names.push("session_title");
         if !by.contains(&By::Project) {
@@ -329,7 +415,9 @@ pub fn columns(by: &[By]) -> Vec<&'static str> {
 }
 
 /// Groups `records` by the keys of `grouping`, with the day, the week, and
-/// the month in `zone`, and keeps, sorts, and cuts the groups as it says.
+/// the month in `zone`, and keeps, sorts, and cuts the groups as it says. A
+/// record with several values of a key, as `--by grep` gives one, is in a
+/// group for each.
 ///
 /// # Errors
 ///
@@ -340,27 +428,56 @@ pub fn tally(
     zone: &TimeZone,
 ) -> Result<Vec<Group>, Failure> {
     let mut tallies: BTreeMap<Key, Tally<'_>> = BTreeMap::new();
+    let weeks = (grouping.weeks && Group::writes_weeks(&columns(&grouping.by))).then_some(zone);
     for turn in records {
-        let key = grouping
-            .by
-            .iter()
-            .map(|given| {
-                Ok(given
-                    .value(turn, zone)?
-                    .map_or((true, String::new()), |text| (false, text)))
-            })
-            .collect::<Result<Key, Failure>>()?;
-        tallies
-            .entry(key)
-            .or_insert_with(|| Tally::new(turn))
-            .add(turn);
+        let mut key: Key = Vec::with_capacity(grouping.by.len());
+        // The keys with several values, by their place in `key`, which
+        // holds `null` for them until the values are crossed below.
+        let mut several: Vec<(usize, Vec<Part>)> = Vec::new();
+        for given in &grouping.by {
+            match given.values(turn, zone, &grouping.patterns)? {
+                Values::Many(parts) => {
+                    several.push((key.len(), parts));
+                    key.push(Part::null());
+                }
+                Values::One(part) => key.push(part),
+            }
+        }
+        if several.is_empty() {
+            tallies
+                .entry(key)
+                .or_insert_with(|| Tally::new(turn))
+                .add(turn, weeks);
+            continue;
+        }
+        let mut keys = vec![key];
+        for (position, parts) in several {
+            keys = keys
+                .iter()
+                .flat_map(|crossed| {
+                    parts.iter().map(move |part| {
+                        let mut longer = crossed.clone();
+                        if let Some(slot) = longer.get_mut(position) {
+                            slot.clone_from(part);
+                        }
+                        longer
+                    })
+                })
+                .collect();
+        }
+        for crossed in keys {
+            tallies
+                .entry(crossed)
+                .or_insert_with(|| Tally::new(turn))
+                .add(turn, weeks);
+        }
     }
     let mut groups: Vec<Group> = tallies
         .into_iter()
         // A group of thinking blocks without text alone still has records.
         .filter(|entry| entry.1.count.saturating_add(entry.1.empty) >= grouping.min_count)
-        .map(|(key, tally)| tally.group(key, grouping))
-        .collect();
+        .map(|(key, tally)| tally.group(key, grouping, zone))
+        .collect::<Result<_, Failure>>()?;
     // A stable sort, so groups that tie stay in the order of their keys.
     match grouping.sort {
         Sort::CacheRead => {
@@ -397,6 +514,45 @@ fn chars(turn: &Turn) -> usize {
     }
 }
 
+/// The values of `--by grep` for `turn`: the text of each of `patterns`
+/// its search hit, the same text once, or `null` when it hit none.
+fn grep_values(turn: &Turn, patterns: &[String]) -> Values {
+    let mut first: Option<Part> = None;
+    let mut more: Vec<Part> = Vec::new();
+    for (index, pattern) in turn
+        .search()
+        .hits
+        .iter()
+        .filter_map(|&index| Some(index).zip(patterns.get(index)))
+    {
+        let rank = patterns
+            .iter()
+            .position(|typed| typed == pattern)
+            .unwrap_or(index);
+        if first.iter().chain(&more).any(|part| part.rank == rank) {
+            continue;
+        }
+        let part = Part {
+            none: false,
+            rank,
+            text: pattern.clone(),
+        };
+        if first.is_none() {
+            first = Some(part);
+        } else {
+            more.push(part);
+        }
+    }
+    match first {
+        None => Values::One(Part::null()),
+        Some(part) if more.is_empty() => Values::One(part),
+        Some(part) => {
+            more.push(part);
+            Values::Many(more)
+        }
+    }
+}
+
 /// Whether `turn` is a thinking block that kept no text.
 const fn is_empty_thinking(turn: &Turn) -> bool {
     matches!(*turn, Turn::Thinking(ref thought) if thought.text.is_empty())
@@ -404,7 +560,7 @@ const fn is_empty_thinking(turn: &Turn) -> bool {
 
 /// The tokens of a group, none counting as zero, for sorting.
 fn tokens(group: &Group) -> Usage {
-    group.usage.unwrap_or_default()
+    group.usage.tokens().unwrap_or_default()
 }
 
 /// The tokens `turn` carries for its response, if it is the record that

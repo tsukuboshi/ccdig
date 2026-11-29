@@ -387,17 +387,30 @@ ccdig stats --by skill --type reply,call --since 2026-11-01 --sort output
 
 # ユーザーが差し戻したプランの数を、週ごとに出す
 ccdig stats --by week --type result --tool ExitPlanMode --status error
+
+# パターンごとに、当たった依頼文の数と、そのセッション数・週数を出す
+ccdig stats --type prompt --kind text --igrep 'commit' --igrep '^continue' --by grep
 ```
 
 | フラグ | 働き |
 | --- | --- |
-| `--by KEY` | これらのキーで、指定した順にまとめる（カンマ区切りか繰り返しで指定）。キーは `session`・`project`・`branch`・`type`・`tool`・`skill`・`subagent`・`model`・`kind`・`denial`・`status`・`day`・`week`・`month`。省くと全レコードで 1 グループで、レコードが無ければ何も出さない |
+| `--by KEY` | これらのキーで、指定した順にまとめる（カンマ区切りか繰り返しで指定）。キーは `session`・`project`・`branch`・`type`・`tool`・`skill`・`subagent`・`model`・`kind`・`denial`・`status`・`grep`・`day`・`week`・`month`。省くと全レコードで 1 グループで、レコードが無ければ何も出さない |
 | `--min-count N` | レコードが N 件未満のグループを出さない。`--type thinking` のときは、本文が残っていない思考ブロックも数える |
-| `--sort SORT` | `count`（既定）・`chars`・`output`・`cache_read` は多い順、`key` はキーの値の順。同じ値のグループはキーの順に並ぶ |
+| `--sort SORT` | `count`（既定）・`chars`・`output`・`cache_read` は多い順、`key` はキーの値の順で、`grep` のグループはパターンを打った順。同じ値のグループはキーの順に並ぶ |
 | `--limit N` | 並べ替えた後の先頭 N グループを残す |
 
 - `day` は `2026-11-25`、`week` は月曜始まりの ISO 8601 週で `2026-W48`、
   `month` は `2026-11` の形で書き、どれも `--tz` のタイムゾーンで決めます。
+  `week` の後には、その週の月曜と日曜を `week_start` と `week_end` に
+  `2026-11-23`・`2026-11-29` の形で書きます。
+- `grep` は、先頭に `!` の無い `--grep` と `--igrep` のパターンごとに
+  グループを作り、値は打ったとおりのパターンです。履歴を 1 回読むだけで
+  パターンごとに数えられます。2 つのパターンに当たるレコードは両方の
+  グループに入るので、件数の合計はレコード数より多くなることがあります。
+  同じパターンを 2 回指定しても 1 グループです。`--sort key` では、
+  グループはパターンを打った順に、`--grep` のものから並びます。
+  このようなパターンが必要で、同じパターンを `--grep` と `--igrep` の
+  両方に指定すると、2 つが 1 グループになってしまうのでエラーです。
 - `kind` は `kind` キーと同じく依頼文の打ち方で、`model` は返答・思考ブロック・
   ツールの呼び出しのモデルです。`denial` と `status` はツールの結果のもので、
   `--denial` と `--status` が取る語で書きます。そのため
@@ -422,8 +435,9 @@ ccdig stats --by week --type result --tool ExitPlanMode --status error
 | `empty` | `--type thinking` のときだけ、本文が残っていない思考ブロックの件数。`count` と `chars` には入らない。ほかのときは書かない |
 | `chars` | マスク後の本文の文字数。ツールの呼び出しは入力の compact JSON、ほかの種類は本文を数える。トークン数はモデルに依存するので、`usage` が持つ。`--tool-chars` は入力の文字列を 1 つずつ切るので、測るものが違う |
 | `sessions` | レコードを含むセッションの数。`--by session` のときは書かない |
+| `weeks` | レコードを含む ISO 8601 週の数。`--tz` のタイムゾーンで決める。`--by week` と `--by day` のときは書かない |
 | `first`, `last` | 最初と最後のレコードの時刻。`timestamp` と同じ形で書く |
-| `usage` | トークン数。「トークン数」の節を参照 |
+| `usage` | トークン数。「トークン数」の節を参照。`--type` が `reply`・`call`・`thinking` のどれも選ばないときは書かない |
 
 ### digest
 
@@ -443,6 +457,13 @@ ccdig stats --by week --type result --tool ExitPlanMode --status error
 | `--max-prompt-chars N` | 300 | 依頼文をそれぞれ N 文字で切る |
 | `--max-session-chars N` | 2000 | セッションごとに最大 N 文字まで並べる |
 
+Claude Code の中から実行するときは、`--session '!current'` で実行中の
+セッションを除けます。
+
+```sh
+ccdig digest --kind text --since 2026-11-16 --session '!current'
+```
+
 ### version
 
 `ccdig version` はインストールされているバージョンを出します。
@@ -450,7 +471,7 @@ ccdig stats --by week --type result --tool ExitPlanMode --status error
 この 2 つの意味は「JSON の包み」の節にあります。
 
 ```json
-{"version":"0.0.8","schema":12,"filter":"strict-v6"}
+{"version":"0.0.8","schema":13,"filter":"strict-v6"}
 ```
 
 ## 共通オプション
@@ -748,17 +769,19 @@ Markdown と HTML の見出しは、最初の 4 つが `Prompt`、`answer` が `
 - `stats` のレコードの `usage` は、そのレコードが運ぶトークン数の合計です。
   1 回の応答は 1 回だけ数え、記録が 1 件でも残った応答だけが入るので、
   `sessions` の合計とは一致しません。`--by tool`・`type`・`kind`・`denial`・
-  `status` では 1 回の
+  `status`・`grep` では 1 回の
   応答の記録が別々のグループに入るので `usage` は `null` で、
-  `--sort output` と `--sort cache_read` はエラーです。`--type prompt` の
-  ようにトークン数を運ぶ記録が無いときも `null` です。
+  `--sort output` と `--sort cache_read` はエラーです。トークン数を運ぶ記録が
+  無いときも `null` で、`--type prompt` のように `--type` がトークン数を運ぶ
+  種類をどれも選ばないときは書きません。このとき `--fields usage`・
+  `--sort output`・`--sort cache_read` はエラーです。
 
 ### JSON の包み
 
 `--format json` は、レコードをバージョンと実行時のフラグで包みます。
 
 ```json
-{"schema":12,"filter":"strict-v6","ccdig":"0.0.8",
+{"schema":13,"filter":"strict-v6","ccdig":"0.0.8",
  "run":{"since":"2026-10-05","until":"2026-10-11","tz":"Asia/Tokyo",
         "mask":["email","user"],"mask_values":["repo","person"],
         "no_mask":false},

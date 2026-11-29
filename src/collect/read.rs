@@ -422,8 +422,10 @@ fn mentioned(counter: &mut Records, spot: &Spot<'_>, entry: &Entry, query: &Quer
     counter
         .pick(spot, entry)
         .into_iter()
-        .filter(|pair| verdict(query, &pair.1) == Verdict::Hit)
-        .map(|(block, draft)| Mention::of(draft.record(), block))
+        .filter_map(|(block, mut draft)| {
+            (verdict(query, &mut draft, false) == Verdict::Hit)
+                .then(|| Mention::of(draft.record(), block))
+        })
         .collect()
 }
 
@@ -495,8 +497,11 @@ where
         .collect()
 }
 
-/// What the filters in `query` make of `draft`.
-fn verdict<T>(query: &Query, draft: &Draft<T>) -> Verdict
+/// What the filters in `query` make of `draft`, noting in it which
+/// including patterns matched it when `hits` asks and it is a match, each
+/// tested once. Without `hits`, the patterns stop at the first that
+/// matches.
+fn verdict<T>(query: &Query, draft: &mut Draft<T>, hits: bool) -> Verdict
 where
     T: Select,
 {
@@ -508,7 +513,7 @@ where
     } else {
         record.grep_text()
     };
-    query.verdict(&Facts {
+    let facts = Facts {
         branch: &head.git_branch,
         cwd: &head.cwd,
         denial: extra.denial,
@@ -521,7 +526,15 @@ where
         timestamp: head.timestamp.instant(),
         tool: extra.tool,
         touched: extra.touched,
-    })
+    };
+    if !hits {
+        return query.verdict(&facts);
+    }
+    let (found, matched) = query.verdict_hits(&facts);
+    if found == Verdict::Hit {
+        *draft.hits_mut() = matched;
+    }
+    found
 }
 
 /// Reads one transcript, whose sub-agent was `started` so, and returns its
@@ -602,8 +615,8 @@ where
         };
         let spot = titles.spot(file, line, mask, started, timestamp);
         let response = Response::of(&entry, line);
-        for drafted in picker.pick(&spot, &entry) {
-            let found = verdict(query, &drafted.1);
+        for mut drafted in picker.pick(&spot, &entry) {
+            let found = verdict(query, &mut drafted.1, reading.hits);
             keeper.offer(
                 &mut kept,
                 drafted,

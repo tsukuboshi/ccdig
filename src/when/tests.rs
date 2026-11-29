@@ -401,6 +401,32 @@ fn week_label_is_the_iso_week_that_starts_on_monday_in_the_zone() -> TestResult 
 }
 
 #[test]
+fn week_bounds_are_the_monday_and_sunday_of_the_iso_week_in_the_zone() -> TestResult {
+    for (input, name, want) in [
+        ("2026-11-25T03:00:00Z", "UTC", ("2026-11-23", "2026-11-29")),
+        // 2026-W53 starts in December and ends in January.
+        ("2027-01-01T03:00:00Z", "UTC", ("2026-12-28", "2027-01-03")),
+        ("2027-01-04T03:00:00Z", "UTC", ("2027-01-04", "2027-01-10")),
+        // Sunday in UTC, Monday in Tokyo.
+        ("2026-12-27T15:00:00Z", "UTC", ("2026-12-21", "2026-12-27")),
+        (
+            "2026-12-27T15:00:00Z",
+            "Asia/Tokyo",
+            ("2026-12-28", "2027-01-03"),
+        ),
+    ] {
+        let stamp = Stamp::parse_rfc3339(input).ok_or(input)?;
+        let (start, end) = stamp.week_bounds(&zone(name)?)?;
+        check_eq(
+            &(start.as_str(), end.as_str()),
+            &want,
+            &format!("{input} in {name}"),
+        )?;
+    }
+    Ok(())
+}
+
+#[test]
 fn month_label_is_the_local_month() -> TestResult {
     let stamp = Stamp::parse_rfc3339("2026-11-30T15:00:00Z").ok_or("fixture")?;
     check_eq(stamp.month_label(&tokyo()?)?.as_str(), "2026-12", "Tokyo")?;

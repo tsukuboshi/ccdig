@@ -231,6 +231,7 @@ impl Flags {
                 excerpt: narrowing
                     .context
                     .or_else(|| narrowing.context_by_default.filter(|_| finds)),
+                hits: false,
                 lang,
                 mentions: narrowing.mentions.filter(|_| finds),
                 spawns: narrowing.spawns,
@@ -822,9 +823,53 @@ fn stats_config(given: StatsFlags, environment: &Environment) -> Result<Config, 
     if keys.contains(&By::Subagent) && !subagents {
         return Err(Failure::ByNeedsSubagents);
     }
+    // Only a reply, a call, or a thinking block carries tokens.
+    let usage = kinds.replies || kinds.calls || kinds.thinking;
+    if !usage {
+        if picked_fields.include.iter().any(|name| name == "usage") {
+            return Err(Failure::TypeForFlag {
+                flag: "--fields usage",
+                kinds: "reply, call, or thinking",
+            });
+        }
+        if let Some(sort) = given.sort.tokens() {
+            return Err(Failure::SortWithoutTokens { sort });
+        }
+    }
+    if keys.contains(&By::Grep) {
+        // `--by grep` names a group by its pattern's text, so the same
+        // text given both ways would make two groups of one name.
+        if let Some(pattern) = given
+            .common
+            .grep
+            .iter()
+            .find(|pattern| !pattern.starts_with('!') && given.common.igrep.contains(pattern))
+        {
+            return Err(Failure::ByGrepTwice {
+                pattern: pattern.clone(),
+            });
+        }
+    }
     let flags = Flags::with_env(given.common, environment)?;
     let mut shared = flags.shared(narrowing, format.is_read(), environment)?;
     let limit = shared.limit.take();
+    let mut patterns: Vec<String> = Vec::new();
+    if keys.contains(&By::Grep) {
+        // The patterns in the order `patterns` compiled them, which the
+        // indices a record's search holds count in.
+        patterns = shared
+            .query
+            .grep
+            .include
+            .iter()
+            .map(|pattern| pattern.as_str().to_owned())
+            .collect();
+        if patterns.is_empty() {
+            return Err(Failure::ByGrepNeedsGrep);
+        }
+        shared.reading.hits = true;
+    }
+    let weeks = picked_fields.keeps("weeks");
     Ok(Config::Stats {
         fields: picked_fields,
         format,
@@ -833,7 +878,10 @@ fn stats_config(given: StatsFlags, environment: &Environment) -> Result<Config, 
             empty: kinds.thinking,
             limit,
             min_count: given.min_count.unwrap_or_default(),
+            patterns,
             sort: given.sort,
+            usage,
+            weeks,
         },
         kinds,
         shared: Box::new(shared),
