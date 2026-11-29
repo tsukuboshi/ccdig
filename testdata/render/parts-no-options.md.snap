@@ -22,19 +22,28 @@ plain
 "A?"="a"
 ```
 
-### 2026-10-13 10:23:00 JST - turn 1 - Approval
+### 2026-10-13 10:23:00 JST - turn 1 - Plan
+
+- Proceed with this plan?
+  - [x] Approve
+  - [ ] Reject
+
+- Plan
 
 ```text
-the plan
+# Plan
+
+- step one
+- keep <b> as is
 ```
 
-### 2026-10-13 10:23:00 JST - turn 1 - Rejection
+### 2026-10-13 10:23:00 JST - turn 1 - Prompt
 
 ```text
 not that
 ```
 
-### 2026-10-13 10:23:00 JST - turn 1 - Typed answer
+### 2026-10-13 10:23:00 JST - turn 1 - Answer
 
 ```text
 "B?"="my own"

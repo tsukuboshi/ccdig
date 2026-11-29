@@ -11,9 +11,14 @@ use super::json::Fields;
 use crate::failure::Failure;
 use serde_json::{Map, Value};
 
-use crate::record::{Asked, Kind, MatchLine, Outcome, Record, Source, ToolCall, ToolResult, Turn};
+use super::words;
+use crate::record::{
+    Asked, Choice, Kind, MatchLine, Outcome, Prompt, Record, Source, ToolCall, ToolResult, Turn,
+};
+use crate::text::Lang;
 use crate::text::one_line;
 use crate::when::Stamp;
+use alloc::borrow::Cow;
 
 /// The keys of a call's input that say what the call is about, in the order
 /// they are looked for: a command, a file, a pattern, a page, a search, what
@@ -106,6 +111,10 @@ pub struct Item<'records> {
     /// The ID of the call a call or a result is of, which pairs them, or
     /// `None` for the other records.
     pub call_id: Option<&'records str>,
+    /// What the user typed when they turned down the questions or the
+    /// plan the prompt answers, shown with the options in place of its
+    /// text; empty for the other records.
+    pub comment: &'records str,
     /// What kind of record it is.
     pub label: Label,
     /// Whether a search matched the record, rather than `--around` adding
@@ -118,12 +127,41 @@ pub struct Item<'records> {
     pub options: &'records [Asked],
     /// Where the record's line is, which a format may name it by.
     pub origin: Origin<'records>,
+    /// The plan a plan approved or turned down was about, when `--fields`
+    /// keeps it and the prompt shows whole rather than as the lines a
+    /// search matched, under its text; empty for the other records.
+    pub plan: &'records str,
     /// When the record was written.
     pub stamp: Option<Stamp>,
     /// The sub-agent the record comes from.
     pub subagent: Option<&'records str>,
     /// The record's turn, when it follows a prompt.
     pub turn: Option<usize>,
+    /// For a plan, whether the user approved it, when `--fields` keeps
+    /// `approved` and the plan shows whole, in place of its text; `None`
+    /// for the other records.
+    pub verdict: Option<bool>,
+}
+
+/// What a prompt shown whole says beyond its text, as `fields` keeps it.
+#[derive(Default)]
+struct Said<'records> {
+    /// What the user typed when they turned the dialog down.
+    comment: &'records str,
+    /// The questions asked.
+    options: &'records [Asked],
+    /// The plan approved or turned down.
+    plan: &'records str,
+    /// Whether the user approved the plan.
+    verdict: Option<bool>,
+}
+
+impl Said<'_> {
+    /// Whether the options or the verdict stand in place of the text,
+    /// which says nothing they do not.
+    const fn replaces_text(&self) -> bool {
+        !self.options.is_empty() || self.verdict.is_some()
+    }
 }
 
 /// Where a record's line is: what tells it apart from every other record,
@@ -145,14 +183,12 @@ pub enum Label {
     /// A prompt that answers Claude Code's questions with the options
     /// offered.
     Answer,
-    /// A plan the user approved.
-    Approval,
     /// A tool call.
     Call,
+    /// What the user answered when Claude Code showed them a plan.
+    Plan,
     /// A prompt typed as plain text or as a slash command.
     Prompt,
-    /// A tool call or a plan the user turned down.
-    Rejection,
     /// A text block of the assistant.
     Reply,
     /// A tool result.
@@ -161,9 +197,6 @@ pub enum Label {
     Summary,
     /// A thinking block of the assistant.
     Thinking,
-    /// A prompt that answers Claude Code's questions in the user's own
-    /// words.
-    TypedAnswer,
 }
 
 /// What a record holds.
@@ -545,17 +578,21 @@ fn item<'records>(
     standing: &HashSet<Key<'records>>,
     fields: &Fields,
 ) -> Result<Item<'records>, Failure> {
+    let mut said = Said::default();
     let body = match *turn {
         Turn::Prompt(ref prompt) => {
             let shown = passage(&prompt.text, &prompt.search.matches, fields);
-            // The options of an answer say all its text does, and more.
-            if fields.keeps("options")
-                && !prompt.options.is_empty()
-                && matches!(shown, Passage::Text(_))
-            {
-                Body::Text(Passage::Hidden)
-            } else {
+            // The lines a search matched stand alone; otherwise the prompt
+            // shows whole, with what it says beyond its text.
+            if matches!(shown, Passage::Lines(_)) {
                 Body::Text(shown)
+            } else {
+                said = said_of(prompt, fields);
+                Body::Text(if said.replaces_text() {
+                    Passage::Hidden
+                } else {
+                    shown
+                })
             }
         }
         Turn::Reply(ref reply) | Turn::Thinking(ref reply) => {
@@ -571,19 +608,6 @@ fn item<'records>(
             fields,
         )?),
     };
-    let options: &[Asked] = match *turn {
-        Turn::Prompt(ref prompt)
-            if fields.keeps("options") && !matches!(body, Body::Text(Passage::Lines(_))) =>
-        {
-            &prompt.options
-        }
-        Turn::Call(_)
-        | Turn::Prompt(_)
-        | Turn::Reply(_)
-        | Turn::Result(_)
-        | Turn::Summary(_)
-        | Turn::Thinking(_) => &[],
-    };
     let head = turn.head();
     let source = turn.source();
     Ok(Item {
@@ -596,7 +620,9 @@ fn item<'records>(
         .filter(|id| !id.is_empty()),
         label: label(turn),
         matched: turn.matched(),
-        options,
+        comment: said.comment,
+        options: said.options,
+        plan: said.plan,
         origin: Origin {
             block: source.block,
             kind: turn.type_name(),
@@ -609,7 +635,77 @@ fn item<'records>(
         stamp: fields.keeps("timestamp").then_some(head.timestamp),
         subagent: subagent(turn, fields),
         turn: (head.turn > 0 && fields.keeps("turn")).then_some(head.turn),
+        verdict: said.verdict,
     })
+}
+
+/// What `prompt`, shown whole, says beyond its text, as `fields` keeps
+/// it: an answer its questions, and a plan whether it was approved, either
+/// with what the user typed when they turned the dialog down; and the
+/// plan.
+fn said_of<'records>(prompt: &'records Prompt, fields: &Fields) -> Said<'records> {
+    let comment = if prompt.commented && fields.keeps("text") {
+        prompt.text.as_str()
+    } else {
+        ""
+    };
+    let plan = if fields.keeps("plan") {
+        prompt.plan.as_str()
+    } else {
+        ""
+    };
+    match prompt.kind {
+        Kind::Answer if fields.keeps("options") && !prompt.options.is_empty() => Said {
+            comment,
+            options: &prompt.options,
+            plan,
+            verdict: None,
+        },
+        Kind::Plan if fields.keeps("approved") => Said {
+            comment,
+            options: &[],
+            plan,
+            verdict: Some(prompt.approved),
+        },
+        Kind::Answer | Kind::Plan | Kind::Rejection | Kind::Slash | Kind::Text => Said {
+            plan,
+            ..Said::default()
+        },
+    }
+}
+
+/// The questions `item` shows: an answer's, or for a plan, whether to go
+/// on with it, with the option the user picked marked; with what the user
+/// typed when they turned the dialog down as the last question's typed
+/// answer. The words of a plan's question are ccdig's, in `lang`, as
+/// Claude Code does not record the ones it showed.
+pub fn questions<'item>(item: &'item Item<'_>, lang: Lang) -> Cow<'item, [Asked]> {
+    if let Some(approved) = item.verdict {
+        let choice = |label: &str, picked: bool| Choice {
+            label: label.to_owned(),
+            description: String::new(),
+            preview: String::new(),
+            picked,
+        };
+        return Cow::Owned(vec![Asked {
+            question: words::plan_question(lang).to_owned(),
+            choices: vec![
+                choice(words::approve(lang), approved),
+                choice(words::reject(lang), !approved),
+            ],
+            typed: item.comment.to_owned(),
+            notes: String::new(),
+            several: false,
+        }]);
+    }
+    if item.comment.is_empty() {
+        return Cow::Borrowed(item.options);
+    }
+    let mut asked = item.options.to_vec();
+    if let Some(last) = asked.last_mut() {
+        item.comment.clone_into(&mut last.typed);
+    }
+    Cow::Owned(asked)
 }
 
 /// What kind of record `turn` is, as its heading names it.
@@ -629,10 +725,8 @@ const fn label(turn: &Turn) -> Label {
 const fn prompt_label(kind: Kind) -> Label {
     match kind {
         Kind::Answer => Label::Answer,
-        Kind::Approval => Label::Approval,
-        Kind::Rejection => Label::Rejection,
-        Kind::Slash | Kind::Text => Label::Prompt,
-        Kind::TypedAnswer => Label::TypedAnswer,
+        Kind::Plan => Label::Plan,
+        Kind::Rejection | Kind::Slash | Kind::Text => Label::Prompt,
     }
 }
 

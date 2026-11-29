@@ -56,6 +56,15 @@ pub struct Denial {
     pub kind: String,
 }
 
+/// What the user typed when they turned down a call, and which call.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct Comment<'entry> {
+    /// The ID of the call turned down.
+    pub call: &'entry str,
+    /// What the user typed.
+    pub text: String,
+}
+
 /// What the user typed when they turned the call down: `userFeedback`, or
 /// before Claude Code recorded it, the text after "the user said".
 fn comment(answer: Answer<'_>) -> Option<String> {
@@ -73,9 +82,16 @@ fn comment(answer: Answer<'_>) -> Option<String> {
 /// `toolDenialKind` and `userFeedback` are keys of the line, not of a block:
 /// Claude Code writes each tool result on a line of its own, so they speak
 /// for the one result there.
-pub fn comment_in(entry: &Entry) -> Option<String> {
+pub fn comment_in(entry: &Entry) -> Option<Comment<'_>> {
     entry.content.blocks.iter().find_map(|block| match *block {
-        Block::ToolResult(ref result) => denial(Answer::of(entry, result)).comment,
+        Block::ToolResult(ref result) => {
+            denial(Answer::of(entry, result))
+                .comment
+                .map(|text| Comment {
+                    call: &result.tool_use_id,
+                    text,
+                })
+        }
         Block::Other | Block::Text(_) | Block::Thinking(_) | Block::ToolUse(_) => None,
     })
 }

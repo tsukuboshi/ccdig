@@ -35,13 +35,31 @@ source: src/testing.rs
   - [ ] c
 
     \> quoted
-  - [x] Typed: - my own words
+  - [x] Typed:
 
-### 2026-10-13 10:23:00 JST - turn 1 - Approval
+    ```text
+    - my own
+    words
+    ```
 
-### 2026-10-13 10:23:00 JST - turn 1 - Rejection
+### 2026-10-13 10:23:00 JST - turn 1 - Plan
 
-### 2026-10-13 10:23:00 JST - turn 1 - Typed answer
+- Proceed with this plan?
+  - [x] Approve
+  - [ ] Reject
+
+- Plan
+
+```text
+# Plan
+
+- step one
+- keep <b> as is
+```
+
+### 2026-10-13 10:23:00 JST - turn 1 - Prompt
+
+### 2026-10-13 10:23:00 JST - turn 1 - Answer
 
 ### 2026-10-13 10:24:00 JST - Thinking
 

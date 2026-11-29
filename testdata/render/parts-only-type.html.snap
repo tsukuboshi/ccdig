@@ -27,14 +27,14 @@ source: src/testing.rs
 <article id="r2" class="answer">
 <h3>Answer <a class="anchor" href="#r2">#</a></h3>
 </article>
-<article id="r3" class="approval">
-<h3>Approval <a class="anchor" href="#r3">#</a></h3>
+<article id="r3" class="plan">
+<h3>Plan <a class="anchor" href="#r3">#</a></h3>
 </article>
-<article id="r4" class="rejection">
-<h3>Rejection <a class="anchor" href="#r4">#</a></h3>
+<article id="r4" class="prompt">
+<h3>Prompt <a class="anchor" href="#r4">#</a></h3>
 </article>
-<article id="r5" class="typed-answer">
-<h3>Typed answer <a class="anchor" href="#r5">#</a></h3>
+<article id="r5" class="answer">
+<h3>Answer <a class="anchor" href="#r5">#</a></h3>
 </article>
 <article id="r6" class="thinking">
 <h3>Thinking <a class="anchor" href="#r6">#</a></h3>

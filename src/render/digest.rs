@@ -185,8 +185,8 @@ fn session(
     let mut used = 0_usize;
     for (index, prompt) in prompts.iter().enumerate() {
         let body = match prompt.kind {
-            Kind::Answer | Kind::TypedAnswer => without_previews(&prompt.text),
-            Kind::Approval | Kind::Rejection | Kind::Slash | Kind::Text => {
+            Kind::Answer => without_previews(&prompt.text),
+            Kind::Plan | Kind::Rejection | Kind::Slash | Kind::Text => {
                 Cow::Borrowed(prompt.text.as_str())
             }
         };

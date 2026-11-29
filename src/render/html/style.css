@@ -147,9 +147,7 @@ article.prompt {
 
 /* How the user answered what the assistant asked. */
 article.answer,
-article.approval,
-article.rejection,
-article.typed-answer {
+article.plan {
   border-left-color: var(--answer);
   background: var(--answer-bg);
 }
@@ -221,7 +219,8 @@ article.call > details > summary {
   color: var(--missing);
 }
 
-details.output {
+details.output,
+details.plan {
   margin: 0.5rem 0;
 }
 

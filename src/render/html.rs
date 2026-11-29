@@ -350,7 +350,8 @@ impl Writer<'_> {
             Body::Text(ref passage) => {
                 self.headline(page, item, at)?;
                 text(page, passage, item.label, self.lang);
-                options(page, item.options, self.lang);
+                options(page, &view::questions(item, self.lang), self.lang);
+                plan(page, item.plan, self.lang);
             }
             Body::Result(ref result) => {
                 self.headline(page, item, at)?;
@@ -802,15 +803,13 @@ fn tool_name(page: &mut Page, tool: Tool<'_>, lang: Lang) {
 const fn class(label: Label) -> &'static str {
     match label {
         Label::Answer => "answer",
-        Label::Approval => "approval",
+        Label::Plan => "plan",
         Label::Call => "call",
         Label::Prompt => "prompt",
-        Label::Rejection => "rejection",
         Label::Reply => "reply",
         Label::Result => "result",
         Label::Summary => "summary",
         Label::Thinking => "thinking",
-        Label::TypedAnswer => "typed-answer",
     }
 }
 
@@ -827,13 +826,9 @@ fn text(page: &mut Page, passage: &Passage<'_>, label: Label, lang: Lang) {
                 page.prose(&prose::render(body));
                 page.tag("</div>\n");
             }
-            Label::Answer
-            | Label::Approval
-            | Label::Call
-            | Label::Prompt
-            | Label::Rejection
-            | Label::Result
-            | Label::TypedAnswer => preformatted(page, body),
+            Label::Answer | Label::Call | Label::Plan | Label::Prompt | Label::Result => {
+                preformatted(page, body);
+            }
         },
     }
 }
@@ -893,6 +888,19 @@ fn options(page: &mut Page, asked: &[Asked], lang: Lang) {
         }
         page.tag("</div>\n");
     }
+}
+
+/// `plan`, the plan a prompt approved or turned down, folded under a
+/// summary that names it, as it can run long; nothing when it is empty.
+fn plan(page: &mut Page, plan: &str, lang: Lang) {
+    if plan.is_empty() {
+        return;
+    }
+    page.tag("<details class=\"plan\">\n<summary>");
+    page.text(words::plan(lang));
+    page.tag("</summary>\n");
+    preformatted(page, plan);
+    page.tag("</details>\n");
 }
 
 /// The badge that marks an option the user picked.

@@ -73,6 +73,9 @@ fn bare_prompt(head: Head, file: &str, text: &str) -> Prompt {
         kind: Kind::Text,
         command: String::new(),
         options: Vec::new(),
+        plan: String::new(),
+        approved: false,
+        commented: false,
         redacted: false,
         source: source(file, 0, ""),
         search: Search::default(),
@@ -103,6 +106,9 @@ fn sample_prompts() -> Result<Vec<Prompt>, String> {
             kind: Kind::Slash,
             command: "/weekly-report".to_owned(),
             options: Vec::new(),
+            plan: String::new(),
+            approved: false,
+            commented: false,
             redacted: false,
             source: source(BLOG_FILE, 4, "u-1"),
             search: Search::default(),
@@ -118,6 +124,9 @@ fn sample_prompts() -> Result<Vec<Prompt>, String> {
             kind: Kind::Text,
             command: String::new(),
             options: Vec::new(),
+            plan: String::new(),
+            approved: false,
+            commented: false,
             redacted: true,
             source: source(BLOG_FILE, 9, "u-2"),
             search: Search::default(),
@@ -504,13 +513,8 @@ fn the_digest_in_japanese() -> TestResult {
             "Which one?",
         )?,
         at("2026-10-13T01:01:00Z", Kind::Answer, "\"A?\"=\"a\"", "")?,
-        at(
-            "2026-10-13T01:02:00Z",
-            Kind::TypedAnswer,
-            "\"B?\"=\"b\"",
-            "",
-        )?,
-        at("2026-10-13T01:03:00Z", Kind::Approval, "the plan", "")?,
+        at("2026-10-13T01:02:00Z", Kind::Answer, "\"B?\"=\"b\"", "")?,
+        at("2026-10-13T01:03:00Z", Kind::Plan, "the plan", "")?,
         at("2026-10-13T01:04:00Z", Kind::Rejection, "not that", "")?,
         at("2026-10-13T01:05:00Z", Kind::Text, "one more", "")?,
         at("2026-10-13T01:06:00Z", Kind::Text, "and another", "")?,
@@ -950,6 +954,20 @@ fn answered_options() -> Vec<Asked> {
     ]
 }
 
+/// A plan approved, with the plan, as `every_part` lists it.
+fn plan_approved() -> Result<Turn, String> {
+    Ok(Turn::Prompt(Prompt {
+        kind: Kind::Plan,
+        plan: "# Plan\n\n- step one\n- keep <b> as is".to_owned(),
+        approved: true,
+        head: Head {
+            turn: 1,
+            ..blog_head("2026-10-13T01:23:00Z")?
+        },
+        ..bare_prompt(blog_head("2026-10-13T01:23:00Z")?, BLOG_FILE, "the plan")
+    }))
+}
+
 /// Records with every part the Markdown of `records` can show: each label,
 /// context, matched lines, the inputs a call can have, and the results that
 /// show under their call or on their own; then a sub-agent's file whose
@@ -977,9 +995,9 @@ fn every_part() -> Result<Vec<Turn>, String> {
             options: answered_options(),
             ..answer
         }),
-        prompt(Kind::Approval, "the plan")?,
+        plan_approved()?,
         prompt(Kind::Rejection, "not that")?,
-        prompt(Kind::TypedAnswer, "\"B?\"=\"my own\"")?,
+        prompt(Kind::Answer, "\"B?\"=\"my own\"")?,
         Turn::Thinking(reply_at(
             "2026-10-13T01:24:00Z",
             BLOG_FILE,

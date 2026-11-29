@@ -61,18 +61,31 @@ words</span> <span class="badge ok">選択</span></li>
 </ul>
 </div>
 </article>
-<article id="r3" class="approval">
-<h3><time datetime="2026-10-13T01:23:00Z">2026-10-13 10:23:00 JST</time> - ターン 1 - 承認 <a class="anchor" href="#r3">#</a></h3>
+<article id="r3" class="plan">
+<h3><time datetime="2026-10-13T01:23:00Z">2026-10-13 10:23:00 JST</time> - ターン 1 - プラン <a class="anchor" href="#r3">#</a></h3>
+<div class="options">
+<p class="question">このプランで進めますか？</p>
+<ul>
+<li class="picked"><strong>承認</strong> <span class="badge ok">選択</span></li>
+<li><strong>差し戻し</strong></li>
+</ul>
+</div>
+<details class="plan">
+<summary>プラン</summary>
 <pre>
-the plan</pre>
+# Plan
+
+- step one
+- keep &lt;b&gt; as is</pre>
+</details>
 </article>
-<article id="r4" class="rejection">
-<h3><time datetime="2026-10-13T01:23:00Z">2026-10-13 10:23:00 JST</time> - ターン 1 - 却下 <a class="anchor" href="#r4">#</a></h3>
+<article id="r4" class="prompt">
+<h3><time datetime="2026-10-13T01:23:00Z">2026-10-13 10:23:00 JST</time> - ターン 1 - プロンプト <a class="anchor" href="#r4">#</a></h3>
 <pre>
 not that</pre>
 </article>
-<article id="r5" class="typed-answer">
-<h3><time datetime="2026-10-13T01:23:00Z">2026-10-13 10:23:00 JST</time> - ターン 1 - 自由記述の回答 <a class="anchor" href="#r5">#</a></h3>
+<article id="r5" class="answer">
+<h3><time datetime="2026-10-13T01:23:00Z">2026-10-13 10:23:00 JST</time> - ターン 1 - 回答 <a class="anchor" href="#r5">#</a></h3>
 <pre>
 &quot;B?&quot;=&quot;my own&quot;</pre>
 </article>

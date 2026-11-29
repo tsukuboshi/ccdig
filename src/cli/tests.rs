@@ -659,22 +659,16 @@ fn a_flag_named_after_the_kind_key_points_at_type() -> TestResult {
         // Where --kind is a flag, a record type is not a kind it takes.
         (
             &["records", "--kind", "prompt"][..],
-            format!(
-                "ccdig: --kind takes text, slash, rejection, answer, typed-answer, or approval; {pointer}\n"
-            ),
+            format!("ccdig: --kind takes text, slash, rejection, answer, or plan; {pointer}\n"),
         ),
         // Even with a flag that needs another type.
         (
             &["records", "--type", "call", "--kind", "call"][..],
-            format!(
-                "ccdig: --kind takes text, slash, rejection, answer, typed-answer, or approval; {pointer}\n"
-            ),
+            format!("ccdig: --kind takes text, slash, rejection, answer, or plan; {pointer}\n"),
         ),
         (
             &["records", "--kind=!call"][..],
-            format!(
-                "ccdig: --kind takes text, slash, rejection, answer, typed-answer, or approval; {pointer}\n"
-            ),
+            format!("ccdig: --kind takes text, slash, rejection, answer, or plan; {pointer}\n"),
         ),
         (
             &["records", "--kinds", "prompt"][..],
@@ -2096,7 +2090,7 @@ fn a_prompt_carries_the_permission_mode_recorded_on_its_line() -> TestResult {
     check_eq(&modes, &vec!["plan".to_owned(), String::new()], &ran.out)?;
     check_eq(
         &ran.out.contains(
-            r#""command":"","options":[],"permission_mode":"plan","superseded":false,"redacted""#,
+            r#""command":"","options":[],"plan":"","approved":false,"permission_mode":"plan","superseded":false,"redacted""#,
         ),
         &true,
         &ran.out,

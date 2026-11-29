@@ -11,7 +11,7 @@ use super::{Extra, Pick, Select, Spot};
 use crate::classify::denial::{Answer, comment_in, denial};
 use crate::classify::human::{Reason, classify, is_no_response};
 use crate::classify::response::{
-    ASK, DIALOGS, PLAN, Response, picked, response, without_repeated_plan,
+    ASK, DIALOGS, PLAN, Response, approved_plan, picked, response, without_repeated_plan,
 };
 use crate::classify::slash::fold;
 use crate::record::{
@@ -27,8 +27,25 @@ struct Dialog {
     /// The questions the call asks, with the options offered for each,
     /// none of them picked yet; empty for a call that asks none.
     asked: Vec<Asked>,
+    /// The plan the call shows for approval, or empty for a call that
+    /// shows none.
+    plan: String,
     /// The tool's name.
     tool: String,
+}
+
+/// What the user answered through a dialog, beyond the prompt's text.
+#[derive(Default)]
+struct DialogAnswer {
+    /// Whether the user approved the plan.
+    approved: bool,
+    /// The questions asked, with the options offered for each.
+    asked: Vec<Asked>,
+    /// Whether the text is a comment of the user's on a call they turned
+    /// down.
+    commented: bool,
+    /// The plan approved or turned down.
+    plan: String,
 }
 
 /// What a result needs of the call it answers.
@@ -376,35 +393,39 @@ impl Pick for Prompts {
         if reason != Reason::ToolResult {
             // A rejection is on the line of its tool result: its index
             // comes after the line's blocks.
-            let (index, typed, kind, command) = comment_in(entry).map_or_else(
-                || typed_prompt(entry),
-                |comment| {
-                    (
-                        entry.content.blocks.len(),
-                        comment,
-                        Kind::Rejection,
-                        String::new(),
-                    )
-                },
-            );
+            let (index, typed, kind, command, said) = if let Some(comment) = comment_in(entry) {
+                let (kind, said) = self.commented_on(comment.call);
+                (
+                    entry.content.blocks.len(),
+                    comment.text,
+                    kind,
+                    String::new(),
+                    said,
+                )
+            } else {
+                let (index, typed, kind, command) = typed_prompt(entry);
+                (index, typed, kind, command, DialogAnswer::default())
+            };
             let reply = after.take().unwrap_or_default();
             picked.push((
                 index,
-                drafted(spot, entry, &typed, kind, Vec::new(), command, &reply),
+                drafted(spot, entry, &typed, kind, said, command, &reply),
             ));
         }
         // An answer can be on the line of a comment on another call, when
         // the calls were made together.
         if matches!(reason, Reason::ToolResult | Reason::Rejection) {
-            picked.extend(self.responses(entry).into_iter().map(
-                |(index, typed, kind, options)| {
-                    let reply = after.take().unwrap_or_default();
-                    (
-                        index,
-                        drafted(spot, entry, &typed, kind, options, String::new(), &reply),
-                    )
-                },
-            ));
+            picked.extend(
+                self.responses(entry)
+                    .into_iter()
+                    .map(|(index, typed, kind, said)| {
+                        let reply = after.take().unwrap_or_default();
+                        (
+                            index,
+                            drafted(spot, entry, &typed, kind, said, String::new(), &reply),
+                        )
+                    }),
+            );
         }
         picked
     }
@@ -433,6 +454,50 @@ impl Pick for Prompts {
 }
 
 impl Prompts {
+    /// Whether `entry`, a line of tool results, holds an answer of the
+    /// user's to a dialog, without making the prompts `responses` makes.
+    fn answers_on(&self, entry: &Entry) -> bool {
+        entry.content.blocks.iter().any(|block| match *block {
+            Block::ToolResult(ref result) => self
+                .dialogs
+                .get(&result.tool_use_id)
+                .is_some_and(|dialog| response(&dialog.tool, Answer::of(entry, result)).is_some()),
+            Block::Other | Block::Text(_) | Block::Thinking(_) | Block::ToolUse(_) => false,
+        })
+    }
+
+    /// What a comment of the user's on the call `call`, which they turned
+    /// down, says: a plan turned down when the call showed one, an answer
+    /// to the questions, none picked, when it asked some, and otherwise a
+    /// rejection.
+    fn commented_on(&self, call: &str) -> (Kind, DialogAnswer) {
+        match self.dialogs.get(call) {
+            Some(dialog) if dialog.tool == ASK => (
+                Kind::Answer,
+                DialogAnswer {
+                    commented: true,
+                    asked: dialog.asked.clone(),
+                    ..DialogAnswer::default()
+                },
+            ),
+            Some(dialog) if dialog.tool == PLAN => (
+                Kind::Plan,
+                DialogAnswer {
+                    commented: true,
+                    plan: dialog.plan.clone(),
+                    ..DialogAnswer::default()
+                },
+            ),
+            Some(_) | None => (
+                Kind::Rejection,
+                DialogAnswer {
+                    commented: true,
+                    ..DialogAnswer::default()
+                },
+            ),
+        }
+    }
+
     /// Notes the first line of the last reply on `entry`, an assistant
     /// line of the session's own, leaving out what the harness wrote in
     /// place of a reply; a line without one carries on the reply of the
@@ -474,7 +539,7 @@ impl Prompts {
     /// results: each answer's index, after the line's blocks and its
     /// rejection's so that none clashes with a result's in the check for
     /// resumed copies, its text, and its kind.
-    fn responses(&self, entry: &Entry) -> Vec<(usize, String, Kind, Vec<Asked>)> {
+    fn responses(&self, entry: &Entry) -> Vec<(usize, String, Kind, DialogAnswer)> {
         let after = entry.content.blocks.len().saturating_add(1);
         entry
             .content
@@ -494,13 +559,28 @@ impl Prompts {
                         .as_ref()
                         .map_or_else(Vec::new, |recorded| with_picks(asked, recorded))
                 };
-                let (text, kind, options) = match found {
-                    Response::Answer(text) => (text, Kind::Answer, listed()),
-                    Response::Approval(text) => (text, Kind::Approval, Vec::new()),
-                    Response::Rejection(text) => (text, Kind::Rejection, Vec::new()),
-                    Response::TypedAnswer(text) => (text, Kind::TypedAnswer, listed()),
+                let answered = || DialogAnswer {
+                    asked: listed(),
+                    ..DialogAnswer::default()
                 };
-                Some((after.saturating_add(index), text, kind, options))
+                let (text, kind, said) = match found {
+                    Response::Answer(text) => (text, Kind::Answer, answered()),
+                    Response::Plan { approved, text } => (
+                        text,
+                        Kind::Plan,
+                        DialogAnswer {
+                            approved,
+                            plan: if approved {
+                                approved_plan(&result.text).unwrap_or(&dialog.plan)
+                            } else {
+                                &dialog.plan
+                            }
+                            .to_owned(),
+                            ..DialogAnswer::default()
+                        },
+                    ),
+                };
+                Some((after.saturating_add(index), text, kind, said))
             })
             .collect()
     }
@@ -530,6 +610,10 @@ impl Prompts {
                         call.id.clone(),
                         Dialog {
                             asked: asked_in(&call.input),
+                            plan: plan_of(&call.input)
+                                .unwrap_or_default()
+                                .trim_end()
+                                .to_owned(),
                             tool: call.name.clone(),
                         },
                     );
@@ -560,7 +644,7 @@ impl Prompts {
                 true
             }
             Reason::Rejection => true,
-            Reason::ToolResult => !self.responses(entry).is_empty(),
+            Reason::ToolResult => self.answers_on(entry),
             Reason::CompactSummary
             | Reason::Empty
             | Reason::HarnessTag
@@ -1063,7 +1147,7 @@ impl Select for ToolResult {
     }
 }
 
-/// The prompt `typed` on `entry`, of `kind` with `options`, after the
+/// The prompt `typed` on `entry`, of `kind` with what it `said`, after the
 /// reply whose first line is `after`, all masked. Only a typed prompt can
 /// be sent again in place of another, so only it keeps the line it
 /// follows.
@@ -1072,10 +1156,11 @@ fn drafted(
     entry: &Entry,
     typed: &str,
     kind: Kind,
-    asked: Vec<Asked>,
+    said: DialogAnswer,
     command: String,
     after: &str,
 ) -> Draft<Prompt> {
+    let commented = said.commented;
     let mut masked = Counts::default();
     let (text, mut redacted) = spot.mask.text(typed.trim(), &mut masked);
     let mut mask = |value: &str| {
@@ -1083,7 +1168,8 @@ fn drafted(
         redacted |= changed;
         found
     };
-    let options = asked
+    let options = said
+        .asked
         .into_iter()
         .map(|one| Asked {
             question: mask(&one.question),
@@ -1102,6 +1188,7 @@ fn drafted(
             several: one.several,
         })
         .collect();
+    let plan = mask(&said.plan);
     let (reply, _) = spot.mask.text(after, &mut masked);
     let source = source(spot, entry, &mut masked);
     Draft::new(Prompt {
@@ -1110,6 +1197,8 @@ fn drafted(
         kind,
         command,
         options,
+        plan,
+        approved: said.approved,
         permission_mode: entry.permission_mode.clone(),
         superseded: false,
         redacted,
@@ -1122,6 +1211,7 @@ fn drafted(
             String::new()
         },
         after: reply,
+        commented,
     })
 }
 

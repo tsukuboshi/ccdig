@@ -144,7 +144,7 @@ ccdig records --touched src/main.rs --fields session_id,timestamp,tool
 スキルで絞ればそのスキルの手順のどこで失敗しているかも分かります。
 
 プランの差し戻しや出し直しが多いセッションは、最初の依頼で条件が足りていなかった印です。
-差し戻したときに打ったコメントは `kind` が `rejection` の依頼文として残るので、
+プランへの応答は、差し戻したときに打ったコメントも含めて `kind` が `plan` の依頼文として残るので、
 後から足した条件をそのまま読めます。
 
 ```sh
@@ -163,8 +163,8 @@ ccdig records --type result --skill weekly-report --status error --format md
 # プランの承認を 2 回以上求めたセッション
 ccdig stats --by session --type call --tool ExitPlanMode --min-count 2
 
-# プランやツールの実行を断ったときに打ったコメント
-ccdig records --kind rejection --fields session_title,text
+# 差し戻したプランと、そのとき打ったコメント
+ccdig records --kind plan --fields session_title,approved,text | jq 'select(.approved | not)'
 ```
 
 ### 利用量を集計する
@@ -232,7 +232,7 @@ Claude Code は多くの思考ブロックで署名だけを残し、本文を�
 | `--status` | `result` | この状態の結果。`error` か `ok` |
 | `--denial` | `result` | この理由で実行されなかった呼び出しの結果。`user-rejected` など |
 | `--skill` | `reply`, `thinking`, `call`, `result` | そのスキルの実行中に書かれたレコード |
-| `--kind` | `prompt` | この打ち方の依頼文。`text`・`slash`・`rejection`・`answer`・`typed-answer`・`approval` のいずれか |
+| `--kind` | `prompt` | この打ち方の依頼文。`text`・`slash`・`rejection`・`answer`・`plan` のいずれか |
 | `--superseded` | `prompt` | `true` なら、代わりに別の依頼文を送り直された依頼文。`false` ならそれ以外 |
 | `--subagents` | `reply`, `thinking`, `call`, `result` | サブエージェントの履歴も含める |
 
@@ -318,7 +318,7 @@ Claude Code は多くの思考ブロックで署名だけを残し、本文を�
   `ended_at` は、範囲内でそのセッションの最後の依頼文・返答・ツール呼び出し・
   ツール結果の時刻なので、依頼文が 1 件のセッションでも作業の終わりが分かります。
   ツールの呼び出しを却下したときに打ったコメントも、依頼文として数えます。
-  質問への回答と、承認・却下したプランも同じです。
+  質問への回答と、プランへの応答も同じです。
 - `first_prompt` は、選ばれた最初の依頼文です。`first_match` の `text` と
   同じく、マスク後、1 行にまとめて 200 文字で切ります。タイトルの無い
   セッションも見分けられます。
@@ -431,8 +431,7 @@ ccdig stats --by week --type result --tool ExitPlanMode --status error
 依頼文に適用され、`records` と同じく `--kind` と `--superseded` も効きます。
 `--superseded false` は、打ち直された依頼文を除きます。ツールの呼び出しを却下したときに打ったコメントは、
 前に `(rejection)` を付けて並べます。質問への回答には `(answer)`、
-自分の言葉で打った回答を含むなら `(typed answer)`、承認した
-プランには `(approval)` を付けます。貼り付けは `<pasted_content>` タグごと
+プランへの応答には `(plan)` を付けます。貼り付けは `<pasted_content>` タグごと
 `[pasted N chars]` に縮め、打った文が見えるようにします。回答からは、選んだ
 選択肢のプレビュー（`selected preview:`）を除きます。`records` はどちらも残します。
 返答の後に続く依頼文の下には、その返答の最初の 1 行を `- after:` で添えます。
@@ -569,7 +568,7 @@ JSON と JSON Lines はレコードだけを書くので、`--lang` を付ける
  "project":"-Users-alice-blog","cwd":"/Users/alice/blog","git_branch":"main",
  "timestamp":"2026-10-13T10:00:01+09:00","turn":1,
  "text":"/weekly-report last week","kind":"slash","command":"/weekly-report",
- "options":[],"permission_mode":"","superseded":false,"redacted":false,
+ "options":[],"plan":"","approved":false,"permission_mode":"","superseded":false,"redacted":false,
  "source":{"file":"/Users/alice/.claude/projects/-Users-alice-blog/<uuid>.jsonl",
            "line":3,"uuid":"<entry uuid>"},
  "matched":true,"matches":[]}
@@ -588,9 +587,10 @@ JSON と JSON Lines はレコードだけを書くので、`--lang` を付ける
 
 `--fields` で除かない限り、どのキーも常に出力されます。依頼文の `kind` は打ち方（`slash` か `text`）で、
 ツールの呼び出しを却下したときに打ったコメントなら `rejection`、質問への
-回答なら `answer`、自分の言葉で打った回答を含むなら `typed-answer`、
-承認したプランなら `approval` です。
+回答なら `answer`、プランへの応答なら `plan` です。
 レコードの種類は `--type` で選ぶ `type` です。
+Markdown と HTML の見出しは、最初の 3 つが `Prompt`、`answer` が `Answer`、
+`plan` が `Plan` です。
 
 - 呼び出しの `result` は、同じファイルにあるその結果の内容（マスク後）で、
   結果と同じ `is_error`・`denial`・`text` を持ちます。ファイルに結果が無ければ
@@ -626,21 +626,21 @@ JSON と JSON Lines はレコードだけを書くので、`--lang` を付ける
   元になった依頼文の後に書くので、タイトルを変えた依頼文には変わる前の
   タイトルが付きます。`session_title` は最後のタイトルで、セッションの
   すべてのレコードに付きます。
-- 打ち方が `rejection` の依頼文は、ユーザーがツールの呼び出しを却下した
-  ときに打ったコメントです。`ExitPlanMode` で差し戻したプランへの
-  コメントなどです。呼び出しの結果と同じ行にあるので、`source.uuid` は
-  結果と同じで、ツール名は結果の `tool` で分かります。質問のダイアログで
-  "clarify" を選んだときに Claude Code が書く定型文は、コメントに含めません。
-  コメントなしで差し戻したプランも `rejection` で、本文は Claude Code の
-  定型文の最初の 1 文です。
+- 打ち方が `rejection` の依頼文は、`AskUserQuestion` と `ExitPlanMode` 以外の
+  ツールの呼び出しを却下したときに打ったコメントです。呼び出しの結果と同じ
+  行にあるので、`source.uuid` は結果と同じで、ツール名は結果の `tool` で
+  分かります。
 - 打ち方が `answer` の依頼文は、`AskUserQuestion` のダイアログでユーザーが
-  選んだ回答です。打ち方が `typed-answer` の依頼文は、1 つでも自分の言葉で
-  打った回答を含むものです。どちらも前後の Claude Code の定型文を除きます。
-  Claude Code がこの 2 つを書き分けるのはバージョン 2.1.220 からで、それより
-  前の履歴では回答はすべて `answer` です。打ち方が `approval` の依頼文は `ExitPlanMode` で承認したプランで、本文は
-  Claude Code の定型文の最初の 1 文です。どちらも `rejection` と同じく、
-  呼び出しの結果と同じ行にあります。
-- 打ち方が `answer` か `typed-answer` の依頼文の `options` は、Claude Code が
+  答えたものです。選んだ選択肢か自分の言葉で打った回答で、前後の
+  Claude Code の定型文を除きます。質問を却下したときに打ったコメントも
+  これに含みます。"clarify" を選んだときに Claude Code が書く定型文は
+  コメントに含めず、コメントなしで却下した質問は依頼文になりません。
+- 打ち方が `plan` の依頼文は、`ExitPlanMode` でプランを示されたときに
+  ユーザーが答えたものです。承認したときとコメントなしで差し戻したときは
+  Claude Code の定型文の最初の 1 文、コメントを付けて差し戻したときは
+  そのコメントです。`answer` と `plan` も `rejection` と同じく、呼び出しの
+  結果と同じ行にあります。
+- 打ち方が `answer` の依頼文の `options` は、Claude Code が
   した質問の一覧です。質問ごとに `question`、提示した選択肢を順に並べた
   `choices`、ユーザーが書いたものを持ちます。書いたものは、選択肢の代わりや
   選んだものの後に自分の言葉で打った `typed` と、付けたメモの `notes` で、
@@ -651,8 +651,23 @@ JSON と JSON Lines はレコードだけを書くので、`--lang` を付ける
   `--grep` の検索対象には入らないので、パターンは本文にだけ一致します。
   Markdown と HTML では、`--fields` で `options` を除かない限り、回答を本文の
   代わりにこの一覧で示し、選んだものに印を付けます。HTML ではプレビューを
-  折りたたみます。ほかの打ち方では
-  `options` は空です。
+  折りたたみます。質問を却下したときのコメントは、最後の質問に自分で
+  打った回答として示します。ほかの打ち方では `options` は空です。
+- 打ち方が `plan` の依頼文の `approved` は、ユーザーがプランを承認したなら
+  `true`、差し戻したなら `false` です。ほかの打ち方では `false` です。
+  Markdown と HTML では、`--fields` で `approved` を除かない限り、`plan` を本文の
+  代わりに `Approve` と `Reject`（日本語では承認と差し戻し）の 2 択の質問で
+  示し、選んだ方に印を付けます。差し戻したときのコメントは、自分で打った
+  回答として示します。Claude Code はダイアログに出した選択肢を記録しない
+  ので、この文言は ccdig のものです。
+- 打ち方が `plan` の依頼文の `plan` は、ユーザーが承認したプランか、
+  差し戻したプランです。ユーザーが編集して承認したなら、編集後のプランです。
+  Claude Code の定型文が承認したプランを繰り返さない古いバージョンの履歴では、
+  呼び出しの入力のプランです。プランも本文と同じくマスクし、
+  `--message-chars` で本文と同じく切りますが、`--grep` の検索対象には
+  入りません。Markdown では選択肢の下にテキストブロックで出し、HTML では
+  そこに折りたたんで出します。`--fields` で `plan` を除くと出ません。
+  ほかの打ち方では `plan` は空です。
 - `superseded` は、ユーザーがファイル内で後から別の依頼文を代わりに
   送った依頼文で `true` です。同じ行の後に続く依頼文のことで、Esc で
   依頼文を書き直したときや、返答を中断して送り直したときに生じます。
@@ -860,9 +875,10 @@ ID・パス・名前は折り返さず、ページより広い表はその中で
 1. `isMeta`・`isSidechain`・`isCompactSummary` のいずれかが付いている
 2. `origin.kind` が `human` 以外である
 3. `tool_result` ブロックを持つ。ただし、ユーザーがコメントを添えて
-   呼び出しを却下した行なら、コメントを打ち方が `rejection` の依頼文として残す。
+   呼び出しを却下した行なら、コメントを打ち方が `rejection` の依頼文として残す
+   （下の 2 つの呼び出しなら `answer` か `plan`）。
    `AskUserQuestion` か `ExitPlanMode` の呼び出しに答えるブロックなら、
-   答えを打ち方が `answer`・`typed-answer`・`approval`・`rejection` の依頼文として残す
+   答えを打ち方が `answer` か `plan` の依頼文として残す
 4. `<system-reminder>`、`<task-notification>`、`<local-command-…>`、
    `<bash-input>`、`<bash-stdout>`、`<user-prompt-submit-hook>` などの
    ハーネスのタグで始まる

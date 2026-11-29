@@ -36,21 +36,35 @@ plain
   - [ ] c
 
     \> quoted
-  - [x] Typed: - my own words
+  - [x] Typed:
 
-### Approval
+    ```text
+    - my own
+    words
+    ```
+
+### Plan
+
+- Proceed with this plan?
+  - [x] Approve
+  - [ ] Reject
+
+- Plan
 
 ```text
-the plan
+# Plan
+
+- step one
+- keep <b> as is
 ```
 
-### Rejection
+### Prompt
 
 ```text
 not that
 ```
 
-### Typed answer
+### Answer
 
 ```text
 "B?"="my own"
