@@ -250,7 +250,7 @@ Eight options apply to some kinds only:
 | `--status` | `result` | Results with this status: `error` or `ok` |
 | `--denial` | `result` | Results of calls that did not run for this reason, such as `user-rejected` |
 | `--skill` | `reply`, `thinking`, `call`, `result` | Records written while the skill ran |
-| `--kind` | `prompt` | Prompts typed this way: `text`, `slash`, `rejection`, `answer`, or `plan` |
+| `--kind` | `prompt` | Prompts typed this way: `text`, `slash`, `bash`, `rejection`, `answer`, or `plan` |
 | `--superseded` | `prompt` | With `true`, the prompts the user sent another in place of, and with `false`, the others |
 | `--subagents` | `reply`, `thinking`, `call`, `result` | Sub-agent transcripts too |
 
@@ -340,7 +340,8 @@ the prompts. `--format` takes `jsonl` (default), `json`, `md`, or `html`.
   reply, tool call, or tool result in the range, so it shows when the
   work ended even when a session has one prompt. A comment the user typed
   when they turned a tool call down counts as a prompt, and so do the
-  answers to a question and a plan approved or turned down.
+  answers to a question and a plan approved or turned down, and the shell
+  commands typed with `!`.
 - `first_prompt` is the first selected prompt, masked, on one line and
   cut to 200 characters, as the `text` of `first_match` is, so a session
   without a title can be told apart.
@@ -455,7 +456,8 @@ A Markdown digest of the prompts, capped in size. The filters apply to
 the prompts, and so do `--kind` and `--superseded`, as for `records`:
 `--superseded false` leaves out the prompts the user typed again. A comment the user typed when they turned a tool call down is
 listed with `(rejection)` before it, an answer to a question with
-`(answer)`, and an answer to a plan with `(plan)`. A paste and its
+`(answer)`, and an answer to a plan with `(plan)`; a shell command typed
+with `!` shows by its `!`. A paste and its
 `<pasted_content>` tags become `[pasted N chars]`, so the typed words
 show, and the answers leave out the preview of each option chosen
 (`selected preview:`); `records` keeps both. Under a prompt that follows
@@ -475,7 +477,7 @@ prints the version together with `schema` and `filter`, described under
 JSON envelope:
 
 ```json
-{"version":"0.0.7","schema":12,"filter":"strict-v5"}
+{"version":"0.0.7","schema":12,"filter":"strict-v6"}
 ```
 
 ## Shared options
@@ -591,7 +593,7 @@ Warnings, errors, the `--mask-report` line, and `--help` stay in English.
  "project":"-Users-alice-blog","cwd":"/Users/alice/blog","git_branch":"main",
  "timestamp":"2026-10-13T10:00:01+09:00","turn":1,
  "text":"/weekly-report last week","kind":"slash","command":"/weekly-report",
- "options":[],"plan":"","approved":false,"permission_mode":"","superseded":false,"redacted":false,
+ "options":[],"plan":"","approved":false,"output":"","permission_mode":"","superseded":false,"redacted":false,
  "source":{"file":"/Users/alice/.claude/projects/-Users-alice-blog/<uuid>.jsonl",
            "line":3,"uuid":"<entry uuid>"},
  "matched":true,"matches":[]}
@@ -609,11 +611,11 @@ have the same keys from `type` to `turn`, and end with `redacted`,
 | `summary` | `text` |
 
 Every key is always present unless `--fields` leaves it out. The `kind` of a prompt is how it was typed,
-`slash` or `text`, or `rejection` for what the user typed when they turned
-a tool call down, `answer` for an answer to a question, and `plan` for an
-answer to a plan; the record type is `type`, which `--type` picks.
-Markdown and HTML head the first three `Prompt`, an `answer` `Answer`,
-and a `plan` `Plan`.
+`slash` or `text`, `bash` for a shell command typed with `!`, or
+`rejection` for what the user typed when they turned a tool call down,
+`answer` for an answer to a question, and `plan` for an answer to a plan;
+the record type is `type`, which `--type` picks. Markdown and HTML head
+the first four `Prompt`, an `answer` `Answer`, and a `plan` `Plan`.
 
 - `result` of a call is what its result in the same file says, masked:
   `is_error`, `denial`, and `text`, as a result has them, or `null` when
@@ -623,7 +625,7 @@ and a `plan` `Plan`.
   `## Approved Plan:` in its place, in `result` and in the `text` of the
   result alike. A plan the user edited is not the one in the input, so it
   stays.
-- `turn` counts the prompts of kind `text` and `slash` in the transcript
+- `turn` counts the prompts of kind `text`, `slash`, and `bash` in the transcript
   file up to the record, in the order written, a prompt sent again in
   place of another included, so a record has the number of the prompt it
   follows, as a reply to the second prompt has `turn` 2. An answer to a
@@ -698,6 +700,17 @@ and a `plan` `Plan`.
   it. Markdown shows it in a text block under the options, and HTML
   folds it there, unless `--fields` leaves `plan` out. `plan` is empty
   for the other kinds.
+- A prompt of kind `bash` is a shell command the user typed with `!`,
+  whose text is `!` and then the command, as typed; Claude Code records
+  the command without the `!`, as typed otherwise. It counts toward `turn` as a typed prompt does. `output` of a `bash` is
+  what the command wrote, read from the line Claude Code writes after it:
+  its standard output, then its standard error on the lines after, each
+  with the entities Claude Code writes turned back into characters. It is
+  masked as text is and cut by `--tool-chars` as a tool's output is, but
+  `--grep` does not search it. Markdown shows it in a text block under the
+  command, and HTML folds it there, unless `--fields` leaves `output` out.
+  `output` is empty for the other kinds, and when the file has no output
+  for the command.
 - `superseded` is `true` for a prompt the user sent another prompt in
   place of, later in the file: one that follows the same line, as when
   they press Esc and edit the prompt, or interrupt the reply and send it
@@ -778,7 +791,7 @@ and a `plan` `Plan`.
 run:
 
 ```json
-{"schema":12,"filter":"strict-v5","ccdig":"0.0.7",
+{"schema":12,"filter":"strict-v6","ccdig":"0.0.7",
  "run":{"since":"2026-10-05","until":"2026-10-11","tz":"Asia/Tokyo",
         "mask":["email","user"],"mask_values":["repo","person"],
         "no_mask":false},
@@ -921,12 +934,15 @@ A `user` entry is dropped, with the first matching reason, when it:
    or the block answers an `AskUserQuestion` or `ExitPlanMode` call: the
    answer is kept, as a prompt of kind `answer` or `plan`;
 4. starts with a harness tag such as `<system-reminder>`,
-   `<task-notification>`, `<local-command-…>`, `<bash-input>`,
-   `<bash-stdout>`, or `<user-prompt-submit-hook>`;
+   `<task-notification>`, `<local-command-…>`, `<bash-stdout>`, or
+   `<user-prompt-submit-hook>`, unless it is a shell command typed with
+   `!`, in `<bash-input>`: the command is kept, as a prompt of kind
+   `bash`, with what it wrote, which the line after holds in
+   `<bash-stdout>`;
 5. is empty, or is the `[Request interrupted by user` marker.
 
-Rule 4 applies even when `origin.kind` is `human`, because Claude Code
-records a `!` shell escape as human input. Sessions recorded before Claude
+Rule 4 applies even when `origin.kind` is `human`, as Claude Code records
+the output of a `!` shell escape as human input too. Sessions recorded before Claude
 Code wrote `origin` skip rule 2. Thinking blocks are printed only with
 `--type thinking`, and only those that kept their text.
 

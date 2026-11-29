@@ -26,6 +26,15 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   show a `plan` in place of its text as a question with the options
   `Approve` and `Reject`, the one the user took marked, and the plan under
   it, which HTML folds.
+- A shell command the user typed with `!` is a prompt of the new kind
+  `bash`, its text `!` and then the command, where it was left out as a
+  line the harness wrote, with a new
+  key, `output`: what the command wrote, its standard output and then its
+  standard error, read from the line after, masked as text is and cut by
+  `--tool-chars`. `--grep` does not search the output. Markdown shows it
+  under the command, and HTML folds it there. Such a command counts toward
+  `turn`, so the turns after one in a session go up by one. The filter is
+  now `strict-v6`.
 
 ### Changed
 

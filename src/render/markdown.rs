@@ -55,11 +55,13 @@ fn write_view(view: &View<'_>, zone: &TimeZone, lang: Lang) -> Result<String, Fa
             out.push_str(&item_heading(item, zone, lang)?);
             let written = body(&item.body, lang);
             let listed = options(&view::questions(item, lang), lang);
-            let plan = plan_block(item.plan, lang);
+            let plan = beside(words::plan(lang), item.plan);
+            let output = beside(words::output(lang), item.output);
             let text = [
                 written.trim_start_matches('\n'),
                 listed.as_str(),
                 plan.as_str(),
+                output.as_str(),
             ]
             .into_iter()
             .filter(|part| !part.is_empty())
@@ -196,17 +198,14 @@ fn options(asked: &[Asked], lang: Lang) -> String {
     out
 }
 
-/// `plan`, the plan a prompt approved or turned down, in a text block
-/// under a line that names it, or nothing when it is empty.
-fn plan_block(plan: &str, lang: Lang) -> String {
-    if plan.is_empty() {
+/// `text`, which a prompt carries beside its own, such as the plan it
+/// approved or what its shell command wrote, in a text block under a line
+/// that names it as `name`, or nothing when it is empty.
+fn beside(name: &str, text: &str) -> String {
+    if text.is_empty() {
         return String::new();
     }
-    format!(
-        "- {}\n\n{}",
-        words::plan(lang),
-        fenced("text", &clean_text(plan))
-    )
+    format!("- {name}\n\n{}", fenced("text", &clean_text(text)))
 }
 
 /// `text` on one line, escaped so that it starts a paragraph and nothing

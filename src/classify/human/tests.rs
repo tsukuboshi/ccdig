@@ -85,9 +85,9 @@ fn classify_then_checks_the_body() -> TestResult {
             Reason::HarnessTag,
         ),
         (
-            "shell escape is recorded as human but is not a prompt",
+            "shell escape is recorded as human and is a shell command",
             r#"{"type":"user","origin":{"kind":"human"},"message":{"role":"user","content":"<bash-input>git push</bash-input>"}}"#,
-            Reason::HarnessTag,
+            Reason::Shell,
         ),
         (
             "shell output",

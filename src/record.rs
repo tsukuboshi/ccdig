@@ -20,7 +20,7 @@ pub const FIRST_MATCH_CHARS: usize = 200;
 
 /// The keys a line of `records` can have, in the order the kinds write
 /// them, for `--fields`.
-pub const RECORD_KEYS: [&str; 36] = [
+pub const RECORD_KEYS: [&str; 37] = [
     "type",
     "agent",
     "agent_version",
@@ -44,6 +44,7 @@ pub const RECORD_KEYS: [&str; 36] = [
     "options",
     "plan",
     "approved",
+    "output",
     "permission_mode",
     "superseded",
     "model",
@@ -169,6 +170,8 @@ pub enum Kind {
     /// options picked or the words typed, or the comment they turned the
     /// questions down with.
     Answer,
+    /// A shell command the user typed with `!`.
+    Bash,
     /// What the user answered when Claude Code showed them a plan: the
     /// plan approved, or turned down with a comment or without.
     Plan,
@@ -285,6 +288,10 @@ pub struct Prompt {
     /// For a plan, whether the user approved it; `false` for the other
     /// kinds.
     pub approved: bool,
+    /// For a shell command, what it wrote, masked: its standard output,
+    /// then its standard error; empty for the other kinds, and when Claude
+    /// Code recorded nothing it wrote.
+    pub output: String,
     /// The permission mode the line was written in, such as `plan` or
     /// `auto`, or empty when the line does not say, as for slash commands.
     pub permission_mode: String,
@@ -729,9 +736,10 @@ impl Group {
 
 impl Kind {
     /// Every kind, in the order `--kind` lists them.
-    pub const ALL: [Self; 5] = [
+    pub const ALL: [Self; 6] = [
         Self::Text,
         Self::Slash,
+        Self::Bash,
         Self::Rejection,
         Self::Answer,
         Self::Plan,
@@ -741,6 +749,7 @@ impl Kind {
     pub const fn name(self) -> &'static str {
         match self {
             Self::Answer => "answer",
+            Self::Bash => "bash",
             Self::Plan => "plan",
             Self::Rejection => "rejection",
             Self::Slash => "slash",
@@ -892,13 +901,17 @@ impl Default for Search {
 impl Turn {
     /// Cuts the record's texts, and the lines `matches` lists of them, to
     /// what `cuts` keeps: a prompt's and its plan, a reply's, a summary's,
-    /// or a thinking block's to `message`, and a tool's input and output to
+    /// or a thinking block's to `message`, and a tool's input and output,
+    /// and what a shell command wrote, to
     /// `tool`, with the notes of each cut in `lang`.
     pub fn cut(&mut self, cuts: Cuts, lang: Lang) {
-        if let Self::Prompt(ref mut prompt) = *self
-            && let Some(span) = cuts.message
-        {
-            prompt.plan = cut_span(&prompt.plan, span, lang);
+        if let Self::Prompt(ref mut prompt) = *self {
+            if let Some(span) = cuts.message {
+                prompt.plan = cut_span(&prompt.plan, span, lang);
+            }
+            if let Some(span) = cuts.tool {
+                prompt.output = cut_span(&prompt.output, span, lang);
+            }
         }
         let (given, own_text, own_input, search) = match *self {
             Self::Prompt(ref mut prompt) => (

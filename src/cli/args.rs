@@ -78,8 +78,8 @@ pub struct Activity {
 /// how they were typed and whether another was sent in their place.
 #[derive(Args)]
 pub struct Prompted {
-    /// Keep prompts of this kind: text, slash, rejection, answer, or
-    /// plan, or with a leading !, leave them out
+    /// Keep prompts of this kind: text, slash, bash, rejection, answer,
+    /// or plan, or with a leading !, leave them out
     /// (repeatable).
     #[arg(
         long = "kind",
@@ -624,7 +624,8 @@ pub enum StatsKey {
     Day,
     /// Why a tool call did not run, from its result.
     Denial,
-    /// How a prompt was typed: text, slash, rejection, answer, or plan.
+    /// How a prompt was typed: text, slash, bash, rejection, answer, or
+    /// plan.
     Kind,
     /// The model of a reply or a tool call.
     Model,

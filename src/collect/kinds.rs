@@ -13,6 +13,7 @@ use crate::classify::human::{Reason, classify, is_no_response};
 use crate::classify::response::{
     ASK, DIALOGS, PLAN, Response, approved_plan, picked, response, without_repeated_plan,
 };
+use crate::classify::shell;
 use crate::classify::slash::fold;
 use crate::record::{
     Asked, Choice, Head, Kind, Outcome, Prompt, Reply, Search, Source, Summary, ToolCall,
@@ -125,6 +126,9 @@ pub struct Prompts {
     /// line, by the line's ID: a prompt sent again in place of another
     /// follows the same line.
     last: HashMap<String, String>,
+    /// What the shell commands seen so far in the file wrote, unmasked, by
+    /// the ID of the command's line, which the line of the output follows.
+    outputs: HashMap<String, String>,
     /// Whether each prompt carries the first line of the reply before it,
     /// which reads every assistant line.
     replies: bool,
@@ -261,6 +265,10 @@ impl Pick for Records {
         self.outcomes.as_ref()?.get(tool_use_id)?.as_ref()
     }
 
+    fn output(&self, line: &str) -> Option<&str> {
+        self.prompts.output(line)
+    }
+
     fn pick(&mut self, spot: &Spot<'_>, entry: &Entry) -> Vec<(usize, Draft<Turn>)> {
         let mut turns: Vec<(usize, Draft<Turn>)> = Vec::new();
         match entry.role {
@@ -274,7 +282,7 @@ impl Pick for Records {
                 if self.types.prompts
                     && matches!(
                         reason,
-                        Reason::Human | Reason::Rejection | Reason::ToolResult
+                        Reason::Human | Reason::Rejection | Reason::Shell | Reason::ToolResult
                     )
                 {
                     let prompts = self.prompts.pick(spot, entry).into_iter();
@@ -364,7 +372,7 @@ impl Pick for Records {
         let prompt = self.types.prompts && self.prompts.wants_as(entry, reason);
         match entry.role {
             Role::User => {
-                if self.turns && reason == Reason::Human {
+                if self.turns && reason.is_typed() {
                     self.turn = self.turn.saturating_add(1);
                 }
                 self.note_outcomes(entry);
@@ -384,6 +392,10 @@ impl Pick for Records {
 
 impl Pick for Prompts {
     type Record = Prompt;
+
+    fn output(&self, line: &str) -> Option<&str> {
+        self.outputs.get(line).map(String::as_str)
+    }
 
     fn pick(&mut self, spot: &Spot<'_>, entry: &Entry) -> Vec<(usize, Draft<Prompt>)> {
         let reason = classify(entry);
@@ -625,7 +637,7 @@ impl Prompts {
             return false;
         }
         if self.replies {
-            let reply = if reason == Reason::Human {
+            let reply = if reason.is_typed() {
                 String::new()
             } else {
                 self.branch
@@ -636,7 +648,7 @@ impl Prompts {
             self.branch.insert(entry.uuid.clone(), reply);
         }
         match reason {
-            Reason::Human => {
+            Reason::Human | Reason::Shell => {
                 if !entry.parent_uuid.is_empty() {
                     self.last
                         .insert(entry.parent_uuid.clone(), entry.uuid.clone());
@@ -645,9 +657,14 @@ impl Prompts {
             }
             Reason::Rejection => true,
             Reason::ToolResult => self.answers_on(entry),
+            Reason::HarnessTag => {
+                if let Some(written) = shell::output(&entry.content.text) {
+                    self.outputs.insert(entry.parent_uuid.clone(), written);
+                }
+                false
+            }
             Reason::CompactSummary
             | Reason::Empty
-            | Reason::HarnessTag
             | Reason::Interrupted
             | Reason::Meta
             | Reason::NonHumanOrigin
@@ -892,6 +909,14 @@ impl Select for Prompt {
         &mut self.masked
     }
 
+    fn output_mut(&mut self) -> Option<(&str, &mut String, &mut bool)> {
+        (self.kind == Kind::Bash).then_some((
+            self.source.uuid.as_str(),
+            &mut self.output,
+            &mut self.redacted,
+        ))
+    }
+
     fn search_mut(&mut self) -> &mut Search {
         &mut self.search
     }
@@ -1083,6 +1108,10 @@ impl Select for Turn {
         selected_mut(self).outcome_mut()
     }
 
+    fn output_mut(&mut self) -> Option<(&str, &mut String, &mut bool)> {
+        selected_mut(self).output_mut()
+    }
+
     fn search_mut(&mut self) -> &mut Search {
         selected_mut(self).search_mut()
     }
@@ -1199,13 +1228,14 @@ fn drafted(
         options,
         plan,
         approved: said.approved,
+        output: String::new(),
         permission_mode: entry.permission_mode.clone(),
         superseded: false,
         redacted,
         source,
         search: Search::default(),
         masked,
-        parent_uuid: if matches!(kind, Kind::Text | Kind::Slash) {
+        parent_uuid: if matches!(kind, Kind::Bash | Kind::Slash | Kind::Text) {
             entry.parent_uuid.clone()
         } else {
             String::new()
@@ -1251,9 +1281,13 @@ where
         .collect()
 }
 
-/// A typed prompt's block index, text, kind, and command: a slash command
-/// folded back into what was typed, or the text as is.
+/// A typed prompt's block index, text, kind, and command: a shell command
+/// typed with `!`, a slash command folded back into what was typed, or the
+/// text as is.
 fn typed_prompt(entry: &Entry) -> (usize, String, Kind, String) {
+    if let Some(command) = shell::command(&entry.content.text) {
+        return (0, command, Kind::Bash, String::new());
+    }
     fold(&entry.content.text).map_or_else(
         || (0, entry.content.text.clone(), Kind::Text, String::new()),
         |folded| (0, folded.text, Kind::Slash, folded.command),

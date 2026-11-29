@@ -351,7 +351,8 @@ impl Writer<'_> {
                 self.headline(page, item, at)?;
                 text(page, passage, item.label, self.lang);
                 options(page, &view::questions(item, self.lang), self.lang);
-                plan(page, item.plan, self.lang);
+                folded(page, "plan", words::plan(self.lang), item.plan);
+                folded(page, "output", words::output(self.lang), item.output);
             }
             Body::Result(ref result) => {
                 self.headline(page, item, at)?;
@@ -890,16 +891,20 @@ fn options(page: &mut Page, asked: &[Asked], lang: Lang) {
     }
 }
 
-/// `plan`, the plan a prompt approved or turned down, folded under a
-/// summary that names it, as it can run long; nothing when it is empty.
-fn plan(page: &mut Page, plan: &str, lang: Lang) {
-    if plan.is_empty() {
+/// `text`, which a prompt carries beside its own, such as the plan it
+/// approved or what its shell command wrote, folded under a summary that
+/// names it as `name` in a block of `class`, as it can run long; nothing
+/// when it is empty.
+fn folded(page: &mut Page, class: &'static str, name: &str, text: &str) {
+    if text.is_empty() {
         return;
     }
-    page.tag("<details class=\"plan\">\n<summary>");
-    page.text(words::plan(lang));
+    page.tag("<details class=\"");
+    page.tag(class);
+    page.tag("\">\n<summary>");
+    page.text(name);
     page.tag("</summary>\n");
-    preformatted(page, plan);
+    preformatted(page, text);
     page.tag("</details>\n");
 }
 

@@ -232,7 +232,7 @@ Claude Code は多くの思考ブロックで署名だけを残し、本文を�
 | `--status` | `result` | この状態の結果。`error` か `ok` |
 | `--denial` | `result` | この理由で実行されなかった呼び出しの結果。`user-rejected` など |
 | `--skill` | `reply`, `thinking`, `call`, `result` | そのスキルの実行中に書かれたレコード |
-| `--kind` | `prompt` | この打ち方の依頼文。`text`・`slash`・`rejection`・`answer`・`plan` のいずれか |
+| `--kind` | `prompt` | この打ち方の依頼文。`text`・`slash`・`bash`・`rejection`・`answer`・`plan` のいずれか |
 | `--superseded` | `prompt` | `true` なら、代わりに別の依頼文を送り直された依頼文。`false` ならそれ以外 |
 | `--subagents` | `reply`, `thinking`, `call`, `result` | サブエージェントの履歴も含める |
 
@@ -318,7 +318,7 @@ Claude Code は多くの思考ブロックで署名だけを残し、本文を�
   `ended_at` は、範囲内でそのセッションの最後の依頼文・返答・ツール呼び出し・
   ツール結果の時刻なので、依頼文が 1 件のセッションでも作業の終わりが分かります。
   ツールの呼び出しを却下したときに打ったコメントも、依頼文として数えます。
-  質問への回答と、プランへの応答も同じです。
+  質問への回答、プランへの応答、`!` で打ったシェルコマンドも同じです。
 - `first_prompt` は、選ばれた最初の依頼文です。`first_match` の `text` と
   同じく、マスク後、1 行にまとめて 200 文字で切ります。タイトルの無い
   セッションも見分けられます。
@@ -431,7 +431,7 @@ ccdig stats --by week --type result --tool ExitPlanMode --status error
 依頼文に適用され、`records` と同じく `--kind` と `--superseded` も効きます。
 `--superseded false` は、打ち直された依頼文を除きます。ツールの呼び出しを却下したときに打ったコメントは、
 前に `(rejection)` を付けて並べます。質問への回答には `(answer)`、
-プランへの応答には `(plan)` を付けます。貼り付けは `<pasted_content>` タグごと
+プランへの応答には `(plan)` を付けます。`!` で打ったシェルコマンドは `!` で分かります。貼り付けは `<pasted_content>` タグごと
 `[pasted N chars]` に縮め、打った文が見えるようにします。回答からは、選んだ
 選択肢のプレビュー（`selected preview:`）を除きます。`records` はどちらも残します。
 返答の後に続く依頼文の下には、その返答の最初の 1 行を `- after:` で添えます。
@@ -450,7 +450,7 @@ ccdig stats --by week --type result --tool ExitPlanMode --status error
 この 2 つの意味は「JSON の包み」の節にあります。
 
 ```json
-{"version":"0.0.7","schema":12,"filter":"strict-v5"}
+{"version":"0.0.7","schema":12,"filter":"strict-v6"}
 ```
 
 ## 共通オプション
@@ -568,7 +568,7 @@ JSON と JSON Lines はレコードだけを書くので、`--lang` を付ける
  "project":"-Users-alice-blog","cwd":"/Users/alice/blog","git_branch":"main",
  "timestamp":"2026-10-13T10:00:01+09:00","turn":1,
  "text":"/weekly-report last week","kind":"slash","command":"/weekly-report",
- "options":[],"plan":"","approved":false,"permission_mode":"","superseded":false,"redacted":false,
+ "options":[],"plan":"","approved":false,"output":"","permission_mode":"","superseded":false,"redacted":false,
  "source":{"file":"/Users/alice/.claude/projects/-Users-alice-blog/<uuid>.jsonl",
            "line":3,"uuid":"<entry uuid>"},
  "matched":true,"matches":[]}
@@ -586,10 +586,10 @@ JSON と JSON Lines はレコードだけを書くので、`--lang` を付ける
 | `summary` | `text` |
 
 `--fields` で除かない限り、どのキーも常に出力されます。依頼文の `kind` は打ち方（`slash` か `text`）で、
-ツールの呼び出しを却下したときに打ったコメントなら `rejection`、質問への
-回答なら `answer`、プランへの応答なら `plan` です。
-レコードの種類は `--type` で選ぶ `type` です。
-Markdown と HTML の見出しは、最初の 3 つが `Prompt`、`answer` が `Answer`、
+`!` で打ったシェルコマンドなら `bash`、ツールの呼び出しを却下したときに
+打ったコメントなら `rejection`、質問への回答なら `answer`、プランへの
+応答なら `plan` です。レコードの種類は `--type` で選ぶ `type` です。
+Markdown と HTML の見出しは、最初の 4 つが `Prompt`、`answer` が `Answer`、
 `plan` が `Plan` です。
 
 - 呼び出しの `result` は、同じファイルにあるその結果の内容（マスク後）で、
@@ -599,7 +599,7 @@ Markdown と HTML の見出しは、最初の 3 つが `Prompt`、`answer` が `
   プラン本文を省き、`## Approved Plan:` の下に `(the plan in the call's input)`
   と書きます。`result` でも結果の `text` でも同じです。ユーザーが編集した
   プランは入力と違うので、そのまま残します。
-- `turn` は、履歴ファイルでそのレコードまでにある打ち方が `text` か `slash` の
+- `turn` は、履歴ファイルでそのレコードまでにある打ち方が `text`・`slash`・`bash` の
   依頼文の数で、書かれた順に、打ち直された依頼文も含めて数えます。レコードは
   直前の依頼文と同じ番号になり、2 つ目の依頼文への返答なら `turn` は 2 です。
   ダイアログへの回答と、却下した呼び出しへのコメントは、その前の依頼文と同じ
@@ -668,6 +668,16 @@ Markdown と HTML の見出しは、最初の 3 つが `Prompt`、`answer` が `
   入りません。Markdown では選択肢の下にテキストブロックで出し、HTML では
   そこに折りたたんで出します。`--fields` で `plan` を除くと出ません。
   ほかの打ち方では `plan` は空です。
+- 打ち方が `bash` の依頼文は、`!` で打ったシェルコマンドです。本文は
+  打ったとおり `!` の後にコマンドを続けたものです。Claude Code は `!` を
+  除き、それ以外は打ったとおりに記録します。打った依頼文と同じく `turn` を進めます。`bash` の `output` は、コマンドが
+  書いたもので、Claude Code がその次に書く行から読みます。標準出力の後に、
+  次の行から標準エラーを続け、Claude Code が書いた文字参照は文字に戻します。
+  本文と同じくマスクし、ツールの出力と同じく `--tool-chars` で切りますが、
+  `--grep` の検索対象には入りません。Markdown ではコマンドの下に
+  テキストブロックで出し、HTML ではそこに折りたたんで出します。`--fields` で
+  `output` を除くと出ません。ほかの打ち方と、ファイルに出力が無い
+  コマンドでは、`output` は空です。
 - `superseded` は、ユーザーがファイル内で後から別の依頼文を代わりに
   送った依頼文で `true` です。同じ行の後に続く依頼文のことで、Esc で
   依頼文を書き直したときや、返答を中断して送り直したときに生じます。
@@ -748,7 +758,7 @@ Markdown と HTML の見出しは、最初の 3 つが `Prompt`、`answer` が `
 `--format json` は、レコードをバージョンと実行時のフラグで包みます。
 
 ```json
-{"schema":12,"filter":"strict-v5","ccdig":"0.0.7",
+{"schema":12,"filter":"strict-v6","ccdig":"0.0.7",
  "run":{"since":"2026-10-05","until":"2026-10-11","tz":"Asia/Tokyo",
         "mask":["email","user"],"mask_values":["repo","person"],
         "no_mask":false},
@@ -880,12 +890,14 @@ ID・パス・名前は折り返さず、ページより広い表はその中で
    `AskUserQuestion` か `ExitPlanMode` の呼び出しに答えるブロックなら、
    答えを打ち方が `answer` か `plan` の依頼文として残す
 4. `<system-reminder>`、`<task-notification>`、`<local-command-…>`、
-   `<bash-input>`、`<bash-stdout>`、`<user-prompt-submit-hook>` などの
-   ハーネスのタグで始まる
+   `<bash-stdout>`、`<user-prompt-submit-hook>` などのハーネスのタグで始まる。
+   ただし、`!` で打ったシェルコマンド（`<bash-input>`）なら、コマンドを
+   打ち方が `bash` の依頼文として残し、次の行の `<bash-stdout>` にある
+   出力を持たせる
 5. 空であるか、`[Request interrupted by user` の印である
 
 ルール 4 は `origin.kind` が `human` でも適用されます。Claude Code は `!` に
-よるシェルエスケープを人間の入力として記録するためです。Claude Code が
+よるシェルエスケープの出力も人間の入力として記録するためです。Claude Code が
 `origin` を書くようになる前に記録されたセッションでは、ルール 2 を飛ばします。
 思考ブロックは `--type thinking` のときだけ、本文が残っているものに限って出力します。
 

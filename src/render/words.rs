@@ -422,6 +422,14 @@ pub const fn reject(lang: Lang) -> &'static str {
     }
 }
 
+/// What a shell command the user typed wrote is called.
+pub const fn output(lang: Lang) -> &'static str {
+    match lang {
+        Lang::En => "Output",
+        Lang::Ja => "出力",
+    }
+}
+
 /// What the plan a prompt approved or turned down is called.
 pub const fn plan(lang: Lang) -> &'static str {
     match lang {
@@ -558,10 +566,11 @@ pub fn lines(
 }
 
 /// What the digest writes before a prompt of `kind`, with a space after
-/// it, or nothing for a prompt typed as plain text or a slash command.
+/// it, or nothing for a prompt typed as plain text, a slash command, or a
+/// shell command, whose `/` or `!` tells it.
 pub const fn prompt_mark(lang: Lang, kind: Kind) -> &'static str {
     match (lang, kind) {
-        (_, Kind::Slash | Kind::Text) => "",
+        (_, Kind::Bash | Kind::Slash | Kind::Text) => "",
         (Lang::En, Kind::Answer) => "(answer) ",
         (Lang::En, Kind::Plan) => "(plan) ",
         (Lang::En, Kind::Rejection) => "(rejection) ",

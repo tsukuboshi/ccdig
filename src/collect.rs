@@ -79,6 +79,13 @@ pub trait Pick {
         None
     }
 
+    /// What the shell command on the line `line` wrote, not yet masked, as
+    /// only a later line tells: asked once every line has been seen. Only
+    /// prompts can have one.
+    fn output(&self, _line: &str) -> Option<&str> {
+        None
+    }
+
     /// Makes the records of an entry that `wants` accepted, each with its
     /// block's index in the line. A record comes with its text masked and
     /// its metadata not, as a `Draft` that only `Mask::seal` opens.
@@ -130,6 +137,13 @@ pub trait Select: Record {
     /// whether masking changed the record, `None` for a kind that is not a
     /// call.
     fn outcome_mut(&mut self) -> Option<(&str, &mut Option<Outcome>, &mut bool)> {
+        None
+    }
+
+    /// The ID of the line of a shell command, where the kind carries what
+    /// it wrote, the slot for that, and whether masking changed the
+    /// record; `None` for the other records.
+    fn output_mut(&mut self) -> Option<(&str, &mut String, &mut bool)> {
         None
     }
 

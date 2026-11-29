@@ -32,6 +32,7 @@ source: src/testing.rs
       "options": [],
       "plan": "",
       "approved": false,
+      "output": "",
       "permission_mode": "",
       "superseded": false,
       "redacted": false,

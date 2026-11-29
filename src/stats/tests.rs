@@ -59,6 +59,7 @@ fn prompt(session: &str, time: &str, text: &str) -> Result<Turn, String> {
         options: Vec::new(),
         plan: String::new(),
         approved: false,
+        output: String::new(),
         commented: false,
         permission_mode: String::new(),
         superseded: false,

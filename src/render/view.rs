@@ -127,6 +127,9 @@ pub struct Item<'records> {
     pub options: &'records [Asked],
     /// Where the record's line is, which a format may name it by.
     pub origin: Origin<'records>,
+    /// What a shell command wrote, when `--fields` keeps it and the prompt
+    /// shows whole, under its text; empty for the other records.
+    pub output: &'records str,
     /// The plan a plan approved or turned down was about, when `--fields`
     /// keeps it and the prompt shows whole rather than as the lines a
     /// search matched, under its text; empty for the other records.
@@ -150,6 +153,8 @@ struct Said<'records> {
     comment: &'records str,
     /// The questions asked.
     options: &'records [Asked],
+    /// What a shell command wrote.
+    output: &'records str,
     /// The plan approved or turned down.
     plan: &'records str,
     /// Whether the user approved the plan.
@@ -622,6 +627,7 @@ fn item<'records>(
         matched: turn.matched(),
         comment: said.comment,
         options: said.options,
+        output: said.output,
         plan: said.plan,
         origin: Origin {
             block: source.block,
@@ -641,36 +647,32 @@ fn item<'records>(
 
 /// What `prompt`, shown whole, says beyond its text, as `fields` keeps
 /// it: an answer its questions, and a plan whether it was approved, either
-/// with what the user typed when they turned the dialog down; and the
-/// plan.
+/// with what the user typed when they turned the dialog down; the plan;
+/// and what a shell command wrote.
 fn said_of<'records>(prompt: &'records Prompt, fields: &Fields) -> Said<'records> {
     let comment = if prompt.commented && fields.keeps("text") {
         prompt.text.as_str()
     } else {
         ""
     };
-    let plan = if fields.keeps("plan") {
-        prompt.plan.as_str()
-    } else {
-        ""
+    let kept = |key: &str, value: &'records str| if fields.keeps(key) { value } else { "" };
+    let said = Said {
+        output: kept("output", &prompt.output),
+        plan: kept("plan", &prompt.plan),
+        ..Said::default()
     };
     match prompt.kind {
         Kind::Answer if fields.keeps("options") && !prompt.options.is_empty() => Said {
             comment,
             options: &prompt.options,
-            plan,
-            verdict: None,
+            ..said
         },
         Kind::Plan if fields.keeps("approved") => Said {
             comment,
-            options: &[],
-            plan,
             verdict: Some(prompt.approved),
+            ..said
         },
-        Kind::Answer | Kind::Plan | Kind::Rejection | Kind::Slash | Kind::Text => Said {
-            plan,
-            ..Said::default()
-        },
+        Kind::Answer | Kind::Bash | Kind::Plan | Kind::Rejection | Kind::Slash | Kind::Text => said,
     }
 }
 
@@ -726,7 +728,7 @@ const fn prompt_label(kind: Kind) -> Label {
     match kind {
         Kind::Answer => Label::Answer,
         Kind::Plan => Label::Plan,
-        Kind::Rejection | Kind::Slash | Kind::Text => Label::Prompt,
+        Kind::Bash | Kind::Rejection | Kind::Slash | Kind::Text => Label::Prompt,
     }
 }
 

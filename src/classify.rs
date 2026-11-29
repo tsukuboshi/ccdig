@@ -5,4 +5,5 @@
 pub mod denial;
 pub mod human;
 pub mod response;
+pub mod shell;
 pub mod slash;

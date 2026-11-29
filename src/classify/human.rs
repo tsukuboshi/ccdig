@@ -2,20 +2,20 @@
 //! the replies the harness wrote in place of the model's.
 
 use super::denial::comment_in;
+use super::shell::INPUT;
 use crate::transcript::entry::{Entry, Role};
 
 /// Names the rule set `classify` applies. It changes whenever a rule change
 /// can change which entries are kept.
-pub const FILTER_VERSION: &str = "strict-v5";
+pub const FILTER_VERSION: &str = "strict-v6";
 
 /// Tags the harness writes at the start of a body under the user role.
 /// `local-command` also covers `<local-command-caveat>` and
 /// `<local-command-stdout>`.
-const HARNESS_TAGS: [&str; 7] = [
+const HARNESS_TAGS: [&str; 6] = [
     "task-notification",
     "system-reminder",
     "local-command",
-    "bash-input",
     "bash-stdout",
     "bash-stderr",
     "user-prompt-submit-hook",
@@ -38,7 +38,7 @@ pub enum Reason {
     /// The body has no text.
     Empty,
     /// The body starts with a tag the harness writes, such as
-    /// `<system-reminder>` or `<bash-input>`.
+    /// `<system-reminder>` or `<bash-stdout>`.
     HarnessTag,
     /// A prompt a person typed.
     Human,
@@ -54,10 +54,20 @@ pub enum Reason {
     /// What the user typed when they turned a tool call down: the tool
     /// result of that call carries it.
     Rejection,
+    /// A shell command the user typed with `!`.
+    Shell,
     /// A sub-agent's conversation.
     Sidechain,
     /// Tool output.
     ToolResult,
+}
+
+impl Reason {
+    /// Whether the line is one the user typed at the prompt, a prompt or a
+    /// shell command, which starts a turn.
+    pub const fn is_typed(self) -> bool {
+        matches!(self, Self::Human | Self::Shell)
+    }
 }
 
 /// Says whether `entry` is a prompt a person typed, or why not, checking the
@@ -87,8 +97,11 @@ pub fn classify(entry: &Entry) -> Reason {
             Reason::ToolResult
         };
     }
-    // Checked even for origin "human": Claude Code records a ! shell escape
-    // (<bash-input>) as human although it is not a prompt.
+    // Claude Code records a ! shell escape (<bash-input>) as human; its
+    // output comes on the line after, in tags the harness writes.
+    if skip_ascii_space(&entry.content.text).starts_with(INPUT) {
+        return Reason::Shell;
+    }
     if starts_with_harness_tag(&entry.content.text) {
         return Reason::HarnessTag;
     }

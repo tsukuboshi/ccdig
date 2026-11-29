@@ -35,7 +35,7 @@ pub fn fold(body: &str) -> Option<Folded> {
 }
 
 /// The text between the first `open` and the first `close` after it.
-fn between<'body>(body: &'body str, open: &str, close: &str) -> Option<&'body str> {
+pub fn between<'body>(body: &'body str, open: &str, close: &str) -> Option<&'body str> {
     let (_, after_open) = body.split_once(open)?;
     let (inside, _) = after_open.split_once(close)?;
     Some(inside)

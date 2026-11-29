@@ -186,7 +186,7 @@ fn session(
     for (index, prompt) in prompts.iter().enumerate() {
         let body = match prompt.kind {
             Kind::Answer => without_previews(&prompt.text),
-            Kind::Plan | Kind::Rejection | Kind::Slash | Kind::Text => {
+            Kind::Bash | Kind::Plan | Kind::Rejection | Kind::Slash | Kind::Text => {
                 Cow::Borrowed(prompt.text.as_str())
             }
         };
