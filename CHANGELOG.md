@@ -8,6 +8,33 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- `stats --by grep` makes a group of each `--grep` and `--igrep` pattern
+  without a leading `!`, its value the pattern as typed, so several
+  patterns are counted in one read of the history. A record two patterns
+  match is in both groups; the same pattern given twice is one group.
+  With `--sort key`, the groups follow the order the patterns were typed.
+  It needs such a pattern, the same pattern given to both `--grep` and
+  `--igrep` is an error, and it leaves `usage` `null`, as `--by tool`
+  does.
+- A `stats` record has a new key after `sessions`, `weeks`: how many ISO
+  8601 weeks its records are in, in the zone `--tz` names. It is not
+  written with `--by week` or `--by day`.
+- With `--by week`, a `stats` record has two new keys after `week`:
+  `week_start` and `week_end`, the week's Monday and Sunday, as
+  `2026-11-23`. The schema is now 13.
+- `digest --help` and the README show how `--session '!current'` leaves
+  out the session Claude Code runs ccdig in.
+
+### Changed
+
+- A `stats` record no longer writes `usage` when `--type` picks none of
+  `reply`, `call`, and `thinking`, which carry the tokens, as with
+  `--type prompt`; Markdown and HTML leave out the token columns then,
+  and `--fields usage`, `--sort output`, and `--sort cache_read` are
+  errors.
+
 ## [0.0.8] - 2026-11-29
 
 ### Added

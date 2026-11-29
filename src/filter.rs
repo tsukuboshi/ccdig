@@ -168,6 +168,17 @@ impl Filter<Regex> {
         self.excluded(|pattern| pattern.is_match(text))
     }
 
+    /// The indices of the patterns given without a leading `!` that `text`
+    /// matches, in order. Unlike `includes`, it tests every one.
+    pub fn hits(&self, text: &str) -> Vec<usize> {
+        self.include
+            .iter()
+            .enumerate()
+            .filter(|&(_, pattern)| pattern.is_match(text))
+            .map(|(index, _)| index)
+            .collect()
+    }
+
     /// Whether `text` matches a pattern given without a leading `!`, or
     /// none was given.
     pub fn includes(&self, text: &str) -> bool {
@@ -203,6 +214,12 @@ impl Query {
             || (*touch != Touch::Nothing && self.touched.allows(|want| touch_matches(touch, want)))
     }
 
+    /// Whether a filter other than the including patterns leaves a record
+    /// with `facts` out.
+    fn is_out(&self, facts: &Facts<'_>) -> bool {
+        !self.admits(facts) || self.grep.excludes(facts.text)
+    }
+
     /// Whether the project directory's name or the cwd contains a
     /// `--project` value. The directory name is how Claude Code encodes
     /// the cwd (`/` and `.` become `-`), so both spellings work.
@@ -228,12 +245,27 @@ impl Query {
 
     /// What the filters make of a record with `facts`.
     pub fn verdict(&self, facts: &Facts<'_>) -> Verdict {
-        if !self.admits(facts) || self.grep.excludes(facts.text) {
+        if self.is_out(facts) {
             Verdict::Out
         } else if self.grep.includes(facts.text) {
             Verdict::Hit
         } else {
             Verdict::Near
+        }
+    }
+
+    /// What `verdict` makes of a record with `facts`, and for a hit the
+    /// indices of the including patterns that matched it, as
+    /// `Filter::hits` lists them; every pattern is tested once.
+    pub fn verdict_hits(&self, facts: &Facts<'_>) -> (Verdict, Vec<usize>) {
+        if self.is_out(facts) {
+            return (Verdict::Out, Vec::new());
+        }
+        let hits = self.grep.hits(facts.text);
+        if self.grep.include.is_empty() || !hits.is_empty() {
+            (Verdict::Hit, hits)
+        } else {
+            (Verdict::Near, hits)
         }
     }
 }

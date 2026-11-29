@@ -392,6 +392,7 @@ fn matched_lines_add_no_heading() -> TestResult {
                 reply_at("2026-10-13T01:24:00Z", BLOG_FILE, 1, "").map(|reply| {
                     Turn::Reply(Reply {
                         search: Search {
+                            hits: Vec::new(),
                             matched: true,
                             matches: lines
                                 .iter()

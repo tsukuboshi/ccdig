@@ -54,6 +54,11 @@ where
         self.0.masked_mut().merge(&counts);
     }
 
+    /// Where the record notes which including patterns matched it.
+    pub fn hits_mut(&mut self) -> &mut Vec<usize> {
+        &mut self.0.search_mut().hits
+    }
+
     /// The draft of what `wrap` makes of the record, as when a picker puts
     /// a kind's record in a `Turn`. `wrap` only wraps it; it must not keep
     /// the record.

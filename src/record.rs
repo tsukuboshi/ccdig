@@ -84,7 +84,7 @@ pub const SESSION_KEYS: [&str; 18] = [
 
 /// The keys a line of `stats` can have, for `--fields`: the `--by` keys,
 /// in the order `--by` names them, then the rest in this order.
-pub const STATS_KEYS: [&str; 23] = [
+pub const STATS_KEYS: [&str; 27] = [
     "session",
     "project",
     "branch",
@@ -96,8 +96,11 @@ pub const STATS_KEYS: [&str; 23] = [
     "kind",
     "denial",
     "status",
+    "grep",
     "day",
     "week",
+    "week_start",
+    "week_end",
     "month",
     "session_title",
     "file",
@@ -105,6 +108,7 @@ pub const STATS_KEYS: [&str; 23] = [
     "empty",
     "chars",
     "sessions",
+    "weeks",
     "first",
     "last",
     "usage",
@@ -245,6 +249,11 @@ pub struct MatchLine {
 /// What the search made of a record, the last keys of every kind.
 #[derive(Clone, Debug, Eq, PartialEq, Serialize)]
 pub struct Search {
+    /// The indices of the patterns without a leading `!` that matched the
+    /// record, in the order `--grep` then `--igrep` gives them, for `stats
+    /// --by grep`; empty otherwise. Not written.
+    #[serde(skip)]
+    pub hits: Vec<usize>,
     /// Whether `--grep` matched the record: `false` for one `--around`
     /// adds next to a match, `true` otherwise.
     pub matched: bool,
@@ -506,14 +515,34 @@ pub struct Group {
     /// `--by session`, where it is always 1.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub sessions: Option<usize>,
+    /// How many ISO 8601 weeks the records are in, in the output's zone;
+    /// not written with `--by week` or `--by day`, where it is always 1.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub weeks: Option<usize>,
     /// The time of the first record.
     pub first: Stamp,
     /// The time of the last record.
     pub last: Stamp,
     /// The tokens of the responses the records carry, each response once;
     /// `null` when none carries any, and with a `--by` key that splits a
-    /// response, such as `tool`.
-    pub usage: Option<Usage>,
+    /// response, such as `tool`; not written when no type picked carries
+    /// tokens: none of reply, call, and thinking.
+    #[serde(skip_serializing_if = "GroupUsage::is_omitted")]
+    pub usage: GroupUsage,
+}
+
+/// The tokens a line of `stats` writes under `usage`.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq, Serialize)]
+#[serde(untagged)]
+pub enum GroupUsage {
+    /// `null`: no record carries tokens, or a `--by` key splits a
+    /// response.
+    Null,
+    /// Not written: no type picked carries tokens.
+    #[default]
+    Omitted,
+    /// The tokens, each response once.
+    Tokens(Usage),
 }
 
 /// The summary Claude Code writes when it compacts the context: a
@@ -732,6 +761,27 @@ impl Group {
     pub fn writes_sessions(columns: &[&str]) -> bool {
         !columns.contains(&"session")
     }
+
+    /// Whether the lines whose keys before `count` are `columns` write
+    /// `weeks`: not with `week` or `day`, where it is always 1.
+    pub fn writes_weeks(columns: &[&str]) -> bool {
+        !columns.contains(&"week") && !columns.contains(&"day")
+    }
+}
+
+impl GroupUsage {
+    /// Whether the line leaves `usage` out.
+    pub const fn is_omitted(&self) -> bool {
+        matches!(*self, Self::Omitted)
+    }
+
+    /// The tokens, `None` unless the line writes some.
+    pub const fn tokens(self) -> Option<Usage> {
+        match self {
+            Self::Tokens(tokens) => Some(tokens),
+            Self::Null | Self::Omitted => None,
+        }
+    }
 }
 
 impl Kind {
@@ -892,6 +942,7 @@ impl Default for Search {
     /// A record the search matched, with no lines listed.
     fn default() -> Self {
         Self {
+            hits: Vec::new(),
             matched: true,
             matches: Vec::new(),
         }

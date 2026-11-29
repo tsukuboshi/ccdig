@@ -8,6 +8,7 @@ use jiff::tz::TimeZone;
 use serde_json::{Value, json};
 
 use super::{By, Grouping, Sort, tally};
+use crate::failure::Failure;
 use crate::record::{
     AGENT, Group, Head, Kind, Prompt, Reply, Search, Source, Spawned, ToolCall, ToolResult, Touch,
     Turn,
@@ -159,9 +160,268 @@ fn by(by: &[By]) -> Grouping {
         by: by.to_vec(),
         empty: false,
         min_count: 0,
+        patterns: Vec::new(),
         sort: Sort::Count,
         limit: None,
+        usage: true,
+        weeks: true,
     }
+}
+
+/// `turn` as one the including patterns at `hits` matched.
+fn matched(mut turn: Turn, hits: &[usize]) -> Turn {
+    let search = match turn {
+        Turn::Prompt(ref mut inner) => &mut inner.search,
+        Turn::Reply(ref mut inner) | Turn::Thinking(ref mut inner) => &mut inner.search,
+        Turn::Call(ref mut inner) => &mut inner.search,
+        Turn::Result(ref mut inner) => &mut inner.search,
+        Turn::Summary(ref mut inner) => &mut inner.search,
+    };
+    search.hits = hits.to_vec();
+    turn
+}
+
+/// Grouping by `--by grep` and `others`, with the including `patterns`.
+fn by_grep(patterns: &[&str], others: &[By]) -> Grouping {
+    let mut keys = vec![By::Grep];
+    keys.extend_from_slice(others);
+    Grouping {
+        patterns: patterns.iter().map(|&pattern| pattern.to_owned()).collect(),
+        sort: Sort::Key,
+        ..by(&keys)
+    }
+}
+
+#[test]
+fn by_grep_counts_a_record_in_each_group_a_pattern_of_which_matched_it() -> TestResult {
+    let records = [
+        matched(
+            prompt("s1", "2026-11-24T01:00:00Z", "commit and push")?,
+            &[0, 1],
+        ),
+        matched(prompt("s2", "2026-11-25T01:00:00Z", "commit")?, &[0]),
+        matched(prompt("s2", "2026-11-25T02:00:00Z", "push")?, &[1]),
+    ];
+    let groups = tally(
+        &records,
+        &by_grep(&["commit", "^push"], &[]),
+        &TimeZone::UTC,
+    )?;
+    check_eq(
+        &as_json(&groups)?,
+        &json!([
+            {
+                "grep": "commit",
+                "count": 2_u64,
+                "chars": 21_u64,
+                "sessions": 2_u64,
+                "weeks": 1_u64,
+                "first": "2026-11-24T01:00:00Z",
+                "last": "2026-11-25T01:00:00Z",
+                "usage": null,
+            },
+            {
+                "grep": "^push",
+                "count": 2_u64,
+                "chars": 19_u64,
+                "sessions": 2_u64,
+                "weeks": 1_u64,
+                "first": "2026-11-24T01:00:00Z",
+                "last": "2026-11-25T02:00:00Z",
+                "usage": null,
+            },
+        ]),
+        "a line per pattern, by its text as typed, in the order typed",
+    )?;
+    Ok(())
+}
+
+#[test]
+fn by_grep_sorted_by_key_follows_the_order_the_patterns_were_typed() -> TestResult {
+    let records = [
+        matched(prompt("s1", "2026-11-24T01:00:00Z", "alpha")?, &[1]),
+        prompt("s1", "2026-11-24T01:00:01Z", "neither")?,
+        matched(prompt("s2", "2026-11-24T01:00:02Z", "zeta")?, &[0]),
+        matched(prompt("s1", "2026-11-24T01:00:03Z", "alpha")?, &[1]),
+    ];
+    let groups = tally(
+        &records,
+        &by_grep(&["zeta", "alpha"], &[By::Session]),
+        &TimeZone::UTC,
+    )?;
+    let summary: Vec<(Value, Value)> = groups
+        .iter()
+        .map(|group| {
+            (
+                group.keys.get("grep").cloned().unwrap_or_default(),
+                group.keys.get("session").cloned().unwrap_or_default(),
+            )
+        })
+        .collect();
+    check_eq(
+        &summary,
+        &vec![
+            (json!("zeta"), json!("s2")),
+            (json!("alpha"), json!("s1")),
+            (Value::Null, json!("s1")),
+        ],
+        "zeta first as typed first, then alpha, then no pattern",
+    )?;
+    Ok(())
+}
+
+#[test]
+fn by_grep_counts_a_pattern_given_twice_once() -> TestResult {
+    let records = [
+        matched(prompt("s1", "2026-11-24T01:00:00Z", "hi")?, &[0, 1]),
+        matched(prompt("s1", "2026-11-24T01:00:01Z", "hi")?, &[1]),
+    ];
+    let groups = tally(&records, &by_grep(&["hi", "hi"], &[]), &TimeZone::UTC)?;
+    let summary: Vec<(Value, usize)> = groups
+        .iter()
+        .map(|group| {
+            (
+                group.keys.get("grep").cloned().unwrap_or_default(),
+                group.count,
+            )
+        })
+        .collect();
+    check_eq(
+        &summary,
+        &vec![(json!("hi"), 2)],
+        "one line, each record once",
+    )?;
+    Ok(())
+}
+
+#[test]
+fn by_grep_with_other_keys_makes_a_group_of_each_pair() -> TestResult {
+    let records = [
+        matched(prompt("s1", "2026-11-24T01:00:00Z", "a b")?, &[0, 1]),
+        matched(prompt("s2", "2026-11-24T01:00:00Z", "a")?, &[0]),
+    ];
+    let groups = tally(
+        &records,
+        &by_grep(&["a", "b"], &[By::Session]),
+        &TimeZone::UTC,
+    )?;
+    let summary: Vec<(Value, Value, usize)> = groups
+        .iter()
+        .map(|group| {
+            (
+                group.keys.get("grep").cloned().unwrap_or_default(),
+                group.keys.get("session").cloned().unwrap_or_default(),
+                group.count,
+            )
+        })
+        .collect();
+    check_eq(
+        &summary,
+        &vec![
+            (json!("a"), json!("s1"), 1),
+            (json!("a"), json!("s2"), 1),
+            (json!("b"), json!("s1"), 1),
+        ],
+        "each pattern a record matched with each of its other keys",
+    )?;
+    Ok(())
+}
+
+#[test]
+fn weeks_is_not_counted_when_fields_drops_it() -> TestResult {
+    let records = [
+        prompt("s1", "2026-11-24T01:00:00Z", "a")?,
+        prompt("s1", "2026-12-24T01:00:00Z", "b")?,
+    ];
+    let grouping = Grouping {
+        weeks: false,
+        ..by(&[By::Session])
+    };
+    check_eq(
+        &tally(&records, &grouping, &TimeZone::UTC)?
+            .iter()
+            .map(|group| group.weeks)
+            .collect::<Vec<_>>(),
+        &vec![None],
+        "no weeks",
+    )?;
+    Ok(())
+}
+
+#[test]
+fn weeks_counts_the_iso_weeks_of_the_records_but_not_by_week_or_day() -> TestResult {
+    let records = [
+        // Sunday and Monday in Tokyo: two weeks.
+        prompt("s1", "2026-11-29T14:00:00Z", "a")?,
+        prompt("s1", "2026-11-29T16:00:00Z", "b")?,
+        prompt("s1", "2026-11-30T01:00:00Z", "c")?,
+    ];
+    let zone = zone("Asia/Tokyo")?;
+    let weeks = |keys: &[By]| -> Result<Vec<Option<usize>>, Failure> {
+        Ok(tally(&records, &by(keys), &zone)?
+            .iter()
+            .map(|group| group.weeks)
+            .collect())
+    };
+    check_eq(&weeks(&[])?, &vec![Some(2)], "two weeks in all")?;
+    check_eq(&weeks(&[By::Month])?, &vec![Some(2)], "by month")?;
+    check_eq(&weeks(&[By::Week])?, &vec![None, None], "not by week")?;
+    check_eq(&weeks(&[By::Day])?, &vec![None; 2], "not by day")?;
+    Ok(())
+}
+
+#[test]
+fn by_week_writes_its_monday_and_sunday_after_it() -> TestResult {
+    let records = [
+        prompt("s1", "2027-01-01T03:00:00Z", "new year")?,
+        prompt("s1", "2027-01-04T03:00:00Z", "back")?,
+    ];
+    let grouping = Grouping {
+        sort: Sort::Key,
+        ..by(&[By::Week, By::Type])
+    };
+    let groups = tally(&records, &grouping, &TimeZone::UTC)?;
+    let keys: Vec<Value> = groups
+        .iter()
+        .map(|group| Value::Object(group.keys.clone()))
+        .collect();
+    check_eq(
+        &serde_json::to_string(&keys)?,
+        &serde_json::to_string(&json!([
+            {"week": "2026-W53", "week_start": "2026-12-28", "week_end": "2027-01-03", "type": "prompt"},
+            {"week": "2027-W01", "week_start": "2027-01-04", "week_end": "2027-01-10", "type": "prompt"},
+        ]))?,
+        "the week's days, in the order written",
+    )?;
+    Ok(())
+}
+
+#[test]
+fn usage_is_not_written_when_no_record_type_picked_carries_it() -> TestResult {
+    let records = [prompt("s1", "2026-11-24T01:00:00Z", "hi")?];
+    let grouping = Grouping {
+        usage: false,
+        ..by(&[])
+    };
+    let groups = tally(&records, &grouping, &TimeZone::UTC)?;
+    let line = as_json(&groups)?;
+    check_eq(
+        &line
+            .get(0)
+            .and_then(Value::as_object)
+            .map(|keys| keys.contains_key("usage")),
+        &Some(false),
+        "no usage key",
+    )?;
+    check_eq(
+        &as_json(&tally(&records, &by(&[]), &TimeZone::UTC)?)?
+            .get(0)
+            .and_then(|keys| keys.get("usage"))
+            .cloned(),
+        &Some(Value::Null),
+        "null when a type that carries it is picked",
+    )?;
+    Ok(())
 }
 
 /// The groups as JSON, to compare whole lines.
@@ -195,6 +455,7 @@ fn without_by_every_record_is_one_group() -> TestResult {
             "count": 3_u64,
             "chars": 23_u64,
             "sessions": 2_u64,
+            "weeks": 1_u64,
             "first": "2026-11-24T01:00:00Z",
             "last": "2026-11-25T02:00:00Z",
             "usage": {"input": 2_u64, "output": 30_u64, "cache_read": 300_u64, "cache_creation": 0_u64},
@@ -231,7 +492,7 @@ fn by_tool_puts_records_without_a_tool_last_and_writes_no_usage() -> TestResult 
             (
                 group.keys.get("tool").cloned().unwrap_or_default(),
                 group.count,
-                group.usage,
+                group.usage.tokens(),
             )
         })
         .collect();
@@ -270,6 +531,7 @@ fn by_session_adds_what_records_session_needs_and_drops_sessions() -> TestResult
             "file": "/p/s1.jsonl",
             "count": 2_u64,
             "chars": 16_u64,
+            "weeks": 1_u64,
             "first": "2026-11-24T01:00:00Z",
             "last": "2026-11-24T01:00:01Z",
             "usage": null,
@@ -306,7 +568,7 @@ fn by_model_counts_the_tokens_a_tool_call_carries_for_its_response() -> TestResu
         .map(|group| {
             (
                 group.keys.get("model").cloned().unwrap_or_default(),
-                group.usage.map(|tokens| tokens.output),
+                group.usage.tokens().map(|tokens| tokens.output),
             )
         })
         .collect();
@@ -417,8 +679,8 @@ fn the_time_keys_follow_the_zone_and_combine_with_others() -> TestResult {
     check_eq(
         &keys,
         &vec![
-            json!({"week": "2026-W48", "day": "2026-11-29", "month": "2026-11", "type": "prompt"}),
-            json!({"week": "2026-W49", "day": "2026-11-30", "month": "2026-11", "type": "prompt"}),
+            json!({"week": "2026-W48", "week_start": "2026-11-23", "week_end": "2026-11-29", "day": "2026-11-29", "month": "2026-11", "type": "prompt"}),
+            json!({"week": "2026-W49", "week_start": "2026-11-30", "week_end": "2026-12-06", "day": "2026-11-30", "month": "2026-11", "type": "prompt"}),
         ],
         "the keys in the order --by names them",
     )?;
@@ -500,6 +762,7 @@ fn thinking_without_text_counts_as_empty_but_still_places_the_group() -> TestRes
                 "empty": 1_i32,
                 "chars": 4_i32,
                 "sessions": 1_i32,
+                "weeks": 1_i32,
                 "first": "2026-10-13T01:00:00Z",
                 "last": "2026-10-13T01:01:00Z",
                 "usage": null,
@@ -510,6 +773,7 @@ fn thinking_without_text_counts_as_empty_but_still_places_the_group() -> TestRes
                 "empty": 1_i32,
                 "chars": 0_i32,
                 "sessions": 1_i32,
+                "weeks": 1_i32,
                 "first": "2026-10-13T01:05:00Z",
                 "last": "2026-10-13T01:05:00Z",
                 "usage": null,

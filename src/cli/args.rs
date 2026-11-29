@@ -164,7 +164,12 @@ pub struct Selection {
 #[derive(Subcommand)]
 pub enum Command {
     /// Write a size-capped Markdown digest of the prompts for an LLM.
-    #[command(display_order = 4)]
+    #[command(
+        display_order = 4,
+        after_help = "Run from inside Claude Code, leave out the session it runs in with\n\
+                      --session '!current', as in\n\
+                      \x20 ccdig digest --kind text --since 2026-11-16 --session '!current'"
+    )]
     Digest {
         /// The shared flags.
         #[command(flatten)]
@@ -317,8 +322,15 @@ pub enum Command {
                       and replies by default.\n\
                       \x20 ccdig stats --by session --type call --tool ExitPlanMode --min-count 2\n\
                       \x20 ccdig stats --by week,tool --type call --since 2026-11-01 --format md\n\
-                      usage adds up each response once; it is null with --by tool, type, or\n\
-                      kind, which split a response's records."
+                      Count the prompts each pattern matches, in one read of the history, with\n\
+                      --by grep, as in\n\
+                      \x20 ccdig stats --type prompt --kind text --igrep 'commit' --igrep '^continue' --by grep\n\
+                      weeks counts the ISO weeks the records are in; --by week adds the\n\
+                      week's Monday and Sunday as week_start and week_end.\n\
+                      usage adds up each response once; it is null with --by tool, type, kind,\n\
+                      denial, status, or grep, which split a response's records, and left out\n\
+                      when --type picks none of reply, call, and thinking, where\n\
+                      --fields usage and --sort output or cache_read are errors."
     )]
     Stats {
         /// Group the records by these keys, in this order (comma-separated,
@@ -624,6 +636,10 @@ pub enum StatsKey {
     Day,
     /// Why a tool call did not run, from its result.
     Denial,
+    /// Each --grep or --igrep pattern without a leading !, as typed; a
+    /// record two patterns match counts in both lines, and --sort key
+    /// keeps the order the patterns were typed.
+    Grep,
     /// How a prompt was typed: text, slash, bash, rejection, answer, or
     /// plan.
     Kind,
@@ -659,7 +675,8 @@ pub enum StatsSort {
     Chars,
     /// The most records first.
     Count,
-    /// By the values of the keys, in order.
+    /// By the values of the keys, in order; grep in the order the
+    /// patterns were typed.
     Key,
     /// The most output tokens first.
     Output,
@@ -798,6 +815,7 @@ impl From<StatsKey> for By {
             StatsKey::Branch => Self::Branch,
             StatsKey::Day => Self::Day,
             StatsKey::Denial => Self::Denial,
+            StatsKey::Grep => Self::Grep,
             StatsKey::Kind => Self::Kind,
             StatsKey::Model => Self::Model,
             StatsKey::Month => Self::Month,

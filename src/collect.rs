@@ -40,6 +40,10 @@ pub struct Corpus<T> {
 
 /// How to read the transcripts, besides which records to pick and keep.
 #[derive(Clone, Copy, Debug, Default)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "each bool turns on one thing to read, apart from the others"
+)]
 pub struct Reading {
     /// With `--around`, how many records before and after a record
     /// `--grep` matched to keep as context.
@@ -47,6 +51,10 @@ pub struct Reading {
     /// With `--context`, how many lines around each line `--grep` matched
     /// to list in a record's `matches`.
     pub excerpt: Option<usize>,
+    /// For `stats --by grep`: whether to note in each record which of the
+    /// including patterns matched it, testing every one rather than
+    /// stopping at the first.
+    pub hits: bool,
     /// The language of the note that marks a cut, as in `first_match`:
     /// English for JSON, whose values do not change with `--lang`.
     pub lang: Lang,

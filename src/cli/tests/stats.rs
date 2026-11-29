@@ -108,6 +108,7 @@ fn by_session_finds_the_sessions_with_two_plans_or_more() -> TestResult {
             "file": format!("$ROOT/-Users-alice-plans/{FIRST}.jsonl"),
             "count": 2_u64,
             "chars": 24_u64,
+            "weeks": 1_u64,
             "first": "2026-10-15T09:00:10+09:00",
             "last": "2026-10-15T09:02:00+09:00",
             "usage": {"input": 11_u64, "output": 150_u64, "cache_read": 1500_u64, "cache_creation": 0_u64},
@@ -167,6 +168,129 @@ fn by_model_adds_up_each_response_once() -> TestResult {
             json!(["haiku", 2_u64, {"input": 2_u64, "output": 37_u64, "cache_read": 0_u64, "cache_creation": 0_u64}]),
         ],
         "a reply and a call of one response count its tokens once",
+    )?;
+    Ok(())
+}
+
+#[test]
+fn by_grep_counts_each_pattern_in_one_read() -> TestResult {
+    let history = plans()?;
+    let got = stats(
+        &history,
+        &[
+            "--type",
+            "prompt",
+            "--kind",
+            "text",
+            "--igrep",
+            "PLAN",
+            "--grep",
+            "ship|cart",
+            "--grep",
+            "!nothing",
+            "--by",
+            "grep",
+        ],
+    )?;
+    check_eq(
+        &got,
+        &vec![
+            json!({
+                "grep": "ship|cart",
+                "count": 2_u64,
+                "chars": 20_u64,
+                "sessions": 2_u64,
+                "weeks": 1_u64,
+                "first": "2026-10-15T09:00:00+09:00",
+                "last": "2026-10-16T09:00:00+09:00",
+            }),
+            json!({
+                "grep": "PLAN",
+                "count": 1_u64,
+                "chars": 13_u64,
+                "sessions": 1_u64,
+                "weeks": 1_u64,
+                "first": "2026-10-15T09:00:00+09:00",
+                "last": "2026-10-15T09:00:00+09:00",
+            }),
+        ],
+        "a prompt both patterns match is in both lines, and prompts carry no usage",
+    )?;
+    Ok(())
+}
+
+#[test]
+fn by_grep_counts_a_pattern_given_twice_to_one_flag_once() -> TestResult {
+    let history = plans()?;
+    let got = stats(
+        &history,
+        &[
+            "--type",
+            "prompt",
+            "--kind",
+            "text",
+            "--grep",
+            "cart",
+            "--grep",
+            "cart",
+            "--grep",
+            "!nothing",
+            "--by",
+            "grep",
+            "--fields",
+            "grep,count",
+        ],
+    )?;
+    check_eq(
+        &got,
+        &vec![json!({"grep": "cart", "count": 1_u64})],
+        "one group, the prompt counted once",
+    )?;
+    Ok(())
+}
+
+#[test]
+fn stats_keeps_what_needs_no_tokens_without_a_type_that_carries_them() -> TestResult {
+    let history = plans()?;
+    let got = stats(
+        &history,
+        &[
+            "--type", "prompt", "--kind", "text", "--fields", "!usage", "--sort", "chars", "--by",
+            "session",
+        ],
+    )?;
+    check_eq(&got.len(), &2, "--fields !usage and --sort chars are fine")?;
+    Ok(())
+}
+
+#[test]
+fn by_week_writes_its_monday_and_sunday() -> TestResult {
+    let history = plans()?;
+    let got = stats(&history, &["--by", "week", "--type", "prompt"])?;
+    check_eq(
+        &got.first()
+            .and_then(Value::as_object)
+            .map(|keys| keys.keys().cloned().collect::<Vec<_>>()),
+        &Some(
+            [
+                "week",
+                "week_start",
+                "week_end",
+                "count",
+                "chars",
+                "sessions",
+                "first",
+                "last",
+            ]
+            .map(str::to_owned)
+            .to_vec(),
+        ),
+        "no weeks, no usage",
+    )?;
+    check_eq(
+        &pick(&got, &["week", "week_start", "week_end"]),
+        &vec![json!(["2026-W42", "2026-10-12", "2026-10-18"])],
+        "Monday to Sunday",
     )?;
     Ok(())
 }
@@ -281,7 +405,7 @@ fn markdown_is_a_table() -> TestResult {
     check_eq(
         &ran.out.lines().nth(6),
         &Some(
-            "| `ExitPlanMode` | 2 | 24 | 1 | 2026-10-15 09:00 JST | 2026-10-15 09:02 JST |  |  |  |  |",
+            "| `ExitPlanMode` | 2 | 24 | 1 | 1 | 2026-10-15 09:00 JST | 2026-10-15 09:02 JST |  |  |  |  |",
         ),
         &ran.out,
     )?;
@@ -303,6 +427,34 @@ fn stats_rejects_what_would_change_what_it_counts() -> TestResult {
         (
             &["--by", "subagent", "--type", "call"][..],
             "ccdig: --by subagent needs --subagents",
+        ),
+        (
+            &["--by", "grep"][..],
+            "ccdig: --by grep needs --grep or --igrep with a pattern that does not start with !",
+        ),
+        (
+            &["--by", "grep", "--grep", "!plan"][..],
+            "ccdig: --by grep needs --grep or --igrep with a pattern that does not start with !",
+        ),
+        (
+            &["--by", "grep", "--igrep", "plan", "--sort", "output"][..],
+            "ccdig: --sort output cannot be used with --by grep, which leaves usage null",
+        ),
+        (
+            &["--by", "grep", "--grep", "plan", "--igrep", "plan"][..],
+            "ccdig: --grep and --igrep are both given plan, which --by grep would write as one group; give it to one of them",
+        ),
+        (
+            &["--type", "prompt", "--fields", "count,usage"][..],
+            "ccdig: --fields usage needs --type reply, call, or thinking",
+        ),
+        (
+            &["--type", "prompt,result", "--sort", "output"][..],
+            "ccdig: --sort output needs --type reply, call, or thinking",
+        ),
+        (
+            &["--type", "prompt", "--sort", "cache_read"][..],
+            "ccdig: --sort cache_read needs --type reply, call, or thinking",
         ),
         (
             &["--fields", "text"][..],

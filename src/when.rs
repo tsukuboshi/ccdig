@@ -230,11 +230,29 @@ impl Stamp {
         }
     }
 
+    /// The Monday and the Sunday of the ISO 8601 week in `zone`, each as
+    /// `2006-01-02`, for `stats --by week`.
+    pub fn week_bounds(&self, zone: &TimeZone) -> Result<(String, String), Failure> {
+        let week = self.in_zone(zone).iso_week_date();
+        let day = |date: Date| strtime::format("%Y-%m-%d", date).map_err(Failure::TimeFormat);
+        Ok((
+            day(week.first_of_week().map_err(Failure::TimeFormat)?.date())?,
+            day(week.last_of_week().map_err(Failure::TimeFormat)?.date())?,
+        ))
+    }
+
     /// Formats the ISO 8601 week in `zone` as `2006-W01`, for `stats --by
     /// week`. Weeks start on Monday, and the year is the week's, which
     /// differs from the calendar year around New Year.
     pub fn week_label(&self, zone: &TimeZone) -> Result<String, Failure> {
         strtime::format("%G-W%V", &self.in_zone(zone)).map_err(Failure::TimeFormat)
+    }
+
+    /// The ISO 8601 week in `zone`, as its year and number, to tell weeks
+    /// apart without formatting them.
+    pub fn week_of(&self, zone: &TimeZone) -> (i16, i8) {
+        let week = self.in_zone(zone).iso_week_date();
+        (week.year(), week.week())
     }
 }
 

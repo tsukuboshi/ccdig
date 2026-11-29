@@ -8,6 +8,18 @@ pub enum Failure {
     /// `--around` is given without a pattern for it to find.
     #[error("--around needs --grep or --igrep with a pattern that does not start with !")]
     AroundNeedsGrep,
+    /// `stats --by grep` is given without a pattern to group by.
+    #[error("--by grep needs --grep or --igrep with a pattern that does not start with !")]
+    ByGrepNeedsGrep,
+    /// `stats --by grep` is given the same pattern through `--grep` and
+    /// `--igrep`, whose groups it would write as one.
+    #[error(
+        "--grep and --igrep are both given {pattern}, which --by grep would write as one group; give it to one of them"
+    )]
+    ByGrepTwice {
+        /// The pattern given to both.
+        pattern: String,
+    },
     /// `stats --by subagent` is given without `--subagents`, so no record
     /// has a sub-agent.
     #[error("--by subagent needs --subagents")]
@@ -131,6 +143,13 @@ pub enum Failure {
     /// `sessions --sort matches` is given without a pattern to count.
     #[error("--sort matches needs --grep or --igrep with a pattern that does not start with !")]
     SortNeedsGrep,
+    /// `stats --sort` orders by tokens that no record `--type` picks
+    /// carries.
+    #[error("--sort {sort} needs --type reply, call, or thinking")]
+    SortWithoutTokens {
+        /// The `--sort` order.
+        sort: &'static str,
+    },
     /// `stats --sort` orders by tokens that a `--by` key leaves `null`.
     #[error("--sort {sort} cannot be used with --by {by}, which leaves usage null")]
     SortWithoutUsage {
