@@ -228,7 +228,7 @@ defaults to `prompt,reply`:
 
 | Type | Record |
 | --- | --- |
-| `prompt` | A prompt a person typed, or what they answered through a dialog |
+| `prompt` | A prompt a person typed: text, a slash command, a command typed with `!`, an answer to a dialog, or a plan approved or rejected. `--kind` narrows them in `records`, `stats`, and `digest` |
 | `reply` | A text block of the assistant |
 | `call` | A tool call, with what its result says |
 | `result` | A tool result, with the call's tool and input |

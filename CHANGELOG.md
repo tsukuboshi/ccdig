@@ -29,6 +29,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- The help of `--type prompt` says it holds text, slash commands, `!`
+  commands, answers to a dialog, and plans approved or rejected, and that
+  `--kind` narrows them in `records`, `stats`, and `digest`.
 - A `stats` record no longer writes `usage` when `--type` picks none of
   `reply`, `call`, and `thinking`, which carry the tokens, as with
   `--type prompt`; Markdown and HTML leave out the token columns then,

@@ -788,6 +788,12 @@ fn help_shows_examples_and_where_the_record_flags_are() -> TestResult {
     ] {
         check_eq(&sessions.contains(part), &true, &sessions)?;
     }
+    // The help wraps its lines where the terminal ends, so read it as words.
+    let prompt = "- prompt: The prompts a person typed: text, slash commands, ! commands, answers to a dialog, and plans approved or rejected; --kind narrows them in records, stats, and digest";
+    for help in [&records, &sessions] {
+        let words = help.split_whitespace().collect::<Vec<_>>().join(" ");
+        check_eq(&words.contains(prompt), &true, help)?;
+    }
     let top = history.run(&["--help"]).out;
     check_eq(
         &top.contains(

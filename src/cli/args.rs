@@ -583,7 +583,9 @@ pub enum Lang {
 pub enum RecordType {
     /// Tool calls.
     Call,
-    /// The prompts a person typed.
+    /// The prompts a person typed: text, slash commands, ! commands, answers
+    /// to a dialog, and plans approved or rejected; --kind narrows them in
+    /// records, stats, and digest.
     Prompt,
     /// The assistant's text blocks.
     Reply,
