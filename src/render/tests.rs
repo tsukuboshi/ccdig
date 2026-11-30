@@ -613,6 +613,12 @@ fn the_words_no_snapshot_shows_are_in_japanese() -> TestResult {
     // (name, what it gave, what it should give)
     for (name, got, want) in [
         (
+            "the prompts the digest left out",
+            words::omitted(Lang::Ja, 2),
+            // - (ほか 2 件のプロンプトを省略。--max-session-chars を上げるか、--kind で絞ると表示されます)
+            "- (\u{307b}\u{304b} 2 \u{4ef6}\u{306e}\u{30d7}\u{30ed}\u{30f3}\u{30d7}\u{30c8}\u{3092}\u{7701}\u{7565}\u{3002}--max-session-chars \u{3092}\u{4e0a}\u{3052}\u{308b}\u{304b}\u{3001}--kind \u{3067}\u{7d5e}\u{308b}\u{3068}\u{8868}\u{793a}\u{3055}\u{308c}\u{307e}\u{3059})\n",
+        ),
+        (
             "an unknown tool",
             words::unknown_tool(Lang::Ja).to_owned(),
             "(\u{4e0d}\u{660e})",

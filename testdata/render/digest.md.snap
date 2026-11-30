@@ -5,7 +5,7 @@ source: src/testing.rs
 - `short one`
 - `this is a …`
 - `third`
-- (2 more prompts omitted)
+- (2 more prompts omitted; raise --max-session-chars or narrow with --kind)
 
 ## 2026-10-14 | -Users-alice-notes | (untitled)
 - `日本語のとても長い依…`

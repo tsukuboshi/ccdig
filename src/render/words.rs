@@ -594,11 +594,15 @@ pub const fn after(lang: Lang) -> &'static str {
 }
 
 /// The digest's line for the `count` prompts of a session that did not
-/// fit.
+/// fit, with the flags that would show them.
 pub fn omitted(lang: Lang, count: usize) -> String {
     match lang {
-        Lang::En => format!("- ({count} more prompts omitted)\n"),
-        Lang::Ja => format!("- (ほか {count} 件のプロンプトを省略)\n"),
+        Lang::En => format!(
+            "- ({count} more prompts omitted; raise --max-session-chars or narrow with --kind)\n"
+        ),
+        Lang::Ja => format!(
+            "- (ほか {count} 件のプロンプトを省略。--max-session-chars を上げるか、--kind で絞ると表示されます)\n"
+        ),
     }
 }
 

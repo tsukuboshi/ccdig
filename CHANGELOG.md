@@ -29,6 +29,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- The digest's note of the prompts it left out says how to show them:
+  raise `--max-session-chars` or narrow with `--kind`.
 - The help of `--type prompt` says it holds text, slash commands, `!`
   commands, answers to a dialog, and plans approved or rejected, and that
   `--kind` narrows them in `records`, `stats`, and `digest`.
