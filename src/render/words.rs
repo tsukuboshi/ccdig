@@ -534,14 +534,17 @@ pub const fn unknown_tool(lang: Lang) -> &'static str {
 }
 
 /// What names lines `first` to `last` of `field`, written as the format
-/// writes a key, or of the record's text when `None`, and when `hits` is
-/// not empty, the lines among them a search matched.
+/// writes a key, or of the record's text when `None`; when `hits` is not
+/// empty, the lines among them a search matched; and when `matched` is not
+/// empty, what it matched, written as the format writes it, in
+/// parentheses.
 pub fn lines(
     lang: Lang,
     field: Option<&str>,
     first: usize,
     last: usize,
     hits: &[String],
+    matched: &[String],
 ) -> String {
     let span = if first == last {
         first.to_string()
@@ -565,6 +568,13 @@ pub fn lines(
             Lang::En => ", ",
             Lang::Ja => "、",
         }));
+    }
+    if !matched.is_empty() {
+        let (open, between, close) = match lang {
+            Lang::En => (" (", ", ", ")"),
+            Lang::Ja => ("（", "、", "）"),
+        };
+        out.extend([open, &matched.join(between), close]);
     }
     out
 }
@@ -594,11 +604,15 @@ pub const fn after(lang: Lang) -> &'static str {
 }
 
 /// The digest's line for the `count` prompts of a session that did not
-/// fit.
+/// fit, with the flags that would show them.
 pub fn omitted(lang: Lang, count: usize) -> String {
     match lang {
-        Lang::En => format!("- ({count} more prompts omitted)\n"),
-        Lang::Ja => format!("- (ほか {count} 件のプロンプトを省略)\n"),
+        Lang::En => format!(
+            "- ({count} more prompts omitted; raise --max-session-chars or narrow with --kind)\n"
+        ),
+        Lang::Ja => format!(
+            "- (ほか {count} 件のプロンプトを省略。--max-session-chars を上げるか、--kind で絞ると表示されます)\n"
+        ),
     }
 }
 

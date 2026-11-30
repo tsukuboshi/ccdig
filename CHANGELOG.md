@@ -26,9 +26,27 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   `2026-11-23`. The schema is now 13.
 - `digest --help` and the README show how `--session '!current'` leaves
   out the session Claude Code runs ccdig in.
+- `first_match` of `sessions` and each line of `matches` have a new last
+  key, `spans`: where the patterns without a leading `!` matched in its
+  `text`, as `[start, end]` code point offsets from 0 with the end left
+  out, so `.text[start:end]` in jq takes a match out. In `first_match`
+  they count in the `text` as written, collapsed and cut, and a line
+  around a matched one has `[]`. The schema is now 14.
+- Markdown puts what a search matched in bold in the `First match`
+  column, or in a code span where the characters around it would keep
+  CommonMark from reading the bold, and names up to five of the strings
+  it matched in parentheses after the line numbers of the lines
+  `--context` lists, as in ``- Line 1 (`ocu`)``. HTML marks them in both,
+  and sets the matched lines apart with a tinted background in place of
+  marking them whole.
 
 ### Changed
 
+- The digest's note of the prompts it left out says how to show them:
+  raise `--max-session-chars` or narrow with `--kind`.
+- The help of `--type prompt` says it holds text, slash commands, `!`
+  commands, answers to a dialog, and plans approved or rejected, and that
+  `--kind` narrows them in `records`, `stats`, and `digest`.
 - A `stats` record no longer writes `usage` when `--type` picks none of
   `reply`, `call`, and `thinking`, which carry the tokens, as with
   `--type prompt`; Markdown and HTML leave out the token columns then,

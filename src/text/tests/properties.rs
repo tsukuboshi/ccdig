@@ -10,7 +10,8 @@ use proptest::prop_oneof;
 
 use crate::testing::{TestResult, check_eq, drives_the_terminal, for_all, hostile_text};
 use crate::text::{
-    clean_text, code_span, escape_inline, escape_pipes, fenced, one_line, shell_quote,
+    clean_text, code_span, escape_inline, escape_pipes, fenced, marked_parts, one_line,
+    one_line_head, one_line_spans, shell_quote,
 };
 
 /// The characters `CommonMark` gives meaning in inline text, written out
@@ -102,6 +103,85 @@ fn one_line_is_idempotent_and_single_spaced() -> TestResult {
         check_eq(&other_space, &false, "whitespace other than a space")?;
         check_eq(&line.contains("  "), &false, "a run of spaces")?;
         check_eq(&line.trim(), &line.as_str(), "outer spaces")?;
+        Ok(())
+    })
+}
+
+/// The characters of `text` from `start` to `end`, the end left out.
+fn chars_between(text: &str, [start, end]: [usize; 2]) -> String {
+    text.chars()
+        .skip(start)
+        .take(end.saturating_sub(start))
+        .collect()
+}
+
+#[test]
+fn one_line_spans_keep_what_each_span_held_on_one_line() -> TestResult {
+    let any_spans = vec((0_usize..40, 0_usize..40), 0..4).prop_map(|pairs| {
+        pairs
+            .into_iter()
+            .map(|(one, two)| [one.min(two), one.max(two)])
+            .collect::<Vec<_>>()
+    });
+    for_all(&(hostile_text(), any_spans), |(text, spans)| {
+        let (line, moved) = one_line_spans(&text, &spans);
+        check_eq(&line, &one_line(&text), "the line")?;
+        let mut held = spans
+            .iter()
+            .map(|&span| one_line(&chars_between(&text, span)));
+        for &[start, end] in &moved {
+            check_eq(&(start < end), &true, "not empty")?;
+            check_eq(&(end <= line.chars().count()), &true, "within the line")?;
+            let want = held
+                .by_ref()
+                .find(|part| !part.is_empty())
+                .ok_or("more spans than were given")?;
+            // A span can split a CRLF, whose CR `clean_text` reads alone in
+            // the span but as part of the line break in the text.
+            if !text.contains("\r\n") {
+                check_eq(
+                    &chars_between(&line, [start, end]),
+                    &want,
+                    "the span's text",
+                )?;
+            }
+        }
+        Ok(())
+    })
+}
+
+#[test]
+fn one_line_head_is_the_start_of_the_text_that_makes_the_start_of_its_line() -> TestResult {
+    for_all(&(hostile_text(), 0_usize..40), |(text, limit)| {
+        let head = one_line_head(&text, limit);
+        check_eq(&text.starts_with(head), &true, "a start of the text")?;
+        let start: String = one_line(&text).chars().take(limit).collect();
+        check_eq(&one_line(head), &one_line(&start), "the start of the line")?;
+        Ok(())
+    })
+}
+
+#[test]
+fn marked_parts_join_back_into_the_text_and_mark_what_the_spans_hold() -> TestResult {
+    let any_spans = vec((0_usize..40, 0_usize..40), 0..4).prop_map(|pairs| {
+        let mut spans: Vec<[usize; 2]> = pairs
+            .into_iter()
+            .map(|(one, two)| [one.min(two), one.max(two)])
+            .collect();
+        spans.sort_unstable();
+        spans
+    });
+    for_all(&(hostile_text(), any_spans), |(text, spans)| {
+        let parts = marked_parts(&text, &spans);
+        let joined: String = parts.iter().map(|&(part, _)| part).collect();
+        check_eq(&joined, &text, "the parts joined")?;
+        let mut at = 0_usize;
+        for &(part, marked) in &parts {
+            check_eq(&part.is_empty(), &false, "no empty part")?;
+            let held = spans.iter().any(|&[start, end]| start <= at && at < end);
+            check_eq(&marked, &held, "marked where a span holds it")?;
+            at = at.saturating_add(part.chars().count());
+        }
         Ok(())
     })
 }

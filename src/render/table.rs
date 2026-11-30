@@ -39,7 +39,10 @@ pub enum Cell<'records> {
     Count(usize),
     /// Nothing: a key without a value, or tokens that are `null`.
     Empty,
-    /// Text from a transcript, such as the first match.
+    /// Text from a transcript with the parts a search matched, as
+    /// `[start, end]` code points with the end left out.
+    Marked(&'records str, &'records [[usize; 2]]),
+    /// Text from a transcript, such as the first prompt.
     Text(&'records str),
     /// A time.
     Time(Stamp),
@@ -114,7 +117,7 @@ pub fn sessions<'records>(
                     "first_match" => session
                         .first_match
                         .as_ref()
-                        .map_or(Cell::Empty, |found| Cell::Text(&found.text)),
+                        .map_or(Cell::Empty, |found| Cell::Marked(&found.text, &found.spans)),
                     "models" if session.models.is_empty() => Cell::Empty,
                     "models" => Cell::Codes(&session.models),
                     "first_prompt" => Cell::Text(&session.first_prompt),

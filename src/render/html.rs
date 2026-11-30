@@ -20,7 +20,7 @@ use super::view::{
 use super::words::{self, Badge, Item};
 use crate::failure::Failure;
 use crate::record::{Asked, Group, Session, Turn};
-use crate::text::{Lang, cut_short, one_line};
+use crate::text::{Lang, cut_short, marked_parts, one_line, one_line_spans};
 use crate::when::Stamp;
 use markup::Page;
 
@@ -636,6 +636,12 @@ fn cell(page: &mut Page, value: Cell<'_>, zone: &TimeZone, lang: Lang) -> Result
         Cell::Code(text) => code(page, text),
         Cell::Codes(names) => code_list(page, names),
         Cell::Count(count) => page.text(&count.to_string()),
+        // The first match is on one line already, but it is collapsed again
+        // as `Cell::Text` is, and its spans with it.
+        Cell::Marked(text, spans) => {
+            let (line, moved) = one_line_spans(text, spans);
+            marked(page, &line, &moved);
+        }
         Cell::Text(text) => page.text(&one_line(text)),
         Cell::Time(stamp) => {
             page.tag("<time datetime=\"");
@@ -944,9 +950,23 @@ fn diff(page: &mut Page, change: Change<'_>) {
     page.tag("</pre>\n");
 }
 
+/// `text`, with the parts `spans` holds, `[start, end]` code points with
+/// the end left out, marked.
+fn marked(page: &mut Page, text: &str, spans: &[[usize; 2]]) {
+    for (part, matched) in marked_parts(text, spans) {
+        if matched {
+            page.tag("<mark>");
+            page.text(part);
+            page.tag("</mark>");
+        } else {
+            page.text(part);
+        }
+    }
+}
+
 /// `runs`, each named by which lines it holds, and which of them matched
 /// when it holds others too, followed by the lines, those a search
-/// matched marked.
+/// matched set apart and what it matched in them marked.
 fn lines(page: &mut Page, runs: &[Run<'_>], lang: Lang) {
     for run in runs {
         page.tag("<p class=\"lines\">");
@@ -956,6 +976,7 @@ fn lines(page: &mut Page, runs: &[Run<'_>], lang: Lang) {
             run.first,
             run.last,
             &run.hits(),
+            &[],
         ));
         page.tag("</p>\n<pre>\n");
         for (index, line) in run.lines.iter().enumerate() {
@@ -963,9 +984,17 @@ fn lines(page: &mut Page, runs: &[Run<'_>], lang: Lang) {
                 page.tag("\n");
             }
             if line.hit {
-                page.tag("<mark>");
-                page.text(&line.text);
-                page.tag("</mark>");
+                page.tag("<span class=\"hit\">");
+                // A pattern that matched it empty, as `^$` does, left no
+                // span, so the whole line is marked.
+                if line.spans.is_empty() {
+                    page.tag("<mark>");
+                    page.text(&line.text);
+                    page.tag("</mark>");
+                } else {
+                    marked(page, &line.text, &line.spans);
+                }
+                page.tag("</span>");
             } else {
                 page.text(&line.text);
             }

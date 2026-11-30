@@ -10,9 +10,9 @@ use crate::record::MatchLine;
 
 /// The lines of each of `fields` that a pattern of `grep` without a
 /// leading `!` matches on its own, each with up to `context` lines before
-/// and after it in the same field, in order and each once. A line ends at
-/// `\n`, and a `\r` before it is dropped. Without such a pattern, no line
-/// is listed.
+/// and after it in the same field, in order and each once, a matched line
+/// with where the patterns matched it. A line ends at `\n`, and a `\r`
+/// before it is dropped. Without such a pattern, no line is listed.
 pub fn excerpt(
     fields: &[(String, Cow<'_, str>)],
     grep: &Filter<Regex>,
@@ -55,6 +55,7 @@ pub fn excerpt(
                     line: index.saturating_add(1),
                     text: (*line).to_owned(),
                     hit: *hit,
+                    spans: if *hit { grep.spans(line) } else { Vec::new() },
                 });
             }
         }

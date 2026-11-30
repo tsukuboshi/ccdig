@@ -288,6 +288,87 @@ fn hits_lists_every_including_pattern_that_matches_in_order() -> TestResult {
 }
 
 #[test]
+#[expect(
+    clippy::non_ascii_literal,
+    reason = "the Japanese text shows code points against bytes"
+)]
+fn spans_are_the_code_points_the_including_patterns_match_merged() -> TestResult {
+    for (name, grep, igrep, text, want) in [
+        (
+            "ignoring case",
+            vec![],
+            vec!["OCU"],
+            "document",
+            vec![[1, 4]],
+        ),
+        (
+            "every match",
+            vec!["o"],
+            vec![],
+            "foo bar o",
+            vec![[1, 3], [8, 9]],
+        ),
+        (
+            "overlapping patterns merge",
+            vec!["ocu", "cum"],
+            vec![],
+            "document",
+            vec![[1, 5]],
+        ),
+        (
+            "touching spans merge",
+            vec!["do", "cu"],
+            vec![],
+            "docu",
+            vec![[0, 4]],
+        ),
+        (
+            "an excluding pattern marks nothing",
+            vec!["!doc", "ument"],
+            vec![],
+            "document",
+            vec![[3, 8]],
+        ),
+        (
+            "an empty match is dropped",
+            vec!["x*"],
+            vec![],
+            "abc",
+            vec![],
+        ),
+        (
+            "code points, not bytes",
+            vec!["決定"],
+            vec![],
+            "設計の決定を探す",
+            vec![[3, 5]],
+        ),
+        ("no pattern", vec![], vec![], "document", vec![]),
+    ] {
+        check_eq(&patterns(&grep, &igrep)?.spans(text), &want, name)?;
+    }
+    Ok(())
+}
+
+#[test]
+fn spans_before_leave_out_the_matches_that_start_at_or_past_the_end() -> TestResult {
+    let grep = patterns(&["doc"], &[])?;
+    for (end, want) in [
+        (0, vec![]),
+        (4, vec![[0, 3]]),
+        (5, vec![[0, 3], [4, 7]]),
+        (usize::MAX, vec![[0, 3], [4, 7], [8, 11]]),
+    ] {
+        check_eq(
+            &grep.spans_before("doc doc doc", end),
+            &want,
+            &end.to_string(),
+        )?;
+    }
+    Ok(())
+}
+
+#[test]
 fn verdict_hits_agrees_with_verdict_and_lists_the_hits_once() -> TestResult {
     let facts = record()?;
     for (name, grep, branch, want, indices) in [

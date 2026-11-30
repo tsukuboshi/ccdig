@@ -268,7 +268,8 @@ fn a_search_gives_each_session_the_first_line_it_matched() -> TestResult {
                     "type": "prompt",
                     "timestamp": "2026-10-15T09:00:00+09:00",
                     "line": 1_u64,
-                    "text": "move the blog to the cloud"
+                    "text": "move the blog to the cloud",
+                    "spans": [[21_u64, 26_u64]]
                 }
             ]),
             json!([
@@ -277,7 +278,8 @@ fn a_search_gives_each_session_the_first_line_it_matched() -> TestResult {
                     "type": "reply",
                     "timestamp": "2026-10-16T09:00:10+09:00",
                     "line": 1_u64,
-                    "text": "The cloud says yes."
+                    "text": "The cloud says yes.",
+                    "spans": [[4_u64, 9_u64]]
                 }
             ]),
         ],
@@ -359,7 +361,8 @@ fn sessions_in_markdown_show_the_first_match_with_a_search() -> TestResult {
         &ran.out,
     )?;
     check_eq(
-        &ran.out.contains(" | 2 | 2 | move the blog to the cloud | "),
+        &ran.out
+            .contains(" | 2 | 2 | move the blog to the **cloud** | "),
         &true,
         &ran.out,
     )?;

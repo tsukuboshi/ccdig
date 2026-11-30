@@ -9,4 +9,4 @@ source: src/testing.rs
 - (プラン) `the plan`
 - (却下) `not that`
 - `one more`
-- (ほか 1 件のプロンプトを省略)
+- (ほか 1 件のプロンプトを省略。--max-session-chars を上げるか、--kind で絞ると表示されます)

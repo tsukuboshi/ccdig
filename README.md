@@ -228,7 +228,7 @@ defaults to `prompt,reply`:
 
 | Type | Record |
 | --- | --- |
-| `prompt` | A prompt a person typed, or what they answered through a dialog |
+| `prompt` | A prompt a person typed: text, a slash command, a command typed with `!`, an answer to a dialog, or a plan approved or rejected. `--kind` narrows them in `records`, `stats`, and `digest` |
 | `reply` | A text block of the assistant |
 | `call` | A tool call, with what its result says |
 | `result` | A tool result, with the call's tool and input |
@@ -312,7 +312,7 @@ Four options shape the output:
 
 | Flag | Does |
 | --- | --- |
-| `--context N` | Lists the lines `--grep` or `--igrep` matched in each record, with N lines before and after each, in `matches`. Markdown and HTML print those lines in place of the whole text. Without it, JSON and JSON Lines list the matched lines alone |
+| `--context N` | Lists the lines `--grep` or `--igrep` matched in each record, with N lines before and after each, in `matches`. Markdown and HTML print those lines in place of the whole text: Markdown names what matched after the line numbers, and HTML marks it. Without it, JSON and JSON Lines list the matched lines alone |
 | `--format` | `jsonl` (default) writes one JSON object per line, `json` one document, `md` Markdown to read, and `html` one page to pass on |
 | `--message-chars N` | Keeps the first N characters of the text of each prompt, reply, and summary, followed by `… (M more characters, next: N+1-2N)`. `--message-chars FROM-TO` keeps the characters from FROM to TO, counted from 1 as `cut -c` counts, after `(K characters before) …`, so the range a cut names reads on where it left off |
 | `--tool-chars N` | Does the same to each string in a tool's input, and to each tool result's output, the one a call carries too, so a `Write` of a whole file does not fill the output. It also takes `FROM-TO`, which leaves whole a string of an input no longer than TO - FROM + 1 characters, one the cut of that many left whole, such as a file's path |
@@ -360,8 +360,16 @@ the prompts. `--format` takes `jsonl` (default), `json`, `md`, or `html`.
   `timestamp`, the `line` a pattern matched in its text, and that line,
   masked, on one line and cut to 200 characters, as `text`. When the
   match spans lines, `line` is `null` and `text` starts the whole text.
+  `spans` lists where the patterns that do not start with `!` matched in
+  that `text`, as `[start, end]` pairs: code point offsets from 0 with
+  the end left out, so `.text[start:end]` in jq or a Python slice takes a
+  match out. They count in `text` as it is written, after its whitespace
+  is collapsed and it is cut, and a match past the cut is left out.
   Without a pattern that does not start with `!`, `first_match` is
-  `null`. Markdown adds a `First match` column next to `Matches`.
+  `null`. Markdown adds a `First match` column next to `Matches`, with
+  what matched in bold, or in a code span where the characters around it
+  would keep CommonMark from reading the bold, as in `foo(bar)baz` with
+  `(bar)` matched; HTML marks it.
 - `--sort matches` lists the sessions with the most matches first, and
   those with as many in time order; `--limit` then keeps the first N of
   them. It needs a pattern that does not start with `!`. The default,
@@ -497,7 +505,7 @@ prints the version together with `schema` and `filter`, described under
 JSON envelope:
 
 ```json
-{"version":"0.0.8","schema":13,"filter":"strict-v6"}
+{"version":"0.0.8","schema":14,"filter":"strict-v6"}
 ```
 
 ## Shared options
@@ -662,9 +670,14 @@ the first four `Prompt`, an `answer` `Answer`, and a `plan` `Plan`.
   in its input, such as `input.command` or `input.edits[0].new_string`,
   with a key other than letters, digits, `_`, and `-` quoted, as in
   `input["a.b"]`; `line` is the line's 1-based
-  number in that text, `text` the line, masked, and `hit` whether a
-  pattern matched it. Each pattern is tried on each line alone, so `^` and
-  `$` match at the start and end of each line, and a match that spans
+  number in that text, `text` the line, masked, `hit` whether a
+  pattern matched it, and `spans` where, as `[start, end]` code point
+  pairs in that entry's own `text`: the line as it is, its whitespace
+  kept, unlike the `text` of `first_match`, which is collapsed and cut.
+  A cut of `--message-chars` or `--tool-chars` leaves out the spans past
+  it, and a line around a matched one has `[]`. Each
+  pattern is tried on each line alone, so `^` and `$` match at the start
+  and end of each line, and a match that spans
   lines, is in a call's key names, or needs the escapes of the call's
   compact JSON, such as `\\`, lists no line, and the record is printed
   whole. Without `--context`, JSON and JSON Lines list the matched lines
@@ -813,7 +826,7 @@ the first four `Prompt`, an `answer` `Answer`, and a `plan` `Plan`.
 run:
 
 ```json
-{"schema":13,"filter":"strict-v6","ccdig":"0.0.8",
+{"schema":14,"filter":"strict-v6","ccdig":"0.0.8",
  "run":{"since":"2026-10-05","until":"2026-10-11","tz":"Asia/Tokyo",
         "mask":["email","user"],"mask_values":["repo","person"],
         "no_mask":false},

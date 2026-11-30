@@ -105,11 +105,11 @@ not that</pre>
 <h3><time datetime="2026-10-13T01:24:02Z">2026-10-13 10:24:02 JST</time> - Reply <a class="anchor" href="#r8">#</a></h3>
 <p class="lines">Line 1</p>
 <pre>
-<mark>first hit</mark></pre>
+<span class="hit">first <mark>hit</mark></span></pre>
 <p class="lines">Lines 3-4, matched 4</p>
 <pre>
 before
-<mark>second hit</mark></pre>
+<span class="hit">second <mark>hit</mark></span></pre>
 </article>
 <article id="r9" class="call">
 <details>
@@ -155,7 +155,7 @@ b.txt</pre>
 </dl>
 <p class="lines">Line 1</p>
 <pre>
-<mark>The user said no.</mark></pre>
+<span class="hit">The user said <mark>no</mark>.</span></pre>
 </article>
 <article id="r12" class="call context">
 <details>
@@ -177,8 +177,8 @@ exit 1</pre>
 <summary><time datetime="2026-10-13T01:25:00Z">2026-10-13 10:25:00 JST</time> - turn 2 - Tool call <span class="badge missing">no result</span> <a class="anchor" href="#r14">#</a></summary>
 <p class="lines">input.command lines 1-2</p>
 <pre>
-<mark>git add .</mark>
-<mark>git commit</mark></pre>
+<span class="hit"><mark>git</mark> add .</span>
+<span class="hit"><mark>git</mark> commit</span></pre>
 </details>
 </article>
 <article id="r15" class="summary">

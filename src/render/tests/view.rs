@@ -102,7 +102,7 @@ fn a_result_shows_under_its_call_unless_it_has_to_stand_alone() -> TestResult {
             "the result lists matched lines",
             vec![
                 call(matched())?,
-                result(found(&[("text", 1, "done", true)]), BLOG_FILE)?,
+                result(found(&[("text", 1, "done", &[[0, 4]])]), BLOG_FILE)?,
             ],
             vec![(Label::Call, without_output), (Label::Result, None)],
         ),
@@ -452,10 +452,10 @@ fn a_text_shows_its_matched_lines_or_else_itself_as_fields_keeps() -> TestResult
     let plain = Turn::Reply(reply_at("2026-10-13T01:24:00Z", BLOG_FILE, 1, "hello")?);
     let searched = Turn::Reply(Reply {
         search: found(&[
-            ("text", 1, "first hit", true),
-            ("text", 3, "before", false),
-            ("text", 4, "second hit", true),
-            ("input.command", 5, "elsewhere", true),
+            ("text", 1, "first hit", &[[0, 9]]),
+            ("text", 3, "before", &[]),
+            ("text", 4, "second hit", &[[0, 10]]),
+            ("input.command", 5, "elsewhere", &[[0, 9]]),
         ]),
         ..reply_at("2026-10-13T01:24:00Z", BLOG_FILE, 1, "hello")?
     });
@@ -540,7 +540,7 @@ fn a_call_shows_its_tool_input_and_ending_as_fields_keeps() -> TestResult {
         None,
     )?);
     let searched = Turn::Call(ToolCall {
-        search: found(&[("input.command", 1, "git add .", true)]),
+        search: found(&[("input.command", 1, "git add .", &[[0, 9]])]),
         ..call_at(1, "Bash", json!({}), "toolu_1", None)?
     });
     let Turn::Call(ref call) = searched else {
@@ -664,7 +664,7 @@ fn each_item_and_section_says_where_it_comes_from_as_fields_keeps() -> TestResul
         Turn::Reply(reply_at("2026-10-13T01:26:00Z", BLOG_FILE, 2, "later")?),
         Turn::Call(call),
         Turn::Result(ToolResult {
-            search: found(&[("text", 1, "done", true)]),
+            search: found(&[("text", 1, "done", &[[0, 4]])]),
             ..result_at(6, "Agent", "toolu_a", &ran)?
         }),
         sub_agent,

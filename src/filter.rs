@@ -184,6 +184,56 @@ impl Filter<Regex> {
     pub fn includes(&self, text: &str) -> bool {
         self.included(|pattern| pattern.is_match(text))
     }
+
+    /// Where the patterns given without a leading `!` match `text`, as
+    /// `[start, end]` in code points, counted from 0 with the end left
+    /// out, so `text.chars().skip(start).take(end - start)` is the match.
+    /// The spans are in order; ones that overlap or touch are merged, and
+    /// empty matches are left out.
+    pub fn spans(&self, text: &str) -> Vec<[usize; 2]> {
+        self.spans_before(text, usize::MAX)
+    }
+
+    /// `spans` of `text`, from the matches that start before byte `bound`
+    /// alone: a pattern is not run past it, so a long text costs no more
+    /// than the start that is shown.
+    pub fn spans_before(&self, text: &str, bound: usize) -> Vec<[usize; 2]> {
+        let mut found: Vec<[usize; 2]> = self
+            .include
+            .iter()
+            .flat_map(|pattern| {
+                pattern
+                    .find_iter(text)
+                    .take_while(|matched| matched.start() < bound)
+            })
+            .filter(|matched| !matched.is_empty())
+            .map(|matched| [matched.start(), matched.end()])
+            .collect();
+        found.sort_unstable();
+        let mut merged: Vec<[usize; 2]> = Vec::with_capacity(found.len());
+        for [start, end] in found {
+            match merged.last_mut() {
+                Some(&mut [_, ref mut last_end]) if start <= *last_end => {
+                    *last_end = (*last_end).max(end);
+                }
+                _ => merged.push([start, end]),
+            }
+        }
+        // Byte offsets to code points, counting each stretch once.
+        let (mut byte, mut point) = (0_usize, 0_usize);
+        let mut at = |offset: usize| {
+            let between = text
+                .get(byte..offset)
+                .map_or(0, |part| part.chars().count());
+            point = point.saturating_add(between);
+            byte = offset;
+            point
+        };
+        merged
+            .into_iter()
+            .map(|[start, end]| [at(start), at(end)])
+            .collect()
+    }
 }
 
 impl Query {

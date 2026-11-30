@@ -7,6 +7,7 @@
   --line: #d1d9e0;
   --accent: #0969da;
   --mark: #fff8c5;
+  --hit: #ddeafb;
   --ok: #1a7f37;
   --error: #cf222e;
   --denied: #9a6700;
@@ -30,6 +31,7 @@
     --line: #3d444d;
     --accent: #4493f8;
     --mark: #4d3e0a;
+    --hit: #1d2c45;
     --ok: #3fb950;
     --error: #f85149;
     --denied: #d29922;
@@ -275,6 +277,12 @@ p.key {
 mark {
   color: inherit;
   background: var(--mark);
+}
+
+/* A line a search matched, in a hue apart from the panel and from `mark`,
+   which holds what it matched. */
+.hit {
+  background: var(--hit);
 }
 
 /* What an Edit changed: its signs stay, so it reads without the colors. */

@@ -4,7 +4,7 @@ mod properties;
 
 use super::{
     Lang, Span, clean_text, code_span, cut_span, cut_text, escape_block_start, escape_inline,
-    escape_pipes, one_line, shell_quote,
+    escape_pipes, one_line, one_line_head, one_line_spans, shell_quote,
 };
 use crate::testing::{TestResult, check_eq};
 
@@ -49,6 +49,58 @@ fn one_line_collapses_every_kind_of_whitespace() -> TestResult {
         "a b c d e",
         "whitespace runs",
     )?;
+    Ok(())
+}
+
+#[test]
+fn one_line_spans_follow_the_text_as_its_whitespace_collapses() -> TestResult {
+    for (name, text, spans, want) in [
+        (
+            "leading space trimmed",
+            "  ab cd",
+            vec![[2, 4]],
+            ("ab cd", vec![[0, 2]]),
+        ),
+        (
+            "a run becomes one space",
+            "a  \n b",
+            vec![[0, 6]],
+            ("a b", vec![[0, 3]]),
+        ),
+        (
+            "whitespace at a span's ends left out",
+            "x  y  z",
+            vec![[1, 5]],
+            ("x y z", vec![[2, 3]]),
+        ),
+        (
+            "a span of whitespace only dropped",
+            "a   b",
+            vec![[1, 3]],
+            ("a b", vec![]),
+        ),
+        (
+            "CRLF is whitespace",
+            "a\r\nb",
+            vec![[3, 4]],
+            ("a b", vec![[2, 3]]),
+        ),
+        (
+            "a lone CR is replaced, not collapsed",
+            "a\rb",
+            vec![[1, 2]],
+            ("a\u{FFFD}b", vec![[1, 2]]),
+        ),
+        (
+            "a span past the end dropped",
+            "ab",
+            vec![[5, 7]],
+            ("ab", vec![]),
+        ),
+    ] {
+        let (line, mapped) = one_line_spans(text, &spans);
+        check_eq(&(line.as_str(), mapped), &want, name)?;
+    }
     Ok(())
 }
 
@@ -210,6 +262,20 @@ fn shell_quote_leaves_plain_words_and_single_quotes_the_rest() -> TestResult {
         ("line\nbreak", "'line\nbreak'"),
     ] {
         check_eq(shell_quote(text).as_str(), want, text)?;
+    }
+    Ok(())
+}
+
+#[test]
+fn one_line_head_ends_before_the_character_past_the_limit() -> TestResult {
+    for (name, text, limit, want) in [
+        ("short enough", "  ab  cd ", 10, "  ab  cd "),
+        ("cut inside a word", "  ab  cd ef", 4, "  ab  c"),
+        ("cut at a space", "  ab  cd ef", 3, "  ab  "),
+        ("nothing kept", "  ab", 0, "  "),
+        ("CRLF is whitespace", "a\r\nbc", 2, "a\r\n"),
+    ] {
+        check_eq(one_line_head(text, limit), want, name)?;
     }
     Ok(())
 }

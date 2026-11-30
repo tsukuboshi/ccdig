@@ -87,13 +87,13 @@ Nearby.
 
 ### 2026-10-13 10:24:02 JST - Reply
 
-- Line 1
+- Line 1 (`hit`)
 
 ```text
 first hit
 ```
 
-- Lines 3-4, matched 4
+- Lines 3-4, matched 4 (`hit`)
 
 ```text
 before
@@ -118,7 +118,7 @@ b.txt
 
 - Error: yes
 - Denial: `user-rejected`
-- Line 1
+- Line 1 (`no`)
 
 ```text
 The user said no.
@@ -138,7 +138,7 @@ exit 1
 
 ### 2026-10-13 10:25:00 JST - turn 2 - Tool call
 
-- `input.command` lines 1-2
+- `input.command` lines 1-2 (`git`)
 
 ```text
 git add .

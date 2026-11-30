@@ -735,7 +735,7 @@ fn version_and_help() -> TestResult {
     check_eq(&json.code, &0, &json.err)?;
     check_eq(
         &json.out,
-        &format!("{{\"version\":\"{VERSION}\",\"schema\":13,\"filter\":\"strict-v6\"}}\n"),
+        &format!("{{\"version\":\"{VERSION}\",\"schema\":14,\"filter\":\"strict-v6\"}}\n"),
         "version --format json",
     )?;
     for args in [&[][..], &["--help"][..], &["records", "--help"][..]] {
@@ -787,6 +787,12 @@ fn help_shows_examples_and_where_the_record_flags_are() -> TestResult {
         "in sessions, they search the records of the types --type picks",
     ] {
         check_eq(&sessions.contains(part), &true, &sessions)?;
+    }
+    // The help wraps its lines where the terminal ends, so read it as words.
+    let prompt = "- prompt: The prompts a person typed: text, slash commands, ! commands, answers to a dialog, and plans approved or rejected; --kind narrows them in records, stats, and digest";
+    for help in [&records, &sessions] {
+        let words = help.split_whitespace().collect::<Vec<_>>().join(" ");
+        check_eq(&words.contains(prompt), &true, help)?;
     }
     let top = history.run(&["--help"]).out;
     check_eq(
@@ -2138,7 +2144,7 @@ fn the_json_envelope_records_how_the_output_was_made() -> TestResult {
     )?;
     check_eq(
         &document.get("schema"),
-        &Some(&serde_json::json!(13_i32)),
+        &Some(&serde_json::json!(14_i32)),
         "schema",
     )?;
     check_eq(

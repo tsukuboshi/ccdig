@@ -16,9 +16,16 @@ use crate::record::{
     Asked, Choice, Kind, MatchLine, Outcome, Prompt, Record, Source, ToolCall, ToolResult, Turn,
 };
 use crate::text::Lang;
-use crate::text::one_line;
+use crate::text::{cut_short, marked_parts, one_line};
 use crate::when::Stamp;
 use alloc::borrow::Cow;
+
+/// How many of the strings a search matched a run of lines names.
+const MATCHED_LISTED: usize = 5;
+
+/// How many characters of each string a search matched a run of lines
+/// names.
+const MATCHED_CHARS: usize = 40;
 
 /// The keys of a call's input that say what the call is about, in the order
 /// they are looked for: a command, a file, a pattern, a page, a search, what
@@ -252,6 +259,34 @@ impl Run<'_> {
             .filter(|line| line.hit)
             .map(|line| line.line.to_string())
             .collect()
+    }
+
+    /// What a search matched in the lines, each on one line, cut to
+    /// `MATCHED_CHARS` characters, and listed once, in the order it first
+    /// appears, up to `MATCHED_LISTED` of them, with whether there were
+    /// more. A match of whitespace alone is left out.
+    pub fn matched(&self) -> (Vec<String>, bool) {
+        let mut seen: HashSet<String> = HashSet::new();
+        let mut found = Vec::new();
+        let parts = self
+            .lines
+            .iter()
+            .filter(|line| line.hit)
+            .flat_map(|line| marked_parts(&line.text, &line.spans))
+            .filter_map(|(part, matched)| matched.then_some(part));
+        for part in parts {
+            let shown = cut_short(&one_line(part), MATCHED_CHARS);
+            // A match of whitespace alone has nothing to show.
+            if shown.is_empty() || seen.contains(&shown) {
+                continue;
+            }
+            if found.len() == MATCHED_LISTED {
+                return (found, true);
+            }
+            seen.insert(shown.clone());
+            found.push(shown);
+        }
+        (found, false)
     }
 }
 
