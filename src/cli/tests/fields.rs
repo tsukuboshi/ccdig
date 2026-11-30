@@ -310,7 +310,7 @@ fn markdown_leaves_out_a_table_with_no_column_and_shows_matches_on_their_own() -
         .run(&[&base[..], &["--fields", "matches"]].concat())
         .out;
     check_eq(
-        &matches.contains("- Line 1\n\n```text\n/weekly-report last week\n```\n"),
+        &matches.contains("- Line 1 (`weekly`)\n\n```text\n/weekly-report last week\n```\n"),
         &true,
         &matches,
     )?;

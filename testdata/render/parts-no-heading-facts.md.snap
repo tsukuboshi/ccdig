@@ -84,13 +84,13 @@ Nearby.
 
 ### Reply
 
-- Line 1
+- Line 1 (`hit`)
 
 ```text
 first hit
 ```
 
-- Lines 3-4, matched 4
+- Lines 3-4, matched 4 (`hit`)
 
 ```text
 before
@@ -139,7 +139,7 @@ two
 - Tool: `ExitPlanMode`
 - Error: yes
 - Denial: `user-rejected`
-- Line 1
+- Line 1 (`no`)
 
 ```text
 The user said no.
@@ -169,7 +169,7 @@ exit 1
 ### Tool call
 
 - Tool: `Bash`
-- `input.command` lines 1-2
+- `input.command` lines 1-2 (`git`)
 
 ```text
 git add .

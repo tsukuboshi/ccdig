@@ -16,7 +16,7 @@ use super::kinds::{Prompts, Records, Types};
 use super::mask::Mask;
 use super::{Reading, collect};
 use crate::filter::{Filter, Query, patterns};
-use crate::record::{Record as _, Turn};
+use crate::record::{FirstMatch, Record as _, Turn};
 use crate::redact::ExtraMasks;
 use crate::testing::{TestResult, check_eq, time, write_transcript};
 use crate::text::Lang;
@@ -692,6 +692,110 @@ fn context_joins_the_windows_around_matches_and_stops_at_the_ends() -> TestResul
             .collect();
         check_eq(&got, &want, &context.to_string())?;
     }
+    Ok(())
+}
+
+/// The first match `grep` finds in a session of one prompt that says
+/// `content`.
+fn first_match_of(content: &str, grep: &[&str]) -> Result<FirstMatch, Box<dyn Error>> {
+    let root = Root::new()?;
+    let line = serde_json::json!({
+        "type": "user",
+        "uuid": "m-1",
+        "sessionId": "mmmm",
+        "timestamp": "2026-10-15T00:00:00Z",
+        "message": {"role": "user", "content": content},
+    })
+    .to_string();
+    root.write("-Users-alice-m/m.jsonl", "2026-10-15T01:00:00Z", &[&line])?;
+    let corpus = collect(
+        root.path(),
+        Reading {
+            mentions: Some(Types::CONVERSATION),
+            ..Reading::default()
+        },
+        &Query {
+            grep: patterns(grep, &[])?,
+            ..Query::default()
+        },
+        &masking(&[])?,
+        Prompts::default,
+    )?;
+    let found = corpus
+        .sessions
+        .first()
+        .and_then(|session| session.first_match.clone())
+        .ok_or("no first match")?;
+    Ok(found)
+}
+
+#[test]
+fn first_match_marks_where_the_patterns_matched_in_the_text_it_shows() -> TestResult {
+    let long = format!("{}doc{}", "a".repeat(250), "b");
+    let straddling = format!("{}document", "a".repeat(196));
+    let spaced = format!("{} document", "a".repeat(199));
+    for (name, content, grep, want_text, want_spans) in [
+        (
+            "the matched line",
+            "intro\n  the   document  \nend".to_owned(),
+            vec!["(?i)OCU"],
+            "the document".to_owned(),
+            vec![[5, 8]],
+        ),
+        (
+            "whitespace collapsed inside a span",
+            "the  big\tdog".to_owned(),
+            vec!["big\\s+dog"],
+            "the big dog".to_owned(),
+            vec![[4, 11]],
+        ),
+        (
+            "the whole text when no single line matched",
+            "one\r\n two\nthree".to_owned(),
+            vec!["(?s)one.*two", "(?s)o\\nth"],
+            "one two three".to_owned(),
+            vec![[0, 10]],
+        ),
+        (
+            "a span past the cut is dropped",
+            long,
+            vec!["doc"],
+            format!("{}\u{2026} (54 more characters)", "a".repeat(200)),
+            vec![],
+        ),
+        (
+            "a span across the cut is cut",
+            straddling,
+            vec!["document"],
+            format!("{}docu\u{2026} (4 more characters)", "a".repeat(196)),
+            vec![[196, 200]],
+        ),
+        (
+            "a span cut after a space ends before it",
+            spaced,
+            vec!["a d"],
+            format!("{} \u{2026} (8 more characters)", "a".repeat(199)),
+            vec![[198, 199]],
+        ),
+    ] {
+        let found = first_match_of(&content, &grep)?;
+        check_eq(&(found.text, found.spans), &(want_text, want_spans), name)?;
+    }
+    Ok(())
+}
+
+#[test]
+fn context_marks_where_a_hit_line_matched_and_nothing_on_the_lines_around() -> TestResult {
+    let fields = [("text".to_owned(), "before\nthe document\r\nafter".into())];
+    let got: Vec<(usize, Vec<[usize; 2]>)> = excerpt(&fields, &patterns(&[], &["OCU"])?, 1)
+        .into_iter()
+        .map(|line| (line.line, line.spans))
+        .collect();
+    check_eq(
+        &got,
+        &vec![(1, vec![]), (2, vec![[5, 8]]), (3, vec![])],
+        "spans",
+    )?;
     Ok(())
 }
 

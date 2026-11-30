@@ -87,13 +87,13 @@ Nearby.
 
 ### 2026-10-13 10:24:02 JST - 返答
 
-- 1 行目
+- 1 行目（`hit`）
 
 ```text
 first hit
 ```
 
-- 3-4 行目、一致 4
+- 3-4 行目、一致 4（`hit`）
 
 ```text
 before
@@ -142,7 +142,7 @@ two
 - ツール: `ExitPlanMode`
 - エラー: あり
 - 却下理由: `user-rejected`
-- 1 行目
+- 1 行目（`no`）
 
 ```text
 The user said no.
@@ -172,7 +172,7 @@ exit 1
 ### 2026-10-13 10:25:00 JST - ターン 2 - ツール呼び出し
 
 - ツール: `Bash`
-- `input.command` 1-2 行目
+- `input.command` 1-2 行目（`git`）
 
 ```text
 git add .

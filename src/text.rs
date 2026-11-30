@@ -5,6 +5,10 @@
 //! archive they did not write. These helpers keep such text from driving the
 //! terminal or restructuring the Markdown or the HTML.
 
+use std::sync::LazyLock;
+
+use regex::Regex;
+
 /// The characters that can start emphasis, code, links, images, raw HTML,
 /// entities, or a table cell in inline Markdown.
 const INLINE_SPECIAL: &str = "\\`*_[]<>!&|";
@@ -94,6 +98,18 @@ pub fn cut_text(text: &str, limit: usize, lang: Lang) -> String {
     }
 }
 
+/// `spans`, `[start, end]` code points with the end left out, of a text
+/// that `cut_text` cuts to `limit` characters: those that start past the
+/// cut are dropped and the others end at it at the latest. The note of the
+/// cut follows the kept characters, so no span reaches it.
+pub fn cut_spans(spans: &[[usize; 2]], limit: usize) -> Vec<[usize; 2]> {
+    spans
+        .iter()
+        .filter(|&&[start, _]| start < limit)
+        .map(|&[start, end]| [start, end.min(limit)])
+        .collect()
+}
+
 /// `text` cut to `limit` characters, the cut marked with an ellipsis
 /// alone, for a line that must stay short, as in the digest.
 pub fn cut_short(text: &str, limit: usize) -> String {
@@ -112,6 +128,141 @@ pub fn one_line(text: &str) -> String {
         .split_whitespace()
         .collect::<Vec<_>>()
         .join(" ")
+}
+
+/// `one_line` of `text`, with `spans`, `[start, end]` code points of
+/// `text` with the end left out, moved to where their characters land in
+/// the line. The whitespace at either end of a span is left out of it, and
+/// a span of whitespace alone, or past the end of `text`, is dropped.
+pub fn one_line_spans(text: &str, spans: &[[usize; 2]]) -> (String, Vec<[usize; 2]>) {
+    let mut line = String::with_capacity(text.len());
+    // Where each character of `text` lands in the line, `None` for the
+    // whitespace that collapses.
+    let mut landed: Vec<Option<usize>> = Vec::new();
+    let (mut length, mut space) = (0_usize, false);
+    let mut chars = text.chars().peekable();
+    while let Some(original) = chars.next() {
+        // `clean_text` turns CRLF into LF and any other control into
+        // U+FFFD before the whitespace collapses.
+        let ch = if original == '\r' && chars.peek() == Some(&'\n') {
+            '\n'
+        } else if is_unsafe(original) {
+            '\u{FFFD}'
+        } else {
+            original
+        };
+        if ch.is_whitespace() {
+            space = true;
+            landed.push(None);
+            continue;
+        }
+        if space && length > 0 {
+            line.push(' ');
+            length = length.saturating_add(1);
+        }
+        space = false;
+        landed.push(Some(length));
+        line.push(ch);
+        length = length.saturating_add(1);
+    }
+    let moved = spans
+        .iter()
+        .filter_map(|&[start, end]| {
+            let inside = landed.get(start..end.min(landed.len()))?;
+            let first = inside.iter().flatten().next()?;
+            let last = inside.iter().flatten().next_back()?;
+            Some([*first, last.saturating_add(1)])
+        })
+        .collect();
+    (line, moved)
+}
+
+/// The start of `text` up to the character that would land at `limit` in
+/// `one_line` of it, that character left out, or the whole text when none
+/// does: the part whose line is the first `limit` characters of the line,
+/// so a span past it need not be looked for.
+pub fn one_line_head(text: &str, limit: usize) -> &str {
+    let (mut length, mut space) = (0_usize, false);
+    let mut chars = text.char_indices().peekable();
+    while let Some((at, ch)) = chars.next() {
+        // A CR before LF is part of the line break; any other is U+FFFD.
+        let crlf = ch == '\r' && chars.peek().is_some_and(|&(_, next)| next == '\n');
+        if crlf || (ch.is_whitespace() && !is_unsafe(ch)) {
+            space = true;
+            continue;
+        }
+        if space && length > 0 {
+            length = length.saturating_add(1);
+        }
+        space = false;
+        if length >= limit {
+            return text.get(..at).unwrap_or(text);
+        }
+        length = length.saturating_add(1);
+    }
+    text
+}
+
+/// `text` cut at `spans`, `[start, end]` code points with the end left
+/// out, in order: each part with whether a span holds it. A span that
+/// overlaps the one before it starts where that one ends, and one past the
+/// end of `text` is cut there.
+pub fn marked_parts<'text>(text: &'text str, spans: &[[usize; 2]]) -> Vec<(&'text str, bool)> {
+    let starts: Vec<usize> = text.char_indices().map(|(at, _)| at).collect();
+    let byte = |point: usize| starts.get(point).copied().unwrap_or(text.len());
+    let mut parts = Vec::new();
+    let mut done = 0_usize;
+    for &[start, end] in spans {
+        let (from, to) = (byte(start).max(done), byte(end));
+        if from >= to {
+            continue;
+        }
+        if let Some(before) = text.get(done..from).filter(|part| !part.is_empty()) {
+            parts.push((before, false));
+        }
+        if let Some(inside) = text.get(from..to) {
+            parts.push((inside, true));
+        }
+        done = to;
+    }
+    if let Some(rest) = text.get(done..).filter(|part| !part.is_empty()) {
+        parts.push((rest, false));
+    }
+    parts
+}
+
+/// Whether `**` around `part`, between the characters `before` and `after`
+/// it has in its text (`None` at either end), would read as strong
+/// emphasis. `CommonMark` opens it only as a left-flanking delimiter run:
+/// the character after it is not whitespace, and is not punctuation unless
+/// the one before it is whitespace, punctuation, or the start. It closes
+/// it only as a right-flanking run, the same the other way round. The
+/// backslash `escape_inline` writes before a character is punctuation, as
+/// is the character, so `part` is read unescaped.
+pub fn holds_emphasis(before: Option<char>, part: &str, after: Option<char>) -> bool {
+    let (Some(first), Some(last)) = (part.chars().next(), part.chars().next_back()) else {
+        return false;
+    };
+    // Whether a run with `inner` on its side of the part and `outer` on the
+    // other flanks the part.
+    let flanks = |inner: char, outer: Option<char>| {
+        !inner.is_whitespace()
+            && (!is_punctuation(inner)
+                || outer.is_none_or(|ch| ch.is_whitespace() || is_punctuation(ch)))
+    };
+    flanks(first, before) && flanks(last, after)
+}
+
+/// Whether `CommonMark` counts `ch` as punctuation: a character of the
+/// Unicode categories P (punctuation) or S (symbols).
+fn is_punctuation(ch: char) -> bool {
+    /// One character of those categories.
+    static PUNCTUATION: LazyLock<Option<Regex>> =
+        LazyLock::new(|| Regex::new(r"^[\p{P}\p{S}]$").ok());
+    let mut buffer = [0_u8; 4];
+    PUNCTUATION
+        .as_ref()
+        .is_some_and(|pattern| pattern.is_match(ch.encode_utf8(&mut buffer)))
 }
 
 /// Backslash-escapes the inline Markdown characters so that text from a

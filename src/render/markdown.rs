@@ -13,7 +13,8 @@ use crate::failure::Failure;
 
 use crate::record::{Asked, Group, Session, Turn};
 use crate::text::{
-    Lang, clean_text, code_span, escape_block_start, escape_inline, escape_pipes, fenced, one_line,
+    Lang, clean_text, code_span, escape_block_start, escape_inline, escape_pipes, fenced,
+    holds_emphasis, marked_parts, one_line, one_line_spans,
 };
 
 /// Records of any kind, each under a heading that names its kind. A record
@@ -331,11 +332,45 @@ fn cell(value: Cell<'_>, zone: &TimeZone, lang: Lang) -> Result<String, Failure>
         Cell::Code(text) => escape_pipes(&code_span(text)),
         Cell::Codes(names) => escape_pipes(&code_list(names)),
         Cell::Count(count) => count.to_string(),
+        // The first match is on one line already, but a record is text
+        // from outside, so a line break in it must not end the row.
+        Cell::Marked(text, spans) => {
+            let (line, moved) = one_line_spans(text, spans);
+            marked(&line, &moved)
+        }
         Cell::Text(text) => escape_inline(&one_line(text)),
         Cell::Time(stamp) => stamp.minute_label(zone)?,
         Cell::Title(title) => words::title(lang, title),
         Cell::Tokens(count) => count.to_string(),
     })
+}
+
+/// `text`, a line, as a table cell with the parts `spans` holds, `[start,
+/// end]` code points with the end left out, in bold, or in a code span
+/// where the characters around a part would keep `**` from reading as
+/// bold. `one_line_spans` leaves the spaces at a span's ends out of it.
+fn marked(text: &str, spans: &[[usize; 2]]) -> String {
+    let parts = marked_parts(text, spans);
+    let mut out = String::new();
+    for (at, &(part, matched)) in parts.iter().enumerate() {
+        if !matched {
+            out.push_str(&escape_inline(part));
+            continue;
+        }
+        let before = at
+            .checked_sub(1)
+            .and_then(|previous| parts.get(previous))
+            .and_then(|&(previous, _)| previous.chars().next_back());
+        let after = parts
+            .get(at.saturating_add(1))
+            .and_then(|&(next, _)| next.chars().next());
+        if holds_emphasis(before, part, after) {
+            out.extend(["**", &escape_inline(part), "**"]);
+        } else {
+            out.push_str(&escape_pipes(&code_span(part)));
+        }
+    }
+    out
 }
 
 /// A tool result's body: the calling tool's name, whether it failed, why
@@ -367,9 +402,21 @@ fn lines(runs: &[Run<'_>], lang: Lang) -> String {
     let mut out = Vec::new();
     for run in runs {
         let field = run.field.map(code_span);
+        let (strings, more) = run.matched();
+        let mut matched: Vec<String> = strings.iter().map(|part| code_span(part)).collect();
+        if more {
+            matched.push("\u{2026}".to_owned());
+        }
         let item = format!(
             "- {}",
-            words::lines(lang, field.as_deref(), run.first, run.last, &run.hits())
+            words::lines(
+                lang,
+                field.as_deref(),
+                run.first,
+                run.last,
+                &run.hits(),
+                &matched
+            )
         );
         let text: Vec<&str> = run.lines.iter().map(|line| line.text.as_str()).collect();
         out.push(format!(

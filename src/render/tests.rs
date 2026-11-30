@@ -8,6 +8,8 @@ use core::error::Error;
 use core::slice::from_ref;
 
 use jiff::tz::TimeZone;
+use pulldown_cmark::html::push_html;
+use pulldown_cmark::{Options, Parser};
 use serde::Serialize;
 use serde_json::json;
 
@@ -17,9 +19,9 @@ use super::markdown;
 use super::view::Fact;
 use super::words;
 use crate::record::{
-    AGENT, Asked, Choice, Group, GroupUsage, Head, Kind, MatchLine, Outcome, Prompt, RECORD_KEYS,
-    Reply, SESSION_KEYS, STATS_KEYS, Search, Session, Source, Spawned, Summary, ToolCall,
-    ToolResult, Touch, Turn,
+    AGENT, Asked, Choice, FirstMatch, Group, GroupUsage, Head, Kind, MatchLine, Outcome, Prompt,
+    RECORD_KEYS, Reply, SESSION_KEYS, STATS_KEYS, Search, Session, Source, Spawned, Summary,
+    ToolCall, ToolResult, Touch, Turn,
 };
 use crate::redact::Counts;
 use crate::stats::{By, Grouping, columns, tally};
@@ -635,13 +637,13 @@ fn the_words_no_snapshot_shows_are_in_japanese() -> TestResult {
         ),
         (
             "one line of a field",
-            words::lines(Lang::Ja, Some("`input.command`"), 3, 3, &[]),
+            words::lines(Lang::Ja, Some("`input.command`"), 3, 3, &[], &[]),
             // `input.command` 3 行目
             "`input.command` 3 \u{884c}\u{76ee}",
         ),
         (
             "lines with several matched",
-            words::lines(Lang::Ja, None, 3, 6, &["4".to_owned(), "5".to_owned()]),
+            words::lines(Lang::Ja, None, 3, 6, &["4".to_owned(), "5".to_owned()], &[]),
             // 3-6 行目、一致 4、5
             "3-6 \u{884c}\u{76ee}\u{3001}\u{4e00}\u{81f4} 4\u{3001}5",
         ),
@@ -659,7 +661,7 @@ fn the_words_no_snapshot_shows_are_in_japanese() -> TestResult {
         ),
         (
             "one line of a field in English",
-            words::lines(Lang::En, Some("`input.command`"), 3, 3, &[]),
+            words::lines(Lang::En, Some("`input.command`"), 3, 3, &[], &[]),
             "`input.command` line 3",
         ),
     ] {
@@ -853,18 +855,21 @@ fn the_new_kinds_as_json_lines_and_markdown() -> TestResult {
     )
 }
 
-/// A record the search matched, listing `lines` as `(field, line, text, hit)`.
-fn found(lines: &[(&str, usize, &str, bool)]) -> Search {
+/// A record the search matched, listing `lines` as `(field, line, text,
+/// spans)`: a line with spans is one the search matched, and one without
+/// is around it.
+fn found(lines: &[(&str, usize, &str, &[[usize; 2]])]) -> Search {
     Search {
         hits: Vec::new(),
         matched: true,
         matches: lines
             .iter()
-            .map(|&(field, line, text, hit)| MatchLine {
+            .map(|&(field, line, text, spans)| MatchLine {
                 field: field.to_owned(),
                 line,
                 text: text.to_owned(),
-                hit,
+                hit: !spans.is_empty(),
+                spans: spans.to_vec(),
             })
             .collect(),
     }
@@ -1058,9 +1063,9 @@ fn every_part() -> Result<Vec<Turn>, String> {
         }),
         Turn::Reply(Reply {
             search: found(&[
-                ("text", 1, "first hit", true),
-                ("text", 3, "before", false),
-                ("text", 4, "second hit", true),
+                ("text", 1, "first hit", &[[6, 9]]),
+                ("text", 3, "before", &[]),
+                ("text", 4, "second hit", &[[7, 10]]),
             ]),
             ..reply_at("2026-10-13T01:24:02Z", BLOG_FILE, 4, "ignored")?
         }),
@@ -1082,7 +1087,7 @@ fn every_part() -> Result<Vec<Turn>, String> {
             Some(denied.clone()),
         )?),
         Turn::Result(ToolResult {
-            search: found(&[("text", 1, "The user said no.", true)]),
+            search: found(&[("text", 1, "The user said no.", &[[14, 16]])]),
             ..result_at(8, "ExitPlanMode", "toolu_b", &denied)?
         }),
         // A search matched the result and not its call.
@@ -1100,8 +1105,8 @@ fn every_part() -> Result<Vec<Turn>, String> {
         // Matched lines of the input stand for it.
         Turn::Call(ToolCall {
             search: found(&[
-                ("input.command", 1, "git add .", true),
-                ("input.command", 2, "git commit", true),
+                ("input.command", 1, "git add .", &[[0, 3]]),
+                ("input.command", 2, "git commit", &[[0, 3]]),
             ]),
             ..call_at(11, "Bash", json!({}), "toolu_d", None)?
         }),
@@ -1331,6 +1336,217 @@ fn markdown_counts_the_records_by_type_with_the_context_apart() -> TestResult {
         &true,
         &out,
     )?;
+    Ok(())
+}
+
+#[test]
+fn the_first_match_marks_the_matched_text_in_bold_outside_its_spaces() -> TestResult {
+    for (name, text, spans, want) in [
+        (
+            "inside a word",
+            "the document",
+            vec![[5, 8]],
+            "the d**ocu**ment",
+        ),
+        (
+            "a star in the line stays escaped",
+            "2 * 3 = docs",
+            vec![[8, 12]],
+            "2 \\* 3 = **docs**",
+        ),
+        (
+            "the spaces at a span's ends stay outside",
+            "say hello world",
+            vec![[3, 10]],
+            "say **hello** world",
+        ),
+        (
+            "several spans",
+            "doc and doc",
+            vec![[0, 3], [8, 11]],
+            "**doc** and **doc**",
+        ),
+        ("no span", "plain", vec![], "plain"),
+    ] {
+        let session = Session {
+            match_count: Some(1),
+            first_match: Some(FirstMatch {
+                kind: "prompt",
+                timestamp: at("2026-10-13T01:24:00Z")?,
+                line: Some(1),
+                text: text.to_owned(),
+                spans,
+            }),
+            ..sample_session()?
+        };
+        let table = markdown::sessions(
+            &[session],
+            &tokyo()?,
+            true,
+            &fields(&["first_match"], &[]),
+            Lang::En,
+        )?;
+        check_eq(
+            &table.contains(&format!("| {want} |")),
+            &true,
+            &format!("{name}: {table}"),
+        )?;
+    }
+    Ok(())
+}
+
+#[test]
+fn a_match_bold_would_not_hold_is_a_code_span_as_commonmark_reads_it() -> TestResult {
+    for (name, text, spans, cell, html) in [
+        (
+            "inside a word",
+            "document",
+            vec![[1, 4]],
+            "d**ocu**ment",
+            "d<strong>ocu</strong>ment",
+        ),
+        (
+            "punctuation inside, letters outside",
+            "foo(bar)baz",
+            vec![[3, 8]],
+            "foo`(bar)`baz",
+            "foo<code>(bar)</code>baz",
+        ),
+        (
+            // は「foo」です
+            "Japanese brackets inside, letters outside",
+            "\u{306f}\u{300c}foo\u{300d}\u{3067}\u{3059}",
+            vec![[1, 6]],
+            "\u{306f}`\u{300c}foo\u{300d}`\u{3067}\u{3059}",
+            "\u{306f}<code>\u{300c}foo\u{300d}</code>\u{3067}\u{3059}",
+        ),
+        (
+            // 日本語です
+            "a Japanese word inside a sentence",
+            "\u{65e5}\u{672c}\u{8a9e}\u{3067}\u{3059}",
+            vec![[2, 3]],
+            "\u{65e5}\u{672c}**\u{8a9e}**\u{3067}\u{3059}",
+            "\u{65e5}\u{672c}<strong>\u{8a9e}</strong>\u{3067}\u{3059}",
+        ),
+        (
+            "punctuation inside, spaces outside",
+            "say (bar) now",
+            vec![[4, 9]],
+            "say **(bar)** now",
+            "say <strong>(bar)</strong> now",
+        ),
+        (
+            "an escaped star inside, a letter outside",
+            "a*b",
+            vec![[1, 3]],
+            "a`*b`",
+            "a<code>*b</code>",
+        ),
+        (
+            "a pipe in the code span",
+            "x(a|b)y",
+            vec![[1, 6]],
+            "x`(a\\|b)`y",
+            "x<code>(a|b)</code>y",
+        ),
+    ] {
+        let session = Session {
+            match_count: Some(1),
+            first_match: Some(FirstMatch {
+                kind: "prompt",
+                timestamp: at("2026-10-13T01:24:00Z")?,
+                line: Some(1),
+                text: text.to_owned(),
+                spans,
+            }),
+            ..sample_session()?
+        };
+        let table = markdown::sessions(
+            &[session],
+            &tokyo()?,
+            true,
+            &fields(&["first_match"], &[]),
+            Lang::En,
+        )?;
+        check_eq(
+            &table.contains(&format!("| {cell} |")),
+            &true,
+            &format!("{name}: {table}"),
+        )?;
+        let mut rendered = String::new();
+        push_html(
+            &mut rendered,
+            Parser::new_ext(&table, Options::ENABLE_TABLES),
+        );
+        check_eq(
+            &rendered.contains(&format!("<td>{html}</td>")),
+            &true,
+            &format!("{name}: {rendered}"),
+        )?;
+    }
+    Ok(())
+}
+
+#[test]
+fn the_heading_of_matched_lines_names_what_matched_in_markdown() -> TestResult {
+    let reply = Turn::Reply(Reply {
+        search: found(&[
+            ("text", 1, "the focus", &[[5, 8]]),
+            ("text", 2, "before", &[]),
+            ("text", 3, "OCU and ocu", &[[0, 3], [8, 11]]),
+        ]),
+        ..reply_at("2026-10-13T01:24:02Z", BLOG_FILE, 4, "ignored")?
+    });
+    for (lang, want) in [
+        (Lang::En, "- Lines 1-3, matched 1, 3 (`ocu`, `OCU`)\n"),
+        // 1-3 行目、一致 1、3（`ocu`、`OCU`）
+        (
+            Lang::Ja,
+            "- 1-3 \u{884c}\u{76ee}\u{3001}\u{4e00}\u{81f4} 1\u{3001}3\u{ff08}`ocu`\u{3001}`OCU`\u{ff09}\n",
+        ),
+    ] {
+        let out = markdown::records(from_ref(&reply), &tokyo()?, &Fields::default(), lang)?;
+        check_eq(&out.contains(want), &true, &out)?;
+        check_eq(
+            &out.contains("OCU and ocu\n```"),
+            &true,
+            "the block as it was",
+        )?;
+    }
+    Ok(())
+}
+
+#[test]
+fn the_heading_of_matched_lines_lists_a_few_short_strings() -> TestResult {
+    let long = format!("{}z", "y".repeat(45));
+    let text = format!("a b a c d e {long} f");
+    let span = |start: usize| [start, if start == 12 { 58 } else { start + 1 }];
+    for (name, starts, want) in [
+        (
+            "five strings and a mark for the rest",
+            vec![0, 2, 4, 6, 8, 10, 12, 59],
+            "- Line 1 (`a`, `b`, `c`, `d`, `e`, \u{2026})\n".to_owned(),
+        ),
+        (
+            "a long string cut",
+            vec![6, 8, 10, 12],
+            format!("- Line 1 (`c`, `d`, `e`, `{}\u{2026}`)\n", "y".repeat(40)),
+        ),
+        (
+            "whitespace alone left out",
+            vec![1, 3, 0],
+            "- Line 1 (`a`)\n".to_owned(),
+        ),
+    ] {
+        let mut spans: Vec<[usize; 2]> = starts.into_iter().map(span).collect();
+        spans.sort_unstable();
+        let reply = Turn::Reply(Reply {
+            search: found(&[("text", 1, &text, &spans)]),
+            ..reply_at("2026-10-13T01:24:02Z", BLOG_FILE, 4, "ignored")?
+        });
+        let out = markdown::records(from_ref(&reply), &tokyo()?, &Fields::default(), Lang::En)?;
+        check_eq(&out.contains(&want), &true, &format!("{name}: {out}"))?;
+    }
     Ok(())
 }
 

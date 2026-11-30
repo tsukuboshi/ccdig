@@ -39,9 +39,14 @@ fn matches(records: &[Value]) -> Vec<Value> {
         .collect()
 }
 
-/// A line of `matches`.
-fn line(field: &str, number: usize, text: &str, hit: bool) -> Value {
-    json!({"field": field, "line": number, "text": text, "hit": hit})
+/// A line of `matches` around a matched one.
+fn line(field: &str, number: usize, text: &str) -> Value {
+    json!({"field": field, "line": number, "text": text, "hit": false, "spans": []})
+}
+
+/// A line of `matches` that `--grep` matched at `spans`.
+fn hit(field: &str, number: usize, text: &str, spans: &[[usize; 2]]) -> Value {
+    json!({"field": field, "line": number, "text": text, "hit": true, "spans": spans})
 }
 
 #[test]
@@ -51,19 +56,19 @@ fn context_lists_the_matched_lines_of_a_reply_with_the_lines_around_them() -> Te
         (
             "0",
             vec![
-                line("text", 3, "The Cloud edition was left out.", true),
-                line("text", 7, "The cloud edition uses zip.", true),
+                hit("text", 3, "The Cloud edition was left out.", &[[4, 17]]),
+                hit("text", 7, "The cloud edition uses zip.", &[[4, 17]]),
             ],
         ),
         (
             "1",
             vec![
-                line("text", 2, "line two", false),
-                line("text", 3, "The Cloud edition was left out.", true),
-                line("text", 4, "line four", false),
-                line("text", 6, "line six", false),
-                line("text", 7, "The cloud edition uses zip.", true),
-                line("text", 8, "line eight", false),
+                line("text", 2, "line two"),
+                hit("text", 3, "The Cloud edition was left out.", &[[4, 17]]),
+                line("text", 4, "line four"),
+                line("text", 6, "line six"),
+                hit("text", 7, "The cloud edition uses zip.", &[[4, 17]]),
+                line("text", 8, "line eight"),
             ],
         ),
     ] {
@@ -102,8 +107,8 @@ fn a_search_without_context_lists_the_matched_lines_alone() -> TestResult {
     check_eq(
         &matches(&got),
         &vec![Value::Array(vec![
-            line("text", 3, "The Cloud edition was left out.", true),
-            line("text", 7, "The cloud edition uses zip.", true),
+            hit("text", 3, "The Cloud edition was left out.", &[[4, 17]]),
+            hit("text", 7, "The cloud edition uses zip.", &[[4, 17]]),
         ])],
         "jsonl",
     )?;
@@ -175,14 +180,14 @@ fn context_splits_each_string_of_a_call_s_input_and_a_result_into_lines() -> Tes
         &matches(&got),
         &vec![
             Value::Array(vec![
-                line("input.content", 2, "", false),
-                line("input.content", 3, "The cloud edition", true),
-                line("input.content", 4, "ships later.", false),
+                line("input.content", 2, ""),
+                hit("input.content", 3, "The cloud edition", &[[4, 17]]),
+                line("input.content", 4, "ships later."),
             ]),
             Value::Array(vec![
-                line("text", 1, "   483\tfn a() {}", false),
-                line("text", 2, "   484\tcloud edition", true),
-                line("text", 3, "   485\tfn b() {}", false),
+                line("text", 1, "   483\tfn a() {}"),
+                hit("text", 2, "   484\tcloud edition", &[[7, 20]]),
+                line("text", 3, "   485\tfn b() {}"),
             ]),
         ],
         "matches",
@@ -277,6 +282,37 @@ fn tool_chars_cuts_the_lines_of_a_call_s_input_too() -> TestResult {
 }
 
 #[test]
+fn a_cut_line_keeps_only_the_spans_of_what_it_keeps() -> TestResult {
+    let history = history_with_long_records()?;
+    let got = records(
+        &history,
+        &[
+            "records",
+            "--session",
+            "eeee",
+            "--type",
+            "call",
+            "--grep",
+            "cloud|edition",
+            "--context",
+            "0",
+            "--tool-chars",
+            "9",
+        ],
+    )?;
+    let cut = "The cloud\u{2026} (8 more characters)";
+    check_eq(
+        &matches(&got),
+        &vec![Value::Array(vec![hit("input.content", 3, cut, &[[4, 9]])])],
+        "matches",
+    )?;
+    // As jq's `.text[4:9]` slices it, the span holds what matched.
+    let sliced: String = cut.chars().skip(4).take(5).collect();
+    check_eq(sliced.as_str(), "cloud", "slice")?;
+    Ok(())
+}
+
+#[test]
 fn context_reads_only_the_strings_of_a_call_s_input() -> TestResult {
     let history = History::new("root")?;
     history.write(
@@ -303,8 +339,8 @@ fn context_reads_only_the_strings_of_a_call_s_input() -> TestResult {
     check_eq(
         &matches(&got),
         &vec![Value::Array(vec![
-            line("input.edits[0].new_string", 1, "a", false),
-            line("input.edits[0].new_string", 2, "cloud edition", true),
+            line("input.edits[0].new_string", 1, "a"),
+            hit("input.edits[0].new_string", 2, "cloud edition", &[[0, 5]]),
         ])],
         "matches",
     )?;
@@ -370,9 +406,9 @@ fn a_key_that_could_read_as_a_path_is_quoted_in_the_field() -> TestResult {
     check_eq(
         &matches(&got),
         &vec![Value::Array(vec![
-            line(r#"input["a.b"]["c[0]"]"#, 1, "deploy", true),
-            line("input.a.b.c[0]", 1, "deploy", true),
-            line("input.new_string", 1, "deploy", true),
+            hit(r#"input["a.b"]["c[0]"]"#, 1, "deploy", &[[0, 6]]),
+            hit("input.a.b.c[0]", 1, "deploy", &[[0, 6]]),
+            hit("input.new_string", 1, "deploy", &[[0, 6]]),
         ])],
         "matches",
     )?;

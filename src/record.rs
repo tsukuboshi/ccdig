@@ -7,7 +7,7 @@ use serde_json::{Map, Value};
 
 use crate::classify::human::HARNESS_MODEL;
 use crate::redact::Counts;
-use crate::text::{Lang, Span, cut_span, cut_text};
+use crate::text::{Lang, Span, cut_span, cut_spans, cut_text};
 use crate::transcript::entry::Usage;
 use crate::when::Stamp;
 
@@ -244,6 +244,10 @@ pub struct MatchLine {
     /// Whether `--grep` matched the line, rather than it being one around
     /// a matched line.
     pub hit: bool,
+    /// Where in `text` the patterns without a leading `!` matched, as
+    /// `[start, end]` in code points from 0, the end left out, in order and
+    /// apart; empty on a line around a matched line.
+    pub spans: Vec<[usize; 2]>,
 }
 
 /// What the search made of a record, the last keys of every kind.
@@ -486,6 +490,10 @@ pub struct FirstMatch {
     /// That line, or the whole text when no single line matched, masked,
     /// on one line and cut to `FIRST_MATCH_CHARS` characters.
     pub text: String,
+    /// Where in `text` the patterns without a leading `!` matched, as
+    /// `[start, end]` in code points from 0, the end left out, in order and
+    /// apart, none past the cut.
+    pub spans: Vec<[usize; 2]>,
 }
 
 /// The records that share the values of the `--by` keys: a line of
@@ -1005,6 +1013,7 @@ impl Turn {
         // A matched line is shown for where it is, so it keeps its start.
         for line in &mut search.matches {
             line.text = cut_text(&line.text, span.take, lang);
+            line.spans = cut_spans(&line.spans, span.take);
         }
     }
 

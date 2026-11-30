@@ -534,14 +534,17 @@ pub const fn unknown_tool(lang: Lang) -> &'static str {
 }
 
 /// What names lines `first` to `last` of `field`, written as the format
-/// writes a key, or of the record's text when `None`, and when `hits` is
-/// not empty, the lines among them a search matched.
+/// writes a key, or of the record's text when `None`; when `hits` is not
+/// empty, the lines among them a search matched; and when `matched` is not
+/// empty, what it matched, written as the format writes it, in
+/// parentheses.
 pub fn lines(
     lang: Lang,
     field: Option<&str>,
     first: usize,
     last: usize,
     hits: &[String],
+    matched: &[String],
 ) -> String {
     let span = if first == last {
         first.to_string()
@@ -565,6 +568,13 @@ pub fn lines(
             Lang::En => ", ",
             Lang::Ja => "、",
         }));
+    }
+    if !matched.is_empty() {
+        let (open, between, close) = match lang {
+            Lang::En => (" (", ", ", ")"),
+            Lang::Ja => ("（", "、", "）"),
+        };
+        out.extend([open, &matched.join(between), close]);
     }
     out
 }

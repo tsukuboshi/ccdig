@@ -31,12 +31,12 @@ source: src/testing.rs
 <p class="lines">Lines 2-4, matched 3</p>
 <pre>
 line two
-<mark>The Cloud edition was left out.</mark>
+<span class="hit">The <mark>Cloud edition</mark> was left out.</span>
 line four</pre>
 <p class="lines">Lines 6-8, matched 7</p>
 <pre>
 line six
-<mark>The cloud edition uses zip.</mark>
+<span class="hit">The <mark>cloud edition</mark> uses zip.</span>
 line eight</pre>
 </article>
 <article id="call-e-3-0" class="call">
@@ -45,7 +45,7 @@ line eight</pre>
 <p class="lines">input.content lines 2-4, matched 3</p>
 <pre>
 
-<mark>The cloud edition</mark>
+<span class="hit">The <mark>cloud edition</mark></span>
 ships later.</pre>
 <p class="link"><a href="#result-e-4-0">Tool result</a></p>
 </details>
@@ -60,7 +60,7 @@ ships later.</pre>
 <p class="lines">Lines 1-3, matched 2</p>
 <pre>
    483	fn a() {}
-<mark>   484	cloud edition</mark>
+<span class="hit">   484	<mark>cloud edition</mark></span>
    485	fn b() {}</pre>
 </article>
 </section>

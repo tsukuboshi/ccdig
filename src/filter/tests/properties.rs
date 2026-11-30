@@ -208,3 +208,44 @@ fn an_escaped_pattern_finds_its_text_and_igrep_ignores_ascii_case() -> TestResul
         Ok(())
     })
 }
+
+#[test]
+fn spans_are_ordered_apart_in_the_text_and_each_matches_a_pattern() -> TestResult {
+    for_all(
+        &(
+            grep_values(),
+            grep_values(),
+            prop_oneof![
+                hostile_text(),
+                vec(select(NAMES), 0..5).prop_map(|names| names.join(" ")),
+            ],
+        ),
+        |(grep, igrep, text)| {
+            let filter = patterns(&grep, &igrep)?;
+            let spans = filter.spans(&text);
+            let length = text.chars().count();
+            let mut after = None;
+            for &[start, end] in &spans {
+                check_eq(&(start < end), &true, "not empty")?;
+                check_eq(&(end <= length), &true, "within the text")?;
+                check_eq(
+                    &after.is_none_or(|last| last < start),
+                    &true,
+                    "in order, neither overlapping nor touching",
+                )?;
+                after = Some(end);
+                let part: String = text
+                    .chars()
+                    .skip(start)
+                    .take(end.saturating_sub(start))
+                    .collect();
+                check_eq(
+                    &filter.include.iter().any(|pattern| pattern.is_match(&part)),
+                    &true,
+                    "a pattern matches the span",
+                )?;
+            }
+            Ok(())
+        },
+    )
+}

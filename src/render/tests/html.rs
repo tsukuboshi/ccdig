@@ -284,7 +284,7 @@ fn a_result_on_its_own_and_its_call_link_to_each_other() -> TestResult {
     )?;
     call.source.uuid = "aaaaaaaa-0000-4000-8000-000000000001".to_owned();
     let mut result = ToolResult {
-        search: found(&[("text", 1, "The user said no.", true)]),
+        search: found(&[("text", 1, "The user said no.", &[[0, 17]])]),
         ..result_at(8, "ExitPlanMode", "toolu_b", &denied)?
     };
     result.source.uuid = "bbbbbbbb-0000-4000-8000-000000000002".to_owned();
@@ -575,7 +575,7 @@ fn a_call_and_its_result_on_its_own_link_within_their_file() -> TestResult {
         let mut call = call_at(line, "Bash", json!({}), "toolu_same", Some(denied.clone()))?;
         call.source.file = file.to_owned();
         let mut result = ToolResult {
-            search: found(&[("text", 1, "No.", true)]),
+            search: found(&[("text", 1, "No.", &[[0, 3]])]),
             ..result_at(line.saturating_add(1), "Bash", "toolu_same", &denied)?
         };
         result.source.file = file.to_owned();
@@ -598,7 +598,7 @@ fn a_call_and_its_result_on_its_own_link_within_their_file() -> TestResult {
 #[test]
 fn a_call_shown_by_its_matched_lines_has_no_gist() -> TestResult {
     let call = ToolCall {
-        search: found(&[("input.command", 2, "git push", true)]),
+        search: found(&[("input.command", 2, "git push", &[[0, 8]])]),
         ..call_at(
             5,
             "Bash",
@@ -610,6 +610,34 @@ fn a_call_shown_by_its_matched_lines_has_no_gist() -> TestResult {
     let out = page(&[Turn::Call(call)])?;
     check_eq(&out.contains("class=\"gist\""), &false, &out)?;
     check_eq(&out.contains("secret first line"), &false, &out)?;
+    Ok(())
+}
+
+#[test]
+fn a_matched_line_marks_what_matched_or_else_the_whole_line() -> TestResult {
+    for (name, spans, want) in [
+        (
+            "spans",
+            vec![[4, 8]],
+            "<span class=\"hit\">git <mark>push</mark></span>",
+        ),
+        (
+            "an empty match, as of ^$, has no span",
+            vec![],
+            "<span class=\"hit\"><mark>git push</mark></span>",
+        ),
+    ] {
+        let mut search = found(&[("input.command", 2, "git push", &[[0, 8]])]);
+        for line in &mut search.matches {
+            line.spans.clone_from(&spans);
+        }
+        let call = ToolCall {
+            search,
+            ..call_at(5, "Bash", json!({"command": "git push"}), "toolu_a", None)?
+        };
+        let out = page(&[Turn::Call(call)])?;
+        check_eq(&out.contains(want), &true, &format!("{name}: {out}"))?;
+    }
     Ok(())
 }
 
@@ -725,6 +753,7 @@ fn searched_session() -> Result<Session, Box<dyn Error>> {
             timestamp: first.started_at,
             line: Some(3),
             text: "use <b>bold</b>\nsecond line".to_owned(),
+            spans: vec![[4, 15]],
         }),
         title: "<script>x</script>".to_owned(),
         ..first
@@ -752,8 +781,8 @@ fn a_search_adds_the_match_columns_and_counts_the_matches() -> TestResult {
             "<th class=\"number\">Prompts</th><th class=\"number\">Matches</th><th>First match</th><th>Models</th><th>First prompt</th><th>Title</th>",
         ),
         (
-            "the first match on one line, escaped",
-            "<td class=\"number\">2</td><td>use &lt;b&gt;bold&lt;/b&gt; second line</td>",
+            "the first match on one line, escaped, what matched marked",
+            "<td class=\"number\">2</td><td>use <mark>&lt;b&gt;bold&lt;/b&gt;</mark> second line</td>",
         ),
         (
             "the title escaped",

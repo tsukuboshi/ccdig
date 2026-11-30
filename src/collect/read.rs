@@ -18,7 +18,7 @@ use crate::classify::human::{Reason, classify};
 use crate::filter::{Facts, Filter, Query, Verdict};
 use crate::record::{FIRST_MATCH_CHARS, FirstMatch};
 use crate::redact::Counts;
-use crate::text::{Lang, cut_text, one_line};
+use crate::text::{Lang, cut_text, one_line, one_line_head, one_line_spans};
 use crate::transcript::entry::{Entry, Role, Usage};
 use crate::transcript::reader::{self, MAX_LINE_BYTES, Roles};
 use crate::transcript::walk::SessionFile;
@@ -81,32 +81,42 @@ impl Mention {
     /// What it shows of the match: the first line a pattern of `grep`
     /// matched, or the start of its text when no single line did, on one
     /// line and cut to `FIRST_MATCH_CHARS` characters, the note of the cut
-    /// in `lang`.
+    /// in `lang`, with where the patterns matched in what it shows.
     pub fn first_match(&self, grep: &Filter<Regex>, lang: Lang) -> FirstMatch {
         let fields: Vec<(String, Cow<'_, str>)> = self
             .fields
             .iter()
             .map(|named| (named.0.clone(), Cow::Borrowed(named.1.as_str())))
             .collect();
-        let (line, text) = excerpt(&fields, grep, 0)
+        // The matched line comes with where it matched; the whole text, when
+        // no single line did, is searched for that here.
+        let (line, text, found) = excerpt(&fields, grep, 0)
             .into_iter()
             .find(|listed| listed.hit)
             .map_or_else(
                 || {
+                    let whole = self.fields.first().map_or("", |named| named.1.as_str());
+                    (None, Cow::Borrowed(whole), None)
+                },
+                |listed| {
                     (
-                        None,
-                        self.fields
-                            .first()
-                            .map_or_else(String::new, |named| named.1.clone()),
+                        Some(listed.line),
+                        Cow::Owned(listed.text),
+                        Some(listed.spans),
                     )
                 },
-                |listed| (Some(listed.line), listed.text),
             );
+        // Only the start of the text is shown, so no span is looked for, or
+        // moved onto the line, past it: a whole field can be 64 MiB.
+        let head = one_line_head(&text, FIRST_MATCH_CHARS);
+        let matched = found.unwrap_or_else(|| grep.spans_before(&text, head.len()));
+        let (_, spans) = one_line_spans(head, &matched);
         FirstMatch {
             kind: self.kind,
             timestamp: self.timestamp,
             line,
             text: cut_text(&one_line(&text), FIRST_MATCH_CHARS, lang),
+            spans,
         }
     }
 

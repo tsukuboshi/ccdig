@@ -291,7 +291,7 @@ Claude Code は多くの思考ブロックで署名だけを残し、本文を�
 
 | フラグ | 働き |
 | --- | --- |
-| `--context N` | 各レコードで `--grep` か `--igrep` に一致した行を、前後 N 行と一緒に `matches` に並べる。Markdown と HTML では、全文の代わりにその行を出す。付けなければ、JSON と JSON Lines は一致した行だけを並べる |
+| `--context N` | 各レコードで `--grep` か `--igrep` に一致した行を、前後 N 行と一緒に `matches` に並べる。Markdown と HTML では、全文の代わりにその行を出す。Markdown は行番号の後に一致した文字列を添え、HTML は一致した部分に印を付ける。付けなければ、JSON と JSON Lines は一致した行だけを並べる |
 | `--format` | `jsonl`（既定）は 1 行に 1 つの JSON オブジェクト、`json` は 1 つの文書、`md` は読むための Markdown、`html` は人に渡す 1 枚のページを書く |
 | `--message-chars N` | 依頼文・返答・要約の本文の先頭 N 文字を残し、`… (M more characters, next: N+1-2N)` を付ける。`--message-chars FROM-TO` は、`cut -c` と同じく 1 から数えて FROM から TO までの文字を `(K characters before) …` の後に残すので、切ったときに示された範囲で続きを読める |
 | `--tool-chars N` | ツールの入力にある文字列と、ツールの結果の出力（呼び出しが持つ結果も含む）に同じことをする。ファイル全体を書く `Write` で出力が埋まらずに済む。`FROM-TO` も取る。その場合、入力の文字列のうち TO - FROM + 1 文字以下のもの（ファイルのパスのように、その文字数で切ったときに切られなかったもの）はそのまま残す |
@@ -337,8 +337,16 @@ Claude Code は多くの思考ブロックで署名だけを残し、本文を�
   本文でパターンが一致した行番号 `line`・その行（マスク後、1 行にまとめて
   200 文字で切ったもの）の `text` です。一致が行をまたぐときは、`line` が
   `null` で、`text` は本文全体の先頭です。
+  `spans` は、`!` で始まらないパターンがその `text` のどこに一致したかを
+  `[start, end]` の組で並べます。0 から数えたコードポイントの位置で、終わりは
+  含まないので、jq の `.text[start:end]` や Python のスライスで一致した部分を
+  取り出せます。位置は書かれたとおりの `text`（空白をまとめ、切った後）で
+  数え、切った先の一致は除きます。
   `!` で始まらないパターンが無ければ、`first_match` は
-  `null` です。Markdown には `Matches` の隣に `First match` 列が加わります。
+  `null` です。Markdown には `Matches` の隣に `First match` 列が加わり、
+  一致した部分を太字にします。`foo(bar)baz` の `(bar)` のように、前後の文字の
+  せいで CommonMark が太字と読まない一致はコードスパンにします。HTML は
+  一致した部分に印を付けます。
 - `--sort matches` は一致の多いセッションから並べ、同数なら時刻順にします。
   `--limit` は並べ替えた後の先頭 N 件を残します。`!` で始まらない
   パターンが必要です。既定の `--sort time` は、選ばれた最初の依頼文の
@@ -471,7 +479,7 @@ ccdig digest --kind text --since 2026-11-16 --session '!current'
 この 2 つの意味は「JSON の包み」の節にあります。
 
 ```json
-{"version":"0.0.8","schema":13,"filter":"strict-v6"}
+{"version":"0.0.8","schema":14,"filter":"strict-v6"}
 ```
 
 ## 共通オプション
@@ -635,7 +643,11 @@ Markdown と HTML の見出しは、最初の 4 つが `Prompt`、`answer` が `
   `input.edits[0].new_string` など）です。英数字・`_`・`-` 以外を含むキーは
   `input["a.b"]` のように引用します。
   `line` はその文字列での 1 始まりの行番号、`text` はマスク後の行、`hit` は
-  パターンに一致した行かどうかです。パターンは 1 行ずつ試すので、`^` と
+  パターンに一致した行かどうか、`spans` はその項目自身の `text` のどこに
+  一致したかを、コードポイントで数えた `[start, end]` の組で示します。
+  `first_match` の `text` は空白をまとめて切ったものですが、こちらは
+  空白を残した行そのままです。`--message-chars` や `--tool-chars` で切ったときは
+  切った先の組を除き、一致した行の前後の行では `[]` です。パターンは 1 行ずつ試すので、`^` と
   `$` は各行の先頭と末尾に一致します。また、行をまたぐ一致、呼び出しの
   キー名への一致、`\\` のように呼び出しを詰めた JSON のエスケープが要る
   一致では行が並ばず、レコードを全文で出します。`--context` が無ければ、
@@ -781,7 +793,7 @@ Markdown と HTML の見出しは、最初の 4 つが `Prompt`、`answer` が `
 `--format json` は、レコードをバージョンと実行時のフラグで包みます。
 
 ```json
-{"schema":13,"filter":"strict-v6","ccdig":"0.0.8",
+{"schema":14,"filter":"strict-v6","ccdig":"0.0.8",
  "run":{"since":"2026-10-05","until":"2026-10-11","tz":"Asia/Tokyo",
         "mask":["email","user"],"mask_values":["repo","person"],
         "no_mask":false},

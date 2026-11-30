@@ -402,6 +402,7 @@ fn matched_lines_add_no_heading() -> TestResult {
                                     line: number,
                                     text: text.clone(),
                                     hit,
+                                    spans: Vec::new(),
                                 })
                                 .collect(),
                         },
@@ -452,6 +453,7 @@ fn every_session_row_has_ten_cells_or_twelve_with_matches() -> TestResult {
                             timestamp: session.started_at,
                             line: Some(1),
                             text: row.2.clone(),
+                            spans: Vec::new(),
                         }),
                         ..session
                     })
@@ -677,7 +679,10 @@ fn hostile_turns(texts: &[String]) -> Result<Vec<Turn>, String> {
         }),
         Turn::Reply(Reply {
             head: head("2026-10-13T01:26:00Z")?,
-            search: found(&[("text", 1, &text(13), true), ("text", 2, &text(5), false)]),
+            search: found(&[
+                ("text", 1, &text(13), &[[0, 13]]),
+                ("text", 2, &text(5), &[]),
+            ]),
             ..reply_at("2026-10-13T01:26:00Z", BLOG_FILE, 8, &text(5))?
         }),
         Turn::Reply(Reply {
