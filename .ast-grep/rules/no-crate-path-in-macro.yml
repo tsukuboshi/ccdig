@@ -1,0 +1,21 @@
+id: no-crate-path-in-macro
+language: rust
+severity: error
+message: "use the item first and refer to it by name, not as crate::module in a macro call or an attribute"
+note: |
+  tests/architecture.rs checks which module uses which with archunit,
+  which does not see the paths inside macro calls and attributes. A
+  crate:: path there, crate::{..} included, would pass it by.
+files:
+  - src/**/*.rs
+ignores:
+  - src/**/tests.rs
+  - src/**/tests/**/*.rs
+rule:
+  # crate:: in a macro call or an attribute, which ast-grep sees as tokens;
+  # pub(crate) is left alone, as no :: follows it
+  kind: crate
+  inside:
+    kind: token_tree
+  precedes:
+    regex: ^::$

@@ -1,0 +1,27 @@
+id: no-archunit-ignore
+snapshots:
+  "/* archunit: ignore */ use crate::config::Config;":
+    labels:
+    - source: "/* archunit: ignore */"
+      style: primary
+      start: 0
+      end: 22
+  "// archunit:ignore\nuse crate::config::Config;":
+    labels:
+    - source: // archunit:ignore
+      style: primary
+      start: 0
+      end: 18
+  "/// archunit: ignore\nfn f() {}":
+    labels:
+    - source: |
+        /// archunit: ignore
+      style: primary
+      start: 0
+      end: 21
+  "use crate::config::Config; // archunit: ignore":
+    labels:
+    - source: "// archunit: ignore"
+      style: primary
+      start: 27
+      end: 46

@@ -2,6 +2,8 @@ id: no-super-in-top-level
 valid:
   - use crate::record::Head;
   - "mod tests { use super::passes; }"
+  - "mod tests { fn f() -> String { format!(\"{}\", super::passes()) } }"
 invalid:
   - use super::collect::Corpus;
   - fn f() { super::pipeline::execute(); }
+  - fn f() -> String { format!("{}", super::pipeline::x()) }

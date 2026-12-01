@@ -4,8 +4,9 @@ severity: error
 message: "name another module with crate::, not super::"
 note: |
   In a top-level module, super:: is the crate root, so a path through it
-  would pass by the layer rules, which check paths that start with
-  crate::.
+  names another module without saying so. tests/architecture.rs resolves
+  it in code, but not in a macro call or an attribute, and a reader should
+  see crate::module.
 files:
   - src/*.rs
 ignores:

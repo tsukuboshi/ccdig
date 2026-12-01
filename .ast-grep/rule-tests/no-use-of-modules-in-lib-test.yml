@@ -1,0 +1,19 @@
+id: no-use-of-modules-in-lib
+valid:
+  - use std::ffi::OsString;
+  - use std::io::{self, Write};
+  - use core::fmt;
+  - use alloc::string::String;
+  - use ::std::io::Write;
+  - extern crate alloc;
+  - mod cli;
+invalid:
+  - pub(crate) use cli::Shell;
+  - pub use crate::cli::Shell;
+  - use crate::cli::Shell;
+  - use self::cli::Shell;
+  - use super::cli::Shell;
+  - use cli::Shell;
+  - use cli;
+  - use {std::io::Write, cli::Shell};
+  - use stdx::Thing;

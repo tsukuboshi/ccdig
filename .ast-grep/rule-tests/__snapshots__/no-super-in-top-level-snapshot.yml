@@ -1,5 +1,11 @@
 id: no-super-in-top-level
 snapshots:
+  "fn f() -> String { format!(\"{}\", super::pipeline::x()) }":
+    labels:
+    - source: super
+      style: primary
+      start: 33
+      end: 38
   "fn f() { super::pipeline::execute(); }":
     labels:
     - source: super

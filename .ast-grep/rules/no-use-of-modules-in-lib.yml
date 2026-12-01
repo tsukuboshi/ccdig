@@ -1,0 +1,17 @@
+id: no-use-of-modules-in-lib
+language: rust
+severity: error
+message: "use only std, core, and alloc in src/lib.rs"
+note: |
+  src/lib.rs belongs to no layer of the module table, so a module it
+  brings in or re-exports could be reached from any other module as
+  crate::Name, and tests/architecture.rs would not see which module that
+  is. Use the item in the module that needs it.
+files:
+  - src/lib.rs
+rule:
+  kind: use_declaration
+  not:
+    has:
+      field: argument
+      regex: ^(::)?(std|core|alloc)(::|$)

@@ -1,0 +1,58 @@
+id: no-crate-path-in-macro
+snapshots:
+  "#[cfg_attr(test, derive(crate::x::Y))] struct S;":
+    labels:
+    - source: crate
+      style: primary
+      start: 24
+      end: 29
+    - source: (crate::x::Y)
+      style: secondary
+      start: 23
+      end: 36
+    - source: "::"
+      style: secondary
+      start: 29
+      end: 31
+  "fn f() -> String { format!(\"{}\", crate::render::x()) }":
+    labels:
+    - source: crate
+      style: primary
+      start: 33
+      end: 38
+    - source: ("{}", crate::render::x())
+      style: secondary
+      start: 26
+      end: 52
+    - source: "::"
+      style: secondary
+      start: 38
+      end: 40
+  "fn f() -> bool { matches!(1, crate::{config}) }":
+    labels:
+    - source: crate
+      style: primary
+      start: 29
+      end: 34
+    - source: (1, crate::{config})
+      style: secondary
+      start: 25
+      end: 45
+    - source: "::"
+      style: secondary
+      start: 34
+      end: 36
+  "fn f() { assert!(crate::filter::matches()); }":
+    labels:
+    - source: crate
+      style: primary
+      start: 17
+      end: 22
+    - source: (crate::filter::matches())
+      style: secondary
+      start: 16
+      end: 42
+    - source: "::"
+      style: secondary
+      start: 22
+      end: 24

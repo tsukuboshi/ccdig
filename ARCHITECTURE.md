@@ -41,19 +41,29 @@ those before it.
 ## Invariants
 
 These are checked, so a change that breaks one fails CI.
-`.github/scripts/check-architecture.sh` also checks that this file agrees
-with the code: the table lists the modules `src/lib.rs` declares, each
-`layer-*` rule is the one the script writes from the table with `--write`,
-the files below that may do I/O are the ones that say so, and the property
-files below are the ones there are.
+`tests/architecture.rs` also checks that this file agrees with the code:
+the table lists the modules `src/lib.rs` declares, the files below that may
+do I/O are the ones that say so, and the property files below are the ones
+there are.
 
 - **Dependencies point one way.** A module uses only modules before it in
-  the table above, or the ones its row names after "uses only". The
-  `layer-*` rules under `.ast-grep/rules` check every `crate::` path,
-  in macro calls and attributes too; `no-super-super`,
-  `no-super-in-top-level`, and `no-crate-alias-or-glob` close the ways
-  around them. A new module needs a row in the table; then run
-  `.github/scripts/check-architecture.sh --write` to write its rule.
+  the table above, or the ones its row names after "uses only".
+  `tests/architecture.rs` builds the layers from the table and checks them
+  with [archunit](https://crates.io/crates/archunit), and fails on a file
+  archunit cannot read or resolve. archunit does not see paths in macro
+  calls and attributes, so `no-crate-path-in-macro`, `no-super-super`,
+  and `no-super-in-top-level` deny `crate::` and `super::` paths there;
+  paths inside string literals, such as serde's `with = "..."`, are not
+  checked. archunit resolves `use crate as x`, `use crate::*`,
+  `super::super::`, and `super::` in a top-level module, but
+  `no-crate-alias-or-glob`, `no-super-super`, and
+  `no-super-in-top-level` keep every other module named as
+  `crate::module`, so a reader sees the dependency, and a glob would hide
+  which module is used. `no-archunit-ignore` denies the comment that makes
+  archunit skip a dependency, and `no-use-of-modules-in-lib` keeps
+  `src/lib.rs`, which belongs to no layer, from bringing in a module that
+  others could then reach as `crate::Name`. A new module needs only a row
+  in the table.
 - **clap stays in `cli/args.rs`.** The rest of the crate sees plain values,
   and `config` has its own enums for the formats (`clap-only-in-args`).
 - **I/O happens only at the ends.** Reading the environment, the file

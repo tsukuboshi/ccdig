@@ -3,10 +3,22 @@ language: rust
 severity: error
 message: "name a module outside your parent with crate::, not super::super::"
 note: |
-  The layer rules check paths that start with crate::, and
-  super::super:: would pass them by.
+  super::super:: names a module outside the parent without saying which.
+  tests/architecture.rs resolves it in code, but not in a macro call or an
+  attribute, and a reader should see crate::module.
 files:
   - src/**/*.rs
 rule:
-  kind: scoped_identifier
-  regex: ^super::super$
+  any:
+    # super::super in a use or in a path
+    - kind: scoped_identifier
+      regex: ^super::super$
+    # super::super in a macro call or an attribute, which ast-grep sees as
+    # tokens
+    - kind: super
+      inside:
+        kind: token_tree
+      follows:
+        regex: ^::$
+        follows:
+          kind: super

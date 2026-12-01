@@ -106,8 +106,8 @@ jobs:
       - run: .github/scripts/coverage.sh
 
   # The module order and where I/O may happen, as ARCHITECTURE.md describes.
-  # clippy.toml checks the I/O in cargo clippy; ast-grep checks the order,
-  # and check-architecture.sh that ARCHITECTURE.md matches the rules.
+  # clippy.toml checks the I/O in cargo clippy and tests/architecture.rs the
+  # order in cargo test; ast-grep closes the ways around them.
   ast-grep:
     name: ast-grep
     runs-on: ubuntu-latest
@@ -132,15 +132,6 @@ jobs:
       - run: ast-grep --version
       - run: ast-grep test
       - run: ast-grep scan --error=unused-suppression --error=no-suppress-all
-
-  check-architecture:
-    name: check-architecture
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
-        with:
-          persist-credentials: false
-      - run: .github/scripts/check-architecture.sh
 
   check-readme-sync:
     name: check-readme-sync
