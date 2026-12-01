@@ -1,0 +1,13 @@
+id: no-crate-path-in-macro
+valid:
+  - use crate::render::x;
+  - fn f() -> String { format!("{}", x()) }
+  - fn f() { crate::render::x(); }
+  - fn f() { println!("{}", self::x()); }
+  - "#[derive(Debug)] struct S;"
+  - "fn f() { m!(pub(crate) fn g() {}); }"
+invalid:
+  - fn f() -> String { format!("{}", crate::render::x()) }
+  - fn f() { assert!(crate::filter::matches()); }
+  - "fn f() -> bool { matches!(1, crate::{config}) }"
+  - "#[cfg_attr(test, derive(crate::x::Y))] struct S;"

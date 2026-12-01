@@ -1,0 +1,10 @@
+id: no-archunit-ignore
+valid:
+  - use crate::config::Config;
+  - "// archunit checks the layers\nuse crate::config::Config;"
+  - 'fn f() -> &''static str { "archunit: ignore" }'
+invalid:
+  - "use crate::config::Config; // archunit: ignore"
+  - "// archunit:ignore\nuse crate::config::Config;"
+  - "/* archunit: ignore */ use crate::config::Config;"
+  - "/// archunit: ignore\nfn f() {}"

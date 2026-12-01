@@ -2,7 +2,9 @@ id: no-super-super
 valid:
   - use super::args::Common;
   - use super::{Extra, Pick};
+  - fn f() -> String { format!("{}", super::x()) }
 invalid:
   - use super::super::collect::Corpus;
   - use super::super::{render, filter};
   - fn f() { super::super::run(); }
+  - fn f() -> String { format!("{}", size_of::<super::super::config::Config>()) }

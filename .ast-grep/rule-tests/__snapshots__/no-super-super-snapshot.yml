@@ -1,5 +1,23 @@
 id: no-super-super
 snapshots:
+  "fn f() -> String { format!(\"{}\", size_of::<super::super::config::Config>()) }":
+    labels:
+    - source: super
+      style: primary
+      start: 50
+      end: 55
+    - source: ("{}", size_of::<super::super::config::Config>())
+      style: secondary
+      start: 26
+      end: 75
+    - source: super
+      style: secondary
+      start: 43
+      end: 48
+    - source: "::"
+      style: secondary
+      start: 48
+      end: 50
   "fn f() { super::super::run(); }":
     labels:
     - source: super::super

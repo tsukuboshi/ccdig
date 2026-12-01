@@ -3,9 +3,9 @@ language: rust
 severity: error
 message: "name a module as crate::module, not through another name for the crate or a glob"
 note: |
-  The layer rules check paths that start with crate::. A path through
-  another name for the crate, or a module taken in by `use crate::*`,
-  would pass them by.
+  tests/architecture.rs resolves a path through another name for the
+  crate or a glob too, but a reader should see each module named as
+  crate::module, and `use crate::*` hides which module is used.
 files:
   - src/**/*.rs
 rule:

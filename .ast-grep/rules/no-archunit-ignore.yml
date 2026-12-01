@@ -1,0 +1,16 @@
+id: no-archunit-ignore
+language: rust
+severity: error
+message: "do not tell archunit to ignore a dependency"
+note: |
+  archunit skips a use or an extern crate whose comment holds this
+  directive, so tests/architecture.rs would let a dependency the module
+  table forbids pass by. Fix the dependency or change the table.
+files:
+  - src/**/*.rs
+  - tests/**/*.rs
+rule:
+  any:
+    - kind: line_comment
+    - kind: block_comment
+  regex: archunit:\s*ignore

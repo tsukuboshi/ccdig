@@ -1,0 +1,56 @@
+id: no-use-of-modules-in-lib
+snapshots:
+  "pub use crate::cli::Shell;":
+    labels:
+    - source: pub use crate::cli::Shell;
+      style: primary
+      start: 0
+      end: 26
+  "pub(crate) use cli::Shell;":
+    labels:
+    - source: pub(crate) use cli::Shell;
+      style: primary
+      start: 0
+      end: 26
+  "use cli::Shell;":
+    labels:
+    - source: use cli::Shell;
+      style: primary
+      start: 0
+      end: 15
+  use cli;:
+    labels:
+    - source: use cli;
+      style: primary
+      start: 0
+      end: 8
+  "use crate::cli::Shell;":
+    labels:
+    - source: use crate::cli::Shell;
+      style: primary
+      start: 0
+      end: 22
+  "use self::cli::Shell;":
+    labels:
+    - source: use self::cli::Shell;
+      style: primary
+      start: 0
+      end: 21
+  "use stdx::Thing;":
+    labels:
+    - source: use stdx::Thing;
+      style: primary
+      start: 0
+      end: 16
+  "use super::cli::Shell;":
+    labels:
+    - source: use super::cli::Shell;
+      style: primary
+      start: 0
+      end: 22
+  "use {std::io::Write, cli::Shell};":
+    labels:
+    - source: use {std::io::Write, cli::Shell};
+      style: primary
+      start: 0
+      end: 33

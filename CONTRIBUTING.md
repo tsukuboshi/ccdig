@@ -28,7 +28,6 @@ cargo insta test --check --unreferenced=reject
 cargo deny check
 ast-grep test
 ast-grep scan --error=unused-suppression --error=no-suppress-all
-.github/scripts/check-architecture.sh
 .github/scripts/check-readme-sync.sh
 .github/scripts/coverage.sh
 ```
@@ -40,15 +39,15 @@ them. In code, silence a lint only with
 it is no longer needed. Upgrading the toolchain can add lints; review them
 when you do.
 
-[clippy.toml](clippy.toml) and the ast-grep rules under
-[.ast-grep/rules](.ast-grep/rules) hold the module structure in place: which
-module may use which, and where I/O may happen.
-[ARCHITECTURE.md](ARCHITECTURE.md) explains it, and
-`.github/scripts/check-architecture.sh` fails when its module table, the
-rules, and the files that may do I/O disagree. The `layer-*` rules are
-written from the table: change the table, then run the script with
-`--write`. Silence an ast-grep rule on
-one line only with `// ast-grep-ignore: <rule-id>` and a reason next to it.
+[clippy.toml](clippy.toml), [tests/architecture.rs](tests/architecture.rs),
+and the ast-grep rules under [.ast-grep/rules](.ast-grep/rules) hold the
+module structure in place: which module may use which, and where I/O may
+happen. [ARCHITECTURE.md](ARCHITECTURE.md) explains it.
+`tests/architecture.rs` reads which module may use which from its module
+table, so `cargo test` fails when the code or the table changes without the
+other, and when the table, `src/lib.rs`, the files that may do I/O, and the
+property files disagree. Silence an ast-grep rule on one line only with
+`// ast-grep-ignore: <rule-id>` and a reason next to it.
 
 ## How we work
 
