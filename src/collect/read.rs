@@ -16,7 +16,7 @@ use regex::Regex;
 
 use crate::classify::human::{Reason, classify};
 use crate::filter::{Facts, Filter, Query, Verdict};
-use crate::record::{FIRST_MATCH_CHARS, FirstMatch};
+use crate::record::{FIRST_MATCH_CHARS, FirstMatch, Record as _, Turn};
 use crate::redact::Counts;
 use crate::text::{Lang, cut_text, one_line, one_line_head, one_line_spans};
 use crate::transcript::entry::{Entry, Role, Usage};
@@ -30,6 +30,9 @@ pub struct Read<T> {
     /// or not, as written: where the session started, which `resume`
     /// needs, as Claude Code keeps a session under it.
     pub cwd: String,
+    /// With `Reading::elsewhere`, the records of those kinds the including
+    /// patterns matched, by line ID and block, in file order.
+    pub elsewhere: Vec<(String, usize)>,
     /// The time of the last prompt, reply, tool call, or tool result read
     /// in the range, whether the filters kept it or not.
     pub last: Option<Stamp>,
@@ -421,22 +424,52 @@ where
     }
 }
 
-/// The records `counter` picks of `entry`, which it wanted, that the
+/// The records `counter`, when there is one, picks of `entry` that the
 /// including patterns of `query` match and the other filters let through,
-/// by line ID and block. They are counted, not kept, and a line out of the
-/// range is not masked only to be dropped.
-fn mentioned(counter: &mut Records, spot: &Spot<'_>, entry: &Entry, query: &Query) -> Vec<Mention> {
-    if !query.range.contains(spot.timestamp.instant()) {
+/// each with its block, with `spot` saying where a line written at a time
+/// is. `counter` sees every line, so it pairs results with their calls.
+/// The records are counted, not kept, and a line out of the range is not
+/// masked only to be dropped.
+fn matches_on<'file>(
+    counter: Option<&mut Records>,
+    entry: &Entry,
+    spot: impl Fn(Stamp) -> Spot<'file>,
+    query: &Query,
+) -> Vec<(usize, Draft<Turn>)> {
+    let Some(picker) = counter else {
+        return Vec::new();
+    };
+    if !picker.wants(entry) {
         return Vec::new();
     }
-    counter
-        .pick(spot, entry)
+    let Some(timestamp) = entry.timestamp else {
+        return Vec::new();
+    };
+    if !query.range.contains(timestamp.instant()) {
+        return Vec::new();
+    }
+    picker
+        .pick(&spot(timestamp), entry)
         .into_iter()
         .filter_map(|(block, mut draft)| {
-            (verdict(query, &mut draft, false) == Verdict::Hit)
-                .then(|| Mention::of(draft.record(), block))
+            (verdict(query, &mut draft, false) == Verdict::Hit).then_some((block, draft))
         })
         .collect()
+}
+
+/// The lines the reader delivers: those the picker `wanted`, the assistant
+/// lines `reading` needs for the tokens and the matches it counts, and
+/// those `others`, picking the kinds a search leaves out, counts.
+fn reader_roles(wanted: Roles, reading: Reading, others: Option<&Records>) -> Roles {
+    let left_out = others.map(Pick::roles);
+    Roles {
+        assistant: wanted.assistant
+            || reading.usage
+            || reading.mentions.is_some()
+            || left_out.is_some_and(|roles| roles.assistant),
+        calls_to: wanted.calls_to,
+        user: wanted.user || left_out.is_some_and(|roles| roles.user),
+    }
 }
 
 /// Adds the tokens of the assistant line `entry` to `used` when it is in
@@ -567,11 +600,8 @@ where
     P: Pick,
 {
     let wanted = picker.roles();
-    let roles = Roles {
-        assistant: wanted.assistant || reading.usage || reading.mentions.is_some(),
-        calls_to: wanted.calls_to,
-        user: wanted.user,
-    };
+    let mut others = reading.elsewhere.map(Records::new);
+    let roles = reader_roles(wanted, reading, others.as_ref());
     let mut lines = reader::open(&file.path, MAX_LINE_BYTES, roles)
         .map_err(|error| format!("open transcript: {error}"))?;
     let mut titles = Titles::default();
@@ -581,6 +611,7 @@ where
     };
     let mut keeper = Keeper::new(reading);
     let mut counter = reading.mentions.map(Records::new);
+    let mut elsewhere = Vec::new();
     let mut untimed = 0_usize;
     let mut used = Vec::new();
     let mut responses = HashSet::new();
@@ -599,20 +630,22 @@ where
         if reading.usage {
             tally(&entry, query, &mut responses, &mut used);
         }
-        // `wants` sees every line, so the counter pairs results with
-        // their calls.
-        if let Some(ref mut tally) = counter
-            && tally.wants(&entry)
-            && let Keeper::Tally(ref mut found) = keeper
-            && let Some(timestamp) = entry.timestamp
-        {
-            found.extend(mentioned(
-                tally,
-                &titles.spot(file, line, mask, started, timestamp),
-                &entry,
-                query,
-            ));
+        let seen = &titles;
+        let at = move |timestamp| seen.spot(file, line, mask, started, timestamp);
+        let tallied = matches_on(counter.as_mut(), &entry, at, query);
+        if let Keeper::Tally(ref mut found) = keeper {
+            found.extend(
+                tallied
+                    .into_iter()
+                    .map(|(block, draft)| Mention::of(draft.record(), block)),
+            );
         }
+        elsewhere.extend(
+            matches_on(others.as_mut(), &entry, at, query)
+                .into_iter()
+                // Only `Mask::seal` gives a record out, so the key is copied.
+                .map(|(block, draft)| (draft.record().source().uuid.clone(), block)),
+        );
         if !wanted.assistant && wanted.calls_to.is_empty() && entry.role == Role::Assistant {
             continue;
         }
@@ -649,6 +682,7 @@ where
     let stats = lines.stats();
     Ok(Read {
         cwd,
+        elsewhere,
         last,
         mentions: keeper.mentions(),
         records,

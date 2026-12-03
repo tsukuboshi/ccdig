@@ -10,6 +10,13 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- When `records` searches with `--grep` or `--igrep` and neither
+  `--type` nor an option that picks the kinds, such as `--tool` or
+  `--kind`, is given, a line on stderr after the output says how many
+  tool calls match too, and that `--type prompt,reply,call` lists them,
+  as the text an agent wrote to a file is in its call. Counting them
+  takes about as long as listing them; tool results are not counted. The
+  line does not change the exit status, under `--on-skip fail` either.
 - `stats --by grep` makes a group of each `--grep` and `--igrep` pattern
   without a leading `!`, its value the pattern as typed, so several
   patterns are counted in one read of the history. A record two patterns
@@ -42,6 +49,15 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- In English, the digest labels the first line of the reply before a
+  prompt `- previous reply:` instead of `- after:`, which read as the
+  reply to the prompt; scripts that match `- after:` need updating. The
+  reply shown is the same, and so is `- 直前の返答:` with `--lang ja`.
+- `records --help` and the README say that leaving out the keys every
+  record of a session repeats with `--fields` is for JSON and JSON
+  Lines, as Markdown and HTML write none of them in each record, and
+  show how to read a session's replies in Markdown and how to keep the
+  flags given every time in a shell function.
 - The digest's note of the prompts it left out says how to show them:
   raise `--max-session-chars` or narrow with `--kind`.
 - The help of `--type prompt` says it holds text, slash commands, `!`

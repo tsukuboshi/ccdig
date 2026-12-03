@@ -595,10 +595,11 @@ pub const fn prompt_mark(lang: Lang, kind: Kind) -> &'static str {
 }
 
 /// What the digest writes before the first line of the reply a prompt
-/// came after.
+/// came after: the reply before the prompt, not the one to it, so the
+/// words say so.
 pub const fn after(lang: Lang) -> &'static str {
     match lang {
-        Lang::En => "  - after: ",
+        Lang::En => "  - previous reply: ",
         Lang::Ja => "  - 直前の返答: ",
     }
 }

@@ -563,9 +563,9 @@ fn the_digest_shows_the_first_line_of_the_reply_each_prompt_follows() -> TestRes
         &vec![
             "- `pick some`",
             "- `four of them`",
-            "  - after: `Here are six for ***REDACTED***:`",
+            "  - previous reply: `Here are six for ***REDACTED***:`",
             "- (answer) `\"Which?\"=\"one\"`",
-            "  - after: `Let me ask.`",
+            "  - previous reply: `Let me ask.`",
             "- `thanks`",
         ],
         &digest.out,
@@ -597,11 +597,11 @@ fn the_reply_a_prompt_follows_is_the_one_on_its_branch_and_not_a_sub_agent_s() -
         &vec![
             "- `first`",
             "- `second`",
-            "  - after: `Reply one`",
+            "  - previous reply: `Reply one`",
             "- `third`",
-            "  - after: `Reply two`",
+            "  - previous reply: `Reply two`",
             "- `second, again`",
-            "  - after: `Reply one`",
+            "  - previous reply: `Reply one`",
         ],
         &digest.out,
     )?;

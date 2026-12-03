@@ -70,6 +70,9 @@ struct Narrowing {
     context_by_default: Option<usize>,
     /// `--denial`.
     denials: Vec<String>,
+    /// The kinds, besides those picked, whose matches a search counts for
+    /// the note that `--type` would list them.
+    elsewhere: Option<Types>,
     /// `--status`: whether to keep only failed results, only the others,
     /// or both.
     is_error: Option<bool>,
@@ -228,6 +231,7 @@ impl Flags {
             },
             reading: Reading {
                 around: narrowing.around,
+                elsewhere: narrowing.elsewhere.filter(|_| finds),
                 excerpt: narrowing
                     .context
                     .or_else(|| narrowing.context_by_default.filter(|_| finds)),
@@ -676,6 +680,9 @@ pub fn resolve(
             if around.is_some_and(|records| records > 0) && prompted.superseded.is_some() {
                 return Err(Failure::SupersededWithAround);
             }
+            // Only when the kinds are the default, which a search may not
+            // know leaves the tool calls out.
+            let by_default = selection.types.is_empty();
             let (kinds, picks) = picked(selection, activity, prompted)?;
             let format: Format = output.format.into();
             let fields = fields(output.fields, &RECORD_KEYS)?;
@@ -687,6 +694,10 @@ pub fn resolve(
                 around,
                 context,
                 context_by_default: (!format.is_read()).then_some(0),
+                elsewhere: (by_default && kinds == Types::CONVERSATION).then_some(Types {
+                    calls: true,
+                    ..Types::default()
+                }),
                 spawns: true,
                 ..picks
             };

@@ -118,10 +118,18 @@ Claude Code の中から ccdig を呼ぶと、ほかのセッションで決め�
 ccdig records --session '!current' --type prompt,reply,call --igrep deploy \
   --grep '!WIP' --format md --limit 20
 
-# 同じキーを省き、本文とツールの入出力を切り詰めて検索する
+# 同じ検索を JSON Lines で、同じキーを省き、
+# 本文とツールの入出力を切り詰めて出す
 ccdig records --session '!current' --type prompt,reply,call --igrep deploy \
   --message-chars 500 --tool-chars 200 \
   --fields '!agent,!session_title,!project,!cwd,!git_branch'
+
+# セッションの返答を 1500 字ずつに切り詰めて読む。Markdown は繰り返すキーを
+# レコードごとには書かないので、--fields は要らない
+ccdig records --session b799 --type reply --message-chars 1500 --format md
+
+# 毎回付ける指定は shell の関数にまとめる。使うときは ccread --session b799
+ccread() { ccdig records --type reply --message-chars 1500 --format md "$@"; }
 
 # "deploy" に最も多く触れたセッションを、最初に一致した行付きで出す
 ccdig sessions --igrep deploy --sort matches --fields '!usage' --limit 10
@@ -222,6 +230,11 @@ ccdig stats --by project,month --since 2026-10-01 --until 2026-10-31 \
 Claude Code は多くの思考ブロックで署名だけを残し、本文を残しません。
 そうしたブロックは出さず、`stats` が `empty` に数えます。
 本文が無いので、`!` で始まらないパターンには一致しません。
+
+`--type` も、`--tool` や `--kind` のような種類を選ぶオプションも付けずに `--grep` か `--igrep` で検索すると、ツール呼び出しにも一致があれば、その件数を出力の後に stderr へ書きます。
+たとえば `ccdig: 2 tool calls also match; list them with --type prompt,reply,call` です。
+数えるには一覧するのと同じくらいの時間がかかるので、要らなければ `--type` を付けてください。
+この行は終了ステータスを変えず、`--on-skip fail` でも同じです。ツール結果は数えません。
 
 次の 8 つのオプションは、一部の種類にだけ効きます。
 
@@ -456,7 +469,7 @@ ccdig stats --type prompt --kind text --igrep 'commit' --igrep '^continue' --by 
 プランへの応答には `(plan)` を付けます。`!` で打ったシェルコマンドは `!` で分かります。貼り付けは `<pasted_content>` タグごと
 `[pasted N chars]` に縮め、打った文が見えるようにします。回答からは、選んだ
 選択肢のプレビュー（`selected preview:`）を除きます。`records` はどちらも残します。
-返答の後に続く依頼文の下には、その返答の最初の 1 行を `- after:` で添えます。
+返答の後に続く依頼文の下には、その直前の返答の最初の 1 行を `- previous reply:`（`--lang ja` では `- 直前の返答:`）で添えます。
 「4つに絞りましょう」のような短い依頼文も、何への返事か分かります。依頼文と同じく
 切り詰め、`--max-session-chars` の文字数にも数えます。
 
@@ -552,9 +565,10 @@ ccdig digest --kind text --since 2026-11-16 --session '!current'
 で、指定したキーだけを、レコードが書く順に出します（カンマ区切りか
 繰り返しで指定）。Markdown と HTML では、そのキーの部分と列だけを出します。
 絞り込みと同じく先頭に `!` を付けたキーは逆に除くので、
-`--fields '!agent,!session_title,!project,!cwd,!git_branch'` は同じ
-セッションのどのレコードにも繰り返し入るキーを省き、
-`sessions --fields '!usage'` はトークン数を省きます。コマンドが書かない
+`--fields '!agent,!session_title,!project,!cwd,!git_branch'` は JSON と
+JSON Lines で、同じセッションのどのレコードにも繰り返し入るキーを省き、
+`sessions --fields '!usage'` はトークン数を省きます。Markdown と HTML は
+これらのキーをレコードごとには書かないので、読むときに `--fields` は要りません。コマンドが書かない
 キーを指定するとエラーです。Markdown と HTML でも、各見出しの種類とセッションの
 タイトルは常に出し、`records` の `usage` のように Markdown に出ないキーは
 指定しても何も変わりません。

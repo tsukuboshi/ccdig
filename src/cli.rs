@@ -58,6 +58,12 @@ where
             if let Some(ref report) = printed.report {
                 drop(writeln!(stderr, "{report}"));
             }
+            // A note tells about the output, so none follows a failed write.
+            if code == 0 {
+                for note in &printed.notes {
+                    drop(writeln!(stderr, "{note}"));
+                }
+            }
             if code == 0 && printed.on_skip == OnSkip::Fail && !printed.warnings.is_empty() {
                 return fail(stderr, "failing as --on-skip is fail: input was skipped");
             }

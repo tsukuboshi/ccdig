@@ -10,7 +10,8 @@ pub mod mask;
 mod read;
 
 use alloc::borrow::Cow;
-use std::collections::HashMap;
+use core::mem;
+use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 
 use self::gather::{FileRecords, gather, inherit_title};
@@ -30,6 +31,9 @@ use crate::when::Stamp;
 
 /// The selected records, and the sessions they came from, in output order.
 pub struct Corpus<T> {
+    /// With `Reading::elsewhere`, how many records of those kinds the
+    /// including patterns matched, each once across resumed copies.
+    pub elsewhere: usize,
     /// The records, grouped by transcript file.
     pub records: Vec<T>,
     /// One record per transcript file with any selected records.
@@ -48,6 +52,10 @@ pub struct Reading {
     /// With `--around`, how many records before and after a record
     /// `--grep` matched to keep as context.
     pub around: Option<usize>,
+    /// The kinds of record, besides those picked, whose matches of the
+    /// including patterns to count, for the note that says a search would
+    /// find more with `--type`; `None` not to count any.
+    pub elsewhere: Option<Types>,
     /// With `--context`, how many lines around each line `--grep` matched
     /// to list in a record's `matches`.
     pub excerpt: Option<usize>,
@@ -299,6 +307,34 @@ impl Started {
     }
 }
 
+/// The records of `Reading::elsewhere` the patterns matched across the
+/// files, by line ID and block, which a resumed copy repeats.
+#[derive(Default)]
+struct Elsewhere {
+    /// The keys of the records with a line ID.
+    keys: HashSet<(String, usize)>,
+    /// How many records without a line ID, which cannot be told apart.
+    unkeyed: usize,
+}
+
+impl Elsewhere {
+    /// Adds the records of one file, by line ID and block.
+    fn add(&mut self, keys: Vec<(String, usize)>) {
+        for key in keys {
+            if key.0.is_empty() {
+                self.unkeyed = self.unkeyed.saturating_add(1);
+            } else {
+                self.keys.insert(key);
+            }
+        }
+    }
+
+    /// How many records there are, each once.
+    fn count(&self) -> usize {
+        self.keys.len().saturating_add(self.unkeyed)
+    }
+}
+
 /// Reads every transcript under `root` and keeps the records that
 /// `new_picker` picks and `query` lets through, reading them as `reading`
 /// says. A file that cannot
@@ -337,6 +373,7 @@ where
     // The matches in each session's sub-agents, by the session's file,
     // which count toward the session.
     let mut delegated: HashMap<PathBuf, Vec<Mention>> = HashMap::new();
+    let mut elsewhere = Elsewhere::default();
     for file in &found.sessions {
         // A time outside the supported years skips this file, not the run.
         let modified = match Stamp::from_system_time(file.modified) {
@@ -358,6 +395,7 @@ where
         let started = Started::read(file, reading, mask, &mut warnings);
         match read_file(file, &started, query, mask, new_picker(), reading) {
             Ok(mut read) => {
+                elsewhere.add(mem::take(&mut read.elsewhere));
                 if let Some(ref parent) = file.parent
                     && let Some(theirs) = read.mentions.take()
                 {
@@ -420,14 +458,16 @@ where
         .iter()
         .map(|warning| mask.meta(warning, &mut Counts::default()))
         .collect();
-    Ok(gather(
+    let mut corpus = gather(
         sessions,
         shown,
         mask,
         reading.around.unwrap_or_default(),
         &query.grep,
         reading.lang,
-    ))
+    );
+    corpus.elsewhere = elsewhere.count();
+    Ok(corpus)
 }
 
 /// The warning for the lines `skipped` in `troubled_files` files, or `None`
