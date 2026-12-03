@@ -42,6 +42,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- In English, the digest labels the first line of the reply before a
+  prompt `- previous reply:` instead of `- after:`, which read as the
+  reply to the prompt; scripts that match `- after:` need updating. The
+  reply shown is the same, and so is `- 直前の返答:` with `--lang ja`.
 - The digest's note of the prompts it left out says how to show them:
   raise `--max-session-chars` or narrow with `--kind`.
 - The help of `--type prompt` says it holds text, slash commands, `!`

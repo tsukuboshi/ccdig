@@ -287,7 +287,7 @@ fn the_digest_lists_or_counts_every_prompt_within_the_limits() -> TestResult {
             let mut omitted = 0_usize;
             let mut used = 0_usize;
             for line in section.lines().skip(1) {
-                if let Some(after) = line.strip_prefix("  - after: ") {
+                if let Some(after) = line.strip_prefix(words::after(Lang::En)) {
                     let length = span_text(after).ok_or("not a code span")?.chars().count();
                     check_eq(
                         &(length <= limits.prompt_chars.saturating_add(1)),

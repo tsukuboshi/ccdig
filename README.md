@@ -482,9 +482,10 @@ with `!` shows by its `!`. A paste and its
 `<pasted_content>` tags become `[pasted N chars]`, so the typed words
 show, and the answers leave out the preview of each option chosen
 (`selected preview:`); `records` keeps both. Under a prompt that follows
-a reply, `- after:` shows the first line of that reply, so a short prompt
-such as "keep four of them" reads in context; it is cut as the prompt is,
-and counts toward `--max-session-chars`.
+a reply, `- previous reply:` (`- 直前の返答:` with `--lang ja`) shows
+the first line of that reply, so a short prompt such as "keep four of
+them" reads in context; it is cut as the prompt is, and counts toward
+`--max-session-chars`.
 
 | Flag | Default | Does |
 | --- | --- | --- |
