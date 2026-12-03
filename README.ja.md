@@ -21,8 +21,15 @@ CLI です。
 
 各[リリース](https://github.com/tsukuboshi/ccdig/releases)に、
 Apple silicon の macOS 向けビルド済みバイナリを添付しています。
-次のコマンドは最新のバイナリを、リリースに載っている SHA-256 と照合した上で
-`~/.local/bin` に置きます。
+[tsukuboshi/tap](https://github.com/tsukuboshi/homebrew-tap) の tap から
+Homebrew で入れられ、新しいリリースは `brew upgrade ccdig` で入ります。
+
+```sh
+brew install tsukuboshi/tap/ccdig
+```
+
+Homebrew を使わない場合、次のコマンドは最新のバイナリを、
+リリースに載っている SHA-256 と照合した上で `~/.local/bin` に置きます。
 
 ```sh
 curl -fsSL https://github.com/tsukuboshi/ccdig/releases/latest/download/install.sh | bash
@@ -38,21 +45,6 @@ curl -fsSL https://github.com/tsukuboshi/ccdig/releases/latest/download/install.
 ```sh
 curl -fsSL https://github.com/tsukuboshi/ccdig/releases/latest/download/install.sh |
   CCDIG_INSTALL_DIR=~/bin bash -s -- v0.1.0
-```
-
-ほかのプラットフォームでは、Rust 1.100.0 以降でビルドします。
-
-```sh
-cargo install --locked --git https://github.com/tsukuboshi/ccdig
-ccdig version
-```
-
-クローンからビルドしてテストを実行するには、次のようにします。
-
-```sh
-git clone https://github.com/tsukuboshi/ccdig && cd ccdig
-cargo test --locked
-cargo install --path . --locked
 ```
 
 ## ユースケース

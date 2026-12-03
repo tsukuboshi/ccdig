@@ -47,7 +47,9 @@ jobs:
       - run: cargo build --release --locked --target "$TARGET"
       # The asset names carry no version, so the README can link to
       # releases/latest/download/. Leave out extended attributes and ._
-      # files, so extracting does not bring back a quarantine flag.
+      # files, so extracting does not bring back a quarantine flag. The
+      # formula in tsukuboshi/homebrew-tap downloads this tarball by name
+      # and installs ccdig from the one directory in it, so keep both.
       - name: Package
         run: |
           name="ccdig-$TARGET"
