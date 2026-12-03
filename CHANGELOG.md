@@ -8,6 +8,17 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- Each release carries an `install.sh`, so
+  `curl -fsSL https://github.com/tsukuboshi/ccdig/releases/latest/download/install.sh | bash`
+  installs the binary for macOS on Apple silicon in `~/.local/bin` after
+  checking it against the SHA-256 the release lists. A release tag as its
+  argument or in `CCDIG_VERSION` installs that release, and
+  `CCDIG_INSTALL_DIR` puts it elsewhere. On another platform it installs
+  nothing and points to `cargo install`. The README installs with it in
+  place of the steps by hand.
+
 ## [0.0.9] - 2026-12-03
 
 ### Added

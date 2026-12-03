@@ -19,20 +19,23 @@ can be masked too.
 ## Install
 
 Each [release](https://github.com/tsukuboshi/ccdig/releases) has a
-prebuilt binary for macOS on Apple silicon. Download it with `curl`
-rather than a browser, so macOS does not quarantine the unsigned binary.
-This puts `ccdig` in `~/.local/bin`; add that directory to your `PATH` if
-it is not there yet:
+prebuilt binary for macOS on Apple silicon. This puts the latest one in
+`~/.local/bin`, after checking it against the SHA-256 the release lists:
 
 ```sh
-base=https://github.com/tsukuboshi/ccdig/releases/latest/download
-curl -fsSLO "$base/ccdig-aarch64-apple-darwin.tar.gz"
-curl -fsSLO "$base/ccdig-aarch64-apple-darwin.tar.gz.sha256"
-shasum -a 256 -c ccdig-aarch64-apple-darwin.tar.gz.sha256
-tar -xzf ccdig-aarch64-apple-darwin.tar.gz
-install -d ~/.local/bin
-install ccdig-aarch64-apple-darwin/ccdig ~/.local/bin/
-~/.local/bin/ccdig version
+curl -fsSL https://github.com/tsukuboshi/ccdig/releases/latest/download/install.sh | bash
+```
+
+To install another release, pass its tag; to put `ccdig` in another
+directory, set `CCDIG_INSTALL_DIR`. When the directory is not on your
+`PATH`, the script says how to add it, and it edits no shell
+configuration. It downloads with `curl`, so macOS does not quarantine the
+binary, which is not notarized; download the release from a browser and
+macOS will.
+
+```sh
+curl -fsSL https://github.com/tsukuboshi/ccdig/releases/latest/download/install.sh |
+  CCDIG_INSTALL_DIR=~/bin bash -s -- v0.1.0
 ```
 
 On other platforms, build it with Rust 1.100.0 or later:
