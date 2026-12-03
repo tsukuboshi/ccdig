@@ -876,6 +876,63 @@ fn redact_json_masks_a_secret_in_a_key_and_leaves_the_other_keys_alone() -> Test
     Ok(())
 }
 
+#[test]
+fn a_skipped_rule_masks_nothing_and_the_other_rules_still_do() -> TestResult {
+    let redactor = Redactor::with(ExtraMasks {
+        skipped: vec![
+            "credential-assignment".to_owned(),
+            "credential-key".to_owned(),
+        ],
+        ..ExtraMasks::default()
+    })?;
+    let password = fake(12);
+    let github = fake_github("ghp");
+    let mut counts = Counts::default();
+    let (got, _) = redactor.redact_counted(&format!("password={password} {github}"), &mut counts);
+    check_eq(
+        &got,
+        &format!("password={password} ***REDACTED***"),
+        "the assignment stays and the token is masked",
+    )?;
+    check_eq(
+        &counts.ranked(),
+        &vec![("github-token".to_owned(), 1)],
+        "only the token rule counts",
+    )?;
+    let mut value = json!({"password": password});
+    let want = value.clone();
+    redactor.redact_json(&mut value);
+    check_eq(&value, &want, "a string under a credential key stays")?;
+    Ok(())
+}
+
+#[test]
+fn the_rule_names_are_those_the_report_counts_under_each_once() -> TestResult {
+    let names = super::rule_names();
+    check_eq(
+        &names
+            .iter()
+            .filter(|&&name| name == "credential-assignment")
+            .count(),
+        &1,
+        "a name that two rules share is listed once",
+    )?;
+    for name in [
+        "aws-credential",
+        "github-token",
+        "url-password",
+        "credential-key",
+    ] {
+        check_eq(&names.contains(&name), &true, name)?;
+    }
+    check_eq(
+        &names.contains(&"email"),
+        &false,
+        "an extra mask is not a rule",
+    )?;
+    Ok(())
+}
+
 /// The extra masks on, with `alice.b` as the user name and three values
 /// from a mask file.
 fn extra_redactor() -> Result<Redactor, regex::Error> {

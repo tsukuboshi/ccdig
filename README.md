@@ -577,7 +577,7 @@ masked; the Masking section lists the rules.
 
 | Flag | Does |
 | --- | --- |
-| `--mask` | Adds masks, comma-separated or repeated: `aws-account`, `aws-profile`, `email`, `git-user`, `ip`, and `user` |
+| `--mask` | Adds masks, comma-separated or repeated: `aws-account`, `aws-profile`, `email`, `git-user`, `ip`, and `user`; with a leading `!`, leaves out the built-in rule of that name, as in `'!credential-assignment'` |
 | `--mask-values` | Masks the values in a JSON object of labels to lists of values, or with a leading `@`, in a file. Repeatable |
 | `--mask-report` | Writes on stderr how many times each rule masked something, as `text` or `json` |
 | `--no-mask` | Turns all masking off. Cannot be combined with `--mask` or `--mask-values` |
@@ -856,7 +856,7 @@ run:
 | `schema` | A number that goes up whenever a key of the records or the envelope is added, removed, or changes meaning |
 | `filter` | The name of the rule set under Typed prompts, which changes whenever a rule change can change which prompts are kept |
 | `ccdig` | The version that wrote the document |
-| `run` | `--since`, `--until`, and `--tz` as given, `null` when not given, the `--mask` names, the labels of `--mask-values` without their values, and `--no-mask`, so a gap in the records can be told apart from a narrower run |
+| `run` | `--since`, `--until`, and `--tz` as given, `null` when not given, the `--mask` names, those of the rules left out with their `!`, the labels of `--mask-values` without their values, and `--no-mask`, so a gap in the records can be told apart from a narrower run |
 | `items` | The records |
 
 A script can check `schema` and `filter` with
@@ -1157,6 +1157,24 @@ ccdig: masked 3 by github-token, 2 by values/repo, 1 by email
 | `email`, `ip`, and the other values of `--mask` | That mask |
 | `values` | The values of `--mask-values` under `""` |
 | `values/` and a label | The values of `--mask-values` under that label |
+
+When a built-in rule masks a value that is not a secret, find its name in
+the report and leave that rule out with `--mask` and a leading `!`; the
+other rules still mask. Quote the value, as a shell reads `!` itself:
+
+```sh
+ccdig records --session 1a2b --format md --mask '!credential-assignment'
+```
+
+- The names are those of the built-in rules in the table above, each of
+  which can be left out; an unknown name is an error.
+- `credential-assignment` is the rule for values behind a credential-like
+  name, and `credential-key` the one for strings under such a key in a
+  tool's input, so leaving out one keeps the other.
+- `run.mask` of `--format json` lists the rules left out with their `!`,
+  and a line on stderr after the output names them in every format, as in
+  `ccdig: left out of masking: credential-assignment; the secrets it finds are not masked`,
+  so a rule left out by `CCDIG_MASK` does not go unnoticed.
 
 ### Limits
 

@@ -380,8 +380,24 @@ fn printed(
         Some(format) => Some(mask_report(format, &total(masked))?),
         None => None,
     };
+    // A rule left out shows only in the run of JSON, so a page or a file
+    // read later does not say it; this does.
+    let skipped: Vec<&str> = shared
+        .run
+        .mask
+        .iter()
+        .filter_map(|name| name.strip_prefix('!'))
+        .collect();
+    let notes = if skipped.is_empty() {
+        Vec::new()
+    } else {
+        vec![format!(
+            "ccdig: left out of masking: {}; the secrets it finds are not masked",
+            skipped.join(", ")
+        )]
+    };
     Ok(Printed {
-        notes: Vec::new(),
+        notes,
         on_skip: shared.on_skip,
         out,
         report,

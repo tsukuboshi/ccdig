@@ -33,6 +33,10 @@ macro_rules! boundary {
 /// Replaces each redacted secret.
 pub const MARKER: &str = "***REDACTED***";
 
+/// The name a string masked whole for its key in a tool's input counts
+/// under; no pattern has it.
+const CREDENTIAL_KEY: &str = "credential-key";
+
 /// The rules in the order they apply, each with the name `--mask-report`
 /// counts it under.
 ///
@@ -363,6 +367,9 @@ pub struct ExtraMasks {
     pub git_users: Vec<String>,
     /// Mask IP addresses.
     pub ips: bool,
+    /// The built-in rules to leave out, by the names `rule_names` gives,
+    /// as `--mask '!name'` asks.
+    pub skipped: Vec<String>,
     /// The user name to mask, with any of `.`, `_`, and `-` between its
     /// parts and in any case, as in a path or a project directory name.
     pub user: Option<String>,
@@ -393,6 +400,9 @@ struct ExtraRules {
 
 /// The compiled masking rules, applied in order.
 pub struct Redactor {
+    /// Whether a string under a credential key in a tool's input is masked
+    /// whole, as `credential-key`.
+    credential_key: bool,
     /// The masks asked for, applied after the rules.
     extra: ExtraRules,
     /// Each later rule sees the output of the earlier ones.
@@ -716,11 +726,12 @@ impl Redactor {
                 let mut changed = false;
                 for (key, field) in fields.iter_mut() {
                     if let Value::String(ref mut text) = *field
+                        && self.credential_key
                         && key.is_ascii()
                         && name::masks(key, text)
                     {
                         MARKER.clone_into(text);
-                        counts.add("credential-key");
+                        counts.add(CREDENTIAL_KEY);
                         changed = true;
                     } else {
                         changed |= self.redact_json_counted(field, counts);
@@ -757,8 +768,11 @@ impl Redactor {
     ///
     /// When a fixed pattern does not compile, which is a bug in this file.
     pub fn with(extra: ExtraMasks) -> Result<Self, regex::Error> {
+        let skips = |name: &str| extra.skipped.iter().any(|skipped| skipped == name);
+        let credential_key = !skips(CREDENTIAL_KEY);
         let rules = RULES
             .iter()
+            .filter(|&&(name, _, _)| !skips(name))
             .map(|&(name, pattern, replacement)| {
                 Ok(Rule {
                     kind: replacement,
@@ -773,10 +787,24 @@ impl Redactor {
             })
             .collect::<Result<Vec<_>, regex::Error>>()?;
         Ok(Self {
+            credential_key,
             extra: ExtraRules::new(extra)?,
             rules,
         })
     }
+}
+
+/// The names the built-in rules count under, each once, in the order they
+/// apply: those `--mask-report` writes and `--mask '!name'` takes.
+pub fn rule_names() -> Vec<&'static str> {
+    let mut names: Vec<&'static str> = Vec::new();
+    for &(name, _, _) in &RULES {
+        if !names.contains(&name) {
+            names.push(name);
+        }
+    }
+    names.push(CREDENTIAL_KEY);
+    names
 }
 
 /// `key`, or when `fields` already has it, `key` followed by the first of

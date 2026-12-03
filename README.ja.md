@@ -549,7 +549,7 @@ ccdig digest --kind text --since 2026-11-16 --session '!current'
 
 | フラグ | 働き |
 | --- | --- |
-| `--mask` | マスクを足す。カンマ区切りか繰り返しで、`aws-account`・`aws-profile`・`email`・`git-user`・`ip`・`user` |
+| `--mask` | マスクを足す。カンマ区切りか繰り返しで、`aws-account`・`aws-profile`・`email`・`git-user`・`ip`・`user`。先頭に `!` を付けると、その名前の組み込みのルールを外す（`'!credential-assignment'` など） |
 | `--mask-values` | ラベルから値の一覧への JSON オブジェクト（先頭が `@` ならそのファイル）にある値をマスクする。繰り返し指定できる |
 | `--mask-report` | 各ルールが何回マスクしたかを、`text` か `json` で stderr に書く |
 | `--no-mask` | マスクをすべて切る。`--mask` や `--mask-values` とは一緒に使えない |
@@ -819,7 +819,7 @@ Markdown と HTML の見出しは、最初の 4 つが `Prompt`、`answer` が `
 | `schema` | レコードや包みのキーが増えたり、減ったり、意味が変わったりするたびに上がる番号 |
 | `filter` | 「依頼文とみなすもの」の節のルールセットの名前。ルールの変更で残る依頼文が変わりうるときは必ず変わる |
 | `ccdig` | 文書を書いたバージョン |
-| `run` | 指定されたままの `--since`・`--until`・`--tz`（指定が無ければ `null`）、`--mask` の名前、値を除いた `--mask-values` のラベル、`--no-mask`。レコードの欠けが履歴の欠落なのか、狭い条件で実行したためなのかを見分けられる |
+| `run` | 指定されたままの `--since`・`--until`・`--tz`（指定が無ければ `null`）、`--mask` の名前、`!` 付きの外したルールの名前、値を除いた `--mask-values` のラベル、`--no-mask`。レコードの欠けが履歴の欠落なのか、狭い条件で実行したためなのかを見分けられる |
 | `items` | レコード |
 
 スクリプトは出力を読む前に、`ccdig version --format json` で `schema` と
@@ -1107,6 +1107,24 @@ ccdig: masked 3 by github-token, 2 by values/repo, 1 by email
 | `email`・`ip` など `--mask` の値 | そのマスク |
 | `values` | `--mask-values` の `""` の下の値 |
 | `values/` とラベル | `--mask-values` のそのラベルの下の値 |
+
+組み込みのルールが秘密でない値を伏せたときは、報告でルールの名前を確かめ、
+先頭に `!` を付けた `--mask` でそのルールを外します。ほかのルールは
+そのまま効きます。シェルが `!` を解釈するので、値は引用符で囲みます。
+
+```sh
+ccdig records --session 1a2b --format md --mask '!credential-assignment'
+```
+
+- 外せる名前は上の表の組み込みのルールの名前です。知らない名前はエラーに
+  なります。
+- `credential-assignment` は認証情報らしい名前の後の値、`credential-key` は
+  ツールの入力でそうしたキーの下の文字列を伏せるルールで、片方を外しても
+  もう片方は残ります。
+- `--format json` の `run.mask` には、外したルールが `!` 付きで載ります。
+  どの形式でも、出力の後に標準エラーへ外したルールを 1 行書くので、
+  `CCDIG_MASK` で外したルールも見落としません:
+  `ccdig: left out of masking: credential-assignment; the secrets it finds are not masked`。
 
 ### 制約
 

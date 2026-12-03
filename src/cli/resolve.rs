@@ -5,8 +5,8 @@
 use std::path::{Path, PathBuf};
 
 use super::args::{
-    Activity, Command, Common, MaskKind, Output, Prompted, RecordType, Selection, Status,
-    env_value, listed, mask_kinds, value_names,
+    Activity, Command, Common, MaskKind, MaskValue, Output, Prompted, RecordType, Selection,
+    Status, env_value, listed, mask_kinds, value_names,
 };
 use super::environment::Environment;
 use super::values::{self, Values};
@@ -17,7 +17,7 @@ use crate::config::{Config, Format, SessionSort, Shared};
 use crate::failure::Failure;
 use crate::filter::{Filter, Query, names_a_path, patterns};
 use crate::record::{Cuts, Kind, RECORD_KEYS, SESSION_KEYS, STATS_KEYS};
-use crate::redact::ExtraMasks;
+use crate::redact::{ExtraMasks, rule_names};
 use crate::render::digest::Limits;
 use crate::render::json::{Fields, Run};
 use crate::stats::{By, Grouping, Sort};
@@ -190,7 +190,8 @@ impl Flags {
             lang: _env_lang,
             values,
         } = self;
-        let has = |kind| common.masks.contains(&kind);
+        let has = |kind| common.masks.contains(&MaskValue::Add(kind));
+        let skipped = skipped_rules(&common.masks, "--mask")?;
         let mask = Mask::new(
             common.no_mask,
             ExtraMasks {
@@ -201,14 +202,10 @@ impl Flags {
                 ips: has(MaskKind::Ip),
                 user,
                 values: values.pairs,
+                skipped,
             },
         )?;
-        let mut names = Vec::new();
-        for name in common.masks.iter().filter_map(|kind| kind.name()) {
-            if !names.contains(&name) {
-                names.push(name);
-            }
-        }
+        let names = mask_names(&common.masks);
         Ok(Shared {
             lang,
             limit: common.limit,
@@ -262,7 +259,7 @@ impl Flags {
         if common.no_mask && !(common.masks.is_empty() && common.mask_values.is_empty()) {
             return Err(Failure::MaskWithNoMask);
         }
-        if !common.masks.contains(&MaskKind::User) {
+        if !common.masks.contains(&MaskValue::Add(MaskKind::User)) {
             return Ok(None);
         }
         let home = environment
@@ -311,6 +308,7 @@ impl Flags {
             && let Some(ref value) = environment.mask
         {
             flags.common.masks = mask_kinds(value)?;
+            skipped_rules(&flags.common.masks, "CCDIG_MASK")?;
         }
         if flags.common.mask_values.is_empty()
             && let Some(ref value) = environment.mask_values
@@ -318,7 +316,11 @@ impl Flags {
             flags.common.mask_values = vec![value.to_string_lossy().into_owned()];
         }
         flags.values = values::parse(&flags.common.mask_values, Environment::read_file)?;
-        if flags.common.masks.contains(&MaskKind::GitUser) {
+        if flags
+            .common
+            .masks
+            .contains(&MaskValue::Add(MaskKind::GitUser))
+        {
             for key in ["user.name", "user.email"] {
                 flags.git_users.push(
                     environment
@@ -512,6 +514,50 @@ fn grouping_keys(given: Vec<By>, sort: Sort) -> Result<Vec<By>, Failure> {
         });
     }
     Ok(keys)
+}
+
+/// The names `masks` gives, each once, in the order given: the masks
+/// added, and the rules left out with their `!`, for the run `--format
+/// json` writes.
+fn mask_names(masks: &[MaskValue]) -> Vec<String> {
+    let mut names = Vec::new();
+    let shown = masks.iter().filter_map(|value| match *value {
+        MaskValue::Add(kind) => kind.name(),
+        MaskValue::Skip(ref rule) => Some(format!("!{rule}")),
+    });
+    for name in shown {
+        if !names.contains(&name) {
+            names.push(name);
+        }
+    }
+    names
+}
+
+/// The built-in rules `masks`, from `flag`, leaves out with a leading `!`,
+/// each once.
+///
+/// # Errors
+///
+/// When one is not the name of a built-in rule.
+fn skipped_rules(masks: &[MaskValue], flag: &'static str) -> Result<Vec<String>, Failure> {
+    let known = rule_names();
+    let mut skipped = Vec::new();
+    for value in masks {
+        let MaskValue::Skip(ref rule) = *value else {
+            continue;
+        };
+        if !known.contains(&rule.as_str()) {
+            return Err(Failure::UnknownRule {
+                flag,
+                known: listed(&known),
+                name: rule.clone(),
+            });
+        }
+        if !skipped.contains(rule) {
+            skipped.push(rule.clone());
+        }
+    }
+    Ok(skipped)
 }
 
 /// The `--session` values with `current`, alone or after `!`, replaced by

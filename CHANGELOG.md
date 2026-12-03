@@ -10,6 +10,14 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- `--mask` and `CCDIG_MASK` take the name of a built-in rule after a `!`,
+  as in `--mask '!credential-assignment'`, to leave that rule out while
+  the others still mask, so a value a rule masks that is not a secret
+  can be shown without `--no-mask`. The names are those `--mask-report`
+  writes; an unknown name is an error, and one in `CCDIG_MASK` names the
+  variable. `run.mask` of `--format json` lists the rules left out with
+  their `!`, and a line on stderr after the output names them in every
+  format, so a rule `CCDIG_MASK` leaves out does not go unnoticed.
 - When `records` searches with `--grep` or `--igrep` and neither
   `--type` nor an option that picks the kinds, such as `--tool` or
   `--kind`, is given, a line on stderr after the output says how many

@@ -5,8 +5,9 @@
 use std::ffi::{OsStr, OsString};
 use std::path::PathBuf;
 
+use clap::builder::{EnumValueParser, PossibleValue, TypedValueParser};
 use clap::error::{ContextKind, ErrorKind};
-use clap::{Args, CommandFactory as _, Parser, Subcommand, ValueEnum};
+use clap::{Arg, Args, Command as ClapCommand, CommandFactory as _, Parser, Subcommand, ValueEnum};
 
 use crate::config;
 use crate::failure::Failure;
@@ -490,15 +491,19 @@ pub struct Common {
         display_order = 42
     )]
     pub on_skip: Option<OnSkip>,
-    /// Also mask these (comma-separated, repeatable) [env: `CCDIG_MASK`].
+    /// Also mask these, or with a leading !, leave out the built-in rule
+    /// of this name as --mask-report counts it, such as
+    /// '!credential-assignment'; the masks listed here are not built-in
+    /// rules (comma-separated, repeatable) [env: `CCDIG_MASK`].
     #[arg(
         long = "mask",
         value_name = "KIND",
         value_delimiter = ',',
+        value_parser = MaskValueParser,
         help_heading = "Masking",
         display_order = 50
     )]
-    pub masks: Vec<MaskKind>,
+    pub masks: Vec<MaskValue>,
     /// Also mask the values in this JSON object of labels to lists of
     /// values, or with a leading @, in this file (repeatable): a value
     /// under a label becomes the label and a number, as in ［repo1］, and
@@ -551,6 +556,46 @@ pub enum MaskKind {
     Ip,
     /// The user name, the last part of `$HOME`.
     User,
+}
+
+/// One value of `--mask`: a mask to add, or after a `!`, the name of a
+/// built-in rule to leave out, which the flag does not check.
+#[derive(Clone, Eq, PartialEq)]
+pub enum MaskValue {
+    /// A mask that is off by default.
+    Add(MaskKind),
+    /// The name of a rule, without the `!`.
+    Skip(String),
+}
+
+/// Reads a `MaskValue`, listing the masks to add in the help.
+#[derive(Clone)]
+struct MaskValueParser;
+
+impl TypedValueParser for MaskValueParser {
+    type Value = MaskValue;
+
+    fn parse_ref(
+        &self,
+        cmd: &ClapCommand,
+        arg: Option<&Arg>,
+        value: &OsStr,
+    ) -> Result<MaskValue, clap::Error> {
+        if let Some(rule) = value.to_str().and_then(|text| text.strip_prefix('!')) {
+            return Ok(MaskValue::Skip(rule.to_owned()));
+        }
+        EnumValueParser::<MaskKind>::new()
+            .parse_ref(cmd, arg, value)
+            .map(MaskValue::Add)
+    }
+
+    fn possible_values(&self) -> Option<Box<dyn Iterator<Item = PossibleValue> + '_>> {
+        Some(Box::new(
+            MaskKind::value_variants()
+                .iter()
+                .filter_map(ValueEnum::to_possible_value),
+        ))
+    }
 }
 
 /// How `--mask-report` writes the counts.
@@ -871,14 +916,20 @@ impl From<VersionFormat> for config::VersionFormat {
 /// # Errors
 ///
 /// When it names a mask `--mask` does not take.
-pub fn mask_kinds(value: &OsStr) -> Result<Vec<MaskKind>, Failure> {
+pub fn mask_kinds(value: &OsStr) -> Result<Vec<MaskValue>, Failure> {
     let text = value.to_string_lossy();
     text.split(',')
-        .map(|name| {
-            MaskKind::from_str(name.trim(), false).map_err(|_unknown| Failure::EnvMask {
-                known: value_names::<MaskKind>(),
-                name: name.trim().to_owned(),
-            })
+        .map(|item| {
+            let name = item.trim();
+            if let Some(rule) = name.strip_prefix('!') {
+                return Ok(MaskValue::Skip(rule.to_owned()));
+            }
+            MaskKind::from_str(name, false)
+                .map(MaskValue::Add)
+                .map_err(|_unknown| Failure::EnvMask {
+                    known: value_names::<MaskKind>(),
+                    name: name.to_owned(),
+                })
         })
         .collect()
 }

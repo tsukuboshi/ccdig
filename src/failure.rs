@@ -187,6 +187,17 @@ pub enum Failure {
         /// The unknown key.
         name: String,
     },
+    /// `--mask` or `CCDIG_MASK` leaves out a rule, after a `!`, that is
+    /// not one of the built-in rules.
+    #[error("{flag}: unknown rule {name:?}: use {known}")]
+    UnknownRule {
+        /// `--mask` or `CCDIG_MASK`, where the name was given.
+        flag: &'static str,
+        /// The names of the built-in rules, listed.
+        known: String,
+        /// The unknown name, without the `!`.
+        name: String,
+    },
     /// `--tz` names no known time zone.
     #[error("load time zone: unknown time zone {name}")]
     UnknownZone {

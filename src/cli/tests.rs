@@ -545,6 +545,83 @@ fn a_reply_keeps_the_url_and_provider_of_a_setting_and_masks_its_password() -> T
     Ok(())
 }
 
+#[test]
+fn mask_with_a_leading_bang_leaves_out_one_rule_from_the_flag_or_the_variable() -> TestResult {
+    let secret = "a1B2".repeat(5);
+    let history = history_with_a_setting(&secret)?;
+    let want = vec![format!("{SETTING}\npassword={secret}\n***REDACTED***")];
+    let variable = Environment {
+        mask: Some("!credential-assignment".into()),
+        ..environment()
+    };
+    for (name, environment, args) in [
+        (
+            "flag",
+            environment(),
+            &["--mask", "!credential-assignment"][..],
+        ),
+        ("variable", variable, &[][..]),
+    ] {
+        let (texts, err) = setting_texts(&history, &environment, args)?;
+        check_eq(&texts, &want, name)?;
+        check_eq(
+            err.as_str(),
+            "ccdig: masked 1 by github-token\nccdig: left out of masking: credential-assignment; the secrets it finds are not masked\n",
+            name,
+        )?;
+    }
+    let ran = history.run(&[
+        "records",
+        "--session",
+        "ssss",
+        "--format",
+        "json",
+        "--mask",
+        "email,!credential-assignment",
+    ]);
+    let document: Value = serde_json::from_str(&ran.out)?;
+    check_eq(
+        &document.pointer("/run/mask"),
+        &Some(&json!(["email", "!credential-assignment"])),
+        "the run says which rule was left out",
+    )?;
+    Ok(())
+}
+
+#[test]
+fn mask_with_a_leading_bang_and_an_unknown_rule_is_an_error() -> TestResult {
+    let history = History::new("root")?;
+    for value in ["!phone", "!email"] {
+        let ran = history.run_week(&["records", "--mask", value]);
+        check_eq(&ran.code, &1, value)?;
+        check_eq(
+            &ran.err.starts_with(&format!(
+                "ccdig: --mask: unknown rule \"{}\": use aws-credential, aws-key-id, ",
+                value.strip_prefix('!').unwrap_or_default()
+            )),
+            &true,
+            &ran.err,
+        )?;
+        check_eq(&ran.err.contains("credential-key\n"), &true, &ran.err)?;
+    }
+    let ran = history.run_week(&["records", "--no-mask", "--mask", "!jwt"]);
+    check_eq(&ran.err.contains("--no-mask"), &true, &ran.err)?;
+    let variable = Environment {
+        mask: Some("ip,!phone".into()),
+        ..environment()
+    };
+    let from_variable = history.run_in(&variable, &["records"]);
+    check_eq(&from_variable.code, &1, &from_variable.err)?;
+    check_eq(
+        &from_variable
+            .err
+            .starts_with("ccdig: CCDIG_MASK: unknown rule \"phone\": use aws-credential, "),
+        &true,
+        &from_variable.err,
+    )?;
+    Ok(())
+}
+
 /// A history with one session that has two prompts, a reply with a
 /// thinking block and a tool call, and the tool's result.
 fn history_with_a_conversation() -> Result<History, Box<dyn Error>> {
@@ -875,9 +952,11 @@ fn help_shows_examples_and_where_the_record_flags_are() -> TestResult {
     }
     // The help wraps its lines where the terminal ends, so read it as words.
     let prompt = "- prompt: The prompts a person typed: text, slash commands, ! commands, answers to a dialog, and plans approved or rejected; --kind narrows them in records, stats, and digest";
+    let mask = "--mask <KIND> Also mask these, or with a leading !, leave out the built-in rule of this name as --mask-report counts it, such as '!credential-assignment'; the masks listed here are not built-in rules";
     for help in [&records, &sessions] {
         let words = help.split_whitespace().collect::<Vec<_>>().join(" ");
         check_eq(&words.contains(prompt), &true, help)?;
+        check_eq(&words.contains(mask), &true, help)?;
     }
     let top = history.run(&["--help"]).out;
     check_eq(
