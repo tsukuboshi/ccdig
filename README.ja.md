@@ -21,20 +21,23 @@ CLI です。
 
 各[リリース](https://github.com/tsukuboshi/ccdig/releases)に、
 Apple silicon の macOS 向けビルド済みバイナリを添付しています。
-署名のないバイナリを macOS に隔離されないよう、ブラウザではなく `curl` で
-取得してください。
-次の手順は `ccdig` を `~/.local/bin` に置きます。
-このディレクトリが `PATH` に入っていなければ追加してください。
+次のコマンドは最新のバイナリを、リリースに載っている SHA-256 と照合した上で
+`~/.local/bin` に置きます。
 
 ```sh
-base=https://github.com/tsukuboshi/ccdig/releases/latest/download
-curl -fsSLO "$base/ccdig-aarch64-apple-darwin.tar.gz"
-curl -fsSLO "$base/ccdig-aarch64-apple-darwin.tar.gz.sha256"
-shasum -a 256 -c ccdig-aarch64-apple-darwin.tar.gz.sha256
-tar -xzf ccdig-aarch64-apple-darwin.tar.gz
-install -d ~/.local/bin
-install ccdig-aarch64-apple-darwin/ccdig ~/.local/bin/
-~/.local/bin/ccdig version
+curl -fsSL https://github.com/tsukuboshi/ccdig/releases/latest/download/install.sh | bash
+```
+
+ほかのリリースを入れるにはそのタグを渡し、`ccdig` を別のディレクトリに
+置くには `CCDIG_INSTALL_DIR` を設定します。
+そのディレクトリが `PATH` に入っていなければスクリプトが追加の仕方を示し、
+シェルの設定ファイルは書き換えません。
+`curl` で取得するので、公証を受けていないバイナリでも macOS に隔離されません。
+ブラウザでリリースを取得すると隔離されます。
+
+```sh
+curl -fsSL https://github.com/tsukuboshi/ccdig/releases/latest/download/install.sh |
+  CCDIG_INSTALL_DIR=~/bin bash -s -- v0.1.0
 ```
 
 ほかのプラットフォームでは、Rust 1.100.0 以降でビルドします。

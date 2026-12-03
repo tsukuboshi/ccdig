@@ -56,13 +56,30 @@ jobs:
           COPYFILE_DISABLE=1 tar --no-xattrs --no-mac-metadata \
             -czf "$name.tar.gz" "$name"
           shasum -a 256 "$name.tar.gz" > "$name.tar.gz.sha256"
+      # Install the package with install.sh, served from disk as the release
+      # will serve it, before anything is published. /bin/bash is the bash
+      # most people pipe install.sh to.
+      - name: Check install.sh against the package
+        run: |
+          releases="$RUNNER_TEMP/releases"
+          mkdir -p "$releases/download/$GITHUB_REF_NAME"
+          cp "ccdig-$TARGET.tar.gz" "ccdig-$TARGET.tar.gz.sha256" \
+            "$releases/download/$GITHUB_REF_NAME/"
+          dir="$RUNNER_TEMP/installed"
+          CCDIG_DOWNLOAD_BASE="file://$releases" CCDIG_INSTALL_DIR="$dir" \
+            /bin/bash install.sh "$GITHUB_REF_NAME"
+          version=$("$dir/ccdig" version --format json | jq -r .version)
+          if [[ "v$version" != "$GITHUB_REF_NAME" ]]; then
+            echo "::error::install.sh installed version $version, not $GITHUB_REF_NAME"
+            exit 1
+          fi
       # On a re-run after a failed upload, replace the assets of the
       # release the first run created.
       - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          assets=("ccdig-$TARGET.tar.gz" "ccdig-$TARGET.tar.gz.sha256")
+          assets=("ccdig-$TARGET.tar.gz" "ccdig-$TARGET.tar.gz.sha256" install.sh)
           if gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1; then
             gh release upload "$GITHUB_REF_NAME" --clobber "${assets[@]}"
           else
