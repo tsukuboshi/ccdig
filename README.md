@@ -144,7 +144,8 @@ ccdig records --session b799 --type reply --message-chars 1500 --format md
 ccread() { ccdig records --type reply --message-chars 1500 --format md "$@"; }
 
 # The sessions that mention "deploy" most, with the line each first matched
-ccdig sessions --igrep deploy --sort matches --fields '!usage' --limit 10
+ccdig sessions --session '!current' --igrep deploy --sort matches \
+  --fields '!usage' --limit 10
 
 # The sessions that mention both "deploy" and "rollback", each in any record
 ccdig sessions --igrep deploy --igrep rollback --grep-mode all --format md
@@ -357,6 +358,13 @@ the prompts. `--format` takes `jsonl` (default), `json`, `md`, or `html`.
   less those a pattern with a leading `!` leaves out, and Markdown adds a
   `Matches` column. Without a pattern that does not start
   with `!`, `match_count` is `null`.
+- Run from inside Claude Code, a search finds the prompt that asked for
+  it, so when the session ccdig runs in is listed, a line on stderr after
+  the output says how to leave it out:
+  `ccdig: the session ccdig runs in matches too; leave it out with --session '!current'`.
+  Giving `--session current` or `--session '!current'` says what to do
+  with it, so the line is not written then, and it leaves the exit status
+  as it is.
 - `prompt_count` and `started_at` count the selected prompts and give the
   first one's time. `ended_at` is the time of the session's last prompt,
   reply, tool call, or tool result in the range, so it shows when the

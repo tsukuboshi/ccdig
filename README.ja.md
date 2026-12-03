@@ -132,7 +132,8 @@ ccdig records --session b799 --type reply --message-chars 1500 --format md
 ccread() { ccdig records --type reply --message-chars 1500 --format md "$@"; }
 
 # "deploy" に最も多く触れたセッションを、最初に一致した行付きで出す
-ccdig sessions --igrep deploy --sort matches --fields '!usage' --limit 10
+ccdig sessions --session '!current' --igrep deploy --sort matches \
+  --fields '!usage' --limit 10
 
 # "deploy" と "rollback" の両方に、どこかのレコードで触れたセッションを出す
 ccdig sessions --igrep deploy --igrep rollback --grep-mode all --format md
@@ -333,6 +334,12 @@ Claude Code は多くの思考ブロックで署名だけを残し、本文を�
   パターンで除いた依頼文は数えません。Markdown には
   `Matches` 列が加わります。`!` で始まらないパターンが無ければ、
   `match_count` は `null` です。
+- Claude Code の中から検索すると、検索を頼んだ依頼文自身が一致します。
+  そのため、ccdig を実行しているセッションが一覧に入ったときは、出力の後に
+  標準エラーへ除き方を 1 行書きます:
+  `ccdig: the session ccdig runs in matches too; leave it out with --session '!current'`。
+  `--session current` か `--session '!current'` を指定したときは、扱いが
+  決まっているので書きません。この行は終了ステータスを変えません。
 - `prompt_count` と `started_at` は、選ばれた依頼文の件数と最初の時刻です。
   `ended_at` は、範囲内でそのセッションの最後の依頼文・返答・ツール呼び出し・
   ツール結果の時刻なので、依頼文が 1 件のセッションでも作業の終わりが分かります。

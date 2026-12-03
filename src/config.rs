@@ -123,6 +123,10 @@ pub enum OnSkip {
 /// What the subcommands that read transcripts share: where to read, what
 /// to keep, how to mask it, and how to report the run.
 pub struct Shared {
+    /// The ID of the session Claude Code runs ccdig in, for the note that a
+    /// search found it; `None` outside Claude Code and when `--session`
+    /// names `current`, which says what to do with it.
+    pub current: Option<String>,
     /// The language of the words around the records, in Markdown, HTML,
     /// and the digest.
     pub lang: Lang,

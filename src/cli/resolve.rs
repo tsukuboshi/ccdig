@@ -185,6 +185,7 @@ impl Flags {
         let root = self.history_root(environment)?;
         let user = self.user(environment)?;
         let sessions = current_session(&self.common.sessions, environment)?;
+        let current = unnamed_current(&self.common.sessions, environment);
         let Self {
             common,
             git_users,
@@ -208,6 +209,7 @@ impl Flags {
         )?;
         let names = mask_names(&common.masks);
         Ok(Shared {
+            current,
             lang,
             limit: common.limit,
             mask,
@@ -517,6 +519,19 @@ fn grouping_keys(given: Vec<By>, sort: Sort) -> Result<Vec<By>, Failure> {
         });
     }
     Ok(keys)
+}
+
+/// The ID of the session Claude Code runs ccdig in, unless `sessions`, the
+/// `--session` values, name it as `current` or `!current`.
+fn unnamed_current(sessions: &[String], environment: &Environment) -> Option<String> {
+    let named = sessions
+        .iter()
+        .any(|value| value.strip_prefix('!').unwrap_or(value) == "current");
+    environment
+        .session_id
+        .as_ref()
+        .filter(|_| !named)
+        .map(|id| id.to_string_lossy().into_owned())
 }
 
 /// The `--grep-mode` a record is matched with, and whether `sessions`

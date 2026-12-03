@@ -38,7 +38,7 @@ const KIND_FLAGS: [&str; 2] = ["--kind", "--kinds"];
                   \x20 # Share a log with people\n\
                   \x20 ccdig records --session 1a2b --type prompt,reply,call --format html --mask-report text > session.html\n\
                   \x20 # Search past sessions\n\
-                  \x20 ccdig sessions --igrep deploy --sort matches --format md --limit 10\n\
+                  \x20 ccdig sessions --session '!current' --igrep deploy --sort matches --format md --limit 10\n\
                   \x20 # Review how you use Claude Code\n\
                   \x20 ccdig records --type result --tool Bash --status error --subagents --format md\n\
                   \x20 # Count usage\n\
@@ -284,7 +284,11 @@ pub enum Command {
                       \x20 ccdig sessions --igrep deploy --type prompt,reply,call,result --subagents --format md\n\
                       Given more than once, they keep the sessions that match one of them; keep\n\
                       those that match every one, each in any of their records, as in\n\
-                      \x20 ccdig sessions --igrep deploy --igrep rollback --grep-mode all --format md"
+                      \x20 ccdig sessions --igrep deploy --igrep rollback --grep-mode all --format md\n\
+                      Run from inside Claude Code, a search finds the prompt that asked for it,\n\
+                      and says so on stderr; leave out the session it runs in with\n\
+                      --session '!current', as in\n\
+                      \x20 ccdig sessions --session '!current' --igrep deploy --format md"
     )]
     Sessions {
         /// The shared flags.

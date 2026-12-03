@@ -127,12 +127,24 @@ fn sessions(
             },
         },
     )?;
-    printed(
+    let found_current = matches
+        && shared
+            .current
+            .as_ref()
+            .is_some_and(|id| corpus.sessions.iter().any(|session| session.id == *id));
+    let mut done = printed(
         shared,
         out,
         corpus.warnings,
         corpus.sessions.iter().map(|session| session.masked.clone()),
-    )
+    )?;
+    if found_current {
+        done.notes.push(
+            "ccdig: the session ccdig runs in matches too; leave it out with --session '!current'"
+                .to_owned(),
+        );
+    }
+    Ok(done)
 }
 
 /// Runs `stats`: counts the records of `kinds` in the groups `grouping`

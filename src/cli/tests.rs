@@ -916,7 +916,7 @@ fn help_shows_examples_and_where_the_record_flags_are() -> TestResult {
         "  # Share a log with people\n",
         "  ccdig records --session 1a2b --type prompt,reply,call --format html --mask-report text > session.html\n",
         "  # Search past sessions\n",
-        "  ccdig sessions --igrep deploy --sort matches --format md --limit 10\n",
+        "  ccdig sessions --session '!current' --igrep deploy --sort matches --format md --limit 10\n",
         "  # Review how you use Claude Code\n",
         "  ccdig records --type result --tool Bash --status error --subagents --format md\n",
         "  # Count usage\n",
@@ -948,6 +948,7 @@ fn help_shows_examples_and_where_the_record_flags_are() -> TestResult {
         "  ccdig sessions --igrep deploy --type prompt,reply,call,result --subagents --format md\n",
         "in sessions, they search the records of the types --type picks",
         "Given more than once, they keep the sessions that match one of them; keep\nthose that match every one, each in any of their records, as in\n  ccdig sessions --igrep deploy --igrep rollback --grep-mode all --format md\n",
+        "Run from inside Claude Code, a search finds the prompt that asked for it,\nand says so on stderr; leave out the session it runs in with\n--session '!current', as in\n  ccdig sessions --session '!current' --igrep deploy --format md\n",
     ] {
         check_eq(&sessions.contains(part), &true, &sessions)?;
     }

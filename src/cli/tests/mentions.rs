@@ -5,7 +5,8 @@ use core::error::Error;
 
 use serde_json::{Value, json};
 
-use super::{History, fixture_time};
+use super::{History, WEEK, environment, fixture_time};
+use crate::cli::environment::Environment;
 use crate::testing::{TestResult, check_eq};
 
 /// The sessions of the history as `rows` gives them.
@@ -296,6 +297,53 @@ fn grep_mode_all_keeps_the_records_that_match_every_pattern() -> TestResult {
             })
             .collect::<Result<_, Box<dyn Error>>>()?;
         check_eq(&texts, &want, second)?;
+    }
+    Ok(())
+}
+
+#[test]
+fn a_search_that_finds_the_session_ccdig_runs_in_says_how_to_leave_it_out() -> TestResult {
+    let history = history_with_mentions()?;
+    let inside = Environment {
+        session_id: Some("kkkk".into()),
+        ..environment()
+    };
+    let note =
+        "ccdig: the session ccdig runs in matches too; leave it out with --session '!current'\n";
+    // (name, environment, flags, whether kkkk is listed, the note)
+    for (name, environment, flags, listed, want) in [
+        ("found", &inside, &["--igrep", "cloud"][..], true, note),
+        (
+            "left out",
+            &inside,
+            &["--igrep", "cloud", "--session", "!current"][..],
+            false,
+            "",
+        ),
+        (
+            "asked for",
+            &inside,
+            &["--igrep", "cloud", "--session", "current"][..],
+            true,
+            "",
+        ),
+        ("no search", &inside, &[][..], true, ""),
+        ("not found", &inside, &["--igrep", "typo"][..], false, ""),
+        (
+            "outside Claude Code",
+            &environment(),
+            &["--igrep", "cloud"][..],
+            true,
+            "",
+        ),
+    ] {
+        let mut args = vec!["sessions"];
+        args.extend_from_slice(flags);
+        args.extend(WEEK);
+        let ran = history.run_in(environment, &args);
+        check_eq(&ran.code, &0, &ran.err)?;
+        check_eq(&ran.out.contains(r#""session_id":"kkkk""#), &listed, name)?;
+        check_eq(ran.err.as_str(), want, name)?;
     }
     Ok(())
 }

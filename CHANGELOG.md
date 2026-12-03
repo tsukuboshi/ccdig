@@ -25,6 +25,12 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   `--grep-mode any`, the default, keeps the behavior before, and the
   help of `--grep` now says how repeated patterns combine.
   `--grep-mode` needs a pattern that does not start with `!`.
+- When `sessions` searches from inside Claude Code and lists the session
+  ccdig runs in, which the prompt that asked for the search matches, a
+  line on stderr after the output says to leave it out with
+  `--session '!current'`. It is not written when `--session` names
+  `current`, and it does not change the exit status. The help and the
+  README show `--session '!current'` in the examples of searching.
 - When `records` searches with `--grep` or `--igrep` and neither
   `--type` nor an option that picks the kinds, such as `--tool` or
   `--kind`, is given, a line on stderr after the output says how many
