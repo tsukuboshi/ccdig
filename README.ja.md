@@ -507,7 +507,7 @@ ccdig digest --kind text --since 2026-11-16 --session '!current'
 この 2 つの意味は「JSON の包み」の節にあります。
 
 ```json
-{"version":"0.0.8","schema":15,"filter":"strict-v6"}
+{"version":"0.0.9","schema":15,"filter":"strict-v6"}
 ```
 
 ## 共通オプション
@@ -838,7 +838,7 @@ Markdown と HTML の見出しは、最初の 4 つが `Prompt`、`answer` が `
 `--format json` は、レコードをバージョンと実行時のフラグで包みます。
 
 ```json
-{"schema":15,"filter":"strict-v6","ccdig":"0.0.8",
+{"schema":15,"filter":"strict-v6","ccdig":"0.0.9",
  "run":{"since":"2026-10-05","until":"2026-10-11","tz":"Asia/Tokyo",
         "mask":["email","user"],"mask_values":["repo","person"],
         "no_mask":false},
