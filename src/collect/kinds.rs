@@ -65,6 +65,10 @@ pub struct Records {
     /// Whether the thinking blocks without text are picked too, for
     /// `stats` to count them.
     empty_thinking: bool,
+    /// When the records are numbered with their turn and replies are
+    /// picked: the line ID and block of the last reply of each turn so far
+    /// in the file, by the turn.
+    last_replies: HashMap<usize, (String, usize)>,
     /// When the calls carry their results: for each call picked so far in
     /// the file, by its ID, what it came to, unmasked, once its result is
     /// seen.
@@ -204,6 +208,7 @@ impl Records {
     pub fn new(types: Types) -> Self {
         Self {
             empty_thinking: false,
+            last_replies: HashMap::new(),
             outcomes: None,
             plans: HashMap::new(),
             prompts: Prompts::default(),
@@ -211,6 +216,24 @@ impl Records {
             turn: 0,
             turns: false,
             types,
+        }
+    }
+
+    /// Notes the last block of `entry` that is a reply, if any, as the
+    /// last reply of the turn so far. A line without a time is never
+    /// listed, so it is skipped.
+    fn note_last_reply(&mut self, entry: &Entry) {
+        if entry.timestamp.is_none() {
+            return;
+        }
+        let last = entry
+            .content
+            .blocks
+            .iter()
+            .rposition(|block| is_reply(entry, block));
+        if let Some(block) = last {
+            self.last_replies
+                .insert(self.turn, (entry.uuid.clone(), block));
         }
     }
 
@@ -260,6 +283,15 @@ impl Records {
 
 impl Pick for Records {
     type Record = Turn;
+
+    fn is_final(&self, record: &Turn, block: usize) -> bool {
+        let Turn::Reply(ref reply) = *record else {
+            return false;
+        };
+        self.last_replies
+            .get(&reply.head.turn)
+            .is_some_and(|&(ref uuid, last)| *uuid == reply.source.uuid && last == block)
+    }
 
     fn outcome(&self, tool_use_id: &str) -> Option<&Outcome> {
         self.outcomes.as_ref()?.get(tool_use_id)?.as_ref()
@@ -377,8 +409,15 @@ impl Pick for Records {
                 }
                 self.note_outcomes(entry);
             }
-            Role::Assistant if self.outcomes.is_some() => self.note_plans(entry),
-            Role::AiTitle | Role::Assistant | Role::Other => {}
+            Role::Assistant => {
+                if self.outcomes.is_some() {
+                    self.note_plans(entry);
+                }
+                if self.turns && self.types.replies {
+                    self.note_last_reply(entry);
+                }
+            }
+            Role::AiTitle | Role::Other => {}
         }
         match entry.role {
             Role::User => {
@@ -717,9 +756,7 @@ impl Pick for Replies {
 
     fn pick(&mut self, spot: &Spot<'_>, entry: &Entry) -> Vec<(usize, Draft<Reply>)> {
         blocks(entry, |block| match *block {
-            Block::Text(ref written)
-                if !written.trim().is_empty() && !is_no_response(&entry.model, written) =>
-            {
+            Block::Text(ref written) if is_reply(entry, block) => {
                 Some(assistant_block(spot, entry, written))
             }
             Block::Text(_)
@@ -1079,6 +1116,18 @@ impl Select for Turn {
         selected(self).extra()
     }
 
+    fn final_mut(&mut self) -> Option<&mut bool> {
+        // A thinking block is a `Reply` too, but never a turn's last reply.
+        match *self {
+            Self::Reply(ref mut reply) => Some(&mut reply.is_final),
+            Self::Call(_)
+            | Self::Prompt(_)
+            | Self::Result(_)
+            | Self::Summary(_)
+            | Self::Thinking(_) => None,
+        }
+    }
+
     fn grep_fields(&self) -> Vec<(String, Cow<'_, str>)> {
         selected(self).grep_fields()
     }
@@ -1254,6 +1303,7 @@ fn assistant_block(spot: &Spot<'_>, entry: &Entry, written: &str) -> Reply {
     Reply {
         head: spot.head(entry),
         text,
+        is_final: false,
         model: entry.model.clone(),
         skill: entry.skill.clone(),
         subagent: spot.subagent(),
@@ -1264,6 +1314,13 @@ fn assistant_block(spot: &Spot<'_>, entry: &Entry, written: &str) -> Reply {
         search: Search::default(),
         masked,
     }
+}
+
+/// Whether `block` of the assistant line `entry` is a reply: text that is
+/// not blank and not the "No response requested." Claude Code writes.
+fn is_reply(entry: &Entry, block: &Block) -> bool {
+    matches!(*block, Block::Text(ref written)
+        if !written.trim().is_empty() && !is_no_response(&entry.model, written))
 }
 
 /// The records `make` builds from the blocks of `entry`, each with its

@@ -10,6 +10,36 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- `--mask` and `CCDIG_MASK` take the name of a built-in rule after a `!`,
+  as in `--mask '!credential-assignment'`, to leave that rule out while
+  the others still mask, so a value a rule masks that is not a secret
+  can be shown without `--no-mask`. The names are those `--mask-report`
+  writes; an unknown name is an error, and one in `CCDIG_MASK` names the
+  variable. `run.mask` of `--format json` lists the rules left out with
+  their `!`, and a line on stderr after the output names them in every
+  format, so a rule `CCDIG_MASK` leaves out does not go unnoticed.
+- `--grep-mode all` makes the `--grep` and `--igrep` patterns without a
+  leading `!` keep only the records that match every one, not one of
+  them; in `sessions`, it keeps the sessions whose records match every
+  one between them, so two words in different prompts find the session.
+  `--grep-mode any`, the default, keeps the behavior before, and the
+  help of `--grep` now says how repeated patterns combine.
+  `--grep-mode` needs a pattern that does not start with `!`.
+- When `sessions` searches from inside Claude Code and lists the session
+  ccdig runs in, which the prompt that asked for the search matches, a
+  line on stderr after the output says to leave it out with
+  `--session '!current'`. It is not written when `--session` names
+  `current`, and it does not change the exit status. The help and the
+  README show `--session '!current'` in the examples of searching.
+- A `reply` record has a new key after `text`, `final`: whether it is the
+  last reply of its turn in the transcript file, after replies on the way
+  such as one that says what it will look into; a thinking block's is
+  `false`. `records --final true` keeps only those replies and
+  `--final false` the others, the other types as they are, and Markdown
+  and HTML write `(final)` after the kind of such a reply. `--final`
+  needs `--type reply` and cannot go with `--around`. The `usage` of a
+  response whose first record `--final true` leaves out moves to the
+  next record of that response that is kept. The schema is now 15.
 - When `records` searches with `--grep` or `--igrep` and neither
   `--type` nor an option that picks the kinds, such as `--tool` or
   `--kind`, is given, a line on stderr after the output says how many
@@ -49,6 +79,18 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- The masking of values assigned to a credential-like name leaves alone,
+  behind a name that ends in a word for an attribute of a credential or
+  where it is used, such as `tokenEndpoint`, `tokenHost`,
+  `credentialProviderVendor`, or `secret_name`, a value shaped like a
+  label, as in `CustomOauth2`, and a URL with no user, query, fragment,
+  or path segment that looks random, as in
+  `https://api.box.com/oauth2/token`; these were masked behind a strong
+  word such as `token` or `credential`. A value that looks random is
+  masked there as before, and so is a URL behind any other
+  credential-like name, as a webhook's path can hold its secret. Output
+  shared before keeps fewer `***REDACTED***`, and `--mask-report` counts
+  fewer.
 - In English, the digest labels the first line of the reply before a
   prompt `- previous reply:` instead of `- after:`, which read as the
   reply to the prompt; scripts that match `- after:` need updating. The

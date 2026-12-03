@@ -5,8 +5,8 @@
 use std::path::{Path, PathBuf};
 
 use super::args::{
-    Activity, Command, Common, MaskKind, Output, Prompted, RecordType, Selection, Status,
-    env_value, listed, mask_kinds, value_names,
+    Activity, Command, Common, GrepMode as ArgGrepMode, MaskKind, MaskValue, Output, Prompted,
+    RecordType, Selection, Status, env_value, listed, mask_kinds, value_names,
 };
 use super::environment::Environment;
 use super::values::{self, Values};
@@ -15,9 +15,9 @@ use crate::collect::kinds::Types;
 use crate::collect::mask::Mask;
 use crate::config::{Config, Format, SessionSort, Shared};
 use crate::failure::Failure;
-use crate::filter::{Filter, Query, names_a_path, patterns};
+use crate::filter::{Filter, GrepMode, Query, names_a_path, patterns};
 use crate::record::{Cuts, Kind, RECORD_KEYS, SESSION_KEYS, STATS_KEYS};
-use crate::redact::ExtraMasks;
+use crate::redact::{ExtraMasks, rule_names};
 use crate::render::digest::Limits;
 use crate::render::json::{Fields, Run};
 use crate::stats::{By, Grouping, Sort};
@@ -73,6 +73,8 @@ struct Narrowing {
     /// The kinds, besides those picked, whose matches a search counts for
     /// the note that `--type` would list them.
     elsewhere: Option<Types>,
+    /// `--final`.
+    final_reply: Option<bool>,
     /// `--status`: whether to keep only failed results, only the others,
     /// or both.
     is_error: Option<bool>,
@@ -95,6 +97,30 @@ struct Narrowing {
     touched: Vec<String>,
     /// Whether to add up each session's tokens, for `sessions`.
     usage: bool,
+}
+
+/// What `ccdig records` was given, its shared flags merged.
+struct RecordsFlags {
+    /// `--skill` and `--subagents`.
+    activity: Activity,
+    /// `--around`.
+    around: Option<usize>,
+    /// The shared flags, given before and after the subcommand.
+    common: Common,
+    /// `--context`.
+    context: Option<usize>,
+    /// `--final`.
+    final_reply: Option<bool>,
+    /// `--message-chars`.
+    message_chars: Option<String>,
+    /// `--format` and `--fields`.
+    output: Output,
+    /// `--kind` and `--superseded`.
+    prompted: Prompted,
+    /// `--type`, `--tool`, `--status`, and `--denial`.
+    selection: Selection,
+    /// `--tool-chars`.
+    tool_chars: Option<String>,
 }
 
 /// What `ccdig sessions` was given, its shared flags merged.
@@ -170,6 +196,7 @@ impl Flags {
         let zone = environment.zone(self.common.tz.as_deref().unwrap_or("Local"))?;
         let grep = patterns(&self.common.grep, &self.common.igrep)?;
         let finds = !grep.include.is_empty();
+        let (record_mode, sessions_all) = grep_modes(self.common.grep_mode, &narrowing, finds)?;
         if narrowing.around.is_some() && !finds {
             return Err(Failure::AroundNeedsGrep);
         }
@@ -184,13 +211,15 @@ impl Flags {
         let root = self.history_root(environment)?;
         let user = self.user(environment)?;
         let sessions = current_session(&self.common.sessions, environment)?;
+        let current = unnamed_current(&self.common.sessions, environment);
         let Self {
             common,
             git_users,
             lang: _env_lang,
             values,
         } = self;
-        let has = |kind| common.masks.contains(&kind);
+        let has = |kind| common.masks.contains(&MaskValue::Add(kind));
+        let skipped = skipped_rules(&common.masks, "--mask")?;
         let mask = Mask::new(
             common.no_mask,
             ExtraMasks {
@@ -201,15 +230,12 @@ impl Flags {
                 ips: has(MaskKind::Ip),
                 user,
                 values: values.pairs,
+                skipped,
             },
         )?;
-        let mut names = Vec::new();
-        for name in common.masks.iter().filter_map(|kind| kind.name()) {
-            if !names.contains(&name) {
-                names.push(name);
-            }
-        }
+        let names = mask_names(&common.masks);
         Ok(Shared {
+            current,
             lang,
             limit: common.limit,
             mask,
@@ -218,7 +244,9 @@ impl Flags {
             query: Query {
                 branches: Filter::names(common.branches),
                 denials: Filter::names(narrowing.denials),
+                final_reply: narrowing.final_reply,
                 grep,
+                grep_mode: record_mode,
                 is_error: narrowing.is_error,
                 kinds: Filter::names(narrowing.kinds),
                 projects: Filter::names(common.projects),
@@ -238,6 +266,7 @@ impl Flags {
                 hits: false,
                 lang,
                 mentions: narrowing.mentions.filter(|_| finds),
+                mentions_all: sessions_all && finds,
                 spawns: narrowing.spawns,
                 subagents: narrowing.subagents,
                 usage: narrowing.usage,
@@ -262,7 +291,7 @@ impl Flags {
         if common.no_mask && !(common.masks.is_empty() && common.mask_values.is_empty()) {
             return Err(Failure::MaskWithNoMask);
         }
-        if !common.masks.contains(&MaskKind::User) {
+        if !common.masks.contains(&MaskValue::Add(MaskKind::User)) {
             return Ok(None);
         }
         let home = environment
@@ -311,6 +340,7 @@ impl Flags {
             && let Some(ref value) = environment.mask
         {
             flags.common.masks = mask_kinds(value)?;
+            skipped_rules(&flags.common.masks, "CCDIG_MASK")?;
         }
         if flags.common.mask_values.is_empty()
             && let Some(ref value) = environment.mask_values
@@ -318,7 +348,11 @@ impl Flags {
             flags.common.mask_values = vec![value.to_string_lossy().into_owned()];
         }
         flags.values = values::parse(&flags.common.mask_values, Environment::read_file)?;
-        if flags.common.masks.contains(&MaskKind::GitUser) {
+        if flags
+            .common
+            .masks
+            .contains(&MaskValue::Add(MaskKind::GitUser))
+        {
             for key in ["user.name", "user.email"] {
                 flags.git_users.push(
                     environment
@@ -514,6 +548,87 @@ fn grouping_keys(given: Vec<By>, sort: Sort) -> Result<Vec<By>, Failure> {
     Ok(keys)
 }
 
+/// The ID of the session Claude Code runs ccdig in, unless `sessions`, the
+/// `--session` values, name it as `current` or `!current`.
+fn unnamed_current(sessions: &[String], environment: &Environment) -> Option<String> {
+    let named = sessions
+        .iter()
+        .any(|value| value.strip_prefix('!').unwrap_or(value) == "current");
+    environment
+        .session_id
+        .as_ref()
+        .filter(|_| !named)
+        .map(|id| id.to_string_lossy().into_owned())
+}
+
+/// The `--grep-mode` a record is matched with, and whether `sessions`
+/// keeps only the sessions whose records match every pattern between
+/// them: there, a record matches one of the patterns.
+///
+/// # Errors
+///
+/// When `--grep-mode` is given and `finds` says no pattern without a
+/// leading `!` is.
+fn grep_modes(
+    given: Option<ArgGrepMode>,
+    narrowing: &Narrowing,
+    finds: bool,
+) -> Result<(GrepMode, bool), Failure> {
+    if given.is_some() && !finds {
+        return Err(Failure::GrepModeNeedsGrep);
+    }
+    let mode = given.map_or_default(GrepMode::from);
+    let sessions_all = narrowing.mentions.is_some() && mode == GrepMode::All;
+    Ok((
+        if sessions_all { GrepMode::Any } else { mode },
+        sessions_all,
+    ))
+}
+
+/// The names `masks` gives, each once, in the order given: the masks
+/// added, and the rules left out with their `!`, for the run `--format
+/// json` writes.
+fn mask_names(masks: &[MaskValue]) -> Vec<String> {
+    let mut names = Vec::new();
+    let shown = masks.iter().filter_map(|value| match *value {
+        MaskValue::Add(kind) => kind.name(),
+        MaskValue::Skip(ref rule) => Some(format!("!{rule}")),
+    });
+    for name in shown {
+        if !names.contains(&name) {
+            names.push(name);
+        }
+    }
+    names
+}
+
+/// The built-in rules `masks`, from `flag`, leaves out with a leading `!`,
+/// each once.
+///
+/// # Errors
+///
+/// When one is not the name of a built-in rule.
+fn skipped_rules(masks: &[MaskValue], flag: &'static str) -> Result<Vec<String>, Failure> {
+    let known = rule_names();
+    let mut skipped = Vec::new();
+    for value in masks {
+        let MaskValue::Skip(ref rule) = *value else {
+            continue;
+        };
+        if !known.contains(&rule.as_str()) {
+            return Err(Failure::UnknownRule {
+                flag,
+                known: listed(&known),
+                name: rule.clone(),
+            });
+        }
+        if !skipped.contains(rule) {
+            skipped.push(rule.clone());
+        }
+    }
+    Ok(skipped)
+}
+
 /// The `--session` values with `current`, alone or after `!`, replaced by
 /// the ID of the session ccdig runs in.
 ///
@@ -671,45 +786,27 @@ pub fn resolve(
             around,
             common: later,
             context,
+            final_reply,
             message_chars,
             output,
             prompted,
             selection,
             tool_chars,
-        } => {
-            if around.is_some_and(|records| records > 0) && prompted.superseded.is_some() {
-                return Err(Failure::SupersededWithAround);
-            }
-            // Only when the kinds are the default, which a search may not
-            // know leaves the tool calls out.
-            let by_default = selection.types.is_empty();
-            let (kinds, picks) = picked(selection, activity, prompted)?;
-            let format: Format = output.format.into();
-            let fields = fields(output.fields, &RECORD_KEYS)?;
-            let cuts = Cuts {
-                message: char_span(message_chars, "--message-chars")?,
-                tool: char_span(tool_chars, "--tool-chars")?,
-            };
-            let narrowing = Narrowing {
+        } => records_config(
+            RecordsFlags {
+                activity,
                 around,
+                common: earlier.merged(later),
                 context,
-                context_by_default: (!format.is_read()).then_some(0),
-                elsewhere: (by_default && kinds == Types::CONVERSATION).then_some(Types {
-                    calls: true,
-                    ..Types::default()
-                }),
-                spawns: true,
-                ..picks
-            };
-            let flags = Flags::with_env(earlier.merged(later), environment)?;
-            Ok(Config::Records {
-                cuts,
-                fields,
-                format,
-                kinds,
-                shared: Box::new(flags.shared(narrowing, format.is_read(), environment)?),
-            })
-        }
+                final_reply,
+                message_chars,
+                output,
+                prompted,
+                selection,
+                tool_chars,
+            },
+            environment,
+        ),
         Command::Sessions {
             common: later,
             output,
@@ -776,6 +873,69 @@ fn digest_config(
     Ok(Config::Digest {
         limits,
         shared: Box::new(flags.shared(narrowing, true, environment)?),
+    })
+}
+
+/// The configuration of `records`.
+///
+/// # Errors
+///
+/// When a flag or an environment variable holds a value it does not take,
+/// or the flags do not go together.
+fn records_config(given: RecordsFlags, environment: &Environment) -> Result<Config, Failure> {
+    let RecordsFlags {
+        activity,
+        around,
+        common,
+        context,
+        final_reply,
+        message_chars,
+        output,
+        prompted,
+        selection,
+        tool_chars,
+    } = given;
+    if around.is_some_and(|records| records > 0) && prompted.superseded.is_some() {
+        return Err(Failure::SupersededWithAround);
+    }
+    if around.is_some_and(|records| records > 0) && final_reply.is_some() {
+        return Err(Failure::FinalWithAround);
+    }
+    // Only when the kinds are the default, which a search may not
+    // know leaves the tool calls out.
+    let by_default = selection.types.is_empty();
+    let (kinds, picks) = picked(selection, activity, prompted)?;
+    if final_reply.is_some() && !kinds.replies {
+        return Err(Failure::TypeForFlag {
+            flag: "--final",
+            kinds: "reply",
+        });
+    }
+    let format: Format = output.format.into();
+    let fields = fields(output.fields, &RECORD_KEYS)?;
+    let cuts = Cuts {
+        message: char_span(message_chars, "--message-chars")?,
+        tool: char_span(tool_chars, "--tool-chars")?,
+    };
+    let narrowing = Narrowing {
+        around,
+        context,
+        context_by_default: (!format.is_read()).then_some(0),
+        elsewhere: (by_default && kinds == Types::CONVERSATION).then_some(Types {
+            calls: true,
+            ..Types::default()
+        }),
+        final_reply,
+        spawns: true,
+        ..picks
+    };
+    let flags = Flags::with_env(common, environment)?;
+    Ok(Config::Records {
+        cuts,
+        fields,
+        format,
+        kinds,
+        shared: Box::new(flags.shared(narrowing, format.is_read(), environment)?),
     })
 }
 

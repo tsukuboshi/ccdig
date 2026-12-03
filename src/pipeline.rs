@@ -127,12 +127,24 @@ fn sessions(
             },
         },
     )?;
-    printed(
+    let found_current = matches
+        && shared
+            .current
+            .as_ref()
+            .is_some_and(|id| corpus.sessions.iter().any(|session| session.id == *id));
+    let mut done = printed(
         shared,
         out,
         corpus.warnings,
         corpus.sessions.iter().map(|session| session.masked.clone()),
-    )
+    )?;
+    if found_current {
+        done.notes.push(
+            "ccdig: the session ccdig runs in matches too; leave it out with --session '!current'"
+                .to_owned(),
+        );
+    }
+    Ok(done)
 }
 
 /// Runs `stats`: counts the records of `kinds` in the groups `grouping`
@@ -380,8 +392,24 @@ fn printed(
         Some(format) => Some(mask_report(format, &total(masked))?),
         None => None,
     };
+    // A rule left out shows only in the run of JSON, so a page or a file
+    // read later does not say it; this does.
+    let skipped: Vec<&str> = shared
+        .run
+        .mask
+        .iter()
+        .filter_map(|name| name.strip_prefix('!'))
+        .collect();
+    let notes = if skipped.is_empty() {
+        Vec::new()
+    } else {
+        vec![format!(
+            "ccdig: left out of masking: {}; the secrets it finds are not masked",
+            skipped.join(", ")
+        )]
+    };
     Ok(Printed {
-        notes: Vec::new(),
+        notes,
         on_skip: shared.on_skip,
         out,
         report,

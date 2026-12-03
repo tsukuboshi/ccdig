@@ -54,6 +54,11 @@ where
         self.0.masked_mut().merge(&counts);
     }
 
+    /// Whether the record can be the last reply of its turn: a reply.
+    pub fn finalizable(&mut self) -> bool {
+        self.0.final_mut().is_some()
+    }
+
     /// Where the record notes which including patterns matched it.
     pub fn hits_mut(&mut self) -> &mut Vec<usize> {
         &mut self.0.search_mut().hits
@@ -73,6 +78,13 @@ where
     /// Marks the record as one `--around` keeps as context.
     pub fn mark_context(&mut self) {
         self.0.search_mut().matched = false;
+    }
+
+    /// Marks the record as the last reply of its turn.
+    pub fn mark_final(&mut self) {
+        if let Some(is_final) = self.0.final_mut() {
+            *is_final = true;
+        }
     }
 
     /// Marks the record as one the user sent another prompt in place of.

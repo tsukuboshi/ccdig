@@ -186,9 +186,9 @@ fn markdown_marks_a_record_of_context() -> TestResult {
         &headings,
         &vec![
             "turn 1 - Prompt",
-            "turn 1 - Reply (context)",
-            "turn 2 - Reply (context)",
-            "turn 3 - Reply",
+            "turn 1 - Reply (final) (context)",
+            "turn 2 - Reply (final) (context)",
+            "turn 3 - Reply (final)",
             "turn 4 - Prompt (context)",
         ],
         &ran.out,

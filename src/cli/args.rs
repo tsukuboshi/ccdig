@@ -5,11 +5,13 @@
 use std::ffi::{OsStr, OsString};
 use std::path::PathBuf;
 
+use clap::builder::{EnumValueParser, PossibleValue, TypedValueParser};
 use clap::error::{ContextKind, ErrorKind};
-use clap::{Args, CommandFactory as _, Parser, Subcommand, ValueEnum};
+use clap::{Arg, Args, Command as ClapCommand, CommandFactory as _, Parser, Subcommand, ValueEnum};
 
 use crate::config;
 use crate::failure::Failure;
+use crate::filter;
 use crate::stats::{By, Sort};
 use crate::text;
 
@@ -36,7 +38,7 @@ const KIND_FLAGS: [&str; 2] = ["--kind", "--kinds"];
                   \x20 # Share a log with people\n\
                   \x20 ccdig records --session 1a2b --type prompt,reply,call --format html --mask-report text > session.html\n\
                   \x20 # Search past sessions\n\
-                  \x20 ccdig sessions --igrep deploy --sort matches --format md --limit 10\n\
+                  \x20 ccdig sessions --session '!current' --igrep deploy --sort matches --format md --limit 10\n\
                   \x20 # Review how you use Claude Code\n\
                   \x20 ccdig records --type result --tool Bash --status error --subagents --format md\n\
                   \x20 # Count usage\n\
@@ -212,6 +214,8 @@ pub enum Command {
                       \x20   --fields '!agent,!session_title,!project,!cwd,!git_branch'\n\
                       Markdown and HTML write none of those keys in each record; read replies with\n\
                       \x20 ccdig records --session 1a2b --type reply --message-chars 1500 --format md\n\
+                      or a session as its prompts and the last reply of each turn, with\n\
+                      \x20 ccdig records --session 1a2b --type prompt,reply --final true --format md\n\
                       --type call shows each call with its result, so the answers to a\n\
                       question are not left out; --type result lists the results alone.\n\
                       List the records around each match with --around, as in\n\
@@ -246,6 +250,17 @@ pub enum Command {
         /// 0 in JSON and JSON Lines, none in Markdown and HTML].
         #[arg(long, value_name = "N", help_heading = "Output", display_order = 61)]
         context: Option<usize>,
+        /// Keep only the last reply of each turn, what the turn came to
+        /// (true), or only the replies before it (false); the other types
+        /// stay. Last is in the whole history, whatever the filters keep,
+        /// and in a turn still running, the last so far.
+        #[arg(
+            long = "final",
+            value_name = "BOOL",
+            help_heading = "Filters",
+            display_order = 33
+        )]
+        final_reply: Option<bool>,
         /// Keep this many characters of the text of each prompt, reply, and
         /// summary, or with FROM-TO, those characters, counted from 1, to
         /// read on where a cut left off [default: all of them].
@@ -279,7 +294,14 @@ pub enum Command {
         after_help = "--grep and --igrep search the prompts and replies, and count the matches\n\
                       of each session; search the tool calls and results too with --type, and\n\
                       the sub-agents with --subagents, as in\n\
-                      \x20 ccdig sessions --igrep deploy --type prompt,reply,call,result --subagents --format md"
+                      \x20 ccdig sessions --igrep deploy --type prompt,reply,call,result --subagents --format md\n\
+                      Given more than once, they keep the sessions that match one of them; keep\n\
+                      those that match every one, each in any of their records, as in\n\
+                      \x20 ccdig sessions --igrep deploy --igrep rollback --grep-mode all --format md\n\
+                      Run from inside Claude Code, a search finds the prompt that asked for it,\n\
+                      and says so on stderr; leave out the session it runs in with\n\
+                      --session '!current', as in\n\
+                      \x20 ccdig sessions --session '!current' --igrep deploy --format md"
     )]
     Sessions {
         /// The shared flags.
@@ -457,10 +479,11 @@ pub struct Common {
     )]
     pub branches: Vec<String>,
     /// Keep records whose text matches this regular expression, after
-    /// masking, or with a leading !, leave them out (repeatable); in
-    /// records, --around lists the records and --context the lines around a
-    /// match, and in sessions, they search the records of the types --type
-    /// picks.
+    /// masking, or with a leading !, leave them out (repeatable): given
+    /// more than once, a record matches one of those without a !, or with
+    /// --grep-mode all, every one; in records, --around lists the records
+    /// and --context the lines around a match, and in sessions, they search
+    /// the records of the types --type picks.
     #[arg(
         long = "grep",
         value_name = "REGEX",
@@ -476,6 +499,17 @@ pub struct Common {
         display_order = 27
     )]
     pub igrep: Vec<String>,
+    /// How the --grep and --igrep values without a leading ! combine: a
+    /// record matches one of them, or every one; in sessions, all keeps a
+    /// session whose records match every one between them, each in any of
+    /// its records [default: any].
+    #[arg(
+        long = "grep-mode",
+        value_name = "MODE",
+        help_heading = "Filters",
+        display_order = 27
+    )]
+    pub grep_mode: Option<GrepMode>,
     /// Transcript root [default: `$CLAUDE_CONFIG_DIR/projects`, or
     /// ~/.claude/projects] [env: `CCDIG_ROOT`].
     #[arg(long, value_name = "DIR", help_heading = "Input", display_order = 40)]
@@ -490,15 +524,19 @@ pub struct Common {
         display_order = 42
     )]
     pub on_skip: Option<OnSkip>,
-    /// Also mask these (comma-separated, repeatable) [env: `CCDIG_MASK`].
+    /// Also mask these, or with a leading !, leave out the built-in rule
+    /// of this name as --mask-report counts it, such as
+    /// '!credential-assignment'; the masks listed here are not built-in
+    /// rules (comma-separated, repeatable) [env: `CCDIG_MASK`].
     #[arg(
         long = "mask",
         value_name = "KIND",
         value_delimiter = ',',
+        value_parser = MaskValueParser,
         help_heading = "Masking",
         display_order = 50
     )]
-    pub masks: Vec<MaskKind>,
+    pub masks: Vec<MaskValue>,
     /// Also mask the values in this JSON object of labels to lists of
     /// values, or with a leading @, in this file (repeatable): a value
     /// under a label becomes the label and a number, as in ［repo1］, and
@@ -551,6 +589,55 @@ pub enum MaskKind {
     Ip,
     /// The user name, the last part of `$HOME`.
     User,
+}
+
+/// One value of `--mask`: a mask to add, or after a `!`, the name of a
+/// built-in rule to leave out, which the flag does not check.
+#[derive(Clone, Eq, PartialEq)]
+pub enum MaskValue {
+    /// A mask that is off by default.
+    Add(MaskKind),
+    /// The name of a rule, without the `!`.
+    Skip(String),
+}
+
+/// Reads a `MaskValue`, listing the masks to add in the help.
+#[derive(Clone)]
+struct MaskValueParser;
+
+impl TypedValueParser for MaskValueParser {
+    type Value = MaskValue;
+
+    fn parse_ref(
+        &self,
+        cmd: &ClapCommand,
+        arg: Option<&Arg>,
+        value: &OsStr,
+    ) -> Result<MaskValue, clap::Error> {
+        if let Some(rule) = value.to_str().and_then(|text| text.strip_prefix('!')) {
+            return Ok(MaskValue::Skip(rule.to_owned()));
+        }
+        EnumValueParser::<MaskKind>::new()
+            .parse_ref(cmd, arg, value)
+            .map(MaskValue::Add)
+    }
+
+    fn possible_values(&self) -> Option<Box<dyn Iterator<Item = PossibleValue> + '_>> {
+        Some(Box::new(
+            MaskKind::value_variants()
+                .iter()
+                .filter_map(ValueEnum::to_possible_value),
+        ))
+    }
+}
+
+/// How `--grep-mode` combines the patterns.
+#[derive(Clone, Copy, ValueEnum)]
+pub enum GrepMode {
+    /// Every pattern must match.
+    All,
+    /// One of the patterns must match.
+    Any,
 }
 
 /// How `--mask-report` writes the counts.
@@ -750,6 +837,7 @@ impl Common {
         Self {
             branches: self.branches,
             grep: self.grep,
+            grep_mode: later.grep_mode.or(self.grep_mode),
             igrep: self.igrep,
             lang: later.lang.or(self.lang),
             limit: later.limit.or(self.limit),
@@ -792,6 +880,15 @@ impl From<Lang> for text::Lang {
         match lang {
             Lang::En => Self::En,
             Lang::Ja => Self::Ja,
+        }
+    }
+}
+
+impl From<GrepMode> for filter::GrepMode {
+    fn from(mode: GrepMode) -> Self {
+        match mode {
+            GrepMode::All => Self::All,
+            GrepMode::Any => Self::Any,
         }
     }
 }
@@ -871,14 +968,20 @@ impl From<VersionFormat> for config::VersionFormat {
 /// # Errors
 ///
 /// When it names a mask `--mask` does not take.
-pub fn mask_kinds(value: &OsStr) -> Result<Vec<MaskKind>, Failure> {
+pub fn mask_kinds(value: &OsStr) -> Result<Vec<MaskValue>, Failure> {
     let text = value.to_string_lossy();
     text.split(',')
-        .map(|name| {
-            MaskKind::from_str(name.trim(), false).map_err(|_unknown| Failure::EnvMask {
-                known: value_names::<MaskKind>(),
-                name: name.trim().to_owned(),
-            })
+        .map(|item| {
+            let name = item.trim();
+            if let Some(rule) = name.strip_prefix('!') {
+                return Ok(MaskValue::Skip(rule.to_owned()));
+            }
+            MaskKind::from_str(name, false)
+                .map(MaskValue::Add)
+                .map_err(|_unknown| Failure::EnvMask {
+                    known: value_names::<MaskKind>(),
+                    name: name.to_owned(),
+                })
         })
         .collect()
 }

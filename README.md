@@ -144,7 +144,11 @@ ccdig records --session b799 --type reply --message-chars 1500 --format md
 ccread() { ccdig records --type reply --message-chars 1500 --format md "$@"; }
 
 # The sessions that mention "deploy" most, with the line each first matched
-ccdig sessions --igrep deploy --sort matches --fields '!usage' --limit 10
+ccdig sessions --session '!current' --igrep deploy --sort matches \
+  --fields '!usage' --limit 10
+
+# The sessions that mention both "deploy" and "rollback", each in any record
+ccdig sessions --igrep deploy --igrep rollback --grep-mode all --format md
 
 # In the session found, the records that matched and 2 before and after
 ccdig records --session b799 --igrep deploy --around 2 --format md
@@ -257,7 +261,7 @@ Counting them takes about as long as listing them would; give `--type`
 to skip it. The line leaves the exit status as it is, under
 `--on-skip fail` too, and tool results are not counted.
 
-Eight options apply to some kinds only:
+Nine options apply to some kinds only:
 
 | Flag | Applies to | Keeps |
 | --- | --- | --- |
@@ -268,14 +272,15 @@ Eight options apply to some kinds only:
 | `--skill` | `reply`, `thinking`, `call`, `result` | Records written while the skill ran |
 | `--kind` | `prompt` | Prompts typed this way: `text`, `slash`, `bash`, `rejection`, `answer`, or `plan` |
 | `--superseded` | `prompt` | With `true`, the prompts the user sent another in place of, and with `false`, the others |
+| `--final` | `reply` | With `true`, the last reply of each turn, and with `false`, the replies before it; `records` only |
 | `--subagents` | `reply`, `thinking`, `call`, `result` | Sub-agent transcripts too |
 
 - `--tool`, `--touched`, `--denial`, `--skill`, and `--kind` are
   repeatable and take a leading `!`, as the shared filters do. `--status`
-  takes a comma-separated list like `--type`, and `--superseded` takes
-  `true` or `false`.
-- `--tool`, `--touched`, `--status`, `--denial`, `--skill`, `--kind`, and
-  `--superseded` narrow only the kinds that have what
+  takes a comma-separated list like `--type`, and `--superseded` and
+  `--final` take `true` or `false`.
+- `--tool`, `--touched`, `--status`, `--denial`, `--skill`, `--kind`,
+  `--superseded`, and `--final` narrow only the kinds that have what
   they test and let the other kinds through, so
   `ccdig records --type prompt,reply,call --skill tdd` keeps every prompt
   along with the replies and calls written while `tdd` ran.
@@ -284,7 +289,7 @@ Eight options apply to some kinds only:
   `ccdig records --tool Bash` prints the `Bash` calls and their results.
   `--touched` lists the calls alone, as each result would list its call
   again, and `--kind` and `--superseded` list the prompts.
-- Each of the eight needs a `--type` it applies to, or the command fails.
+- Each of the nine needs a `--type` it applies to, or the command fails.
   `--kind` takes only the kinds above, so `--kind call` fails with a
   pointer to `--type`.
 - A search with no `--type` and none of the flags above but
@@ -346,11 +351,21 @@ the prompts. `--format` takes `jsonl` (default), `json`, `md`, or `html`.
   the replies, calls, and results of each session's sub-agent
   transcripts to the session; the instruction a sub-agent was given is
   not a prompt, so it is not searched. Both need a pattern that does not
-  start with `!`. The other keys
+  start with `!`. Given more than once, the patterns pick the sessions
+  that match one of them; with `--grep-mode all`, those that match every
+  one, each in one of their records or several, and `match_count` still
+  counts the records that match one. The other keys
   come from every prompt the other filters keep, as without `--grep`,
   less those a pattern with a leading `!` leaves out, and Markdown adds a
   `Matches` column. Without a pattern that does not start
   with `!`, `match_count` is `null`.
+- Run from inside Claude Code, a search finds the prompt that asked for
+  it, so when the session ccdig runs in is listed, a line on stderr after
+  the output says how to leave it out:
+  `ccdig: the session ccdig runs in matches too; leave it out with --session '!current'`.
+  Giving `--session current` or `--session '!current'` says what to do
+  with it, so the line is not written then, and it leaves the exit status
+  as it is.
 - `prompt_count` and `started_at` count the selected prompts and give the
   first one's time. `ended_at` is the time of the session's last prompt,
   reply, tool call, or tool result in the range, so it shows when the
@@ -522,7 +537,7 @@ prints the version together with `schema` and `filter`, described under
 JSON envelope:
 
 ```json
-{"version":"0.0.8","schema":14,"filter":"strict-v6"}
+{"version":"0.0.8","schema":15,"filter":"strict-v6"}
 ```
 
 ## Shared options
@@ -541,9 +556,14 @@ of a repeatable flag on both sides add up.
 | `--branch` | Records on this git branch |
 | `--grep` | Records whose text matches the regular expression |
 | `--igrep` | The same, ignoring case |
+| `--grep-mode` | With `all`, records that match every `--grep` and `--igrep` pattern, not one of them (`any`, the default) |
 
 - `--project`, `--session`, `--branch`, `--grep`, and `--igrep` are
-  repeatable and keep records that match any value.
+  repeatable and keep records that match any value; `--grep-mode all`
+  makes the patterns of `--grep` and `--igrep` keep only the records that
+  match every one, and in `sessions` the sessions whose records do between
+  them. To ask that both be in one record there, write one pattern, such
+  as `(?s)deploy.*rollback|rollback.*deploy`.
 - A value with a leading `!` leaves out the records that match it instead,
   so `--session '!1a2b'` keeps every session but one and `--grep '!WIP'`
   drops the records that mention `WIP`. Write `\!` for a value that starts
@@ -577,7 +597,7 @@ masked; the Masking section lists the rules.
 
 | Flag | Does |
 | --- | --- |
-| `--mask` | Adds masks, comma-separated or repeated: `aws-account`, `aws-profile`, `email`, `git-user`, `ip`, and `user` |
+| `--mask` | Adds masks, comma-separated or repeated: `aws-account`, `aws-profile`, `email`, `git-user`, `ip`, and `user`; with a leading `!`, leaves out the built-in rule of that name, as in `'!credential-assignment'` |
 | `--mask-values` | Masks the values in a JSON object of labels to lists of values, or with a leading `@`, in a file. Repeatable |
 | `--mask-report` | Writes on stderr how many times each rule masked something, as `text` or `json` |
 | `--no-mask` | Turns all masking off. Cannot be combined with `--mask` or `--mask-values` |
@@ -651,7 +671,7 @@ have the same keys from `type` to `turn`, and end with `redacted`,
 
 | Type | Keys in between |
 | --- | --- |
-| `reply`, `thinking` | `text`, `model`, `skill`, `subagent`, `subagent_type`, `subagent_description`, `parent_tool_use_id`, `usage` |
+| `reply`, `thinking` | `text`, `final`, `model`, `skill`, `subagent`, `subagent_type`, `subagent_description`, `parent_tool_use_id`, `usage` |
 | `call` | `tool`, `input`, `tool_use_id`, `result`, `skill`, `subagent`, `subagent_type`, `subagent_description`, `parent_tool_use_id`, `usage` |
 | `result` | `tool`, `input`, `tool_use_id`, `is_error`, `denial`, `text`, `subagent`, `subagent_type`, `subagent_description`, `parent_tool_use_id` |
 | `summary` | `text` |
@@ -762,6 +782,18 @@ the first four `Prompt`, an `answer` `Answer`, and a `plan` `Plan`.
   command, and HTML folds it there, unless `--fields` leaves `output` out.
   `output` is empty for the other kinds, and when the file has no output
   for the command.
+- `final` is `true` for the last reply of its turn in the transcript
+  file, what the turn came to after the replies on the way, such as one
+  that says what it is about to look into. It is decided in the whole
+  file, whatever the filters keep, and in a turn still running it is the
+  last reply so far. A thinking block's is always `false`. Markdown and
+  HTML write `(final)`, or with `--lang ja` `(最終)`, after the kind of
+  such a reply, and
+  `records --type prompt,reply --final true --format md` reads a session
+  as its prompts and what each came to. `--final` cannot go with
+  `--around`, as `--superseded` cannot. The `usage` of a response whose
+  first record `--final true` leaves out moves to the next record of that
+  response that is kept, and shows nowhere when none is.
 - `superseded` is `true` for a prompt the user sent another prompt in
   place of, later in the file: one that follows the same line, as when
   they press Esc and edit the prompt, or interrupt the reply and send it
@@ -844,7 +876,7 @@ the first four `Prompt`, an `answer` `Answer`, and a `plan` `Plan`.
 run:
 
 ```json
-{"schema":14,"filter":"strict-v6","ccdig":"0.0.8",
+{"schema":15,"filter":"strict-v6","ccdig":"0.0.8",
  "run":{"since":"2026-10-05","until":"2026-10-11","tz":"Asia/Tokyo",
         "mask":["email","user"],"mask_values":["repo","person"],
         "no_mask":false},
@@ -856,7 +888,7 @@ run:
 | `schema` | A number that goes up whenever a key of the records or the envelope is added, removed, or changes meaning |
 | `filter` | The name of the rule set under Typed prompts, which changes whenever a rule change can change which prompts are kept |
 | `ccdig` | The version that wrote the document |
-| `run` | `--since`, `--until`, and `--tz` as given, `null` when not given, the `--mask` names, the labels of `--mask-values` without their values, and `--no-mask`, so a gap in the records can be told apart from a narrower run |
+| `run` | `--since`, `--until`, and `--tz` as given, `null` when not given, the `--mask` names, those of the rules left out with their `!`, the labels of `--mask-values` without their values, and `--no-mask`, so a gap in the records can be told apart from a narrower run |
 | `items` | The records |
 
 A script can check `schema` and `filter` with
@@ -1059,6 +1091,16 @@ These are always on, and replace what they match with `***REDACTED***`:
     (`token_limit: 100000`), and values that are references (`$VAR`,
     `ENV[...]`, `<placeholder>`, `%s`, `\u0000`), code (`self.token`,
     `config[`, `last_token`), or type names (`token: string`)
+  - Behind a name that ends in a word for an attribute of a credential or
+    where it is used (`tokenEndpoint`, `tokenHost`,
+    `credentialProviderVendor`, `secret_name`; the words are `callback`,
+    `domain`, `endpoint`, `host`, `issuer`, `kind`, `name`, `provider`,
+    `redirect`, `server`, `type`, and `vendor`), a value is left alone
+    when it is shaped like a label (`CustomOauth2`, `my-app/prod/db`) or is
+    a URL with no user, query, fragment, or path segment that looks random
+    (`https://api.box.com/oauth2/token`). A value that looks random is
+    masked there too, and so is any URL behind another credential-like
+    name, as a webhook's path can hold its secret
 - In a tool's input, a string under a key that names a credential, as in
   `{"password": "..."}`, by the same test
 
@@ -1148,13 +1190,33 @@ ccdig: masked 3 by github-token, 2 by values/repo, 1 by email
 | `values` | The values of `--mask-values` under `""` |
 | `values/` and a label | The values of `--mask-values` under that label |
 
+When a built-in rule masks a value that is not a secret, find its name in
+the report and leave that rule out with `--mask` and a leading `!`; the
+other rules still mask. Quote the value, as a shell reads `!` itself:
+
+```sh
+ccdig records --session 1a2b --format md --mask '!credential-assignment'
+```
+
+- The names are those of the built-in rules in the table above, each of
+  which can be left out; an unknown name is an error.
+- `credential-assignment` is the rule for values behind a credential-like
+  name, and `credential-key` the one for strings under such a key in a
+  tool's input, so leaving out one keeps the other.
+- `run.mask` of `--format json` lists the rules left out with their `!`,
+  and a line on stderr after the output names them in every format, as in
+  `ccdig: left out of masking: credential-assignment; the secrets it finds are not masked`,
+  so a rule left out by `CCDIG_MASK` does not go unnoticed.
+
 ### Limits
 
 - `--no-mask` prints everything as it was written, secrets included, for
   checking the masks on your own machine.
 - The patterns need a distinctive prefix or a credential-like name, so
   they miss secrets without one, such as `--password value` with a space
-  or a value that looks like a `snake_case` identifier.
+  or a value that looks like a `snake_case` identifier. A secret shaped
+  like a label behind a name for an attribute, as in
+  `DB_PASSWORD_NAME=hunter2`, is left alone too.
 - Tool results hold whatever the tool read: file contents, environment
   variables, command output.
 - Tool inputs, which `records` prints in calls and results, hold what was written,

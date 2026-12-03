@@ -199,6 +199,7 @@ fn any_extra_masks() -> impl Strategy<Value = ExtraMasks> {
                 ips,
                 user,
                 values,
+                skipped: Vec::new(),
             },
         )
 }

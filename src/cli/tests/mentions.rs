@@ -5,7 +5,8 @@ use core::error::Error;
 
 use serde_json::{Value, json};
 
-use super::{History, fixture_time};
+use super::{History, WEEK, environment, fixture_time};
+use crate::cli::environment::Environment;
 use crate::testing::{TestResult, check_eq};
 
 /// The sessions of the history as `rows` gives them.
@@ -120,6 +121,230 @@ fn sessions_grep_reads_the_prompts_and_the_replies_and_counts_the_matches() -> T
         ],
         "rows",
     )?;
+    Ok(())
+}
+
+#[test]
+fn grep_mode_all_keeps_the_sessions_that_match_every_pattern_in_any_records() -> TestResult {
+    let history = history_with_mentions()?;
+    let ids = |mode: &[&str]| -> Result<Vec<Value>, Box<dyn Error>> {
+        let mut args = SESSIONS.to_vec();
+        args.extend(["--igrep", "cloud", "--igrep", "images"]);
+        args.extend_from_slice(mode);
+        Ok(rows(&history, &args)?
+            .into_iter()
+            .map(|row| json!([row.get(0), row.get(2)]))
+            .collect())
+    };
+    check_eq(
+        &ids(&[])?,
+        &vec![json!(["kkkk", 3_u64]), json!(["llll", 1_u64])],
+        "one of the patterns, by default",
+    )?;
+    check_eq(
+        &ids(&["--grep-mode", "any"])?,
+        &vec![json!(["kkkk", 3_u64]), json!(["llll", 1_u64])],
+        "one of the patterns",
+    )?;
+    check_eq(
+        &ids(&["--grep-mode", "all"])?,
+        &vec![json!(["kkkk", 3_u64])],
+        "both patterns, in two prompts",
+    )?;
+    Ok(())
+}
+
+#[test]
+fn grep_mode_all_finds_a_resumed_copy_whose_original_matches_one_pattern() -> TestResult {
+    let history = History::new("root")?;
+    let line = |uuid: &str, session: &str, at: &str, role: &str, content: &Value| {
+        let message = if role == "assistant" {
+            json!({
+                "role": role,
+                "content": content,
+                "id": format!("m-{uuid}"),
+                "usage": {"input_tokens": 10_i32, "output_tokens": 1_i32},
+            })
+        } else {
+            json!({"role": role, "content": content})
+        };
+        json!({"type": role, "uuid": uuid, "sessionId": session, "timestamp": at, "message": message})
+            .to_string()
+    };
+    let original = [
+        line(
+            "o-1",
+            "oooo",
+            "2026-10-15T00:00:00Z",
+            "user",
+            &json!("deploy please"),
+        ),
+        line(
+            "o-2",
+            "oooo",
+            "2026-10-15T00:00:10Z",
+            "assistant",
+            &json!([{"type": "text", "text": "ok"}]),
+        ),
+    ];
+    let copy = [
+        line(
+            "p-1",
+            "pppp",
+            "2026-10-15T01:00:00Z",
+            "user",
+            &json!("now rollback"),
+        ),
+        line(
+            "p-2",
+            "pppp",
+            "2026-10-15T01:00:10Z",
+            "assistant",
+            &json!([{"type": "text", "text": "done"}]),
+        ),
+    ];
+    let first: Vec<&str> = original.iter().map(String::as_str).collect();
+    let both: Vec<&str> = original.iter().chain(&copy).map(String::as_str).collect();
+    history.write("-Users-alice-blog/oooo.jsonl", fixture_time()?, &first)?;
+    history.write("-Users-alice-blog/pppp.jsonl", fixture_time()?, &both)?;
+    let ran = history.run_week(&[
+        "sessions",
+        "--session",
+        "oooo",
+        "--session",
+        "pppp",
+        "--igrep",
+        "deploy",
+        "--igrep",
+        "rollback",
+        "--grep-mode",
+        "all",
+    ]);
+    check_eq(&ran.code, &0, &ran.err)?;
+    let rows: Vec<Value> = ran
+        .out
+        .lines()
+        .map(|out| {
+            let session: Value = serde_json::from_str(out)?;
+            Ok(json!([
+                session
+                    .get("file")
+                    .and_then(Value::as_str)
+                    .is_some_and(|file| file.ends_with("pppp.jsonl")),
+                session.get("match_count"),
+                session.pointer("/usage/input"),
+            ]))
+        })
+        .collect::<Result<_, Box<dyn Error>>>()?;
+    check_eq(
+        &rows,
+        &vec![json!([true, 2_u64, 20_u64])],
+        "the copy, with the matches and the tokens it shares with the original",
+    )?;
+    Ok(())
+}
+
+#[test]
+fn grep_mode_without_a_pattern_is_an_error() -> TestResult {
+    let history = history_with_mentions()?;
+    for (name, args) in [
+        ("sessions", &["sessions", "--grep-mode", "all"][..]),
+        (
+            "records",
+            &["records", "--grep", "!WIP", "--grep-mode", "any"][..],
+        ),
+    ] {
+        let ran = history.run_week(args);
+        check_eq(&ran.code, &1, &ran.err)?;
+        check_eq(
+            ran.err.as_str(),
+            "ccdig: --grep-mode needs --grep or --igrep with a pattern that does not start with !\n",
+            name,
+        )?;
+    }
+    Ok(())
+}
+
+#[test]
+fn grep_mode_all_keeps_the_records_that_match_every_pattern() -> TestResult {
+    let history = history_with_mentions()?;
+    for (second, want) in [
+        ("images", Vec::<String>::new()),
+        ("bucket", vec!["They are in the Cloud bucket.".to_owned()]),
+    ] {
+        let ran = history.run_week(&[
+            "records",
+            "--session",
+            "kkkk",
+            "--igrep",
+            "cloud",
+            "--igrep",
+            second,
+            "--grep-mode",
+            "all",
+        ]);
+        check_eq(&ran.code, &0, &ran.err)?;
+        let texts: Vec<String> = ran
+            .out
+            .lines()
+            .map(|line| {
+                let record: Value = serde_json::from_str(line)?;
+                Ok(record
+                    .get("text")
+                    .and_then(Value::as_str)
+                    .unwrap_or_default()
+                    .to_owned())
+            })
+            .collect::<Result<_, Box<dyn Error>>>()?;
+        check_eq(&texts, &want, second)?;
+    }
+    Ok(())
+}
+
+#[test]
+fn a_search_that_finds_the_session_ccdig_runs_in_says_how_to_leave_it_out() -> TestResult {
+    let history = history_with_mentions()?;
+    let inside = Environment {
+        session_id: Some("kkkk".into()),
+        ..environment()
+    };
+    let note =
+        "ccdig: the session ccdig runs in matches too; leave it out with --session '!current'\n";
+    // (name, environment, flags, whether kkkk is listed, the note)
+    for (name, environment, flags, listed, want) in [
+        ("found", &inside, &["--igrep", "cloud"][..], true, note),
+        (
+            "left out",
+            &inside,
+            &["--igrep", "cloud", "--session", "!current"][..],
+            false,
+            "",
+        ),
+        (
+            "asked for",
+            &inside,
+            &["--igrep", "cloud", "--session", "current"][..],
+            true,
+            "",
+        ),
+        ("no search", &inside, &[][..], true, ""),
+        ("not found", &inside, &["--igrep", "typo"][..], false, ""),
+        (
+            "outside Claude Code",
+            &environment(),
+            &["--igrep", "cloud"][..],
+            true,
+            "",
+        ),
+    ] {
+        let mut args = vec!["sessions"];
+        args.extend_from_slice(flags);
+        args.extend(WEEK);
+        let ran = history.run_in(environment, &args);
+        check_eq(&ran.code, &0, &ran.err)?;
+        check_eq(&ran.out.contains(r#""session_id":"kkkk""#), &listed, name)?;
+        check_eq(ran.err.as_str(), want, name)?;
+    }
     Ok(())
 }
 

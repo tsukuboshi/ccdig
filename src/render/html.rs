@@ -274,6 +274,11 @@ impl Writer<'_> {
             page.tag(" - ");
         }
         page.text(words::label(self.lang, item.label));
+        if item.is_final {
+            page.tag(" <span class=\"note\">");
+            page.text(words::final_reply(self.lang));
+            page.tag("</span>");
+        }
         if !item.matched {
             page.tag(" <span class=\"note\">");
             page.text(words::context(self.lang));

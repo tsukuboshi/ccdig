@@ -132,7 +132,11 @@ ccdig records --session b799 --type reply --message-chars 1500 --format md
 ccread() { ccdig records --type reply --message-chars 1500 --format md "$@"; }
 
 # "deploy" に最も多く触れたセッションを、最初に一致した行付きで出す
-ccdig sessions --igrep deploy --sort matches --fields '!usage' --limit 10
+ccdig sessions --session '!current' --igrep deploy --sort matches \
+  --fields '!usage' --limit 10
+
+# "deploy" と "rollback" の両方に、どこかのレコードで触れたセッションを出す
+ccdig sessions --igrep deploy --igrep rollback --grep-mode all --format md
 
 # 当たりを付けたセッションで、一致したレコードと前後 2 件を読む
 ccdig records --session b799 --igrep deploy --around 2 --format md
@@ -236,7 +240,7 @@ Claude Code は多くの思考ブロックで署名だけを残し、本文を�
 数えるには一覧するのと同じくらいの時間がかかるので、要らなければ `--type` を付けてください。
 この行は終了ステータスを変えず、`--on-skip fail` でも同じです。ツール結果は数えません。
 
-次の 8 つのオプションは、一部の種類にだけ効きます。
+次の 9 つのオプションは、一部の種類にだけ効きます。
 
 | フラグ | 効く種類 | 残すもの |
 | --- | --- | --- |
@@ -247,13 +251,15 @@ Claude Code は多くの思考ブロックで署名だけを残し、本文を�
 | `--skill` | `reply`, `thinking`, `call`, `result` | そのスキルの実行中に書かれたレコード |
 | `--kind` | `prompt` | この打ち方の依頼文。`text`・`slash`・`bash`・`rejection`・`answer`・`plan` のいずれか |
 | `--superseded` | `prompt` | `true` なら、代わりに別の依頼文を送り直された依頼文。`false` ならそれ以外 |
+| `--final` | `reply` | `true` なら、各ターンの最後の返答。`false` ならそれより前の返答。`records` だけ |
 | `--subagents` | `reply`, `thinking`, `call`, `result` | サブエージェントの履歴も含める |
 
 - `--tool`・`--touched`・`--denial`・`--skill`・`--kind` は、共通の絞り込みと同じく
   繰り返し指定でき、先頭の `!` も使えます。`--status` は `--type` と同じく
-  カンマ区切りで並べられ、`--superseded` は `true` か `false` を取ります。
+  カンマ区切りで並べられ、`--superseded` と `--final` は `true` か `false` を
+  取ります。
 - `--tool`・`--touched`・`--status`・`--denial`・`--skill`・`--kind`・
-  `--superseded` は、調べる値を持つ種類だけを絞り、持たない
+  `--superseded`・`--final` は、調べる値を持つ種類だけを絞り、持たない
   種類はそのまま残します。そのため
   `ccdig records --type prompt,reply,call --skill tdd` は、すべての依頼文と、
   `tdd` の実行中に書かれた返答と呼び出しを残します。
@@ -262,7 +268,7 @@ Claude Code は多くの思考ブロックで署名だけを残し、本文を�
   呼び出しとその結果です。
   `--touched` は呼び出しだけを出します。結果も出すと、同じ呼び出しが
   2 回並ぶためです。`--kind` と `--superseded` は依頼文を出します。
-- この 8 つのフラグは、効く種類が `--type` に無いとエラーになります。
+- この 9 つのフラグは、効く種類が `--type` に無いとエラーになります。
   `--kind` は上の種類しか取らないので、`--kind call` は `--type` を
   案内するエラーになります。
 - `--type` を付けず、上のフラグも `--subagents` 以外を付けずに
@@ -321,12 +327,21 @@ Claude Code は多くの思考ブロックで署名だけを残し、本文を�
   `--subagents` を付けると、各セッションのサブエージェントの履歴にある
   返答・呼び出し・結果での一致も、そのセッションに数えます。サブエージェントに
   渡された指示は依頼文ではないので、検索しません。どちらも `!` で始まらない
-  パターンが必要です。
+  パターンが必要です。パターンを重ねると、いずれかに一致したセッションを
+  選びます。`--grep-mode all` を付けると、すべてのパターンに一致したセッション
+  を選びます。1 つのレコードで一致しても、別々のレコードで一致してもかまいま
+  せん。`match_count` は、このときもいずれかに一致したレコードの件数です。
   ほかのキーは、`--grep` が無いときと同じく、
   ほかの絞り込みで残ったすべての依頼文から作ります。ただし、`!` 付きの
   パターンで除いた依頼文は数えません。Markdown には
   `Matches` 列が加わります。`!` で始まらないパターンが無ければ、
   `match_count` は `null` です。
+- Claude Code の中から検索すると、検索を頼んだ依頼文自身が一致します。
+  そのため、ccdig を実行しているセッションが一覧に入ったときは、出力の後に
+  標準エラーへ除き方を 1 行書きます:
+  `ccdig: the session ccdig runs in matches too; leave it out with --session '!current'`。
+  `--session current` か `--session '!current'` を指定したときは、扱いが
+  決まっているので書きません。この行は終了ステータスを変えません。
 - `prompt_count` と `started_at` は、選ばれた依頼文の件数と最初の時刻です。
   `ended_at` は、範囲内でそのセッションの最後の依頼文・返答・ツール呼び出し・
   ツール結果の時刻なので、依頼文が 1 件のセッションでも作業の終わりが分かります。
@@ -492,7 +507,7 @@ ccdig digest --kind text --since 2026-11-16 --session '!current'
 この 2 つの意味は「JSON の包み」の節にあります。
 
 ```json
-{"version":"0.0.8","schema":14,"filter":"strict-v6"}
+{"version":"0.0.8","schema":15,"filter":"strict-v6"}
 ```
 
 ## 共通オプション
@@ -511,9 +526,14 @@ ccdig digest --kind text --since 2026-11-16 --session '!current'
 | `--branch` | この git ブランチ上のレコード |
 | `--grep` | テキストが正規表現に一致するレコード |
 | `--igrep` | 同じく、大文字小文字を区別せずに一致するレコード |
+| `--grep-mode` | `all` なら、`--grep` と `--igrep` のいずれか（既定の `any`）ではなく、すべてのパターンに一致するレコード |
 
 - `--project`・`--session`・`--branch`・`--grep`・`--igrep` は繰り返し
-  指定でき、いずれかの値に一致するレコードを残します。
+  指定でき、いずれかの値に一致するレコードを残します。`--grep-mode all` を
+  付けると、`--grep` と `--igrep` のパターンは、すべてに一致したレコードだけを
+  残し、`sessions` ではレコード全体ですべてに一致したセッションを残します。
+  このとき 1 つのレコードに両方を求めるなら、
+  `(?s)deploy.*rollback|rollback.*deploy` のように 1 つのパターンに書きます。
 - 先頭に `!` を付けた値は、逆に一致するレコードを除きます。たとえば
   `--session '!1a2b'` は 1 つを除くすべてのセッションを、`--grep '!WIP'` は
   `WIP` に触れたレコードを除いた残りを出します。`!` で始まる値そのものに
@@ -549,7 +569,7 @@ ccdig digest --kind text --since 2026-11-16 --session '!current'
 
 | フラグ | 働き |
 | --- | --- |
-| `--mask` | マスクを足す。カンマ区切りか繰り返しで、`aws-account`・`aws-profile`・`email`・`git-user`・`ip`・`user` |
+| `--mask` | マスクを足す。カンマ区切りか繰り返しで、`aws-account`・`aws-profile`・`email`・`git-user`・`ip`・`user`。先頭に `!` を付けると、その名前の組み込みのルールを外す（`'!credential-assignment'` など） |
 | `--mask-values` | ラベルから値の一覧への JSON オブジェクト（先頭が `@` ならそのファイル）にある値をマスクする。繰り返し指定できる |
 | `--mask-report` | 各ルールが何回マスクしたかを、`text` か `json` で stderr に書く |
 | `--no-mask` | マスクをすべて切る。`--mask` や `--mask-values` とは一緒に使えない |
@@ -623,7 +643,7 @@ JSON と JSON Lines はレコードだけを書くので、`--lang` を付ける
 
 | 種類 | 間に入るキー |
 | --- | --- |
-| `reply`, `thinking` | `text`, `model`, `skill`, `subagent`, `subagent_type`, `subagent_description`, `parent_tool_use_id`, `usage` |
+| `reply`, `thinking` | `text`, `final`, `model`, `skill`, `subagent`, `subagent_type`, `subagent_description`, `parent_tool_use_id`, `usage` |
 | `call` | `tool`, `input`, `tool_use_id`, `result`, `skill`, `subagent`, `subagent_type`, `subagent_description`, `parent_tool_use_id`, `usage` |
 | `result` | `tool`, `input`, `tool_use_id`, `is_error`, `denial`, `text`, `subagent`, `subagent_type`, `subagent_description`, `parent_tool_use_id` |
 | `summary` | `text` |
@@ -725,6 +745,17 @@ Markdown と HTML の見出しは、最初の 4 つが `Prompt`、`answer` が `
   テキストブロックで出し、HTML ではそこに折りたたんで出します。`--fields` で
   `output` を除くと出ません。ほかの打ち方と、ファイルに出力が無い
   コマンドでは、`output` は空です。
+- `final` は、履歴ファイルでそのターンの最後にある返答で `true` です。
+  調べる内容を予告するような途中の返答の後に、そのターンが行き着いた返答です。
+  絞り込みで何が残るかに関わらずファイル全体で決まり、まだ続いている
+  ターンでは、その時点で最後の返答になります。思考ブロックでは常に `false` です。
+  Markdown と HTML はそうした返答の種類の後に `(final)`（`--lang ja` では
+  `(最終)`）を書き、
+  `records --type prompt,reply --final true --format md` でセッションを
+  依頼文と各依頼の行き着いた先として読めます。`--final` は、`--superseded` と
+  同じく `--around` と併用できません。応答の最初のレコードを `--final true`
+  が除くと、その応答の `usage` は、同じ応答で次に残るレコードに移ります。
+  残るレコードが無ければ、どこにも出ません。
 - `superseded` は、ユーザーがファイル内で後から別の依頼文を代わりに
   送った依頼文で `true` です。同じ行の後に続く依頼文のことで、Esc で
   依頼文を書き直したときや、返答を中断して送り直したときに生じます。
@@ -807,7 +838,7 @@ Markdown と HTML の見出しは、最初の 4 つが `Prompt`、`answer` が `
 `--format json` は、レコードをバージョンと実行時のフラグで包みます。
 
 ```json
-{"schema":14,"filter":"strict-v6","ccdig":"0.0.8",
+{"schema":15,"filter":"strict-v6","ccdig":"0.0.8",
  "run":{"since":"2026-10-05","until":"2026-10-11","tz":"Asia/Tokyo",
         "mask":["email","user"],"mask_values":["repo","person"],
         "no_mask":false},
@@ -819,7 +850,7 @@ Markdown と HTML の見出しは、最初の 4 つが `Prompt`、`answer` が `
 | `schema` | レコードや包みのキーが増えたり、減ったり、意味が変わったりするたびに上がる番号 |
 | `filter` | 「依頼文とみなすもの」の節のルールセットの名前。ルールの変更で残る依頼文が変わりうるときは必ず変わる |
 | `ccdig` | 文書を書いたバージョン |
-| `run` | 指定されたままの `--since`・`--until`・`--tz`（指定が無ければ `null`）、`--mask` の名前、値を除いた `--mask-values` のラベル、`--no-mask`。レコードの欠けが履歴の欠落なのか、狭い条件で実行したためなのかを見分けられる |
+| `run` | 指定されたままの `--since`・`--until`・`--tz`（指定が無ければ `null`）、`--mask` の名前、`!` 付きの外したルールの名前、値を除いた `--mask-values` のラベル、`--no-mask`。レコードの欠けが履歴の欠落なのか、狭い条件で実行したためなのかを見分けられる |
 | `items` | レコード |
 
 スクリプトは出力を読む前に、`ccdig version --format json` で `schema` と
@@ -1010,6 +1041,15 @@ ID・パス・名前は折り返さず、ページより広い表はその中で
     参照（`$VAR`、`ENV[...]`、`<placeholder>`、`%s`、`\u0000`）、コード
     （`self.token`、`config[`、`last_token`）、型名（`token: string`）で
     ある値はそのまま残します
+  - 認証情報の属性や使う場所を表す語で終わる名前（`tokenEndpoint`、
+    `tokenHost`、`credentialProviderVendor`、`secret_name`。語は
+    `callback`・`domain`・`endpoint`・`host`・`issuer`・`kind`・`name`・
+    `provider`・`redirect`・`server`・`type`・`vendor`）の後では、ラベルの
+    形の値（`CustomOauth2`、`my-app/prod/db`）と、ユーザー部・クエリ・
+    フラグメント・ランダムらしいパスの部分のない URL
+    （`https://api.box.com/oauth2/token`）を残します。ランダムらしい値は
+    そこでも伏せ、ほかの認証情報らしい名前の後の URL もすべて伏せます。
+    Webhook のようにパスに秘密を持つ URL があるためです
 - ツールの入力では、認証情報を表すキーの下の文字列（`{"password": "..."}`
   など）を、同じ基準でマスクします
 
@@ -1099,6 +1139,24 @@ ccdig: masked 3 by github-token, 2 by values/repo, 1 by email
 | `values` | `--mask-values` の `""` の下の値 |
 | `values/` とラベル | `--mask-values` のそのラベルの下の値 |
 
+組み込みのルールが秘密でない値を伏せたときは、報告でルールの名前を確かめ、
+先頭に `!` を付けた `--mask` でそのルールを外します。ほかのルールは
+そのまま効きます。シェルが `!` を解釈するので、値は引用符で囲みます。
+
+```sh
+ccdig records --session 1a2b --format md --mask '!credential-assignment'
+```
+
+- 外せる名前は上の表の組み込みのルールの名前です。知らない名前はエラーに
+  なります。
+- `credential-assignment` は認証情報らしい名前の後の値、`credential-key` は
+  ツールの入力でそうしたキーの下の文字列を伏せるルールで、片方を外しても
+  もう片方は残ります。
+- `--format json` の `run.mask` には、外したルールが `!` 付きで載ります。
+  どの形式でも、出力の後に標準エラーへ外したルールを 1 行書くので、
+  `CCDIG_MASK` で外したルールも見落としません:
+  `ccdig: left out of masking: credential-assignment; the secrets it finds are not masked`。
+
 ### 制約
 
 - `--no-mask` は、秘密情報も含めて書かれたとおりに出します。自分の端末で
@@ -1106,6 +1164,8 @@ ccdig: masked 3 by github-token, 2 by values/repo, 1 by email
 - パターンは特徴的なプレフィックスか認証情報らしい名前を手がかりにするため、
   それを持たない秘密情報は見逃します。たとえば空白で区切った
   `--password value` や、`snake_case` の識別子のように見える値です。
+  属性を表す名前の後のラベルの形の秘密も、`DB_PASSWORD_NAME=hunter2` の
+  ように残ります。
 - ツールの結果には、ツールが読んだもの、つまりファイルの中身・環境変数・
   コマンドの出力がそのまま入ります。
 - `records` が呼び出しと結果に出すツールの入力には、`Write` の呼び出しの中身のように、

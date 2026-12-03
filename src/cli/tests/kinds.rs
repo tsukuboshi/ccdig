@@ -685,12 +685,12 @@ fn every_record_names_the_turn_of_the_prompt_it_follows() -> TestResult {
         )
         .out;
     check_eq(
-        &md.contains("### 2026-10-15 09:00:08 JST - turn 2 - Reply\n"),
+        &md.contains("### 2026-10-15 09:00:08 JST - turn 2 - Reply (final)\n"),
         &true,
         &md,
     )?;
     check_eq(
-        &md.contains("### 2026-10-15 09:00:00 JST - Reply\n"),
+        &md.contains("### 2026-10-15 09:00:00 JST - Reply (final)\n"),
         &true,
         &md,
     )?;
@@ -782,6 +782,273 @@ fn thinking_lists_the_blocks_with_text_masked_and_the_tokens_on_the_first() -> T
         "mask report",
     )?;
     check_eq(&report.out.contains(&secret), &false, "no secret")?;
+    Ok(())
+}
+
+/// A session `ffff` of two turns: the first has a reply that says what it
+/// is doing, a thinking block, a tool call, and the reply that answers;
+/// the second has one reply, in a response with a tool call after it.
+fn history_with_final_replies() -> Result<History, Box<dyn Error>> {
+    let history = History::new("kinds/root")?;
+    let line = |uuid: &str, role: &str, at: &str, content: &Value| {
+        json!({
+            "type": role,
+            "uuid": uuid,
+            "sessionId": "ffff",
+            "timestamp": format!("2026-10-15T00:00:{at}Z"),
+            "message": {"role": role, "model": "claude-fable-5-2", "content": content},
+        })
+        .to_string()
+    };
+    let text = |words: &str| json!([{"type": "text", "text": words}]);
+    let call =
+        json!({"type": "tool_use", "id": "toolu_f", "name": "Bash", "input": {"command": "ls"}});
+    history.write(
+        "-Users-alice-shop/ffff.jsonl",
+        fixture_time()?,
+        &[
+            &line("f-1", "user", "01", &json!("look into it")),
+            &line("f-2", "assistant", "02", &text("Looking into it.")),
+            &line(
+                "f-3",
+                "assistant",
+                "03",
+                &json!([{"type": "thinking", "thinking": "list first", "signature": "s"}, call]),
+            ),
+            &line(
+                "f-4",
+                "user",
+                "04",
+                &json!([{"type": "tool_result", "tool_use_id": "toolu_f", "content": "a b"}]),
+            ),
+            &line("f-5", "assistant", "05", &text("There are two files.")),
+            &line("f-6", "user", "06", &json!("thanks")),
+            &line(
+                "f-7",
+                "assistant",
+                "07",
+                &json!([{"type": "text", "text": "Glad to help."}, call]),
+            ),
+        ],
+    )?;
+    Ok(history)
+}
+
+#[test]
+fn a_reply_says_whether_it_is_the_last_of_its_turn_and_final_keeps_those() -> TestResult {
+    let history = history_with_final_replies()?;
+    let listed = |flags: &[&str]| -> Result<Vec<Value>, Box<dyn Error>> {
+        let mut args = vec!["records", "--session", "ffff", "--type", "reply,thinking"];
+        args.extend_from_slice(flags);
+        let ran = history.run(&args);
+        check_eq(&ran.code, &0, &ran.err)?;
+        Ok(json_lines(ran)?
+            .iter()
+            .map(|record| json!([record.get("type"), record.get("text"), record.get("final")]))
+            .collect())
+    };
+    check_eq(
+        &listed(&[])?,
+        &vec![
+            json!(["reply", "Looking into it.", false]),
+            json!(["thinking", "list first", false]),
+            json!(["reply", "There are two files.", true]),
+            json!(["reply", "Glad to help.", true]),
+        ],
+        "every record",
+    )?;
+    check_eq(
+        &listed(&["--final", "true"])?,
+        &vec![
+            json!(["thinking", "list first", false]),
+            json!(["reply", "There are two files.", true]),
+            json!(["reply", "Glad to help.", true]),
+        ],
+        "the last reply of each turn, and the thinking as it is",
+    )?;
+    check_eq(
+        &listed(&["--final", "false"])?,
+        &vec![
+            json!(["reply", "Looking into it.", false]),
+            json!(["thinking", "list first", false]),
+        ],
+        "the replies before the last",
+    )?;
+    Ok(())
+}
+
+#[test]
+fn markdown_marks_the_last_reply_of_a_turn_in_its_heading() -> TestResult {
+    let history = history_with_final_replies()?;
+    let headings = |flags: &[&str]| -> Vec<String> {
+        let mut args = vec![
+            "records",
+            "--session",
+            "ffff",
+            "--type",
+            "reply",
+            "--format",
+            "md",
+            "--tz",
+            "UTC",
+        ];
+        args.extend_from_slice(flags);
+        history
+            .run(&args)
+            .out
+            .lines()
+            .filter(|line| line.starts_with("### "))
+            .map(str::to_owned)
+            .collect()
+    };
+    check_eq(
+        &headings(&[]),
+        &vec![
+            "### 2026-10-15 00:00:02 UTC - turn 1 - Reply".to_owned(),
+            "### 2026-10-15 00:00:05 UTC - turn 1 - Reply (final)".to_owned(),
+            "### 2026-10-15 00:00:07 UTC - turn 2 - Reply (final)".to_owned(),
+        ],
+        "English",
+    )?;
+    check_eq(
+        &headings(&["--lang", "ja", "--final", "true"]),
+        &vec![
+            "### 2026-10-15 00:00:05 UTC - \u{30bf}\u{30fc}\u{30f3} 1 - \u{8fd4}\u{7b54} (\u{6700}\u{7d42})".to_owned(),
+            "### 2026-10-15 00:00:07 UTC - \u{30bf}\u{30fc}\u{30f3} 2 - \u{8fd4}\u{7b54} (\u{6700}\u{7d42})".to_owned(),
+        ],
+        "Japanese, the last replies alone",
+    )?;
+    check_eq(
+        &headings(&["--fields", "!final"])
+            .iter()
+            .any(|line| line.contains("final")),
+        &false,
+        "--fields leaves the mark out",
+    )?;
+    Ok(())
+}
+
+#[test]
+fn final_is_the_last_reply_in_the_history_whatever_the_filters_keep() -> TestResult {
+    let history = history_with_final_replies()?;
+    let ran = history.run(&[
+        "records",
+        "--session",
+        "ffff",
+        "--type",
+        "reply",
+        "--until",
+        "2026-10-15T09:00:03",
+        "--tz",
+        "Asia/Tokyo",
+    ]);
+    check_eq(&ran.code, &0, &ran.err)?;
+    let listed: Vec<Value> = json_lines(ran)?
+        .iter()
+        .map(|record| json!([record.get("text"), record.get("final")]))
+        .collect();
+    check_eq(
+        &listed,
+        &vec![json!(["Looking into it.", false])],
+        "a later reply of the turn is out of the range",
+    )?;
+    Ok(())
+}
+
+#[test]
+fn final_true_moves_the_tokens_of_a_response_to_its_reply_that_stays() -> TestResult {
+    let history = History::new("kinds/root")?;
+    let response = json!({
+        "type": "assistant",
+        "uuid": "u-2",
+        "sessionId": "uuuu",
+        "timestamp": "2026-10-15T00:00:02Z",
+        "message": {
+            "id": "msg_u",
+            "model": "claude-fable-5-2",
+            "usage": {"input_tokens": 3_i32, "output_tokens": 40_i32},
+            "content": [
+                {"type": "text", "text": "Looking."},
+                {"type": "text", "text": "Done."},
+            ],
+        },
+    })
+    .to_string();
+    history.write(
+        "-Users-alice-shop/uuuu.jsonl",
+        fixture_time()?,
+        &[
+            r#"{"type":"user","uuid":"u-1","sessionId":"uuuu","timestamp":"2026-10-15T00:00:01Z","message":{"role":"user","content":"go"}}"#,
+            &response,
+        ],
+    )?;
+    let ran = history.run(&[
+        "records",
+        "--session",
+        "uuuu",
+        "--type",
+        "reply",
+        "--final",
+        "true",
+    ]);
+    check_eq(&ran.code, &0, &ran.err)?;
+    let listed: Vec<Value> = json_lines(ran)?
+        .iter()
+        .map(|record| json!([record.get("text"), record.pointer("/usage/output")]))
+        .collect();
+    check_eq(
+        &listed,
+        &vec![json!(["Done.", 40_u64])],
+        "the tokens are on the reply that stays",
+    )?;
+    Ok(())
+}
+
+#[test]
+fn a_reply_without_a_time_is_never_listed_so_it_is_not_the_last() -> TestResult {
+    let history = History::new("kinds/root")?;
+    history.write(
+        "-Users-alice-shop/tttt.jsonl",
+        fixture_time()?,
+        &[
+            r#"{"type":"user","uuid":"t-1","sessionId":"tttt","timestamp":"2026-10-15T00:00:01Z","message":{"role":"user","content":"go"}}"#,
+            r#"{"type":"assistant","uuid":"t-2","sessionId":"tttt","timestamp":"2026-10-15T00:00:02Z","message":{"role":"assistant","content":[{"type":"text","text":"Done."}]}}"#,
+            r#"{"type":"assistant","uuid":"t-3","sessionId":"tttt","message":{"role":"assistant","content":[{"type":"text","text":"No time."}]}}"#,
+        ],
+    )?;
+    let ran = history.run(&["records", "--session", "tttt", "--type", "reply"]);
+    check_eq(&ran.code, &0, &ran.err)?;
+    let listed: Vec<Value> = json_lines(ran)?
+        .iter()
+        .map(|record| json!([record.get("text"), record.get("final")]))
+        .collect();
+    check_eq(
+        &listed,
+        &vec![json!(["Done.", true])],
+        "the reply listed is the last",
+    )?;
+    Ok(())
+}
+
+#[test]
+fn final_needs_replies_and_cannot_go_with_around() -> TestResult {
+    let history = history_with_final_replies()?;
+    for (args, want) in [
+        (
+            &["records", "--type", "prompt", "--final", "true"][..],
+            "ccdig: --final needs --type reply\n",
+        ),
+        (
+            &[
+                "records", "--igrep", "files", "--around", "1", "--final", "true",
+            ][..],
+            "ccdig: --final cannot be used with --around\n",
+        ),
+    ] {
+        let ran = history.run(args);
+        check_eq(&ran.code, &1, &ran.err)?;
+        check_eq(ran.err.as_str(), want, &ran.err)?;
+    }
     Ok(())
 }
 

@@ -71,6 +71,9 @@ pub struct Reading {
     /// let through rather than only the prompts the patterns match; `None`
     /// otherwise.
     pub mentions: Option<Types>,
+    /// For `sessions --grep-mode all`: whether to keep only the sessions
+    /// whose counted matches, between them, match every including pattern.
+    pub mentions_all: bool,
     /// Whether to read how each sub-agent was started, for the records
     /// that say it; the others read none of its meta file.
     pub spawns: bool,
@@ -87,6 +90,13 @@ pub struct Reading {
 pub trait Pick {
     /// The record it makes.
     type Record: Select;
+
+    /// Whether `record`, from the block `block` of its line, is the last
+    /// reply of its turn, as only the whole file tells: asked once every
+    /// line has been seen. Only replies can be.
+    fn is_final(&self, _record: &Self::Record, _block: usize) -> bool {
+        false
+    }
 
     /// What the call `tool_use_id` came to, its text not yet masked, as
     /// only the whole file tells: asked once every line has been seen.
@@ -126,6 +136,12 @@ pub trait Pick {
 pub trait Select: Record {
     /// The kind's own facts for the filters.
     fn extra(&self) -> Extra<'_>;
+
+    /// Where the kind says whether it is the last reply of its turn,
+    /// `None` for a kind that does not.
+    fn final_mut(&mut self) -> Option<&mut bool> {
+        None
+    }
 
     /// The texts `--context` lists lines of, each named for `field`:
     /// `text` by default.
@@ -464,6 +480,7 @@ where
         mask,
         reading.around.unwrap_or_default(),
         &query.grep,
+        reading.mentions_all,
         reading.lang,
     );
     corpus.elsewhere = elsewhere.count();

@@ -52,6 +52,10 @@ const WEEK: [&str; 6] = [
     "Asia/Tokyo",
 ];
 
+/// An AWS setting from a reply that tripped the masking, as the reply
+/// shows it.
+const SETTING: &str = "\"credentialProviderVendor\": \"CustomOauth2\",\n\"tokenEndpoint\": \"https://api.box.com/oauth2/token\"";
+
 /// What a run printed and returned.
 struct Ran {
     /// The exit status.
@@ -463,6 +467,161 @@ fn an_unknown_mask_or_a_missing_mask_values_file_is_an_error() -> TestResult {
     Ok(())
 }
 
+/// A history with session `ssss`, whose one reply has `SETTING`, then
+/// `password=` and `secret`, then a GitHub token.
+fn history_with_a_setting(secret: &str) -> Result<History, Box<dyn Error>> {
+    let history = History::new("kinds/root")?;
+    let github = format!("ghp_{}", "a1B2".repeat(9));
+    let response = json!({
+        "type": "assistant",
+        "uuid": "s-2",
+        "sessionId": "ssss",
+        "timestamp": "2026-10-15T00:00:02Z",
+        "message": {
+            "id": "msg_s",
+            "model": "claude-fable-5-2",
+            "content": [
+                {"type": "text", "text": format!("{SETTING}\npassword={secret}\n{github}")},
+            ],
+        },
+    })
+    .to_string();
+    history.write(
+        "-Users-alice-shop/ssss.jsonl",
+        fixture_time()?,
+        &[
+            r#"{"type":"user","uuid":"s-1","sessionId":"ssss","timestamp":"2026-10-15T00:00:01Z","message":{"role":"user","content":"show the setting"}}"#,
+            &response,
+        ],
+    )?;
+    Ok(history)
+}
+
+/// The text of each record `args` lists from `history_with_a_setting`,
+/// and what it writes on stderr, after checking that it succeeds.
+fn setting_texts(
+    history: &History,
+    environment: &Environment,
+    args: &[&str],
+) -> Result<(Vec<String>, String), Box<dyn Error>> {
+    let mut full = vec![
+        "records",
+        "--session",
+        "ssss",
+        "--type",
+        "reply",
+        "--mask-report",
+        "text",
+    ];
+    full.extend_from_slice(args);
+    let ran = history.run_in(environment, &full);
+    check_eq(&ran.code, &0, &ran.err)?;
+    let err = ran.err.clone();
+    let texts = strings(&json_lines(ran)?, "text")
+        .into_iter()
+        .map(str::to_owned)
+        .collect();
+    Ok((texts, err))
+}
+
+#[test]
+fn a_reply_keeps_the_url_and_provider_of_a_setting_and_masks_its_password() -> TestResult {
+    // Assembled at run time so that no secret-shaped literal is committed.
+    let secret = "a1B2".repeat(5);
+    let history = history_with_a_setting(&secret)?;
+    let (texts, err) = setting_texts(&history, &environment(), &[])?;
+    check_eq(
+        &texts,
+        &vec![format!(
+            "{SETTING}\npassword=***REDACTED***\n***REDACTED***"
+        )],
+        "the setting stays and the password and token are masked",
+    )?;
+    check_eq(
+        err.as_str(),
+        "ccdig: masked 1 by credential-assignment, 1 by github-token\n",
+        "mask report",
+    )?;
+    Ok(())
+}
+
+#[test]
+fn mask_with_a_leading_bang_leaves_out_one_rule_from_the_flag_or_the_variable() -> TestResult {
+    let secret = "a1B2".repeat(5);
+    let history = history_with_a_setting(&secret)?;
+    let want = vec![format!("{SETTING}\npassword={secret}\n***REDACTED***")];
+    let variable = Environment {
+        mask: Some("!credential-assignment".into()),
+        ..environment()
+    };
+    for (name, environment, args) in [
+        (
+            "flag",
+            environment(),
+            &["--mask", "!credential-assignment"][..],
+        ),
+        ("variable", variable, &[][..]),
+    ] {
+        let (texts, err) = setting_texts(&history, &environment, args)?;
+        check_eq(&texts, &want, name)?;
+        check_eq(
+            err.as_str(),
+            "ccdig: masked 1 by github-token\nccdig: left out of masking: credential-assignment; the secrets it finds are not masked\n",
+            name,
+        )?;
+    }
+    let ran = history.run(&[
+        "records",
+        "--session",
+        "ssss",
+        "--format",
+        "json",
+        "--mask",
+        "email,!credential-assignment",
+    ]);
+    let document: Value = serde_json::from_str(&ran.out)?;
+    check_eq(
+        &document.pointer("/run/mask"),
+        &Some(&json!(["email", "!credential-assignment"])),
+        "the run says which rule was left out",
+    )?;
+    Ok(())
+}
+
+#[test]
+fn mask_with_a_leading_bang_and_an_unknown_rule_is_an_error() -> TestResult {
+    let history = History::new("root")?;
+    for value in ["!phone", "!email"] {
+        let ran = history.run_week(&["records", "--mask", value]);
+        check_eq(&ran.code, &1, value)?;
+        check_eq(
+            &ran.err.starts_with(&format!(
+                "ccdig: --mask: unknown rule \"{}\": use aws-credential, aws-key-id, ",
+                value.strip_prefix('!').unwrap_or_default()
+            )),
+            &true,
+            &ran.err,
+        )?;
+        check_eq(&ran.err.contains("credential-key\n"), &true, &ran.err)?;
+    }
+    let ran = history.run_week(&["records", "--no-mask", "--mask", "!jwt"]);
+    check_eq(&ran.err.contains("--no-mask"), &true, &ran.err)?;
+    let variable = Environment {
+        mask: Some("ip,!phone".into()),
+        ..environment()
+    };
+    let from_variable = history.run_in(&variable, &["records"]);
+    check_eq(&from_variable.code, &1, &from_variable.err)?;
+    check_eq(
+        &from_variable
+            .err
+            .starts_with("ccdig: CCDIG_MASK: unknown rule \"phone\": use aws-credential, "),
+        &true,
+        &from_variable.err,
+    )?;
+    Ok(())
+}
+
 /// A history with one session that has two prompts, a reply with a
 /// thinking block and a tool call, and the tool's result.
 fn history_with_a_conversation() -> Result<History, Box<dyn Error>> {
@@ -560,7 +719,7 @@ fn records_in_markdown_read_as_one_thread() -> TestResult {
         "# Records",
         "## List posts",
         "- Prompt\n\n```text\nlist the posts",
-        "- Reply\n\n```text\nListing them.",
+        "- Reply (final)\n\n```text\nListing them.",
         "- Tool call\n\n- Tool: `Bash`",
         "- Prompt\n\n```text\nthanks",
     ]
@@ -736,7 +895,7 @@ fn version_and_help() -> TestResult {
     check_eq(&json.code, &0, &json.err)?;
     check_eq(
         &json.out,
-        &format!("{{\"version\":\"{VERSION}\",\"schema\":14,\"filter\":\"strict-v6\"}}\n"),
+        &format!("{{\"version\":\"{VERSION}\",\"schema\":15,\"filter\":\"strict-v6\"}}\n"),
         "version --format json",
     )?;
     for args in [&[][..], &["--help"][..], &["records", "--help"][..]] {
@@ -757,7 +916,7 @@ fn help_shows_examples_and_where_the_record_flags_are() -> TestResult {
         "  # Share a log with people\n",
         "  ccdig records --session 1a2b --type prompt,reply,call --format html --mask-report text > session.html\n",
         "  # Search past sessions\n",
-        "  ccdig sessions --igrep deploy --sort matches --format md --limit 10\n",
+        "  ccdig sessions --session '!current' --igrep deploy --sort matches --format md --limit 10\n",
         "  # Review how you use Claude Code\n",
         "  ccdig records --type result --tool Bash --status error --subagents --format md\n",
         "  # Count usage\n",
@@ -774,7 +933,7 @@ fn help_shows_examples_and_where_the_record_flags_are() -> TestResult {
         "add the tool calls with --type prompt,reply,call.\nSuch a search says on stderr how many tool calls match too.\nA tool call's input can be long",
         "ccdig records --type prompt,reply,call --igrep deploy \\\n    --message-chars 500",
         "or cut the texts and, in JSON and JSON Lines, leave out the keys every\nrecord of a session repeats, as in",
-        "Markdown and HTML write none of those keys in each record; read replies with\n  ccdig records --session 1a2b --type reply --message-chars 1500 --format md\n",
+        "Markdown and HTML write none of those keys in each record; read replies with\n  ccdig records --session 1a2b --type reply --message-chars 1500 --format md\nor a session as its prompts and the last reply of each turn, with\n  ccdig records --session 1a2b --type prompt,reply --final true --format md\n",
         "Also read sub-agent transcripts, which are left out by default",
         "--type call shows each call with its result, so the answers to a\nquestion are not left out",
         "  ccdig records --type prompt,reply,call --igrep deploy --around 2 --format md\n",
@@ -788,14 +947,18 @@ fn help_shows_examples_and_where_the_record_flags_are() -> TestResult {
         "--grep and --igrep search the prompts and replies, and count the matches\nof each session",
         "  ccdig sessions --igrep deploy --type prompt,reply,call,result --subagents --format md\n",
         "in sessions, they search the records of the types --type picks",
+        "Given more than once, they keep the sessions that match one of them; keep\nthose that match every one, each in any of their records, as in\n  ccdig sessions --igrep deploy --igrep rollback --grep-mode all --format md\n",
+        "Run from inside Claude Code, a search finds the prompt that asked for it,\nand says so on stderr; leave out the session it runs in with\n--session '!current', as in\n  ccdig sessions --session '!current' --igrep deploy --format md\n",
     ] {
         check_eq(&sessions.contains(part), &true, &sessions)?;
     }
     // The help wraps its lines where the terminal ends, so read it as words.
     let prompt = "- prompt: The prompts a person typed: text, slash commands, ! commands, answers to a dialog, and plans approved or rejected; --kind narrows them in records, stats, and digest";
+    let mask = "--mask <KIND> Also mask these, or with a leading !, leave out the built-in rule of this name as --mask-report counts it, such as '!credential-assignment'; the masks listed here are not built-in rules";
     for help in [&records, &sessions] {
         let words = help.split_whitespace().collect::<Vec<_>>().join(" ");
         check_eq(&words.contains(prompt), &true, help)?;
+        check_eq(&words.contains(mask), &true, help)?;
     }
     let top = history.run(&["--help"]).out;
     check_eq(
@@ -2147,7 +2310,7 @@ fn the_json_envelope_records_how_the_output_was_made() -> TestResult {
     )?;
     check_eq(
         &document.get("schema"),
-        &Some(&serde_json::json!(14_i32)),
+        &Some(&serde_json::json!(15_i32)),
         "schema",
     )?;
     check_eq(

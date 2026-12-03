@@ -5,7 +5,7 @@
 use alloc::borrow::Cow;
 use alloc::collections::VecDeque;
 use core::mem;
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 
 use super::excerpt::excerpt;
 use super::kinds::Records;
@@ -70,6 +70,9 @@ pub struct Spent {
 pub struct Mention {
     /// The texts a search reads, masked, each named for its field.
     fields: Vec<(String, String)>,
+    /// The indices of the including patterns it matched, when
+    /// `--grep-mode all` asks which.
+    hits: Vec<usize>,
     /// Its line ID and block, which a resumed copy repeats.
     key: (String, usize),
     /// Its type, as `--type` names it.
@@ -123,6 +126,12 @@ impl Mention {
         }
     }
 
+    /// The indices of the including patterns it matched, when
+    /// `--grep-mode all` asked which; empty otherwise.
+    pub fn hits(&self) -> &[usize] {
+        &self.hits
+    }
+
     /// When it was written, to order the matches of a session and its
     /// sub-agents.
     pub const fn instant(&self) -> Timestamp {
@@ -145,7 +154,7 @@ impl Mention {
     }
 
     /// The mention of `record`, its block `block`, with its masked text.
-    fn of<T>(record: &T, block: usize) -> Self
+    fn of<T>(record: &T, block: usize, hits: Vec<usize>) -> Self
     where
         T: Select,
     {
@@ -155,6 +164,7 @@ impl Mention {
                 .into_iter()
                 .map(|(field, text)| (field, text.into_owned()))
                 .collect(),
+            hits,
             key: (record.source().uuid.clone(), block),
             kind: record.kind(),
             masked: record.masked(),
@@ -170,6 +180,9 @@ struct Kept<T> {
     drafts: Vec<(usize, Draft<T>)>,
     /// The keys of the responses whose tokens a kept record carries.
     priced: HashSet<String>,
+    /// For each of `drafts`, the key of the response its line is part of,
+    /// `None` for a line without tokens.
+    responses: Vec<Option<String>>,
 }
 
 /// The tokens of the response a line is part of, and what tells that
@@ -315,9 +328,13 @@ where
         {
             *slot = Some(of.tokens);
         }
-        match at {
-            Some(index) => self.drafts.insert(index, (block, draft)),
-            None => self.drafts.push((block, draft)),
+        let key = response.map(|of| of.key.clone());
+        if let Some(index) = at {
+            self.drafts.insert(index, (block, draft));
+            self.responses.insert(index, key);
+        } else {
+            self.drafts.push((block, draft));
+            self.responses.push(key);
         }
     }
 }
@@ -435,6 +452,7 @@ fn matches_on<'file>(
     entry: &Entry,
     spot: impl Fn(Stamp) -> Spot<'file>,
     query: &Query,
+    hits: bool,
 ) -> Vec<(usize, Draft<Turn>)> {
     let Some(picker) = counter else {
         return Vec::new();
@@ -452,7 +470,7 @@ fn matches_on<'file>(
         .pick(&spot(timestamp), entry)
         .into_iter()
         .filter_map(|(block, mut draft)| {
-            (verdict(query, &mut draft, false) == Verdict::Hit).then_some((block, draft))
+            (verdict(query, &mut draft, hits) == Verdict::Hit).then_some((block, draft))
         })
         .collect()
 }
@@ -514,7 +532,7 @@ fn later(last: Option<Stamp>, entry: &Entry, query: &Query) -> Option<Stamp> {
 /// then masked and given the title. A prompt `--superseded` in `query`
 /// leaves out is dropped here, as only now is it known.
 fn seal_all<P>(
-    drafts: Vec<(usize, Draft<P::Record>)>,
+    kept: Kept<P::Record>,
     picker: &P,
     query: &Query,
     mask: &Mask,
@@ -523,21 +541,42 @@ fn seal_all<P>(
 where
     P: Pick,
 {
-    drafts
-        .into_iter()
-        .filter_map(|(block, mut draft)| {
-            draft.answer(mask, |id| picker.outcome(id));
-            draft.write_output(mask, |line| picker.output(line));
-            let superseded = picker.superseded(draft.record());
-            if superseded {
-                draft.mark_superseded();
+    // The tokens of a reply `--final` drops, for the next record of its
+    // response that stays, as `Kept::keep` would have given them.
+    let mut carried: HashMap<String, Usage> = HashMap::new();
+    let mut sealed = Vec::with_capacity(kept.drafts.len());
+    for ((block, mut draft), response) in kept.drafts.into_iter().zip(kept.responses) {
+        draft.answer(mask, |id| picker.outcome(id));
+        draft.write_output(mask, |line| picker.output(line));
+        let superseded = picker.superseded(draft.record());
+        if superseded {
+            draft.mark_superseded();
+        }
+        let is_final = picker.is_final(draft.record(), block);
+        if is_final {
+            draft.mark_final();
+        }
+        if draft.finalizable() && query.final_reply.is_some_and(|want| want != is_final) {
+            if let Some(key) = response
+                && let Some(tokens) = draft.usage_mut().and_then(Option::take)
+            {
+                carried.insert(key, tokens);
             }
-            if draft.supersedable() && query.superseded.is_some_and(|want| want != superseded) {
-                return None;
-            }
-            Some((block, mask.seal(draft, title)))
-        })
-        .collect()
+            continue;
+        }
+        if let Some(ref key) = response
+            && let Some(slot) = draft.usage_mut()
+            && slot.is_none()
+            && let Some(tokens) = carried.remove(key)
+        {
+            *slot = Some(tokens);
+        }
+        if draft.supersedable() && query.superseded.is_some_and(|want| want != superseded) {
+            continue;
+        }
+        sealed.push((block, mask.seal(draft, title)));
+    }
+    sealed
 }
 
 /// What the filters in `query` make of `draft`, noting in it which
@@ -608,6 +647,7 @@ where
     let mut kept = Kept {
         drafts: Vec::new(),
         priced: HashSet::new(),
+        responses: Vec::new(),
     };
     let mut keeper = Keeper::new(reading);
     let mut counter = reading.mentions.map(Records::new);
@@ -632,16 +672,15 @@ where
         }
         let seen = &titles;
         let at = move |timestamp| seen.spot(file, line, mask, started, timestamp);
-        let tallied = matches_on(counter.as_mut(), &entry, at, query);
+        let tallied = matches_on(counter.as_mut(), &entry, at, query, reading.mentions_all);
         if let Keeper::Tally(ref mut found) = keeper {
-            found.extend(
-                tallied
-                    .into_iter()
-                    .map(|(block, draft)| Mention::of(draft.record(), block)),
-            );
+            found.extend(tallied.into_iter().map(|(block, mut draft)| {
+                let hits = mem::take(draft.hits_mut());
+                Mention::of(draft.record(), block, hits)
+            }));
         }
         elsewhere.extend(
-            matches_on(others.as_mut(), &entry, at, query)
+            matches_on(others.as_mut(), &entry, at, query, false)
                 .into_iter()
                 // Only `Mask::seal` gives a record out, so the key is copied.
                 .map(|(block, draft)| (draft.record().source().uuid.clone(), block)),
@@ -678,7 +717,7 @@ where
         masked: file.parent.is_none().then_some(&title_masked),
         text: &masked_title,
     };
-    let records = seal_all(kept.drafts, &picker, query, mask, &sealing);
+    let records = seal_all(kept, &picker, query, mask, &sealing);
     let stats = lines.stats();
     Ok(Read {
         cwd,

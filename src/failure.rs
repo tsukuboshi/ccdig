@@ -64,9 +64,16 @@ pub enum Failure {
         /// The variable.
         variable: &'static str,
     },
+    /// `--final` is given with `--around`, which keeps the records next
+    /// to a reply before its file tells whether it is the last of its turn.
+    #[error("--final cannot be used with --around")]
+    FinalWithAround,
     /// `--grep` is not a valid regular expression.
     #[error("parse grep: {0}")]
     Grep(#[source] regex::Error),
+    /// `--grep-mode` is given without a pattern for it to combine.
+    #[error("--grep-mode needs --grep or --igrep with a pattern that does not start with !")]
+    GrepModeNeedsGrep,
     /// `--root` is not given and there is no home directory to default to.
     #[error("find the default --root: HOME is not set")]
     Home,
@@ -185,6 +192,17 @@ pub enum Failure {
         /// The keys the command writes, listed.
         known: String,
         /// The unknown key.
+        name: String,
+    },
+    /// `--mask` or `CCDIG_MASK` leaves out a rule, after a `!`, that is
+    /// not one of the built-in rules.
+    #[error("{flag}: unknown rule {name:?}: use {known}")]
+    UnknownRule {
+        /// `--mask` or `CCDIG_MASK`, where the name was given.
+        flag: &'static str,
+        /// The names of the built-in rules, listed.
+        known: String,
+        /// The unknown name, without the `!`.
         name: String,
     },
     /// `--tz` names no known time zone.
