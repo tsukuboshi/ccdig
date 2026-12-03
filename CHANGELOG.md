@@ -53,6 +53,11 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   prompt `- previous reply:` instead of `- after:`, which read as the
   reply to the prompt; scripts that match `- after:` need updating. The
   reply shown is the same, and so is `- 直前の返答:` with `--lang ja`.
+- `records --help` and the README say that leaving out the keys every
+  record of a session repeats with `--fields` is for JSON and JSON
+  Lines, as Markdown and HTML write none of them in each record, and
+  show how to read a session's replies in Markdown and how to keep the
+  flags given every time in a shell function.
 - The digest's note of the prompts it left out says how to show them:
   raise `--max-session-chars` or narrow with `--kind`.
 - The help of `--type prompt` says it holds text, slash commands, `!`

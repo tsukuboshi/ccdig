@@ -205,11 +205,13 @@ pub enum Command {
                       Such a search says on stderr how many tool calls match too.\n\
                       A tool call's input can be long: narrow it with --limit, as in\n\
                       \x20 ccdig records --type prompt,reply,call --igrep deploy --limit 20\n\
-                      or cut the texts and leave out the keys every record of a session\n\
-                      repeats, as in\n\
+                      or cut the texts and, in JSON and JSON Lines, leave out the keys every\n\
+                      record of a session repeats, as in\n\
                       \x20 ccdig records --type prompt,reply,call --igrep deploy \\\n\
                       \x20   --message-chars 500 --tool-chars 100 \\\n\
                       \x20   --fields '!agent,!session_title,!project,!cwd,!git_branch'\n\
+                      Markdown and HTML write none of those keys in each record; read replies with\n\
+                      \x20 ccdig records --session 1a2b --type reply --message-chars 1500 --format md\n\
                       --type call shows each call with its result, so the answers to a\n\
                       question are not left out; --type result lists the results alone.\n\
                       List the records around each match with --around, as in\n\

@@ -118,10 +118,18 @@ Claude Code の中から ccdig を呼ぶと、ほかのセッションで決め�
 ccdig records --session '!current' --type prompt,reply,call --igrep deploy \
   --grep '!WIP' --format md --limit 20
 
-# 同じキーを省き、本文とツールの入出力を切り詰めて検索する
+# 同じ検索を JSON Lines で、同じキーを省き、
+# 本文とツールの入出力を切り詰めて出す
 ccdig records --session '!current' --type prompt,reply,call --igrep deploy \
   --message-chars 500 --tool-chars 200 \
   --fields '!agent,!session_title,!project,!cwd,!git_branch'
+
+# セッションの返答を 1500 字ずつに切り詰めて読む。Markdown は繰り返すキーを
+# レコードごとには書かないので、--fields は要らない
+ccdig records --session b799 --type reply --message-chars 1500 --format md
+
+# 毎回付ける指定は shell の関数にまとめる。使うときは ccread --session b799
+ccread() { ccdig records --type reply --message-chars 1500 --format md "$@"; }
 
 # "deploy" に最も多く触れたセッションを、最初に一致した行付きで出す
 ccdig sessions --igrep deploy --sort matches --fields '!usage' --limit 10
@@ -557,9 +565,10 @@ ccdig digest --kind text --since 2026-11-16 --session '!current'
 で、指定したキーだけを、レコードが書く順に出します（カンマ区切りか
 繰り返しで指定）。Markdown と HTML では、そのキーの部分と列だけを出します。
 絞り込みと同じく先頭に `!` を付けたキーは逆に除くので、
-`--fields '!agent,!session_title,!project,!cwd,!git_branch'` は同じ
-セッションのどのレコードにも繰り返し入るキーを省き、
-`sessions --fields '!usage'` はトークン数を省きます。コマンドが書かない
+`--fields '!agent,!session_title,!project,!cwd,!git_branch'` は JSON と
+JSON Lines で、同じセッションのどのレコードにも繰り返し入るキーを省き、
+`sessions --fields '!usage'` はトークン数を省きます。Markdown と HTML は
+これらのキーをレコードごとには書かないので、読むときに `--fields` は要りません。コマンドが書かない
 キーを指定するとエラーです。Markdown と HTML でも、各見出しの種類とセッションの
 タイトルは常に出し、`records` の `usage` のように Markdown に出ないキーは
 指定しても何も変わりません。

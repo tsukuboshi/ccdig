@@ -130,10 +130,18 @@ changed a file and when, to check later which request a change came from.
 ccdig records --session '!current' --type prompt,reply,call --igrep deploy \
   --grep '!WIP' --format md --limit 20
 
-# The same search, without repeated keys, texts and tool I/O cut short
+# The same search in JSON Lines, without repeated keys, texts and tool I/O
+# cut short
 ccdig records --session '!current' --type prompt,reply,call --igrep deploy \
   --message-chars 500 --tool-chars 200 \
   --fields '!agent,!session_title,!project,!cwd,!git_branch'
+
+# A session's replies to read, each cut to 1500 characters; Markdown writes
+# none of the repeated keys in each record, so it needs no --fields
+ccdig records --session b799 --type reply --message-chars 1500 --format md
+
+# The flags given every time, kept in a shell function: ccread --session b799
+ccread() { ccdig records --type reply --message-chars 1500 --format md "$@"; }
 
 # The sessions that mention "deploy" most, with the line each first matched
 ccdig sessions --igrep deploy --sort matches --fields '!usage' --limit 10
@@ -587,8 +595,9 @@ the order the records write them, and in Markdown and HTML it shows only
 the parts and the columns of those keys. A key with a leading `!` is left out instead, as
 with the filters, so
 `--fields '!agent,!session_title,!project,!cwd,!git_branch'` drops the keys
-every record of a session repeats, and `sessions --fields '!usage'` drops
-the tokens. A key the command does not write is an error. In Markdown and
+every record of a session repeats in JSON and JSON Lines, and
+`sessions --fields '!usage'` drops the tokens. Markdown and HTML write
+none of those keys in each record, so reading them needs no `--fields`. A key the command does not write is an error. In Markdown and
 HTML, the type in each heading and the session title always show, and a key it does
 not show, such as `usage` of `records`, changes nothing.
 
