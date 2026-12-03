@@ -29,7 +29,7 @@ source: src/testing.rs
 In src/cart.rs.
 ```
 
-### 2026-10-13 12:01:05 JST - turn 1 - Reply
+### 2026-10-13 12:01:05 JST - turn 1 - Reply (final)
 
 ```text
 The total is computed in src/cart.rs.
@@ -68,7 +68,7 @@ Searching src.
 src/cart.rs
 ```
 
-### 2026-10-13 12:00:45 JST - Reply - `agent-a1`
+### 2026-10-13 12:00:45 JST - Reply (final) - `agent-a1`
 
 ```text
 In src/cart.rs.
@@ -83,7 +83,7 @@ In src/cart.rs.
 - Subagent type: `general-purpose`
 - Description: Look in \*src\* and # lib
 
-### 2026-10-13 12:00:30 JST - Reply - `agent-a2`
+### 2026-10-13 12:00:30 JST - Reply (final) - `agent-a2`
 
 ```text
 Found src/cart.rs.

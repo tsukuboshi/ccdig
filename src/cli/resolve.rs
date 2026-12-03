@@ -73,6 +73,8 @@ struct Narrowing {
     /// The kinds, besides those picked, whose matches a search counts for
     /// the note that `--type` would list them.
     elsewhere: Option<Types>,
+    /// `--final`.
+    final_reply: Option<bool>,
     /// `--status`: whether to keep only failed results, only the others,
     /// or both.
     is_error: Option<bool>,
@@ -95,6 +97,30 @@ struct Narrowing {
     touched: Vec<String>,
     /// Whether to add up each session's tokens, for `sessions`.
     usage: bool,
+}
+
+/// What `ccdig records` was given, its shared flags merged.
+struct RecordsFlags {
+    /// `--skill` and `--subagents`.
+    activity: Activity,
+    /// `--around`.
+    around: Option<usize>,
+    /// The shared flags, given before and after the subcommand.
+    common: Common,
+    /// `--context`.
+    context: Option<usize>,
+    /// `--final`.
+    final_reply: Option<bool>,
+    /// `--message-chars`.
+    message_chars: Option<String>,
+    /// `--format` and `--fields`.
+    output: Output,
+    /// `--kind` and `--superseded`.
+    prompted: Prompted,
+    /// `--type`, `--tool`, `--status`, and `--denial`.
+    selection: Selection,
+    /// `--tool-chars`.
+    tool_chars: Option<String>,
 }
 
 /// What `ccdig sessions` was given, its shared flags merged.
@@ -218,6 +244,7 @@ impl Flags {
             query: Query {
                 branches: Filter::names(common.branches),
                 denials: Filter::names(narrowing.denials),
+                final_reply: narrowing.final_reply,
                 grep,
                 grep_mode: record_mode,
                 is_error: narrowing.is_error,
@@ -759,45 +786,27 @@ pub fn resolve(
             around,
             common: later,
             context,
+            final_reply,
             message_chars,
             output,
             prompted,
             selection,
             tool_chars,
-        } => {
-            if around.is_some_and(|records| records > 0) && prompted.superseded.is_some() {
-                return Err(Failure::SupersededWithAround);
-            }
-            // Only when the kinds are the default, which a search may not
-            // know leaves the tool calls out.
-            let by_default = selection.types.is_empty();
-            let (kinds, picks) = picked(selection, activity, prompted)?;
-            let format: Format = output.format.into();
-            let fields = fields(output.fields, &RECORD_KEYS)?;
-            let cuts = Cuts {
-                message: char_span(message_chars, "--message-chars")?,
-                tool: char_span(tool_chars, "--tool-chars")?,
-            };
-            let narrowing = Narrowing {
+        } => records_config(
+            RecordsFlags {
+                activity,
                 around,
+                common: earlier.merged(later),
                 context,
-                context_by_default: (!format.is_read()).then_some(0),
-                elsewhere: (by_default && kinds == Types::CONVERSATION).then_some(Types {
-                    calls: true,
-                    ..Types::default()
-                }),
-                spawns: true,
-                ..picks
-            };
-            let flags = Flags::with_env(earlier.merged(later), environment)?;
-            Ok(Config::Records {
-                cuts,
-                fields,
-                format,
-                kinds,
-                shared: Box::new(flags.shared(narrowing, format.is_read(), environment)?),
-            })
-        }
+                final_reply,
+                message_chars,
+                output,
+                prompted,
+                selection,
+                tool_chars,
+            },
+            environment,
+        ),
         Command::Sessions {
             common: later,
             output,
@@ -864,6 +873,69 @@ fn digest_config(
     Ok(Config::Digest {
         limits,
         shared: Box::new(flags.shared(narrowing, true, environment)?),
+    })
+}
+
+/// The configuration of `records`.
+///
+/// # Errors
+///
+/// When a flag or an environment variable holds a value it does not take,
+/// or the flags do not go together.
+fn records_config(given: RecordsFlags, environment: &Environment) -> Result<Config, Failure> {
+    let RecordsFlags {
+        activity,
+        around,
+        common,
+        context,
+        final_reply,
+        message_chars,
+        output,
+        prompted,
+        selection,
+        tool_chars,
+    } = given;
+    if around.is_some_and(|records| records > 0) && prompted.superseded.is_some() {
+        return Err(Failure::SupersededWithAround);
+    }
+    if around.is_some_and(|records| records > 0) && final_reply.is_some() {
+        return Err(Failure::FinalWithAround);
+    }
+    // Only when the kinds are the default, which a search may not
+    // know leaves the tool calls out.
+    let by_default = selection.types.is_empty();
+    let (kinds, picks) = picked(selection, activity, prompted)?;
+    if final_reply.is_some() && !kinds.replies {
+        return Err(Failure::TypeForFlag {
+            flag: "--final",
+            kinds: "reply",
+        });
+    }
+    let format: Format = output.format.into();
+    let fields = fields(output.fields, &RECORD_KEYS)?;
+    let cuts = Cuts {
+        message: char_span(message_chars, "--message-chars")?,
+        tool: char_span(tool_chars, "--tool-chars")?,
+    };
+    let narrowing = Narrowing {
+        around,
+        context,
+        context_by_default: (!format.is_read()).then_some(0),
+        elsewhere: (by_default && kinds == Types::CONVERSATION).then_some(Types {
+            calls: true,
+            ..Types::default()
+        }),
+        final_reply,
+        spawns: true,
+        ..picks
+    };
+    let flags = Flags::with_env(common, environment)?;
+    Ok(Config::Records {
+        cuts,
+        fields,
+        format,
+        kinds,
+        shared: Box::new(flags.shared(narrowing, format.is_read(), environment)?),
     })
 }
 

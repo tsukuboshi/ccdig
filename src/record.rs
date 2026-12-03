@@ -20,7 +20,7 @@ pub const FIRST_MATCH_CHARS: usize = 200;
 
 /// The keys a line of `records` can have, in the order the kinds write
 /// them, for `--fields`.
-pub const RECORD_KEYS: [&str; 37] = [
+pub const RECORD_KEYS: [&str; 38] = [
     "type",
     "agent",
     "agent_version",
@@ -47,6 +47,7 @@ pub const RECORD_KEYS: [&str; 37] = [
     "output",
     "permission_mode",
     "superseded",
+    "final",
     "model",
     "skill",
     "subagent",
@@ -381,6 +382,12 @@ pub struct Reply {
     pub head: Head,
     /// The text or thinking block, masked.
     pub text: String,
+    /// Whether it is the last reply of its turn in the file, which only
+    /// the whole file tells, whatever the filters keep: what a turn came
+    /// to, after the replies on the way. Always `false` for a thinking
+    /// block.
+    #[serde(rename = "final")]
+    pub is_final: bool,
     /// The model that wrote it.
     pub model: String,
     /// The skill running at the time, or empty.

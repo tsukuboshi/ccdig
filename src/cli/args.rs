@@ -214,6 +214,8 @@ pub enum Command {
                       \x20   --fields '!agent,!session_title,!project,!cwd,!git_branch'\n\
                       Markdown and HTML write none of those keys in each record; read replies with\n\
                       \x20 ccdig records --session 1a2b --type reply --message-chars 1500 --format md\n\
+                      or a session as its prompts and the last reply of each turn, with\n\
+                      \x20 ccdig records --session 1a2b --type prompt,reply --final true --format md\n\
                       --type call shows each call with its result, so the answers to a\n\
                       question are not left out; --type result lists the results alone.\n\
                       List the records around each match with --around, as in\n\
@@ -248,6 +250,17 @@ pub enum Command {
         /// 0 in JSON and JSON Lines, none in Markdown and HTML].
         #[arg(long, value_name = "N", help_heading = "Output", display_order = 61)]
         context: Option<usize>,
+        /// Keep only the last reply of each turn, what the turn came to
+        /// (true), or only the replies before it (false); the other types
+        /// stay. Last is in the whole history, whatever the filters keep,
+        /// and in a turn still running, the last so far.
+        #[arg(
+            long = "final",
+            value_name = "BOOL",
+            help_heading = "Filters",
+            display_order = 33
+        )]
+        final_reply: Option<bool>,
         /// Keep this many characters of the text of each prompt, reply, and
         /// summary, or with FROM-TO, those characters, counted from 1, to
         /// read on where a cut left off [default: all of them].

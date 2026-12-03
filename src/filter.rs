@@ -81,6 +81,10 @@ pub struct Query {
     pub branches: Filter<String>,
     /// `--denial`: exact reasons a call did not run.
     pub denials: Filter<String>,
+    /// `--final`: only the last reply of each turn when `true`, only the
+    /// others when `false`. A file tells it only once it is read to the
+    /// end, so `admits` does not see it.
+    pub final_reply: Option<bool>,
     /// `--grep` and `--igrep`, compiled by `patterns`.
     pub grep: Filter<Regex>,
     /// `--grep-mode`: whether a record must match one of the including

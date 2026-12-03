@@ -261,7 +261,7 @@ Counting them takes about as long as listing them would; give `--type`
 to skip it. The line leaves the exit status as it is, under
 `--on-skip fail` too, and tool results are not counted.
 
-Eight options apply to some kinds only:
+Nine options apply to some kinds only:
 
 | Flag | Applies to | Keeps |
 | --- | --- | --- |
@@ -272,14 +272,15 @@ Eight options apply to some kinds only:
 | `--skill` | `reply`, `thinking`, `call`, `result` | Records written while the skill ran |
 | `--kind` | `prompt` | Prompts typed this way: `text`, `slash`, `bash`, `rejection`, `answer`, or `plan` |
 | `--superseded` | `prompt` | With `true`, the prompts the user sent another in place of, and with `false`, the others |
+| `--final` | `reply` | With `true`, the last reply of each turn, and with `false`, the replies before it; `records` only |
 | `--subagents` | `reply`, `thinking`, `call`, `result` | Sub-agent transcripts too |
 
 - `--tool`, `--touched`, `--denial`, `--skill`, and `--kind` are
   repeatable and take a leading `!`, as the shared filters do. `--status`
-  takes a comma-separated list like `--type`, and `--superseded` takes
-  `true` or `false`.
-- `--tool`, `--touched`, `--status`, `--denial`, `--skill`, `--kind`, and
-  `--superseded` narrow only the kinds that have what
+  takes a comma-separated list like `--type`, and `--superseded` and
+  `--final` take `true` or `false`.
+- `--tool`, `--touched`, `--status`, `--denial`, `--skill`, `--kind`,
+  `--superseded`, and `--final` narrow only the kinds that have what
   they test and let the other kinds through, so
   `ccdig records --type prompt,reply,call --skill tdd` keeps every prompt
   along with the replies and calls written while `tdd` ran.
@@ -288,7 +289,7 @@ Eight options apply to some kinds only:
   `ccdig records --tool Bash` prints the `Bash` calls and their results.
   `--touched` lists the calls alone, as each result would list its call
   again, and `--kind` and `--superseded` list the prompts.
-- Each of the eight needs a `--type` it applies to, or the command fails.
+- Each of the nine needs a `--type` it applies to, or the command fails.
   `--kind` takes only the kinds above, so `--kind call` fails with a
   pointer to `--type`.
 - A search with no `--type` and none of the flags above but
@@ -536,7 +537,7 @@ prints the version together with `schema` and `filter`, described under
 JSON envelope:
 
 ```json
-{"version":"0.0.8","schema":14,"filter":"strict-v6"}
+{"version":"0.0.8","schema":15,"filter":"strict-v6"}
 ```
 
 ## Shared options
@@ -670,7 +671,7 @@ have the same keys from `type` to `turn`, and end with `redacted`,
 
 | Type | Keys in between |
 | --- | --- |
-| `reply`, `thinking` | `text`, `model`, `skill`, `subagent`, `subagent_type`, `subagent_description`, `parent_tool_use_id`, `usage` |
+| `reply`, `thinking` | `text`, `final`, `model`, `skill`, `subagent`, `subagent_type`, `subagent_description`, `parent_tool_use_id`, `usage` |
 | `call` | `tool`, `input`, `tool_use_id`, `result`, `skill`, `subagent`, `subagent_type`, `subagent_description`, `parent_tool_use_id`, `usage` |
 | `result` | `tool`, `input`, `tool_use_id`, `is_error`, `denial`, `text`, `subagent`, `subagent_type`, `subagent_description`, `parent_tool_use_id` |
 | `summary` | `text` |
@@ -781,6 +782,18 @@ the first four `Prompt`, an `answer` `Answer`, and a `plan` `Plan`.
   command, and HTML folds it there, unless `--fields` leaves `output` out.
   `output` is empty for the other kinds, and when the file has no output
   for the command.
+- `final` is `true` for the last reply of its turn in the transcript
+  file, what the turn came to after the replies on the way, such as one
+  that says what it is about to look into. It is decided in the whole
+  file, whatever the filters keep, and in a turn still running it is the
+  last reply so far. A thinking block's is always `false`. Markdown and
+  HTML write `(final)`, or with `--lang ja` `(最終)`, after the kind of
+  such a reply, and
+  `records --type prompt,reply --final true --format md` reads a session
+  as its prompts and what each came to. `--final` cannot go with
+  `--around`, as `--superseded` cannot. The `usage` of a response whose
+  first record `--final true` leaves out moves to the next record of that
+  response that is kept, and shows nowhere when none is.
 - `superseded` is `true` for a prompt the user sent another prompt in
   place of, later in the file: one that follows the same line, as when
   they press Esc and edit the prompt, or interrupt the reply and send it
@@ -863,7 +876,7 @@ the first four `Prompt`, an `answer` `Answer`, and a `plan` `Plan`.
 run:
 
 ```json
-{"schema":14,"filter":"strict-v6","ccdig":"0.0.8",
+{"schema":15,"filter":"strict-v6","ccdig":"0.0.8",
  "run":{"since":"2026-10-05","until":"2026-10-11","tz":"Asia/Tokyo",
         "mask":["email","user"],"mask_values":["repo","person"],
         "no_mask":false},

@@ -27,7 +27,7 @@ source: src/testing.rs
 <dt>Records shown</dt><dd><time datetime="2026-10-15T09:00:10+09:00">2026-10-15 09:00:10 JST</time> – <time datetime="2026-10-15T09:00:30+09:00">2026-10-15 09:00:30 JST</time></dd>
 </dl>
 <article id="reply-e-2-0" class="reply">
-<h3><time datetime="2026-10-15T09:00:10+09:00">2026-10-15 09:00:10 JST</time> - turn 1 - Reply <a class="anchor" href="#reply-e-2-0">#</a></h3>
+<h3><time datetime="2026-10-15T09:00:10+09:00">2026-10-15 09:00:10 JST</time> - turn 1 - Reply <span class="note">(final)</span> <a class="anchor" href="#reply-e-2-0">#</a></h3>
 <p class="lines">Lines 2-4, matched 3</p>
 <pre>
 line two

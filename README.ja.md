@@ -240,7 +240,7 @@ Claude Code は多くの思考ブロックで署名だけを残し、本文を�
 数えるには一覧するのと同じくらいの時間がかかるので、要らなければ `--type` を付けてください。
 この行は終了ステータスを変えず、`--on-skip fail` でも同じです。ツール結果は数えません。
 
-次の 8 つのオプションは、一部の種類にだけ効きます。
+次の 9 つのオプションは、一部の種類にだけ効きます。
 
 | フラグ | 効く種類 | 残すもの |
 | --- | --- | --- |
@@ -251,13 +251,15 @@ Claude Code は多くの思考ブロックで署名だけを残し、本文を�
 | `--skill` | `reply`, `thinking`, `call`, `result` | そのスキルの実行中に書かれたレコード |
 | `--kind` | `prompt` | この打ち方の依頼文。`text`・`slash`・`bash`・`rejection`・`answer`・`plan` のいずれか |
 | `--superseded` | `prompt` | `true` なら、代わりに別の依頼文を送り直された依頼文。`false` ならそれ以外 |
+| `--final` | `reply` | `true` なら、各ターンの最後の返答。`false` ならそれより前の返答。`records` だけ |
 | `--subagents` | `reply`, `thinking`, `call`, `result` | サブエージェントの履歴も含める |
 
 - `--tool`・`--touched`・`--denial`・`--skill`・`--kind` は、共通の絞り込みと同じく
   繰り返し指定でき、先頭の `!` も使えます。`--status` は `--type` と同じく
-  カンマ区切りで並べられ、`--superseded` は `true` か `false` を取ります。
+  カンマ区切りで並べられ、`--superseded` と `--final` は `true` か `false` を
+  取ります。
 - `--tool`・`--touched`・`--status`・`--denial`・`--skill`・`--kind`・
-  `--superseded` は、調べる値を持つ種類だけを絞り、持たない
+  `--superseded`・`--final` は、調べる値を持つ種類だけを絞り、持たない
   種類はそのまま残します。そのため
   `ccdig records --type prompt,reply,call --skill tdd` は、すべての依頼文と、
   `tdd` の実行中に書かれた返答と呼び出しを残します。
@@ -266,7 +268,7 @@ Claude Code は多くの思考ブロックで署名だけを残し、本文を�
   呼び出しとその結果です。
   `--touched` は呼び出しだけを出します。結果も出すと、同じ呼び出しが
   2 回並ぶためです。`--kind` と `--superseded` は依頼文を出します。
-- この 8 つのフラグは、効く種類が `--type` に無いとエラーになります。
+- この 9 つのフラグは、効く種類が `--type` に無いとエラーになります。
   `--kind` は上の種類しか取らないので、`--kind call` は `--type` を
   案内するエラーになります。
 - `--type` を付けず、上のフラグも `--subagents` 以外を付けずに
@@ -505,7 +507,7 @@ ccdig digest --kind text --since 2026-11-16 --session '!current'
 この 2 つの意味は「JSON の包み」の節にあります。
 
 ```json
-{"version":"0.0.8","schema":14,"filter":"strict-v6"}
+{"version":"0.0.8","schema":15,"filter":"strict-v6"}
 ```
 
 ## 共通オプション
@@ -641,7 +643,7 @@ JSON と JSON Lines はレコードだけを書くので、`--lang` を付ける
 
 | 種類 | 間に入るキー |
 | --- | --- |
-| `reply`, `thinking` | `text`, `model`, `skill`, `subagent`, `subagent_type`, `subagent_description`, `parent_tool_use_id`, `usage` |
+| `reply`, `thinking` | `text`, `final`, `model`, `skill`, `subagent`, `subagent_type`, `subagent_description`, `parent_tool_use_id`, `usage` |
 | `call` | `tool`, `input`, `tool_use_id`, `result`, `skill`, `subagent`, `subagent_type`, `subagent_description`, `parent_tool_use_id`, `usage` |
 | `result` | `tool`, `input`, `tool_use_id`, `is_error`, `denial`, `text`, `subagent`, `subagent_type`, `subagent_description`, `parent_tool_use_id` |
 | `summary` | `text` |
@@ -743,6 +745,17 @@ Markdown と HTML の見出しは、最初の 4 つが `Prompt`、`answer` が `
   テキストブロックで出し、HTML ではそこに折りたたんで出します。`--fields` で
   `output` を除くと出ません。ほかの打ち方と、ファイルに出力が無い
   コマンドでは、`output` は空です。
+- `final` は、履歴ファイルでそのターンの最後にある返答で `true` です。
+  調べる内容を予告するような途中の返答の後に、そのターンが行き着いた返答です。
+  絞り込みで何が残るかに関わらずファイル全体で決まり、まだ続いている
+  ターンでは、その時点で最後の返答になります。思考ブロックでは常に `false` です。
+  Markdown と HTML はそうした返答の種類の後に `(final)`（`--lang ja` では
+  `(最終)`）を書き、
+  `records --type prompt,reply --final true --format md` でセッションを
+  依頼文と各依頼の行き着いた先として読めます。`--final` は、`--superseded` と
+  同じく `--around` と併用できません。応答の最初のレコードを `--final true`
+  が除くと、その応答の `usage` は、同じ応答で次に残るレコードに移ります。
+  残るレコードが無ければ、どこにも出ません。
 - `superseded` は、ユーザーがファイル内で後から別の依頼文を代わりに
   送った依頼文で `true` です。同じ行の後に続く依頼文のことで、Esc で
   依頼文を書き直したときや、返答を中断して送り直したときに生じます。
@@ -825,7 +838,7 @@ Markdown と HTML の見出しは、最初の 4 つが `Prompt`、`answer` が `
 `--format json` は、レコードをバージョンと実行時のフラグで包みます。
 
 ```json
-{"schema":14,"filter":"strict-v6","ccdig":"0.0.8",
+{"schema":15,"filter":"strict-v6","ccdig":"0.0.8",
  "run":{"since":"2026-10-05","until":"2026-10-11","tz":"Asia/Tokyo",
         "mask":["email","user"],"mask_values":["repo","person"],
         "no_mask":false},

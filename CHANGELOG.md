@@ -31,6 +31,15 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   `--session '!current'`. It is not written when `--session` names
   `current`, and it does not change the exit status. The help and the
   README show `--session '!current'` in the examples of searching.
+- A `reply` record has a new key after `text`, `final`: whether it is the
+  last reply of its turn in the transcript file, after replies on the way
+  such as one that says what it will look into; a thinking block's is
+  `false`. `records --final true` keeps only those replies and
+  `--final false` the others, the other types as they are, and Markdown
+  and HTML write `(final)` after the kind of such a reply. `--final`
+  needs `--type reply` and cannot go with `--around`. The `usage` of a
+  response whose first record `--final true` leaves out moves to the
+  next record of that response that is kept. The schema is now 15.
 - When `records` searches with `--grep` or `--igrep` and neither
   `--type` nor an option that picks the kinds, such as `--tool` or
   `--kind`, is given, a line on stderr after the output says how many

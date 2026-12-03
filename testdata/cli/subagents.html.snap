@@ -92,7 +92,7 @@ src/cart.rs</pre>
 <dt>Records shown</dt><dd><time datetime="2026-10-13T12:00:30+09:00">2026-10-13 12:00:30 JST</time></dd>
 </dl>
 <article id="reply-a2-2-0" class="reply">
-<h3><time datetime="2026-10-13T12:00:30+09:00">2026-10-13 12:00:30 JST</time> - Reply - <code>agent-a2</code> <a class="anchor" href="#reply-a2-2-0">#</a></h3>
+<h3><time datetime="2026-10-13T12:00:30+09:00">2026-10-13 12:00:30 JST</time> - Reply <span class="note">(final)</span> - <code>agent-a2</code> <a class="anchor" href="#reply-a2-2-0">#</a></h3>
 <div class="prose">
 <p>Found src/cart.rs.</p>
 </div>
@@ -101,7 +101,7 @@ src/cart.rs</pre>
 </details>
 </article>
 <article id="reply-a1-4-0" class="reply">
-<h3><time datetime="2026-10-13T12:00:45+09:00">2026-10-13 12:00:45 JST</time> - Reply - <code>agent-a1</code> <a class="anchor" href="#reply-a1-4-0">#</a></h3>
+<h3><time datetime="2026-10-13T12:00:45+09:00">2026-10-13 12:00:45 JST</time> - Reply <span class="note">(final)</span> - <code>agent-a1</code> <a class="anchor" href="#reply-a1-4-0">#</a></h3>
 <div class="prose">
 <p>In src/cart.rs.</p>
 </div>
@@ -110,7 +110,7 @@ src/cart.rs</pre>
 </details>
 </article>
 <article id="reply-e-4-0" class="reply">
-<h3><time datetime="2026-10-13T12:01:05+09:00">2026-10-13 12:01:05 JST</time> - turn 1 - Reply <a class="anchor" href="#reply-e-4-0">#</a></h3>
+<h3><time datetime="2026-10-13T12:01:05+09:00">2026-10-13 12:01:05 JST</time> - turn 1 - Reply <span class="note">(final)</span> <a class="anchor" href="#reply-e-4-0">#</a></h3>
 <div class="prose">
 <p>The total is computed in src/cart.rs.</p>
 </div>

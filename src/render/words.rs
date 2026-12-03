@@ -474,6 +474,14 @@ pub const fn context(lang: Lang) -> &'static str {
     }
 }
 
+/// What follows the label of a reply that is the last of its turn.
+pub const fn final_reply(lang: Lang) -> &'static str {
+    match lang {
+        Lang::En => "(final)",
+        Lang::Ja => "(最終)",
+    }
+}
+
 /// The name of the list item `item`.
 pub const fn item(lang: Lang, item: Item) -> &'static str {
     match (lang, item) {

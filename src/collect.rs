@@ -91,6 +91,13 @@ pub trait Pick {
     /// The record it makes.
     type Record: Select;
 
+    /// Whether `record`, from the block `block` of its line, is the last
+    /// reply of its turn, as only the whole file tells: asked once every
+    /// line has been seen. Only replies can be.
+    fn is_final(&self, _record: &Self::Record, _block: usize) -> bool {
+        false
+    }
+
     /// What the call `tool_use_id` came to, its text not yet masked, as
     /// only the whole file tells: asked once every line has been seen.
     /// Only calls have one.
@@ -129,6 +136,12 @@ pub trait Pick {
 pub trait Select: Record {
     /// The kind's own facts for the filters.
     fn extra(&self) -> Extra<'_>;
+
+    /// Where the kind says whether it is the last reply of its turn,
+    /// `None` for a kind that does not.
+    fn final_mut(&mut self) -> Option<&mut bool> {
+        None
+    }
 
     /// The texts `--context` lists lines of, each named for `field`:
     /// `text` by default.

@@ -122,6 +122,9 @@ pub struct Item<'records> {
     /// plan the prompt answers, shown with the options in place of its
     /// text; empty for the other records.
     pub comment: &'records str,
+    /// Whether it is the last reply of its turn, when `--fields` keeps
+    /// `final`.
+    pub is_final: bool,
     /// What kind of record it is.
     pub label: Label,
     /// Whether a search matched the record, rather than `--around` adding
@@ -658,6 +661,8 @@ fn item<'records>(
             Turn::Prompt(_) | Turn::Reply(_) | Turn::Summary(_) | Turn::Thinking(_) => None,
         }
         .filter(|id| !id.is_empty()),
+        is_final: matches!(*turn, Turn::Reply(ref reply) if reply.is_final)
+            && fields.keeps("final"),
         label: label(turn),
         matched: turn.matched(),
         comment: said.comment,

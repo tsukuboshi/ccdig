@@ -719,7 +719,7 @@ fn records_in_markdown_read_as_one_thread() -> TestResult {
         "# Records",
         "## List posts",
         "- Prompt\n\n```text\nlist the posts",
-        "- Reply\n\n```text\nListing them.",
+        "- Reply (final)\n\n```text\nListing them.",
         "- Tool call\n\n- Tool: `Bash`",
         "- Prompt\n\n```text\nthanks",
     ]
@@ -895,7 +895,7 @@ fn version_and_help() -> TestResult {
     check_eq(&json.code, &0, &json.err)?;
     check_eq(
         &json.out,
-        &format!("{{\"version\":\"{VERSION}\",\"schema\":14,\"filter\":\"strict-v6\"}}\n"),
+        &format!("{{\"version\":\"{VERSION}\",\"schema\":15,\"filter\":\"strict-v6\"}}\n"),
         "version --format json",
     )?;
     for args in [&[][..], &["--help"][..], &["records", "--help"][..]] {
@@ -933,7 +933,7 @@ fn help_shows_examples_and_where_the_record_flags_are() -> TestResult {
         "add the tool calls with --type prompt,reply,call.\nSuch a search says on stderr how many tool calls match too.\nA tool call's input can be long",
         "ccdig records --type prompt,reply,call --igrep deploy \\\n    --message-chars 500",
         "or cut the texts and, in JSON and JSON Lines, leave out the keys every\nrecord of a session repeats, as in",
-        "Markdown and HTML write none of those keys in each record; read replies with\n  ccdig records --session 1a2b --type reply --message-chars 1500 --format md\n",
+        "Markdown and HTML write none of those keys in each record; read replies with\n  ccdig records --session 1a2b --type reply --message-chars 1500 --format md\nor a session as its prompts and the last reply of each turn, with\n  ccdig records --session 1a2b --type prompt,reply --final true --format md\n",
         "Also read sub-agent transcripts, which are left out by default",
         "--type call shows each call with its result, so the answers to a\nquestion are not left out",
         "  ccdig records --type prompt,reply,call --igrep deploy --around 2 --format md\n",
@@ -2310,7 +2310,7 @@ fn the_json_envelope_records_how_the_output_was_made() -> TestResult {
     )?;
     check_eq(
         &document.get("schema"),
-        &Some(&serde_json::json!(14_i32)),
+        &Some(&serde_json::json!(15_i32)),
         "schema",
     )?;
     check_eq(

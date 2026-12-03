@@ -64,6 +64,10 @@ pub enum Failure {
         /// The variable.
         variable: &'static str,
     },
+    /// `--final` is given with `--around`, which keeps the records next
+    /// to a reply before its file tells whether it is the last of its turn.
+    #[error("--final cannot be used with --around")]
+    FinalWithAround,
     /// `--grep` is not a valid regular expression.
     #[error("parse grep: {0}")]
     Grep(#[source] regex::Error),
