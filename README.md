@@ -19,8 +19,16 @@ can be masked too.
 ## Install
 
 Each [release](https://github.com/tsukuboshi/ccdig/releases) has a
-prebuilt binary for macOS on Apple silicon. This puts the latest one in
-`~/.local/bin`, after checking it against the SHA-256 the release lists:
+prebuilt binary for macOS on Apple silicon. Install it with Homebrew from
+the [tsukuboshi/tap](https://github.com/tsukuboshi/homebrew-tap) tap, and
+`brew upgrade ccdig` installs a newer release later:
+
+```sh
+brew install tsukuboshi/tap/ccdig
+```
+
+Without Homebrew, this puts the latest one in `~/.local/bin`, after
+checking it against the SHA-256 the release lists:
 
 ```sh
 curl -fsSL https://github.com/tsukuboshi/ccdig/releases/latest/download/install.sh | bash
@@ -36,21 +44,6 @@ macOS will.
 ```sh
 curl -fsSL https://github.com/tsukuboshi/ccdig/releases/latest/download/install.sh |
   CCDIG_INSTALL_DIR=~/bin bash -s -- v0.1.0
-```
-
-On other platforms, build it with Rust 1.100.0 or later:
-
-```sh
-cargo install --locked --git https://github.com/tsukuboshi/ccdig
-ccdig version
-```
-
-To build from a clone and run the tests:
-
-```sh
-git clone https://github.com/tsukuboshi/ccdig && cd ccdig
-cargo test --locked
-cargo install --path . --locked
 ```
 
 ## Use cases

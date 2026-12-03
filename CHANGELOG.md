@@ -18,6 +18,11 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   `CCDIG_INSTALL_DIR` puts it elsewhere. On another platform it installs
   nothing and points to `cargo install`. The README installs with it in
   place of the steps by hand.
+- `brew install tsukuboshi/tap/ccdig` installs the binary for macOS on
+  Apple silicon with Homebrew, from the
+  [tsukuboshi/tap](https://github.com/tsukuboshi/homebrew-tap) tap, whose
+  update workflow points the formula at a new release. The README lists
+  it first, and no longer shows how to build with Rust.
 
 ## [0.0.9] - 2026-12-03
 
