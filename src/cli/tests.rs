@@ -52,6 +52,10 @@ const WEEK: [&str; 6] = [
     "Asia/Tokyo",
 ];
 
+/// An AWS setting from a reply that tripped the masking, as the reply
+/// shows it.
+const SETTING: &str = "\"credentialProviderVendor\": \"CustomOauth2\",\n\"tokenEndpoint\": \"https://api.box.com/oauth2/token\"";
+
 /// What a run printed and returned.
 struct Ran {
     /// The exit status.
@@ -459,6 +463,84 @@ fn an_unknown_mask_or_a_missing_mask_values_file_is_an_error() -> TestResult {
         &missing.err.contains("/nonexistent/mask.json"),
         &true,
         "names the file",
+    )?;
+    Ok(())
+}
+
+/// A history with session `ssss`, whose one reply has `SETTING`, then
+/// `password=` and `secret`, then a GitHub token.
+fn history_with_a_setting(secret: &str) -> Result<History, Box<dyn Error>> {
+    let history = History::new("kinds/root")?;
+    let github = format!("ghp_{}", "a1B2".repeat(9));
+    let response = json!({
+        "type": "assistant",
+        "uuid": "s-2",
+        "sessionId": "ssss",
+        "timestamp": "2026-10-15T00:00:02Z",
+        "message": {
+            "id": "msg_s",
+            "model": "claude-fable-5-2",
+            "content": [
+                {"type": "text", "text": format!("{SETTING}\npassword={secret}\n{github}")},
+            ],
+        },
+    })
+    .to_string();
+    history.write(
+        "-Users-alice-shop/ssss.jsonl",
+        fixture_time()?,
+        &[
+            r#"{"type":"user","uuid":"s-1","sessionId":"ssss","timestamp":"2026-10-15T00:00:01Z","message":{"role":"user","content":"show the setting"}}"#,
+            &response,
+        ],
+    )?;
+    Ok(history)
+}
+
+/// The text of each record `args` lists from `history_with_a_setting`,
+/// and what it writes on stderr, after checking that it succeeds.
+fn setting_texts(
+    history: &History,
+    environment: &Environment,
+    args: &[&str],
+) -> Result<(Vec<String>, String), Box<dyn Error>> {
+    let mut full = vec![
+        "records",
+        "--session",
+        "ssss",
+        "--type",
+        "reply",
+        "--mask-report",
+        "text",
+    ];
+    full.extend_from_slice(args);
+    let ran = history.run_in(environment, &full);
+    check_eq(&ran.code, &0, &ran.err)?;
+    let err = ran.err.clone();
+    let texts = strings(&json_lines(ran)?, "text")
+        .into_iter()
+        .map(str::to_owned)
+        .collect();
+    Ok((texts, err))
+}
+
+#[test]
+fn a_reply_keeps_the_url_and_provider_of_a_setting_and_masks_its_password() -> TestResult {
+    // Assembled at run time so that no secret-shaped literal is committed.
+    let secret = "a1B2".repeat(5);
+    let history = history_with_a_setting(&secret)?;
+    let (texts, err) = setting_texts(&history, &environment(), &[])?;
+    check_eq(
+        &texts,
+        &vec![format!(
+            "{SETTING}\npassword=***REDACTED***\n***REDACTED***"
+        )],
+        "the setting stays and the password and token are masked",
+    )?;
+    check_eq(
+        err.as_str(),
+        "ccdig: masked 1 by credential-assignment, 1 by github-token\n",
+        "mask report",
     )?;
     Ok(())
 }

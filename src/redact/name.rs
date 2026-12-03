@@ -100,6 +100,31 @@ const NEVER_SECRET_PARTS: &[&str] = &[
     "yml",
 ];
 
+/// Last parts that name an attribute of a credential or where it is used,
+/// not the credential itself, even after a strong word: `tokenEndpoint`,
+/// `tokenHost`, `credentialProviderVendor`, `token_type`, or
+/// `secret_name`. Behind one, a value shaped like a label or a URL that
+/// holds no secret is left alone, and one that looks random is still
+/// masked. Only the last part counts, so `provider_token` stays a
+/// credential; `id` is not one of them, as a Vault `secret_id` is a
+/// secret.
+const ATTRIBUTE_TAILS: &[&str] = &[
+    "callback", "domain", "endpoint", "host", "issuer", "kind", "name", "provider", "redirect",
+    "server", "type", "vendor",
+];
+
+/// The longest value taken for a label, such as `CustomOauth2` or
+/// `my-app/prod/db`.
+const MAX_LABEL_CHARS: usize = 40;
+
+/// The shortest path segment of a URL that is taken for a secret when it
+/// has both letters and digits, as in a webhook's token.
+const MIN_MIXED_SEGMENT_CHARS: usize = 16;
+
+/// The shortest path segment of a URL that is taken for a secret whatever
+/// it holds.
+const MIN_LONG_SEGMENT_CHARS: usize = 24;
+
 /// Parts that take a weak word out of credentials, as in `primary_key`,
 /// `S3_KEY`, or `projectKey`. Next to a strong word they do not.
 const WEAK_ONLY_NOT_SECRET_PARTS: &[&str] = &[
@@ -309,6 +334,43 @@ fn is_reference(value: &str) -> bool {
         })
 }
 
+/// Whether `value` is shaped like a label rather than a secret: parts
+/// between `-`, `_`, `.`, `/`, and `:`, each letters with digits only at
+/// the end, as in `CustomOauth2`, `client_credentials`, or
+/// `my-app/prod/db`.
+fn is_label(value: &str) -> bool {
+    value.len() <= MAX_LABEL_CHARS
+        && value.split(['-', '_', '.', '/', ':']).all(|part| {
+            let letters = part.trim_end_matches(|ch: char| ch.is_ascii_digit());
+            !letters.is_empty() && letters.chars().all(|ch| ch.is_ascii_alphabetic())
+        })
+}
+
+/// Whether `value` is a URL that is only an address, such as
+/// `https://api.box.com/oauth2/token`: a scheme as RFC 3986 spells it,
+/// then no user part, query, or fragment, and no path segment that looks
+/// random, any of which can carry a secret, as a webhook's path does.
+fn is_plain_url(value: &str) -> bool {
+    value.split_once("://").is_some_and(|(scheme, rest)| {
+        scheme.starts_with(|ch: char| ch.is_ascii_alphabetic())
+            && scheme
+                .chars()
+                .all(|ch| ch.is_ascii_alphanumeric() || matches!(ch, '+' | '-' | '.'))
+            && !rest.contains(['@', '?', '#'])
+            && !rest.split('/').skip(1).any(looks_random)
+    })
+}
+
+/// Whether a path segment of a URL looks like a secret: long, or not as
+/// long but with both letters and digits.
+fn looks_random(segment: &str) -> bool {
+    let chars = segment.chars().count();
+    chars >= MIN_LONG_SEGMENT_CHARS
+        || (chars >= MIN_MIXED_SEGMENT_CHARS
+            && segment.chars().any(|ch| ch.is_ascii_digit())
+            && segment.chars().any(|ch| ch.is_ascii_alphabetic()))
+}
+
 /// Whether `value` is a lowercase `snake_case` identifier, such as
 /// `last_secret`.
 fn is_snake_case(value: &str) -> bool {
@@ -342,6 +404,12 @@ pub fn masks(name: &str, value: &str) -> bool {
         return false;
     }
     let found = parts(name);
+    let attribute = found
+        .last()
+        .is_some_and(|last| ATTRIBUTE_TAILS.contains(&last.as_str()));
+    if attribute && (is_label(value) || is_plain_url(value)) {
+        return false;
+    }
     let digits = value.chars().all(|ch| ch.is_ascii_digit());
     if digits && has_any(&found, QUANTITY_PARTS) {
         return false;

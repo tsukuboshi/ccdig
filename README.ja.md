@@ -1010,6 +1010,15 @@ ID・パス・名前は折り返さず、ページより広い表はその中で
     参照（`$VAR`、`ENV[...]`、`<placeholder>`、`%s`、`\u0000`）、コード
     （`self.token`、`config[`、`last_token`）、型名（`token: string`）で
     ある値はそのまま残します
+  - 認証情報の属性や使う場所を表す語で終わる名前（`tokenEndpoint`、
+    `tokenHost`、`credentialProviderVendor`、`secret_name`。語は
+    `callback`・`domain`・`endpoint`・`host`・`issuer`・`kind`・`name`・
+    `provider`・`redirect`・`server`・`type`・`vendor`）の後では、ラベルの
+    形の値（`CustomOauth2`、`my-app/prod/db`）と、ユーザー部・クエリ・
+    フラグメント・ランダムらしいパスの部分のない URL
+    （`https://api.box.com/oauth2/token`）を残します。ランダムらしい値は
+    そこでも伏せ、ほかの認証情報らしい名前の後の URL もすべて伏せます。
+    Webhook のようにパスに秘密を持つ URL があるためです
 - ツールの入力では、認証情報を表すキーの下の文字列（`{"password": "..."}`
   など）を、同じ基準でマスクします
 
@@ -1106,6 +1115,8 @@ ccdig: masked 3 by github-token, 2 by values/repo, 1 by email
 - パターンは特徴的なプレフィックスか認証情報らしい名前を手がかりにするため、
   それを持たない秘密情報は見逃します。たとえば空白で区切った
   `--password value` や、`snake_case` の識別子のように見える値です。
+  属性を表す名前の後のラベルの形の秘密も、`DB_PASSWORD_NAME=hunter2` の
+  ように残ります。
 - ツールの結果には、ツールが読んだもの、つまりファイルの中身・環境変数・
   コマンドの出力がそのまま入ります。
 - `records` が呼び出しと結果に出すツールの入力には、`Write` の呼び出しの中身のように、

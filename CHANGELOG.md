@@ -49,6 +49,18 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- The masking of values assigned to a credential-like name leaves alone,
+  behind a name that ends in a word for an attribute of a credential or
+  where it is used, such as `tokenEndpoint`, `tokenHost`,
+  `credentialProviderVendor`, or `secret_name`, a value shaped like a
+  label, as in `CustomOauth2`, and a URL with no user, query, fragment,
+  or path segment that looks random, as in
+  `https://api.box.com/oauth2/token`; these were masked behind a strong
+  word such as `token` or `credential`. A value that looks random is
+  masked there as before, and so is a URL behind any other
+  credential-like name, as a webhook's path can hold its secret. Output
+  shared before keeps fewer `***REDACTED***`, and `--mask-report` counts
+  fewer.
 - In English, the digest labels the first line of the reply before a
   prompt `- previous reply:` instead of `- after:`, which read as the
   reply to the prompt; scripts that match `- after:` need updating. The

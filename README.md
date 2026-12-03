@@ -1059,6 +1059,16 @@ These are always on, and replace what they match with `***REDACTED***`:
     (`token_limit: 100000`), and values that are references (`$VAR`,
     `ENV[...]`, `<placeholder>`, `%s`, `\u0000`), code (`self.token`,
     `config[`, `last_token`), or type names (`token: string`)
+  - Behind a name that ends in a word for an attribute of a credential or
+    where it is used (`tokenEndpoint`, `tokenHost`,
+    `credentialProviderVendor`, `secret_name`; the words are `callback`,
+    `domain`, `endpoint`, `host`, `issuer`, `kind`, `name`, `provider`,
+    `redirect`, `server`, `type`, and `vendor`), a value is left alone
+    when it is shaped like a label (`CustomOauth2`, `my-app/prod/db`) or is
+    a URL with no user, query, fragment, or path segment that looks random
+    (`https://api.box.com/oauth2/token`). A value that looks random is
+    masked there too, and so is any URL behind another credential-like
+    name, as a webhook's path can hold its secret
 - In a tool's input, a string under a key that names a credential, as in
   `{"password": "..."}`, by the same test
 
@@ -1154,7 +1164,9 @@ ccdig: masked 3 by github-token, 2 by values/repo, 1 by email
   checking the masks on your own machine.
 - The patterns need a distinctive prefix or a credential-like name, so
   they miss secrets without one, such as `--password value` with a space
-  or a value that looks like a `snake_case` identifier.
+  or a value that looks like a `snake_case` identifier. A secret shaped
+  like a label behind a name for an attribute, as in
+  `DB_PASSWORD_NAME=hunter2`, is left alone too.
 - Tool results hold whatever the tool read: file contents, environment
   variables, command output.
 - Tool inputs, which `records` prints in calls and results, hold what was written,

@@ -405,6 +405,83 @@ fn assignment_cases() -> Vec<Case> {
     ]
 }
 
+/// URLs under a credential name: one under a name for an address, such as
+/// `tokenHost`, is left alone unless a part of it can carry a secret: a
+/// user, a query, a fragment, or a path segment that looks random.
+fn url_value_cases() -> Vec<Case> {
+    vec![
+        case(
+            "a plain URL under a name for an address",
+            "tokenHost: https://login.example.com/oauth2 \"tokenEndpoint\": \"https://api.box.com/oauth2/token\""
+                .to_owned(),
+            "tokenHost: https://login.example.com/oauth2 \"tokenEndpoint\": \"https://api.box.com/oauth2/token\"",
+        ),
+        case(
+            "a URL under a name that ends in a strong or weak word",
+            "\"authSecret\": \"http://localhost:8080/cb\"".to_owned(),
+            "\"authSecret\": \"***REDACTED***\"",
+        ),
+        case(
+            "webhook and bot URLs that carry a secret in their path",
+            format!(
+                "DISCORD_WEBHOOK=https://discord.com/api/webhooks/123456789012345678/{} WEBHOOK_SECRET=https://hooks.example.com/services/T000/B000/{} TELEGRAM_BOT_TOKEN=https://api.telegram.org/bot{}/sendMessage",
+                fake(32),
+                fake(24),
+                fake(32)
+            ),
+            "DISCORD_WEBHOOK=***REDACTED*** WEBHOOK_SECRET=***REDACTED*** TELEGRAM_BOT_TOKEN=***REDACTED***",
+        ),
+        case(
+            "a URL with a random path segment under a name for an address",
+            format!("auth_token_endpoint=https://auth.example.com/{}", fake(24)),
+            "auth_token_endpoint=***REDACTED***",
+        ),
+        case(
+            "a URL with a query or a fragment",
+            format!(
+                "tokenEndpoint: https://example.com/cb?sig={} token_host=https://example.com/#{}",
+                fake(12),
+                fake(12)
+            ),
+            "tokenEndpoint: ***REDACTED*** token_host=***REDACTED***",
+        ),
+    ]
+}
+
+/// Names that end in a word for an attribute of a credential: a value
+/// shaped like a name or a label is left alone, and one that looks random
+/// is masked; next to them, names that only contain such a word.
+fn attribute_word_cases() -> Vec<Case> {
+    vec![
+        case(
+            "a provider name and a secret's name under a strong name",
+            "\"credentialProviderVendor\": \"CustomOauth2\", secret_name: my-app/prod/db"
+                .to_owned(),
+            "\"credentialProviderVendor\": \"CustomOauth2\", secret_name: my-app/prod/db",
+        ),
+        case(
+            "a random value under a name that ends in an attribute word",
+            format!(
+                "client_secret_name={} token_type={} SECRET_KIND={}",
+                fake(32),
+                fake(16),
+                fake(12)
+            ),
+            "client_secret_name=***REDACTED*** token_type=***REDACTED*** SECRET_KIND=***REDACTED***",
+        ),
+        case(
+            "an attribute word before the strong word, and a secret ID",
+            format!(
+                "provider_token={} service_password: {} secret_id={}",
+                fake(12),
+                fake(12),
+                fake(12)
+            ),
+            "provider_token=***REDACTED*** service_password: ***REDACTED*** secret_id=***REDACTED***",
+        ),
+    ]
+}
+
 /// Japanese names glued to the text before them, which has no ASCII
 /// boundary for the name.
 fn japanese_name_cases() -> Vec<Case> {
@@ -626,6 +703,8 @@ fn cases() -> Vec<Case> {
         token_cases(),
         format_cases(),
         assignment_cases(),
+        attribute_word_cases(),
+        url_value_cases(),
         japanese_name_cases(),
         non_credential_cases(),
         url_cases(),
@@ -681,6 +760,10 @@ fn redact_json_masks_a_string_under_a_credential_key() -> TestResult {
         "connection": {"host": "db", "password": fake(10), "port": 5432_i32},
         "api_key": fake(20),
         "token": "string",
+        "tokenEndpoint": "https://api.box.com/oauth2/token",
+        "credentialProviderVendor": "CustomOauth2",
+        "secret_name": fake(32),
+        "webhook_token": format!("https://hooks.example.com/x/{}", fake(32)),
         "description": "rotate the password",
     });
     let changed = redactor.redact_json(&mut value);
@@ -688,6 +771,10 @@ fn redact_json_masks_a_string_under_a_credential_key() -> TestResult {
         "connection": {"host": "db", "password": "***REDACTED***", "port": 5432_i32},
         "api_key": "***REDACTED***",
         "token": "string",
+        "tokenEndpoint": "https://api.box.com/oauth2/token",
+        "credentialProviderVendor": "CustomOauth2",
+        "secret_name": "***REDACTED***",
+        "webhook_token": "***REDACTED***",
         "description": "rotate the password",
     });
     check_eq(&value, &want, "tool input")?;
