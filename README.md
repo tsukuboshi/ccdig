@@ -241,6 +241,14 @@ text; those are never listed, and `stats` counts them in `empty`. A
 pattern that does not start with `!` never matches one, as it has no
 text.
 
+When `--grep` or `--igrep` searches without `--type` or an option that
+picks the kinds, such as `--tool` or `--kind`, a line on stderr after the
+output says how many tool calls match too, as in
+`ccdig: 2 tool calls also match; list them with --type prompt,reply,call`.
+Counting them takes about as long as listing them would; give `--type`
+to skip it. The line leaves the exit status as it is, under
+`--on-skip fail` too, and tool results are not counted.
+
 Eight options apply to some kinds only:
 
 | Flag | Applies to | Keeps |

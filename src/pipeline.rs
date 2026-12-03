@@ -24,6 +24,10 @@ pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 
 /// What a subcommand produced.
 pub struct Printed {
+    /// The lines for stderr after the output that tell the user something
+    /// about the run, such as where else a search matched. Unlike the
+    /// warnings, they do not fail a run under `--on-skip fail`.
+    pub notes: Vec<String>,
     /// What to do when there are warnings.
     pub on_skip: OnSkip,
     /// What goes to stdout.
@@ -79,6 +83,7 @@ pub fn execute(config: Config) -> Result<Printed, Failure> {
             shared,
         } => stats(&fields, format, &grouping, kinds, &shared),
         Config::Version { format } => Ok(Printed {
+            notes: Vec::new(),
             on_skip: OnSkip::default(),
             out: match format {
                 VersionFormat::Json => version(VERSION, FILTER_VERSION)?,
@@ -183,6 +188,7 @@ fn records(
     shared: &Shared,
 ) -> Result<Printed, Failure> {
     let mut corpus = gather(shared, SessionSort::Time, || Records::with_results(kinds))?;
+    let elsewhere = corpus.elsewhere;
     for record in &mut corpus.records {
         // Before the cut, which would leave the JSON unreadable.
         if format.is_read() {
@@ -209,12 +215,28 @@ fn records(
             markdown: |records: &[_]| markdown::records(records, &shared.zone, fields, shared.lang),
         },
     )?;
-    printed(
+    let mut done = printed(
         shared,
         out,
         corpus.warnings,
         corpus.records.iter().map(Record::masked),
-    )
+    )?;
+    done.notes.extend(calls_also_match(elsewhere));
+    Ok(done)
+}
+
+/// The note that `calls` tool calls, which a search without `--type` left
+/// out, match too, and how to list them; `None` when none does.
+fn calls_also_match(calls: usize) -> Option<String> {
+    match calls {
+        0 => None,
+        1 => Some(
+            "ccdig: 1 tool call also matches; list it with --type prompt,reply,call".to_owned(),
+        ),
+        _ => Some(format!(
+            "ccdig: {calls} tool calls also match; list them with --type prompt,reply,call"
+        )),
+    }
 }
 
 /// Reads every transcript into records of the kind `new_picker` picks, with
@@ -359,6 +381,7 @@ fn printed(
         None => None,
     };
     Ok(Printed {
+        notes: Vec::new(),
         on_skip: shared.on_skip,
         out,
         report,

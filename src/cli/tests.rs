@@ -8,6 +8,7 @@
 mod around;
 mod context;
 mod denials;
+mod elsewhere;
 mod fields;
 mod html;
 mod kinds;
@@ -770,7 +771,7 @@ fn help_shows_examples_and_where_the_record_flags_are() -> TestResult {
     let records = history.run(&["records", "--help"]).out;
     for part in [
         "Without --type or a flag for some kinds, such as --tool or --kind, a search\nreads prompts and replies",
-        "add the tool calls with --type prompt,reply,call.\nA tool call's input can be long",
+        "add the tool calls with --type prompt,reply,call.\nSuch a search says on stderr how many tool calls match too.\nA tool call's input can be long",
         "ccdig records --type prompt,reply,call --igrep deploy \\\n    --message-chars 500",
         "Also read sub-agent transcripts, which are left out by default",
         "--type call shows each call with its result, so the answers to a\nquestion are not left out",

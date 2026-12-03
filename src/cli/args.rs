@@ -202,6 +202,7 @@ pub enum Command {
         display_order = 1,
         after_help = "Without --type or a flag for some kinds, such as --tool or --kind, a search\n\
                       reads prompts and replies; add the tool calls with --type prompt,reply,call.\n\
+                      Such a search says on stderr how many tool calls match too.\n\
                       A tool call's input can be long: narrow it with --limit, as in\n\
                       \x20 ccdig records --type prompt,reply,call --igrep deploy --limit 20\n\
                       or cut the texts and leave out the keys every record of a session\n\
