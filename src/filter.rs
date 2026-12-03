@@ -62,6 +62,17 @@ pub enum Verdict {
     Out,
 }
 
+/// How the patterns of `--grep` and `--igrep` given without a leading `!`
+/// combine.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub enum GrepMode {
+    /// A record must match every pattern.
+    All,
+    /// A record must match one of the patterns.
+    #[default]
+    Any,
+}
+
 /// The filters given on the command line. An empty filter or `None` lets
 /// everything through.
 #[derive(Clone, Debug, Default)]
@@ -72,6 +83,9 @@ pub struct Query {
     pub denials: Filter<String>,
     /// `--grep` and `--igrep`, compiled by `patterns`.
     pub grep: Filter<Regex>,
+    /// `--grep-mode`: whether a record must match one of the including
+    /// patterns or every one of them.
+    pub grep_mode: GrepMode,
     /// `--status`: only failed tool results when `true`, only the others
     /// when `false`.
     pub is_error: Option<bool>,
@@ -270,6 +284,19 @@ impl Query {
         !self.admits(facts) || self.grep.excludes(facts.text)
     }
 
+    /// Whether `text` matches the including patterns as `grep_mode` asks,
+    /// or none was given.
+    fn matches_including(&self, text: &str) -> bool {
+        match self.grep_mode {
+            GrepMode::All => self
+                .grep
+                .include
+                .iter()
+                .all(|pattern| pattern.is_match(text)),
+            GrepMode::Any => self.grep.includes(text),
+        }
+    }
+
     /// Whether the project directory's name or the cwd contains a
     /// `--project` value. The directory name is how Claude Code encodes
     /// the cwd (`/` and `.` become `-`), so both spellings work.
@@ -297,7 +324,7 @@ impl Query {
     pub fn verdict(&self, facts: &Facts<'_>) -> Verdict {
         if self.is_out(facts) {
             Verdict::Out
-        } else if self.grep.includes(facts.text) {
+        } else if self.matches_including(facts.text) {
             Verdict::Hit
         } else {
             Verdict::Near
@@ -312,7 +339,11 @@ impl Query {
             return (Verdict::Out, Vec::new());
         }
         let hits = self.grep.hits(facts.text);
-        if self.grep.include.is_empty() || !hits.is_empty() {
+        let matched = match self.grep_mode {
+            GrepMode::All => hits.len() == self.grep.include.len(),
+            GrepMode::Any => !hits.is_empty(),
+        };
+        if self.grep.include.is_empty() || matched {
             (Verdict::Hit, hits)
         } else {
             (Verdict::Near, hits)

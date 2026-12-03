@@ -5,8 +5,8 @@
 use std::path::{Path, PathBuf};
 
 use super::args::{
-    Activity, Command, Common, MaskKind, MaskValue, Output, Prompted, RecordType, Selection,
-    Status, env_value, listed, mask_kinds, value_names,
+    Activity, Command, Common, GrepMode as ArgGrepMode, MaskKind, MaskValue, Output, Prompted,
+    RecordType, Selection, Status, env_value, listed, mask_kinds, value_names,
 };
 use super::environment::Environment;
 use super::values::{self, Values};
@@ -15,7 +15,7 @@ use crate::collect::kinds::Types;
 use crate::collect::mask::Mask;
 use crate::config::{Config, Format, SessionSort, Shared};
 use crate::failure::Failure;
-use crate::filter::{Filter, Query, names_a_path, patterns};
+use crate::filter::{Filter, GrepMode, Query, names_a_path, patterns};
 use crate::record::{Cuts, Kind, RECORD_KEYS, SESSION_KEYS, STATS_KEYS};
 use crate::redact::{ExtraMasks, rule_names};
 use crate::render::digest::Limits;
@@ -170,6 +170,7 @@ impl Flags {
         let zone = environment.zone(self.common.tz.as_deref().unwrap_or("Local"))?;
         let grep = patterns(&self.common.grep, &self.common.igrep)?;
         let finds = !grep.include.is_empty();
+        let (record_mode, sessions_all) = grep_modes(self.common.grep_mode, &narrowing, finds)?;
         if narrowing.around.is_some() && !finds {
             return Err(Failure::AroundNeedsGrep);
         }
@@ -216,6 +217,7 @@ impl Flags {
                 branches: Filter::names(common.branches),
                 denials: Filter::names(narrowing.denials),
                 grep,
+                grep_mode: record_mode,
                 is_error: narrowing.is_error,
                 kinds: Filter::names(narrowing.kinds),
                 projects: Filter::names(common.projects),
@@ -235,6 +237,7 @@ impl Flags {
                 hits: false,
                 lang,
                 mentions: narrowing.mentions.filter(|_| finds),
+                mentions_all: sessions_all && finds,
                 spawns: narrowing.spawns,
                 subagents: narrowing.subagents,
                 usage: narrowing.usage,
@@ -514,6 +517,30 @@ fn grouping_keys(given: Vec<By>, sort: Sort) -> Result<Vec<By>, Failure> {
         });
     }
     Ok(keys)
+}
+
+/// The `--grep-mode` a record is matched with, and whether `sessions`
+/// keeps only the sessions whose records match every pattern between
+/// them: there, a record matches one of the patterns.
+///
+/// # Errors
+///
+/// When `--grep-mode` is given and `finds` says no pattern without a
+/// leading `!` is.
+fn grep_modes(
+    given: Option<ArgGrepMode>,
+    narrowing: &Narrowing,
+    finds: bool,
+) -> Result<(GrepMode, bool), Failure> {
+    if given.is_some() && !finds {
+        return Err(Failure::GrepModeNeedsGrep);
+    }
+    let mode = given.map_or_default(GrepMode::from);
+    let sessions_all = narrowing.mentions.is_some() && mode == GrepMode::All;
+    Ok((
+        if sessions_all { GrepMode::Any } else { mode },
+        sessions_all,
+    ))
 }
 
 /// The names `masks` gives, each once, in the order given: the masks

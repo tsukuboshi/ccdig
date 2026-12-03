@@ -70,6 +70,9 @@ pub struct Spent {
 pub struct Mention {
     /// The texts a search reads, masked, each named for its field.
     fields: Vec<(String, String)>,
+    /// The indices of the including patterns it matched, when
+    /// `--grep-mode all` asks which.
+    hits: Vec<usize>,
     /// Its line ID and block, which a resumed copy repeats.
     key: (String, usize),
     /// Its type, as `--type` names it.
@@ -123,6 +126,12 @@ impl Mention {
         }
     }
 
+    /// The indices of the including patterns it matched, when
+    /// `--grep-mode all` asked which; empty otherwise.
+    pub fn hits(&self) -> &[usize] {
+        &self.hits
+    }
+
     /// When it was written, to order the matches of a session and its
     /// sub-agents.
     pub const fn instant(&self) -> Timestamp {
@@ -145,7 +154,7 @@ impl Mention {
     }
 
     /// The mention of `record`, its block `block`, with its masked text.
-    fn of<T>(record: &T, block: usize) -> Self
+    fn of<T>(record: &T, block: usize, hits: Vec<usize>) -> Self
     where
         T: Select,
     {
@@ -155,6 +164,7 @@ impl Mention {
                 .into_iter()
                 .map(|(field, text)| (field, text.into_owned()))
                 .collect(),
+            hits,
             key: (record.source().uuid.clone(), block),
             kind: record.kind(),
             masked: record.masked(),
@@ -435,6 +445,7 @@ fn matches_on<'file>(
     entry: &Entry,
     spot: impl Fn(Stamp) -> Spot<'file>,
     query: &Query,
+    hits: bool,
 ) -> Vec<(usize, Draft<Turn>)> {
     let Some(picker) = counter else {
         return Vec::new();
@@ -452,7 +463,7 @@ fn matches_on<'file>(
         .pick(&spot(timestamp), entry)
         .into_iter()
         .filter_map(|(block, mut draft)| {
-            (verdict(query, &mut draft, false) == Verdict::Hit).then_some((block, draft))
+            (verdict(query, &mut draft, hits) == Verdict::Hit).then_some((block, draft))
         })
         .collect()
 }
@@ -632,16 +643,15 @@ where
         }
         let seen = &titles;
         let at = move |timestamp| seen.spot(file, line, mask, started, timestamp);
-        let tallied = matches_on(counter.as_mut(), &entry, at, query);
+        let tallied = matches_on(counter.as_mut(), &entry, at, query, reading.mentions_all);
         if let Keeper::Tally(ref mut found) = keeper {
-            found.extend(
-                tallied
-                    .into_iter()
-                    .map(|(block, draft)| Mention::of(draft.record(), block)),
-            );
+            found.extend(tallied.into_iter().map(|(block, mut draft)| {
+                let hits = mem::take(draft.hits_mut());
+                Mention::of(draft.record(), block, hits)
+            }));
         }
         elsewhere.extend(
-            matches_on(others.as_mut(), &entry, at, query)
+            matches_on(others.as_mut(), &entry, at, query, false)
                 .into_iter()
                 // Only `Mask::seal` gives a record out, so the key is copied.
                 .map(|(block, draft)| (draft.record().source().uuid.clone(), block)),

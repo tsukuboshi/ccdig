@@ -11,6 +11,7 @@ use clap::{Arg, Args, Command as ClapCommand, CommandFactory as _, Parser, Subco
 
 use crate::config;
 use crate::failure::Failure;
+use crate::filter;
 use crate::stats::{By, Sort};
 use crate::text;
 
@@ -280,7 +281,10 @@ pub enum Command {
         after_help = "--grep and --igrep search the prompts and replies, and count the matches\n\
                       of each session; search the tool calls and results too with --type, and\n\
                       the sub-agents with --subagents, as in\n\
-                      \x20 ccdig sessions --igrep deploy --type prompt,reply,call,result --subagents --format md"
+                      \x20 ccdig sessions --igrep deploy --type prompt,reply,call,result --subagents --format md\n\
+                      Given more than once, they keep the sessions that match one of them; keep\n\
+                      those that match every one, each in any of their records, as in\n\
+                      \x20 ccdig sessions --igrep deploy --igrep rollback --grep-mode all --format md"
     )]
     Sessions {
         /// The shared flags.
@@ -458,10 +462,11 @@ pub struct Common {
     )]
     pub branches: Vec<String>,
     /// Keep records whose text matches this regular expression, after
-    /// masking, or with a leading !, leave them out (repeatable); in
-    /// records, --around lists the records and --context the lines around a
-    /// match, and in sessions, they search the records of the types --type
-    /// picks.
+    /// masking, or with a leading !, leave them out (repeatable): given
+    /// more than once, a record matches one of those without a !, or with
+    /// --grep-mode all, every one; in records, --around lists the records
+    /// and --context the lines around a match, and in sessions, they search
+    /// the records of the types --type picks.
     #[arg(
         long = "grep",
         value_name = "REGEX",
@@ -477,6 +482,17 @@ pub struct Common {
         display_order = 27
     )]
     pub igrep: Vec<String>,
+    /// How the --grep and --igrep values without a leading ! combine: a
+    /// record matches one of them, or every one; in sessions, all keeps a
+    /// session whose records match every one between them, each in any of
+    /// its records [default: any].
+    #[arg(
+        long = "grep-mode",
+        value_name = "MODE",
+        help_heading = "Filters",
+        display_order = 27
+    )]
+    pub grep_mode: Option<GrepMode>,
     /// Transcript root [default: `$CLAUDE_CONFIG_DIR/projects`, or
     /// ~/.claude/projects] [env: `CCDIG_ROOT`].
     #[arg(long, value_name = "DIR", help_heading = "Input", display_order = 40)]
@@ -596,6 +612,15 @@ impl TypedValueParser for MaskValueParser {
                 .filter_map(ValueEnum::to_possible_value),
         ))
     }
+}
+
+/// How `--grep-mode` combines the patterns.
+#[derive(Clone, Copy, ValueEnum)]
+pub enum GrepMode {
+    /// Every pattern must match.
+    All,
+    /// One of the patterns must match.
+    Any,
 }
 
 /// How `--mask-report` writes the counts.
@@ -795,6 +820,7 @@ impl Common {
         Self {
             branches: self.branches,
             grep: self.grep,
+            grep_mode: later.grep_mode.or(self.grep_mode),
             igrep: self.igrep,
             lang: later.lang.or(self.lang),
             limit: later.limit.or(self.limit),
@@ -837,6 +863,15 @@ impl From<Lang> for text::Lang {
         match lang {
             Lang::En => Self::En,
             Lang::Ja => Self::Ja,
+        }
+    }
+}
+
+impl From<GrepMode> for filter::GrepMode {
+    fn from(mode: GrepMode) -> Self {
+        match mode {
+            GrepMode::All => Self::All,
+            GrepMode::Any => Self::Any,
         }
     }
 }

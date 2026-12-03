@@ -67,6 +67,9 @@ pub enum Failure {
     /// `--grep` is not a valid regular expression.
     #[error("parse grep: {0}")]
     Grep(#[source] regex::Error),
+    /// `--grep-mode` is given without a pattern for it to combine.
+    #[error("--grep-mode needs --grep or --igrep with a pattern that does not start with !")]
+    GrepModeNeedsGrep,
     /// `--root` is not given and there is no home directory to default to.
     #[error("find the default --root: HOME is not set")]
     Home,

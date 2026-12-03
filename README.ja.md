@@ -134,6 +134,9 @@ ccread() { ccdig records --type reply --message-chars 1500 --format md "$@"; }
 # "deploy" に最も多く触れたセッションを、最初に一致した行付きで出す
 ccdig sessions --igrep deploy --sort matches --fields '!usage' --limit 10
 
+# "deploy" と "rollback" の両方に、どこかのレコードで触れたセッションを出す
+ccdig sessions --igrep deploy --igrep rollback --grep-mode all --format md
+
 # 当たりを付けたセッションで、一致したレコードと前後 2 件を読む
 ccdig records --session b799 --igrep deploy --around 2 --format md
 
@@ -321,7 +324,10 @@ Claude Code は多くの思考ブロックで署名だけを残し、本文を�
   `--subagents` を付けると、各セッションのサブエージェントの履歴にある
   返答・呼び出し・結果での一致も、そのセッションに数えます。サブエージェントに
   渡された指示は依頼文ではないので、検索しません。どちらも `!` で始まらない
-  パターンが必要です。
+  パターンが必要です。パターンを重ねると、いずれかに一致したセッションを
+  選びます。`--grep-mode all` を付けると、すべてのパターンに一致したセッション
+  を選びます。1 つのレコードで一致しても、別々のレコードで一致してもかまいま
+  せん。`match_count` は、このときもいずれかに一致したレコードの件数です。
   ほかのキーは、`--grep` が無いときと同じく、
   ほかの絞り込みで残ったすべての依頼文から作ります。ただし、`!` 付きの
   パターンで除いた依頼文は数えません。Markdown には
@@ -511,9 +517,14 @@ ccdig digest --kind text --since 2026-11-16 --session '!current'
 | `--branch` | この git ブランチ上のレコード |
 | `--grep` | テキストが正規表現に一致するレコード |
 | `--igrep` | 同じく、大文字小文字を区別せずに一致するレコード |
+| `--grep-mode` | `all` なら、`--grep` と `--igrep` のいずれか（既定の `any`）ではなく、すべてのパターンに一致するレコード |
 
 - `--project`・`--session`・`--branch`・`--grep`・`--igrep` は繰り返し
-  指定でき、いずれかの値に一致するレコードを残します。
+  指定でき、いずれかの値に一致するレコードを残します。`--grep-mode all` を
+  付けると、`--grep` と `--igrep` のパターンは、すべてに一致したレコードだけを
+  残し、`sessions` ではレコード全体ですべてに一致したセッションを残します。
+  このとき 1 つのレコードに両方を求めるなら、
+  `(?s)deploy.*rollback|rollback.*deploy` のように 1 つのパターンに書きます。
 - 先頭に `!` を付けた値は、逆に一致するレコードを除きます。たとえば
   `--session '!1a2b'` は 1 つを除くすべてのセッションを、`--grep '!WIP'` は
   `WIP` に触れたレコードを除いた残りを出します。`!` で始まる値そのものに

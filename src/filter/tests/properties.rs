@@ -8,7 +8,7 @@ use proptest::prop_oneof;
 use proptest::sample::select;
 use proptest::strategy::Strategy;
 
-use crate::filter::{Facts, Filter, Query, Verdict, compile_grep, patterns};
+use crate::filter::{Facts, Filter, GrepMode, Query, Verdict, compile_grep, patterns};
 use crate::testing::{TestResult, check_eq, for_all, hostile_text};
 
 /// Names a record and a filter share, so that values match often.
@@ -168,20 +168,40 @@ fn grep_values() -> impl Strategy<Value = Vec<String>> {
 #[test]
 fn the_verdict_is_the_other_filters_then_the_excluding_and_including_patterns() -> TestResult {
     for_all(
-        &(query(), grep_values(), grep_values(), record()),
-        |(base, grep, igrep, record)| {
+        &(
+            query(),
+            grep_values(),
+            grep_values(),
+            any::<bool>(),
+            record(),
+        ),
+        |(base, grep, igrep, all, record)| {
             let query = Query {
                 grep: patterns(&grep, &igrep)?,
+                grep_mode: if all { GrepMode::All } else { GrepMode::Any },
                 ..base
             };
             let facts = record.facts();
             let open = query.admits(&facts) && !query.grep.excludes(facts.text);
-            let want = match (open, query.grep.includes(facts.text)) {
+            // Each including pattern, tested on its own.
+            let matching = query.grep.hits(facts.text).len();
+            let included = query.grep.include.is_empty()
+                || if all {
+                    matching == query.grep.include.len()
+                } else {
+                    matching > 0
+                };
+            let want = match (open, included) {
                 (false, _) => Verdict::Out,
                 (true, true) => Verdict::Hit,
                 (true, false) => Verdict::Near,
             };
             check_eq(&query.verdict(&facts), &want, "verdict")?;
+            check_eq(
+                &query.verdict_hits(&facts).0,
+                &want,
+                "verdict with its hits",
+            )?;
             Ok(())
         },
     )

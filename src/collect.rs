@@ -71,6 +71,9 @@ pub struct Reading {
     /// let through rather than only the prompts the patterns match; `None`
     /// otherwise.
     pub mentions: Option<Types>,
+    /// For `sessions --grep-mode all`: whether to keep only the sessions
+    /// whose counted matches, between them, match every including pattern.
+    pub mentions_all: bool,
     /// Whether to read how each sub-agent was started, for the records
     /// that say it; the others read none of its meta file.
     pub spawns: bool,
@@ -464,6 +467,7 @@ where
         mask,
         reading.around.unwrap_or_default(),
         &query.grep,
+        reading.mentions_all,
         reading.lang,
     );
     corpus.elsewhere = elsewhere.count();

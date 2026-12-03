@@ -18,6 +18,13 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   variable. `run.mask` of `--format json` lists the rules left out with
   their `!`, and a line on stderr after the output names them in every
   format, so a rule `CCDIG_MASK` leaves out does not go unnoticed.
+- `--grep-mode all` makes the `--grep` and `--igrep` patterns without a
+  leading `!` keep only the records that match every one, not one of
+  them; in `sessions`, it keeps the sessions whose records match every
+  one between them, so two words in different prompts find the session.
+  `--grep-mode any`, the default, keeps the behavior before, and the
+  help of `--grep` now says how repeated patterns combine.
+  `--grep-mode` needs a pattern that does not start with `!`.
 - When `records` searches with `--grep` or `--igrep` and neither
   `--type` nor an option that picks the kinds, such as `--tool` or
   `--kind`, is given, a line on stderr after the output says how many

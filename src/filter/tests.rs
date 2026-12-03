@@ -5,7 +5,9 @@ mod properties;
 use jiff::Timestamp;
 use jiff::tz::TimeZone;
 
-use super::{Facts, Filter, Query, Verdict, command_touches, compile_grep, patterns, touches};
+use super::{
+    Facts, Filter, GrepMode, Query, Verdict, command_touches, compile_grep, patterns, touches,
+};
 use crate::testing::{TestResult, check_eq};
 use crate::when::DayRange;
 
@@ -405,6 +407,63 @@ fn verdict_hits_agrees_with_verdict_and_lists_the_hits_once() -> TestResult {
         let query = Query {
             grep: patterns(grep, &[])?,
             branches: names(&[branch]),
+            ..Query::default()
+        };
+        check_eq(&query.verdict(&facts), &want, name)?;
+        check_eq(&query.verdict_hits(&facts), &(want, indices), name)?;
+    }
+    Ok(())
+}
+
+#[test]
+fn grep_mode_all_needs_every_including_pattern_to_match_the_record() -> TestResult {
+    let facts = record()?;
+    // (name, --grep, --igrep, mode, verdict, hits)
+    for (name, grep, igrep, mode, want, indices) in [
+        (
+            "any: one of them",
+            &["FAILED", "nothing"][..],
+            &[][..],
+            GrepMode::Any,
+            Verdict::Hit,
+            vec![0],
+        ),
+        (
+            "all: every one",
+            &["FAILED"][..],
+            &["TESTS"][..],
+            GrepMode::All,
+            Verdict::Hit,
+            vec![0, 1],
+        ),
+        (
+            "all: one of them is not enough",
+            &["FAILED", "nothing"][..],
+            &[][..],
+            GrepMode::All,
+            Verdict::Near,
+            vec![0],
+        ),
+        (
+            "all: a pattern with a leading ! still leaves it out",
+            &["FAILED", "!tests"][..],
+            &[][..],
+            GrepMode::All,
+            Verdict::Out,
+            vec![],
+        ),
+        (
+            "all: no including pattern",
+            &["!nothing"][..],
+            &[][..],
+            GrepMode::All,
+            Verdict::Hit,
+            vec![],
+        ),
+    ] {
+        let query = Query {
+            grep: patterns(grep, igrep)?,
+            grep_mode: mode,
             ..Query::default()
         };
         check_eq(&query.verdict(&facts), &want, name)?;

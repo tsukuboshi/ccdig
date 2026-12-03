@@ -947,6 +947,7 @@ fn help_shows_examples_and_where_the_record_flags_are() -> TestResult {
         "--grep and --igrep search the prompts and replies, and count the matches\nof each session",
         "  ccdig sessions --igrep deploy --type prompt,reply,call,result --subagents --format md\n",
         "in sessions, they search the records of the types --type picks",
+        "Given more than once, they keep the sessions that match one of them; keep\nthose that match every one, each in any of their records, as in\n  ccdig sessions --igrep deploy --igrep rollback --grep-mode all --format md\n",
     ] {
         check_eq(&sessions.contains(part), &true, &sessions)?;
     }

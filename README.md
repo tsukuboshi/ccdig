@@ -146,6 +146,9 @@ ccread() { ccdig records --type reply --message-chars 1500 --format md "$@"; }
 # The sessions that mention "deploy" most, with the line each first matched
 ccdig sessions --igrep deploy --sort matches --fields '!usage' --limit 10
 
+# The sessions that mention both "deploy" and "rollback", each in any record
+ccdig sessions --igrep deploy --igrep rollback --grep-mode all --format md
+
 # In the session found, the records that matched and 2 before and after
 ccdig records --session b799 --igrep deploy --around 2 --format md
 
@@ -346,7 +349,10 @@ the prompts. `--format` takes `jsonl` (default), `json`, `md`, or `html`.
   the replies, calls, and results of each session's sub-agent
   transcripts to the session; the instruction a sub-agent was given is
   not a prompt, so it is not searched. Both need a pattern that does not
-  start with `!`. The other keys
+  start with `!`. Given more than once, the patterns pick the sessions
+  that match one of them; with `--grep-mode all`, those that match every
+  one, each in one of their records or several, and `match_count` still
+  counts the records that match one. The other keys
   come from every prompt the other filters keep, as without `--grep`,
   less those a pattern with a leading `!` leaves out, and Markdown adds a
   `Matches` column. Without a pattern that does not start
@@ -541,9 +547,14 @@ of a repeatable flag on both sides add up.
 | `--branch` | Records on this git branch |
 | `--grep` | Records whose text matches the regular expression |
 | `--igrep` | The same, ignoring case |
+| `--grep-mode` | With `all`, records that match every `--grep` and `--igrep` pattern, not one of them (`any`, the default) |
 
 - `--project`, `--session`, `--branch`, `--grep`, and `--igrep` are
-  repeatable and keep records that match any value.
+  repeatable and keep records that match any value; `--grep-mode all`
+  makes the patterns of `--grep` and `--igrep` keep only the records that
+  match every one, and in `sessions` the sessions whose records do between
+  them. To ask that both be in one record there, write one pattern, such
+  as `(?s)deploy.*rollback|rollback.*deploy`.
 - A value with a leading `!` leaves out the records that match it instead,
   so `--session '!1a2b'` keeps every session but one and `--grep '!WIP'`
   drops the records that mention `WIP`. Write `\!` for a value that starts

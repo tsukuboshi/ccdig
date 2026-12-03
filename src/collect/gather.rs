@@ -49,6 +49,7 @@ pub fn gather<T>(
     mask: &Mask,
     around: usize,
     grep: &Filter<Regex>,
+    all: bool,
     lang: Lang,
 ) -> Corpus<T>
 where
@@ -103,12 +104,10 @@ where
         let mut matched_types = Vec::new();
         let (match_count, first_match) = match session.mentions {
             Some(found) => {
-                let counted: Vec<Mention> = found
-                    .into_iter()
-                    .filter(|mention| {
-                        mention.key().0.is_empty() || mentioned.insert(mention.key().clone())
-                    })
-                    .collect();
+                let patterns = all.then_some(grep.include.len());
+                let Some(counted) = fresh_mentions(found, &mut mentioned, patterns) else {
+                    continue;
+                };
                 matched_types = counted.iter().map(Mention::kind).collect();
                 let count = counted.len();
                 let Some(earliest) = counted.into_iter().next() else {
@@ -165,6 +164,38 @@ where
         corpus.records.extend(kept);
     }
     corpus
+}
+
+/// The mentions of `found` that a file before has not counted, noting
+/// them in `mentioned`, as a resumed copy repeats them; `None` when `all`
+/// says how many including patterns the file's mentions must match
+/// between them, as `--grep-mode all` asks, and they do not, so the
+/// session is left out without counting them, and a copy of it that
+/// matches them all can still count them.
+fn fresh_mentions(
+    found: Vec<Mention>,
+    mentioned: &mut HashSet<(String, usize)>,
+    all: Option<usize>,
+) -> Option<Vec<Mention>> {
+    if all.is_some_and(|patterns| !covers(&found, patterns)) {
+        return None;
+    }
+    Some(
+        found
+            .into_iter()
+            .filter(|mention| mention.key().0.is_empty() || mentioned.insert(mention.key().clone()))
+            .collect(),
+    )
+}
+
+/// Whether `mentions`, between them, matched each of the `patterns`
+/// including patterns.
+fn covers(mentions: &[Mention], patterns: usize) -> bool {
+    (0..patterns).all(|index| {
+        mentions
+            .iter()
+            .any(|mention| mention.hits().contains(&index))
+    })
 }
 
 /// For each of `records`, whether a match that is `fresh` is at most
