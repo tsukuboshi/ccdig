@@ -548,3 +548,61 @@ fn by_subagent_with_subagents_names_each_sub_agent() -> TestResult {
     )?;
     Ok(())
 }
+
+#[test]
+fn by_subagent_type_counts_each_kind_of_sub_agent() -> TestResult {
+    let history = plans()?;
+    let call = |id: &str| {
+        format!(
+            r#"{{"type":"assistant","uuid":"{id}-1","sessionId":"{FIRST}","timestamp":"2026-10-15T00:05:00Z","message":{{"id":"msg_{id}","content":[{{"type":"tool_use","id":"{id}-9","name":"Read","input":{{}}}}]}}}}"#
+        )
+    };
+    let dir = format!("-Users-alice-plans/{FIRST}/subagents");
+    for agent in ["agent-x", "agent-y", "agent-z"] {
+        history.write(
+            &format!("{dir}/{agent}.jsonl"),
+            fixture_time()?,
+            &[&call(agent)],
+        )?;
+    }
+    // agent-z has no meta file, so its kind is not known.
+    for (agent, kind) in [("agent-x", "Explore"), ("agent-y", "Explore")] {
+        history.write(
+            &format!("{dir}/{agent}.meta.json"),
+            fixture_time()?,
+            &[&format!(
+                r#"{{"agentType":"{kind}","description":"Look around","toolUseId":"toolu_{agent}"}}"#
+            )],
+        )?;
+    }
+    let args = |by: &'static str| ["--by", by, "--type", "call", "--subagents", "--sort", "key"];
+    check_eq(
+        &pick(
+            &stats(&history, &args("subagent_type"))?,
+            &["subagent_type", "count"],
+        ),
+        &vec![json!(["Explore", 2_u64]), json!([null, 5_u64])],
+        "--by subagent_type",
+    )?;
+    check_eq(
+        &pick(
+            &stats(&history, &args("subagent_type,subagent"))?,
+            &["subagent_type", "subagent", "count"],
+        ),
+        &vec![
+            json!(["Explore", "agent-x", 1_u64]),
+            json!(["Explore", "agent-y", 1_u64]),
+            json!([null, "agent-z", 1_u64]),
+            json!([null, null, 4_u64]),
+        ],
+        "a sub-agent of no known kind and the session's own calls apart",
+    )?;
+    let without = history.run_week(&["stats", "--by", "subagent_type"]);
+    check_eq(&without.code, &1, "without --subagents")?;
+    check_eq(
+        without.err.as_str(),
+        "ccdig: --by subagent_type needs --subagents\n",
+        "without --subagents",
+    )?;
+    Ok(())
+}

@@ -25,6 +25,7 @@ const KEYS: &[By] = &[
     By::Session,
     By::Skill,
     By::Subagent,
+    By::SubagentType,
     By::Tool,
     By::Type,
     By::Week,

@@ -20,10 +20,13 @@ pub enum Failure {
         /// The pattern given to both.
         pattern: String,
     },
-    /// `stats --by subagent` is given without `--subagents`, so no record
-    /// has a sub-agent.
-    #[error("--by subagent needs --subagents")]
-    ByNeedsSubagents,
+    /// `stats --by subagent` or `--by subagent_type` is given without
+    /// `--subagents`, so no record has a sub-agent.
+    #[error("--by {by} needs --subagents")]
+    ByNeedsSubagents {
+        /// The `--by` key.
+        by: &'static str,
+    },
     /// `--message-chars` or `--tool-chars` is neither a positive count nor
     /// a range counted from 1.
     #[error(
@@ -105,11 +108,14 @@ pub enum Failure {
         #[source]
         source: io::Error,
     },
-    /// `--mask git-user` is given and git config has no `key`.
-    #[error("mask git-user: git config has no {key}")]
+    /// `--mask git-name`, `git-email`, or `git-user` is given and git
+    /// config has no `key`.
+    #[error("mask {kind}: git config has no {key}")]
     MaskGitUser {
         /// `user.name` or `user.email`.
         key: &'static str,
+        /// The mask given, as `git-user`.
+        kind: &'static str,
     },
     /// `--mask user` is given and `$HOME` names no user.
     #[error("mask user: HOME is not set or has no last part")]
@@ -131,6 +137,14 @@ pub enum Failure {
         "--session current: CLAUDE_CODE_SESSION_ID is not set; run ccdig inside Claude Code or give a session ID"
     )]
     NoCurrentSession,
+    /// `--fields` names a key by the name it had before it was renamed.
+    #[error("--fields: {name:?} is now {now:?}")]
+    RenamedField {
+        /// The key's current name.
+        now: &'static str,
+        /// The old name given.
+        name: String,
+    },
     /// The masking rules do not compile, which is a bug.
     #[error("compile masking rules: {0}")]
     Rules(#[source] regex::Error),
@@ -165,6 +179,10 @@ pub enum Failure {
         /// The `--sort` order.
         sort: &'static str,
     },
+    /// `--started-since` or `--started-until` is neither a day nor a time,
+    /// or the two describe an empty range: the message, which names them.
+    #[error("{0}")]
+    Started(String),
     /// `--superseded` is given with `--around`, which keeps the records
     /// next to a prompt before its file tells whether it was sent again.
     #[error("--superseded cannot be used with --around")]

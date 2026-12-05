@@ -28,12 +28,12 @@ pub const SESSION_COLUMNS: [Column; 12] = [
     Column::text("first_match", "First match", "最初の一致"),
     Column::text("models", "Models", "モデル"),
     Column::text("first_prompt", "First prompt", "最初のプロンプト"),
-    Column::text("title", "Title", "タイトル"),
+    Column::text("session_title", "Title", "タイトル"),
 ];
 
 /// The Japanese headings of the `stats` columns, by key. In English a
 /// heading is the key itself, as `Session title` for `session_title`.
-const STATS_COLUMNS: [(&str, &str); 30] = [
+const STATS_COLUMNS: [(&str, &str); 31] = [
     ("session", "セッション"),
     ("project", "プロジェクト"),
     ("branch", "ブランチ"),
@@ -41,6 +41,7 @@ const STATS_COLUMNS: [(&str, &str); 30] = [
     ("tool", "ツール"),
     ("skill", "スキル"),
     ("subagent", "サブエージェント"),
+    ("subagent_type", "サブエージェントの種類"),
     ("model", "モデル"),
     ("kind", "プロンプトの種類"),
     ("denial", "却下理由"),

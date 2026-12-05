@@ -43,6 +43,8 @@ pub enum By {
     Status,
     /// The sub-agent file name.
     Subagent,
+    /// The kind of sub-agent, from its meta file.
+    SubagentType,
     /// The tool of a call or a result.
     Tool,
     /// The kind of record: `prompt`, `reply`, `call`, `result`, or
@@ -173,6 +175,7 @@ impl By {
             Self::Skill => "skill",
             Self::Status => "status",
             Self::Subagent => "subagent",
+            Self::SubagentType => "subagent_type",
             Self::Tool => "tool",
             Self::Type => "type",
             Self::Week => "week",
@@ -238,6 +241,9 @@ impl By {
                 | Turn::Thinking(_) => String::new(),
             },
             Self::Subagent => turn.subagent().to_owned(),
+            Self::SubagentType => turn
+                .spawned()
+                .map_or_else(String::new, |spawned| spawned.subagent_type.clone()),
             Self::Tool => match *turn {
                 Turn::Call(ref call) => call.tool.clone(),
                 Turn::Result(ref result) => result.tool.clone(),

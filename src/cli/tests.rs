@@ -19,6 +19,7 @@ mod properties;
 mod responses;
 mod resume;
 mod shell;
+mod started;
 mod stats;
 mod subagents;
 mod timeline;
@@ -40,6 +41,20 @@ use crate::testing::{TestResult, check_eq, snapshot, time, write_transcript};
 
 /// The home directory the runs see, whatever the test process has.
 const HOME: &str = "/home/tester";
+
+/// `records` of the prompts of `rrrr` with the email and repository
+/// masks on.
+const MASKED_PROMPTS: [&str; 9] = [
+    "records",
+    "--type",
+    "prompt",
+    "--session",
+    "rrrr",
+    "--mask",
+    "email",
+    "--mask-values",
+    r#"{"repo": ["acme-billing"]}"#,
+];
 
 /// The flags that pin the sample week, in JST so the snapshots do not
 /// depend on the host's zone.
@@ -895,9 +910,15 @@ fn version_and_help() -> TestResult {
     check_eq(&json.code, &0, &json.err)?;
     check_eq(
         &json.out,
-        &format!("{{\"version\":\"{VERSION}\",\"schema\":15,\"filter\":\"strict-v6\"}}\n"),
+        &format!("{{\"version\":\"{VERSION}\",\"schema\":17,\"filter\":\"strict-v6\"}}\n"),
         "version --format json",
     )?;
+    for flag in ["--version", "-V"] {
+        let ran = history.run(&[flag]);
+        check_eq(&ran.code, &0, flag)?;
+        check_eq(&ran.out, &format!("ccdig v{VERSION}\n"), flag)?;
+        check_eq(ran.err.as_str(), "", flag)?;
+    }
     for args in [&[][..], &["--help"][..], &["records", "--help"][..]] {
         let ran = history.run(args);
         let name = format!("help for {args:?}");
@@ -949,6 +970,9 @@ fn help_shows_examples_and_where_the_record_flags_are() -> TestResult {
         "in sessions, they search the records of the types --type picks",
         "Given more than once, they keep the sessions that match one of them; keep\nthose that match every one, each in any of their records, as in\n  ccdig sessions --igrep deploy --igrep rollback --grep-mode all --format md\n",
         "Run from inside Claude Code, a search finds the prompt that asked for it,\nand says so on stderr; leave out the session it runs in with\n--session '!current', as in\n  ccdig sessions --session '!current' --igrep deploy --format md\n",
+        "started_at and first_prompt are those of the first prompt selected, so for a\nsession resumed in the range, --since lists it from the prompt it resumed with;\nkeep the sessions that started in a week, from their first prompt, with\n  ccdig sessions --started-since 2026-11-16 --started-until 2026-11-22\n",
+        "--started-since <WHEN>",
+        "--started-until <WHEN>",
     ] {
         check_eq(&sessions.contains(part), &true, &sessions)?;
     }
@@ -1534,7 +1558,7 @@ fn ccdig_variables_give_the_masks_and_the_command_line_replaces_them() -> TestRe
     check_eq(&bad.code, &1, "unknown mask")?;
     check_eq(
         bad.err.as_str(),
-        "ccdig: CCDIG_MASK: unknown mask \"phone\": use aws-account, aws-profile, email, git-user, ip, or user\n",
+        "ccdig: CCDIG_MASK: unknown mask \"phone\": use aws-account, aws-profile, email, git-email, git-name, git-user, ip, or user\n",
         "unknown mask",
     )?;
     Ok(())
@@ -2036,6 +2060,85 @@ fn git_without_a_name(key: &str) -> Option<String> {
     (key == "user.email").then(|| "hanako@example.com".to_owned())
 }
 
+/// What a git with `hanako <hanako@example.com>` configured answers, the
+/// name that of a GitHub owner too.
+fn owner_git(key: &str) -> Option<String> {
+    match key {
+        "user.name" => Some("hanako".to_owned()),
+        "user.email" => Some("hanako@example.com".to_owned()),
+        _ => None,
+    }
+}
+
+#[test]
+fn mask_git_name_and_git_email_mask_one_each() -> TestResult {
+    let history = History::new("root")?;
+    history.write(
+        "-Users-alice-blog/hhhh.jsonl",
+        fixture_time()?,
+        &[
+            r#"{"type":"user","uuid":"h-1","sessionId":"hhhh","timestamp":"2026-10-15T00:00:00Z","message":{"role":"user","content":"clone https://github.com/hanako/ccdig as hanako@example.com"}}"#,
+        ],
+    )?;
+    let git = |lookup: fn(&str) -> Option<String>| Environment {
+        git_config: Some(lookup),
+        ..environment()
+    };
+    let run = |lookup, mask: &str| {
+        let mut args = vec![
+            "records",
+            "--session",
+            "hhhh",
+            "--fields",
+            "text",
+            "--mask",
+            mask,
+            "--mask-report",
+            "text",
+        ];
+        args.extend(WEEK);
+        history.run_in(&git(lookup), &args)
+    };
+    for (mask, text, report) in [
+        (
+            "git-email",
+            "clone https://github.com/hanako/ccdig as ***REDACTED***",
+            "ccdig: masked 1 by git-email\n",
+        ),
+        (
+            "git-name",
+            "clone https://github.com/***REDACTED***/ccdig as ***REDACTED***@example.com",
+            "ccdig: masked 2 by git-name\n",
+        ),
+        (
+            "git-user",
+            "clone https://github.com/***REDACTED***/ccdig as ***REDACTED***",
+            "ccdig: masked 1 by git-email, 1 by git-name\n",
+        ),
+    ] {
+        let ran = run(owner_git, mask);
+        check_eq(&ran.code, &0, &ran.err)?;
+        check_eq(&ran.out, &format!("{{\"text\":\"{text}\"}}\n"), mask)?;
+        check_eq(ran.err.as_str(), report, mask)?;
+    }
+    // Only the key a mask needs has to be set.
+    let email_only = run(git_without_a_name, "git-email");
+    check_eq(&email_only.code, &0, &email_only.err)?;
+    check_eq(
+        email_only.out.as_str(),
+        "{\"text\":\"clone https://github.com/hanako/ccdig as ***REDACTED***\"}\n",
+        "git-email without user.name",
+    )?;
+    let missing = run(git_without_a_name, "git-name");
+    check_eq(&missing.code, &1, "no user.name")?;
+    check_eq(
+        missing.err.as_str(),
+        "ccdig: mask git-name: git config has no user.name\n",
+        "no user.name",
+    )?;
+    Ok(())
+}
+
 #[test]
 fn mask_git_user_hides_the_configured_name_and_email() -> TestResult {
     let history = History::new("root")?;
@@ -2166,8 +2269,9 @@ fn labeled_mask_values_get_a_number_per_label_kept_across_fields() -> TestResult
     Ok(())
 }
 
-#[test]
-fn mask_report_counts_what_was_masked_in_the_printed_records_by_rule() -> TestResult {
+/// The fixture with session `rrrr`, two prompts that hold two email
+/// addresses, a repository name, and a password, which it returns.
+fn history_with_values_to_mask() -> Result<(History, String), Box<dyn Error>> {
     let history = History::new("root")?;
     // Assembled at run time so that no secret-shaped literal is committed.
     let secret = "a1B2".repeat(5);
@@ -2182,17 +2286,66 @@ fn mask_report_counts_what_was_masked_in_the_printed_records_by_rule() -> TestRe
             r#"{"type":"user","uuid":"r-2","sessionId":"rrrr","timestamp":"2026-10-15T00:01:00Z","message":{"role":"user","content":"mail carol@example.com"}}"#,
         ],
     )?;
-    let base = [
+    Ok((history, secret))
+}
+
+#[test]
+fn mask_report_values_lists_each_value_on_stderr_alone() -> TestResult {
+    let (history, secret) = history_with_values_to_mask()?;
+    let mut args = MASKED_PROMPTS.to_vec();
+    args.extend(["--mask-report", "values"]);
+    let ran = history.run_week(&args);
+    check_eq(&ran.code, &0, &ran.err)?;
+    check_eq(
+        &ran.err,
+        &format!(
+            "ccdig: masked 2 by email, 1 by credential-assignment, 1 by values/repo\n\
+             ccdig: masked 1 by credential-assignment: \"{secret}\"\n\
+             ccdig: masked 1 by email: \"bob@example.com\"\n\
+             ccdig: masked 1 by email: \"carol@example.com\"\n\
+             ccdig: masked 1 by values/repo: \"acme-billing\"\n"
+        ),
+        "values",
+    )?;
+    let mut page = args.clone();
+    page.extend(["--format", "html"]);
+    let mut counted = MASKED_PROMPTS.to_vec();
+    counted.extend(["--mask-report", "text", "--format", "html"]);
+    let with_values = history.run_week(&page);
+    check_eq(
+        &with_values.out,
+        &history.run_week(&counted).out,
+        "the page is the same",
+    )?;
+    for value in [secret.as_str(), "bob@example.com", "acme-billing"] {
+        check_eq(&with_values.out.contains(value), &false, value)?;
+    }
+    history.write(
+        "-Users-alice-blog/ssss.jsonl",
+        fixture_time()?,
+        &[r#"{"type":"user","uuid":"s-1","sessionId":"ssss","timestamp":"2026-10-15T00:00:00Z","message":{"role":"user","content":"mail bob\u001b[31m@example.com"}}"#],
+    )?;
+    let quoted = history.run_week(&[
         "records",
-        "--type",
-        "prompt",
         "--session",
-        "rrrr",
-        "--mask",
-        "email",
+        "ssss",
         "--mask-values",
-        r#"{"repo": ["acme-billing"]}"#,
-    ];
+        r#"{"": ["bob\u001b[31m"]}"#,
+        "--mask-report",
+        "values",
+    ]);
+    check_eq(
+        &(quoted.err.contains("\"bob\\u{1b}[31m\"") && !quoted.err.contains('\u{1b}')),
+        &true,
+        &quoted.err,
+    )?;
+    Ok(())
+}
+
+#[test]
+fn mask_report_counts_what_was_masked_in_the_printed_records_by_rule() -> TestResult {
+    let (history, secret) = history_with_values_to_mask()?;
+    let base = MASKED_PROMPTS;
     let plain = history.run_week(&base);
     for (extra, want) in [
         (
@@ -2310,7 +2463,7 @@ fn the_json_envelope_records_how_the_output_was_made() -> TestResult {
     )?;
     check_eq(
         &document.get("schema"),
-        &Some(&serde_json::json!(15_i32)),
+        &Some(&serde_json::json!(17_i32)),
         "schema",
     )?;
     check_eq(

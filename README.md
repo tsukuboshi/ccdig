@@ -222,7 +222,7 @@ ccdig stats --by project,month --since 2026-10-01 --until 2026-10-31 \
 | Command | Lists | Own options |
 | --- | --- | --- |
 | `records` | One record per prompt, reply, tool call, tool result, summary, or thinking block, of the kinds `--type` picks, in the order they were written | `--type`, `--tool`, `--touched`, `--status`, `--denial`, `--skill`, `--kind`, `--superseded`, `--subagents`, `--around`, `--context`, `--format`, `--fields`, `--message-chars`, `--tool-chars` |
-| `sessions` | One record per session with a selected prompt | `--type`, `--subagents`, `--format`, `--fields`, `--sort` |
+| `sessions` | One record per session with a selected prompt | `--type`, `--subagents`, `--started-since`, `--started-until`, `--format`, `--fields`, `--sort` |
 | `stats` | One record per group of the records `records` would list, by the keys `--by` names | `--by`, `--min-count`, `--type`, `--tool`, `--touched`, `--status`, `--denial`, `--skill`, `--kind`, `--superseded`, `--subagents`, `--format`, `--fields`, `--sort` |
 | `digest` | A size-capped Markdown digest of the prompts | `--kind`, `--superseded`, `--max-prompt-chars`, `--max-session-chars` |
 | `version` | The installed version | `--format` |
@@ -372,6 +372,17 @@ the prompts. `--format` takes `jsonl` (default), `json`, `md`, or `html`.
 - `first_prompt` is the first selected prompt, masked, on one line and
   cut to 200 characters, as the `text` of `first_match` is, so a session
   without a title can be told apart.
+- As they come from the selected prompts, `--since` and the other
+  filters move `started_at`, `prompt_count`, and `first_prompt`: a
+  session resumed in the range is listed from the prompt it resumed with.
+  `--started-since` and `--started-until`, which take what `--since` and
+  `--until` take, keep the sessions whose first prompt, whatever the
+  filters select, falls between them, so
+  `ccdig sessions --started-since 2026-11-16 --started-until 2026-11-22`
+  lists the sessions started that week from their first prompts. A
+  resumed copy of a session starts with the prompts it copied, so it
+  started at its first prompt of its own. They read every transcript,
+  as a copy needs the session it copied to tell them apart.
 - `models` lists the models that wrote the responses `usage` adds up,
   masked as the `model` of `records` is, each once in the order it first
   wrote one. A reply Claude Code wrote itself, as when a request failed,
@@ -379,7 +390,7 @@ the prompts. `--format` takes `jsonl` (default), `json`, `md`, or `html`.
   `[]`.
 - Markdown and HTML show `started_at`, `ended_at`, `session_id`,
   `project`, `cwd`, `git_branch`, `prompt_count`, `models`,
-  `first_prompt`, and `title` as a table in this order, with
+  `first_prompt`, and `session_title` as a table in this order, with
   `match_count` and `first_match` after `prompt_count` when there are
   matches. `--fields` leaves out the columns of the keys it leaves out.
 - `first_match` holds the first record a search matched in the
@@ -400,7 +411,9 @@ the prompts. `--format` takes `jsonl` (default), `json`, `md`, or `html`.
 - `--sort matches` lists the sessions with the most matches first, and
   those with as many in time order; `--limit` then keeps the first N of
   them. It needs a pattern that does not start with `!`. The default,
-  `--sort time`, lists them by their first selected prompt.
+  `--sort time`, lists them by their first selected prompt. A resumed
+  copy repeats the prompts of the session it copied, so it is placed by
+  the first of those, which can put it out of the order of `started_at`.
 - `resume` is the command that resumes the session in the directory its
   transcript starts in, whatever the range and the filters keep, such as
   `cd /Users/alice/blog && claude --resume <session id>`, with each part
@@ -417,7 +430,7 @@ A record has these keys, in this order:
 | --- | --- |
 | `agent` | `claude-code` |
 | `session_id` | The session ID |
-| `title` | The session's last title, or empty |
+| `session_title` | The session's last title, or empty, under the name `records` and `stats --by session` give it |
 | `project` | The project directory's name |
 | `cwd`, `git_branch` | Those of the first selected prompt |
 | `file` | The transcript file |
@@ -452,7 +465,7 @@ ccdig stats --type prompt --kind text --igrep 'commit' --igrep '^continue' --by 
 
 | Flag | Does |
 | --- | --- |
-| `--by KEY` | Groups by these keys, comma-separated or repeated, in that order: `session`, `project`, `branch`, `type`, `tool`, `skill`, `subagent`, `model`, `kind`, `denial`, `status`, `grep`, `day`, `week`, or `month`. Without it, all the records are one group, and nothing is written when there are none |
+| `--by KEY` | Groups by these keys, comma-separated or repeated, in that order: `session`, `project`, `branch`, `type`, `tool`, `skill`, `subagent`, `subagent_type`, `model`, `kind`, `denial`, `status`, `grep`, `day`, `week`, or `month`. Without it, all the records are one group, and nothing is written when there are none |
 | `--min-count N` | Leaves out the groups with fewer than N records, counting the thinking blocks without text with `--type thinking` |
 | `--sort SORT` | `count` (default), `chars`, `output`, or `cache_read`, the most first, or `key`, by the values of the keys, those of `grep` in the order the patterns were typed. Groups that tie are in the order of their keys |
 | `--limit N` | Keeps the first N groups after sorting |
@@ -478,11 +491,18 @@ ccdig stats --type prompt --kind text --igrep 'commit' --igrep '^continue' --by 
   prompt with `--by tool`, or with it empty, such as a reply outside a
   skill with `--by skill`, is in a group whose value is `null`, after the
   others with `--sort key`.
+- `subagent` is the sub-agent's file name, and `subagent_type` its kind,
+  such as `Explore`, as in the `subagent_type` key of `records`, so
+  `--subagents --type call --by subagent_type` counts the calls of each
+  kind of sub-agent. The session's own records and a sub-agent whose kind
+  is not known are both in the `null` group; `--by subagent_type,subagent`
+  tells them apart.
 - The keys hold the values after masking, so with `--mask-values` the
   projects are grouped by their labels.
 - `--around`, `--context`, `--message-chars`, and `--tool-chars`
-  are errors, as they would change what is counted. So is `--by subagent`
-  without `--subagents`, which leaves out every sub-agent's record.
+  are errors, as they would change what is counted. So are `--by subagent`
+  and `--by subagent_type` without `--subagents`, which leaves out every
+  sub-agent's record.
 
 A record has these keys, in this order:
 
@@ -528,12 +548,13 @@ ccdig digest --kind text --since 2026-11-16 --session '!current'
 
 ### version
 
-`ccdig version` prints the installed version. With `--format json` it
+`ccdig version` prints the installed version, and so do `ccdig --version`
+and `ccdig -V`. With `--format json` it
 prints the version together with `schema` and `filter`, described under
 JSON envelope:
 
 ```json
-{"version":"0.1.0","schema":15,"filter":"strict-v6"}
+{"version":"0.1.0","schema":17,"filter":"strict-v6"}
 ```
 
 ## Shared options
@@ -545,7 +566,7 @@ of a repeatable flag on both sides add up.
 
 | Flag | Keeps |
 | --- | --- |
-| `--since`, `--until` | Records from the first to the last day, `YYYY-MM-DD`, or minute or second, `YYYY-MM-DDTHH:MM[:SS]`, with a space for the `T` if you like |
+| `--since`, `--until` | Records from the first to the last day, `YYYY-MM-DD`, or minute or second, `YYYY-MM-DDTHH:MM[:SS]`, with a space for the `T` if you like. In `sessions`, they move `started_at` and `first_prompt` to the first prompt in the range |
 | `--tz` | Day boundaries and the times in the output, Markdown and JSON alike, in this IANA zone. Defaults to the system time zone (`TZ`, else `/etc/localtime`) |
 | `--project` | Projects whose directory name or cwd contains the value |
 | `--session` | Sessions whose ID starts with the value, or with `current`, the session ccdig runs in |
@@ -593,9 +614,9 @@ masked; the Masking section lists the rules.
 
 | Flag | Does |
 | --- | --- |
-| `--mask` | Adds masks, comma-separated or repeated: `aws-account`, `aws-profile`, `email`, `git-user`, `ip`, and `user`; with a leading `!`, leaves out the built-in rule of that name, as in `'!credential-assignment'` |
+| `--mask` | Adds masks, comma-separated or repeated: `aws-account`, `aws-profile`, `email`, `git-name`, `git-email`, `git-user`, `ip`, and `user`; with a leading `!`, leaves out the built-in rule of that name, as in `'!credential-assignment'` |
 | `--mask-values` | Masks the values in a JSON object of labels to lists of values, or with a leading `@`, in a file. Repeatable |
-| `--mask-report` | Writes on stderr how many times each rule masked something, as `text` or `json` |
+| `--mask-report` | Writes on stderr how many times each rule masked something, as `text` or `json`, or with `values`, each value masked too |
 | `--no-mask` | Turns all masking off. Cannot be combined with `--mask` or `--mask-values` |
 
 ### Output
@@ -872,7 +893,7 @@ the first four `Prompt`, an `answer` `Answer`, and a `plan` `Plan`.
 run:
 
 ```json
-{"schema":15,"filter":"strict-v6","ccdig":"0.1.0",
+{"schema":17,"filter":"strict-v6","ccdig":"0.1.0",
  "run":{"since":"2026-10-05","until":"2026-10-11","tz":"Asia/Tokyo",
         "mask":["email","user"],"mask_values":["repo","person"],
         "no_mask":false},
@@ -1110,7 +1131,9 @@ comma-separated or repeated, as in `--mask email,user`:
 | `aws-account` | 12-digit AWS account IDs in context: in an ARN, assigned to a name such as `Account`, `AWS_ACCOUNT_ID`, `OwnerId`, or an `AWS` principal, in an ECR, S3, or console sign-in host, after `--account-id` or `--owners`, in brackets in a `PS1` or `PROMPT`, and after the Japanese word for account, directly or as a comma-separated list, or in brackets on its line or on the line after it when it is a heading, with the profile or account name beside an ID in brackets; 12 digits on their own stay |
 | `aws-profile` | AWS profile names in context: after `--profile`, assigned to `AWS_PROFILE`, `AWS_DEFAULT_PROFILE`, or a `profile` key, in a `[profile name]` or `[sso-session name]` header or a credentials file header, and as a `source_profile`; a name in prose stays |
 | `email` | Email addresses, but not an SSH remote such as `git@github.com:` |
-| `git-user` | The `user.name` and `user.email` of git config, in any case; the command fails when either is not set |
+| `git-name` | The `user.name` of git config, in any case; the command fails when it is not set. It masks the name inside a URL or a path too, so when it is also a GitHub owner name, `https://github.com/<name>/repo` loses the owner: give `git-email` alone to keep it |
+| `git-email` | The `user.email` of git config, in any case; the command fails when it is not set |
+| `git-user` | Both `git-name` and `git-email`; the command fails when either is not set |
 | `ip` | IPv4 addresses other than `127.x.x.x`, `0.0.0.0`, and `255.255.255.255`, and IPv6 addresses of three groups or more |
 | `user` | The user name, the last part of `$HOME`, in any case and with any of `.`, `_`, and `-` between its parts, so also in a project directory name such as `-Users-alice-b-blog` |
 
@@ -1169,8 +1192,23 @@ ccdig: masked 3 by github-token, 2 by values/repo, 1 by email
 {"masked":{"github-token":3,"values/repo":2,"email":1}}
 ```
 
-- Records left out by a filter or `--limit` are not counted, and the
-  values themselves are never written.
+`--mask-report values` writes the `text` line, then a line for each value
+masked, most first, so you can see on your own terminal whether a mask
+hides more than it should, such as `git-name` in repository URLs:
+
+```text
+ccdig: masked 2 by values/repo, 1 by git-name
+ccdig: masked 2 by values/repo: "acme-billing"
+ccdig: masked 1 by git-name: "alice"
+```
+
+- Records left out by a filter or `--limit` are not counted.
+- Only `values` writes the values themselves, quoted, with control
+  characters escaped, and only on stderr: the output and the top of an
+  HTML page stay as with `text`. The values are the secrets that were
+  masked, so do not share or log that output, and run it on your own
+  terminal rather than inside Claude Code, whose transcript would keep
+  them, quoted so a later mask of the same value can miss them.
 - Each record counts in all its fields, those a format leaves out too.
   Markdown and HTML indent a tool's output that is JSON and mask the
   strings decoding brings out, so they can count more than
@@ -1182,7 +1220,7 @@ ccdig: masked 3 by github-token, 2 by values/repo, 1 by email
 | --- | --- |
 | `aws-key-id`, `credential-assignment`, and the like | A built-in rule, named after what it finds |
 | `credential-key` | A string masked whole for its key in a tool's input |
-| `email`, `ip`, and the other values of `--mask` | That mask |
+| `email`, `ip`, and the other values of `--mask` | That mask; `git-user` counts under `git-email` and `git-name` |
 | `values` | The values of `--mask-values` under `""` |
 | `values/` and a label | The values of `--mask-values` under that label |
 

@@ -65,7 +65,7 @@ pub const RECORD_KEYS: [&str; 38] = [
 pub const SESSION_KEYS: [&str; 18] = [
     "agent",
     "session_id",
-    "title",
+    "session_title",
     "project",
     "cwd",
     "git_branch",
@@ -85,7 +85,7 @@ pub const SESSION_KEYS: [&str; 18] = [
 
 /// The keys a line of `stats` can have, for `--fields`: the `--by` keys,
 /// in the order `--by` names them, then the rest in this order.
-pub const STATS_KEYS: [&str; 27] = [
+pub const STATS_KEYS: [&str; 28] = [
     "session",
     "project",
     "branch",
@@ -93,6 +93,7 @@ pub const STATS_KEYS: [&str; 27] = [
     "tool",
     "skill",
     "subagent",
+    "subagent_type",
     "model",
     "kind",
     "denial",
@@ -426,7 +427,9 @@ pub struct Session {
     /// The session ID.
     #[serde(rename = "session_id")]
     pub id: String,
-    /// The session's last title, or empty.
+    /// The session's last title, or empty, under the key `records` and
+    /// `stats --by session` write it with.
+    #[serde(rename = "session_title")]
     pub title: String,
     /// The project directory's name.
     pub project: String,

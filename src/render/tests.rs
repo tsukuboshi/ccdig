@@ -1260,6 +1260,7 @@ fn the_keys_fields_takes_are_the_keys_stats_writes() -> TestResult {
         By::Tool,
         By::Skill,
         By::Subagent,
+        By::SubagentType,
         By::Model,
         By::Kind,
         By::Denial,

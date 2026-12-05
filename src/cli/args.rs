@@ -46,7 +46,7 @@ const KIND_FLAGS: [&str; 2] = ["--kind", "--kinds"];
                   \n\
                   ccdig records --help lists --type, --tool, --status, --skill, --subagents, --around, and --context.",
     disable_help_subcommand = true,
-    disable_version_flag = true
+    version = concat!("v", env!("CARGO_PKG_VERSION"))
 )]
 pub struct Cli {
     /// The subcommand; none prints the help.
@@ -301,7 +301,11 @@ pub enum Command {
                       Run from inside Claude Code, a search finds the prompt that asked for it,\n\
                       and says so on stderr; leave out the session it runs in with\n\
                       --session '!current', as in\n\
-                      \x20 ccdig sessions --session '!current' --igrep deploy --format md"
+                      \x20 ccdig sessions --session '!current' --igrep deploy --format md\n\
+                      started_at and first_prompt are those of the first prompt selected, so for a\n\
+                      session resumed in the range, --since lists it from the prompt it resumed with;\n\
+                      keep the sessions that started in a week, from their first prompt, with\n\
+                      \x20 ccdig sessions --started-since 2026-11-16 --started-until 2026-11-22"
     )]
     Sessions {
         /// The shared flags.
@@ -310,9 +314,10 @@ pub enum Command {
         /// The output format.
         #[command(flatten)]
         output: Output,
-        /// The order of the sessions: by the time of their first prompt, or
-        /// by how many records of the types --type picks --grep or --igrep
-        /// matched, most first, then by time.
+        /// The order of the sessions: by the time of their first selected
+        /// prompt, a resumed copy by the first it repeats from the session
+        /// it copied, or by how many records of the types --type picks
+        /// --grep or --igrep matched, most first, then by time.
         #[arg(
             long,
             default_value = "time",
@@ -320,6 +325,25 @@ pub enum Command {
             display_order = 65
         )]
         sort: SessionSort,
+        /// Keep the sessions that started on or after this day or time,
+        /// YYYY-MM-DD or YYYY-MM-DDTHH:MM[:SS] (in --tz): those whose first
+        /// prompt, whatever --since and the other filters select, is then.
+        #[arg(
+            long,
+            value_name = "WHEN",
+            help_heading = "Filters",
+            display_order = 22
+        )]
+        started_since: Option<String>,
+        /// Keep the sessions that started on or before this day, minute, or
+        /// second, YYYY-MM-DD or YYYY-MM-DDTHH:MM[:SS] (in --tz).
+        #[arg(
+            long,
+            value_name = "WHEN",
+            help_heading = "Filters",
+            display_order = 23
+        )]
+        started_until: Option<String>,
         /// Also search sub-agent transcripts, counting the matches in their
         /// replies, calls, and results toward their session; the
         /// instruction a sub-agent was given is not searched.
@@ -553,7 +577,8 @@ pub struct Common {
     pub no_mask: bool,
     /// After the output, write on stderr how many times each rule masked
     /// something in the records printed, in all their fields as JSONL holds
-    /// them, as text or as one JSON object.
+    /// them, as text or as one JSON object, or with values, each value
+    /// masked too, which shows the secrets.
     #[arg(
         long,
         value_name = "FORMAT",
@@ -583,7 +608,12 @@ pub enum MaskKind {
     AwsProfile,
     /// Email addresses.
     Email,
-    /// The `user.name` and `user.email` of git config.
+    /// The `user.email` of git config, wherever it appears.
+    GitEmail,
+    /// The `user.name` of git config, wherever it appears, as in a URL or
+    /// a path, such as a GitHub owner of the same name.
+    GitName,
+    /// Both git-name and git-email.
     GitUser,
     /// IPv4 and IPv6 addresses.
     Ip,
@@ -647,6 +677,11 @@ pub enum MaskReport {
     Json,
     /// `ccdig: masked N by rule, ...`.
     Text,
+    /// The text line, then `ccdig: masked N by rule: "value"` for each
+    /// value masked, to check on your own terminal what was masked; it
+    /// shows the secrets, so do not share it, nor run it inside Claude
+    /// Code, whose transcript would keep them.
+    Values,
 }
 
 /// What `--on-skip` does when a file or line cannot be read.
@@ -749,6 +784,11 @@ pub enum StatsKey {
     Status,
     /// The sub-agent file name.
     Subagent,
+    /// The kind of sub-agent, such as Explore, from its meta file; the
+    /// session's own records and a sub-agent of no known kind are in the
+    /// null line.
+    #[value(name = "subagent_type")]
+    SubagentType,
     /// The tool of a call or a result.
     Tool,
     /// The record type.
@@ -898,6 +938,7 @@ impl From<MaskReport> for config::MaskReport {
         match report {
             MaskReport::Json => Self::Json,
             MaskReport::Text => Self::Text,
+            MaskReport::Values => Self::Values,
         }
     }
 }
@@ -926,6 +967,7 @@ impl From<StatsKey> for By {
             StatsKey::Skill => Self::Skill,
             StatsKey::Status => Self::Status,
             StatsKey::Subagent => Self::Subagent,
+            StatsKey::SubagentType => Self::SubagentType,
             StatsKey::Tool => Self::Tool,
             StatsKey::Type => Self::Type,
             StatsKey::Week => Self::Week,

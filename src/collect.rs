@@ -14,7 +14,7 @@ use core::mem;
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 
-use self::gather::{FileRecords, gather, inherit_title};
+use self::gather::{FileRecords, gather, in_session_order, inherit_title, mark_opened};
 use self::kinds::Types;
 use self::mask::{Draft, Mask};
 use self::read::{Mention, Skipped, read_file};
@@ -27,7 +27,7 @@ use crate::transcript::entry::{Entry, Usage};
 use crate::transcript::meta::Spawn;
 use crate::transcript::reader::{MAX_LINE_BYTES, Roles};
 use crate::transcript::walk::{self, SessionFile};
-use crate::when::Stamp;
+use crate::when::{DayRange, Stamp};
 
 /// The selected records, and the sessions they came from, in output order.
 pub struct Corpus<T> {
@@ -77,6 +77,12 @@ pub struct Reading {
     /// Whether to read how each sub-agent was started, for the records
     /// that say it; the others read none of its meta file.
     pub spawns: bool,
+    /// For `sessions --started-since` and `--started-until`: the range
+    /// a session's first prompt must fall in, whatever the range and the
+    /// other filters select, for the session to be listed. Every file is
+    /// read then, as a later copy of a session needs its prompts to tell
+    /// its own from the copied.
+    pub started: Option<DayRange>,
     /// Whether to read sub-agent transcripts too.
     pub subagents: bool,
     /// Whether to add up the tokens of each session's responses in the
@@ -390,6 +396,8 @@ where
     // which count toward the session.
     let mut delegated: HashMap<PathBuf, Vec<Mention>> = HashMap::new();
     let mut elsewhere = Elsewhere::default();
+    // With `Reading::started`, the prompts of each session's transcript.
+    let mut openings = Vec::new();
     for file in &found.sessions {
         // A time outside the supported years skips this file, not the run.
         let modified = match Stamp::from_system_time(file.modified) {
@@ -399,13 +407,7 @@ where
                 continue;
             }
         };
-        if query.range.starts_after(modified.instant()) {
-            // Last written before the first day: nothing to find.
-            continue;
-        }
-        // A sub-agent's transcript belongs to its parent's session.
-        let session = file.parent.as_deref().unwrap_or(&file.path).file_stem();
-        if !session.is_none_or(|id| query.may_hold_session(&id.to_string_lossy())) {
+        if reading.started.is_none() && cannot_hold(file, modified, query) {
             continue;
         }
         let started = Started::read(file, reading, mask, &mut warnings);
@@ -428,6 +430,7 @@ where
                     skipped.add(read.skipped);
                     troubled_files = troubled_files.saturating_add(1);
                 }
+                openings.push((file, mem::take(&mut read.openings)));
                 if !read.records.is_empty() {
                     sessions.push(FileRecords {
                         cwd: read.cwd,
@@ -435,6 +438,7 @@ where
                         last: read.last,
                         modified,
                         mentions: read.mentions,
+                        opened: true,
                         records: read.records,
                         usage: read.usage,
                     });
@@ -444,6 +448,9 @@ where
         }
     }
     warnings.extend(skipped_warning(skipped, troubled_files));
+    if let Some(range) = reading.started {
+        mark_opened(&mut sessions, openings, range);
+    }
     for session in &mut sessions {
         inherit_title(session.file, &mut session.records, &titles, &own_titles);
         if let Some(theirs) = delegated.remove(&session.file.path)
@@ -454,20 +461,11 @@ where
             mentions.sort_by_key(Mention::instant);
         }
     }
-    // Order sessions by their first record. A resumed copy starts with the
-    // original's timestamps, so ties go to the older file, the original,
-    // and only then to the path, keeping the output deterministic.
     sessions.sort_by(|left, right| {
         let first = |session: &FileRecords<'_, P::Record>| {
-            session
-                .records
-                .first()
-                .map(|pair| pair.1.head().timestamp.instant())
+            session.records.first().map(|pair| pair.1.head().timestamp)
         };
-        first(left)
-            .cmp(&first(right))
-            .then_with(|| left.file.modified.cmp(&right.file.modified))
-            .then_with(|| walk::bytes(&left.file.path).cmp(walk::bytes(&right.file.path)))
+        in_session_order((first(left), left.file), (first(right), right.file))
     });
     // A warning quotes a path, which can hold a masked value.
     let shown = warnings
@@ -485,6 +483,18 @@ where
     );
     corpus.elsewhere = elsewhere.count();
     Ok(corpus)
+}
+
+/// Whether `file`, last written at `modified`, holds nothing `query` can
+/// keep, so it need not be read: it was last written before the first day,
+/// or it is of a session `--session` leaves out. To tell when sessions
+/// started, every file is read all the same, as a later copy of a session
+/// needs its prompts; the filters still drop its records then.
+fn cannot_hold(file: &SessionFile, modified: Stamp, query: &Query) -> bool {
+    // A sub-agent's transcript belongs to its parent's session.
+    let session = file.parent.as_deref().unwrap_or(&file.path).file_stem();
+    query.range.starts_after(modified.instant())
+        || !session.is_none_or(|id| query.may_hold_session(&id.to_string_lossy()))
 }
 
 /// The warning for the lines `skipped` in `troubled_files` files, or `None`

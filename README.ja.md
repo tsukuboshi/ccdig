@@ -204,7 +204,7 @@ ccdig stats --by project,month --since 2026-10-01 --until 2026-10-31 \
 | コマンド | 出すもの | 専用のオプション |
 | --- | --- | --- |
 | `records` | `--type` で選んだ種類の依頼文・返答・ツールの呼び出し・ツールの結果・要約・思考ブロック 1 件につき 1 レコード。書かれた順に並ぶ | `--type`, `--tool`, `--touched`, `--status`, `--denial`, `--skill`, `--kind`, `--superseded`, `--subagents`, `--around`, `--context`, `--format`, `--fields`, `--message-chars`, `--tool-chars` |
-| `sessions` | 選ばれた依頼文を含むセッション 1 つにつき 1 レコード | `--type`, `--subagents`, `--format`, `--fields`, `--sort` |
+| `sessions` | 選ばれた依頼文を含むセッション 1 つにつき 1 レコード | `--type`, `--subagents`, `--started-since`, `--started-until`, `--format`, `--fields`, `--sort` |
 | `stats` | `records` が出すレコードを `--by` のキーでまとめたグループ 1 つにつき 1 レコード | `--by`, `--min-count`, `--type`, `--tool`, `--touched`, `--status`, `--denial`, `--skill`, `--kind`, `--superseded`, `--subagents`, `--format`, `--fields`, `--sort` |
 | `digest` | サイズ上限付きの、依頼文の Markdown ダイジェスト | `--kind`, `--superseded`, `--max-prompt-chars`, `--max-session-chars` |
 | `version` | インストールされているバージョン | `--format` |
@@ -345,6 +345,16 @@ Claude Code は多くの思考ブロックで署名だけを残し、本文を�
 - `first_prompt` は、選ばれた最初の依頼文です。`first_match` の `text` と
   同じく、マスク後、1 行にまとめて 200 文字で切ります。タイトルの無い
   セッションも見分けられます。
+- `started_at`、`prompt_count`、`first_prompt` は選ばれた依頼文から作るので、
+  `--since` などのフィルタで変わります。範囲内で再開したセッションは、
+  再開したときの依頼文から並びます。
+  `--started-since` と `--started-until` は `--since` と `--until` と同じ形式を
+  受け付け、フィルタに関係なく最初の依頼文がその間にあるセッションを残します。
+  `ccdig sessions --started-since 2026-11-16 --started-until 2026-11-22`
+  は、その週に始まったセッションを最初の依頼文から並べます。
+  再開で作られたコピーは、コピー元の依頼文から始まるので、自分の最初の
+  依頼文の時刻に始まったとみなします。コピー元と見分けるため、この 2 つは
+  すべてのトランスクリプトを読みます。
 - `models` は、`usage` が合計する応答を書いたモデルを、`records` の
   `model` と同じくマスクし、最初に書いた順に 1 回ずつ並べます。
   リクエストが失敗したときのように Claude Code 自身が書いた返答は
@@ -352,7 +362,7 @@ Claude Code は多くの思考ブロックで署名だけを残し、本文を�
   `[]` です。
 - Markdown と HTML は、`started_at`・`ended_at`・`session_id`・
   `project`・`cwd`・`git_branch`・`prompt_count`・`models`・
-  `first_prompt`・`title` をこの順に表にします。一致があれば
+  `first_prompt`・`session_title` をこの順に表にします。一致があれば
   `match_count` と `first_match` を `prompt_count` の後に加えます。
   `--fields` で除いたキーの列は出しません。
 - `first_match` は、そのセッションで検索が最初に一致したレコードです。
@@ -373,7 +383,8 @@ Claude Code は多くの思考ブロックで署名だけを残し、本文を�
 - `--sort matches` は一致の多いセッションから並べ、同数なら時刻順にします。
   `--limit` は並べ替えた後の先頭 N 件を残します。`!` で始まらない
   パターンが必要です。既定の `--sort time` は、選ばれた最初の依頼文の
-  時刻順に並べます。
+  時刻順に並べます。再開で作られたコピーはコピー元の依頼文を繰り返すので、
+  その最初の依頼文の位置に並び、`started_at` の順からずれることがあります。
 - `resume` は、そのセッションを transcript が始まったディレクトリで再開する
   コマンドです。範囲や絞り込みで何が残っても、そのディレクトリを使います。例えば
   `cd /Users/alice/blog && claude --resume <session id>` の形で、POSIX シェルで
@@ -390,7 +401,7 @@ Claude Code は多くの思考ブロックで署名だけを残し、本文を�
 | --- | --- |
 | `agent` | `claude-code` |
 | `session_id` | セッション ID |
-| `title` | セッションの最後のタイトル。無ければ空 |
+| `session_title` | セッションの最後のタイトル。無ければ空。`records` と `stats --by session` と同じキー名 |
 | `project` | プロジェクトのディレクトリ名 |
 | `cwd`, `git_branch` | 選ばれた最初の依頼文のもの |
 | `file` | transcript のファイル |
@@ -425,7 +436,7 @@ ccdig stats --type prompt --kind text --igrep 'commit' --igrep '^continue' --by 
 
 | フラグ | 働き |
 | --- | --- |
-| `--by KEY` | これらのキーで、指定した順にまとめる（カンマ区切りか繰り返しで指定）。キーは `session`・`project`・`branch`・`type`・`tool`・`skill`・`subagent`・`model`・`kind`・`denial`・`status`・`grep`・`day`・`week`・`month`。省くと全レコードで 1 グループで、レコードが無ければ何も出さない |
+| `--by KEY` | これらのキーで、指定した順にまとめる（カンマ区切りか繰り返しで指定）。キーは `session`・`project`・`branch`・`type`・`tool`・`skill`・`subagent`・`subagent_type`・`model`・`kind`・`denial`・`status`・`grep`・`day`・`week`・`month`。省くと全レコードで 1 グループで、レコードが無ければ何も出さない |
 | `--min-count N` | レコードが N 件未満のグループを出さない。`--type thinking` のときは、本文が残っていない思考ブロックも数える |
 | `--sort SORT` | `count`（既定）・`chars`・`output`・`cache_read` は多い順、`key` はキーの値の順で、`grep` のグループはパターンを打った順。同じ値のグループはキーの順に並ぶ |
 | `--limit N` | 並べ替えた後の先頭 N グループを残す |
@@ -450,11 +461,18 @@ ccdig stats --type prompt --kind text --igrep 'commit' --igrep '^continue' --by 
   選ぶフラグが必要です。`--by tool` での依頼文のようにキーを持たない
   レコードと、`--by skill` でのスキル外の返答のようにキーが空のレコードは、
   値が `null` のグループに入り、`--sort key` ではほかのグループの後に並びます。
+- `subagent` はサブエージェントのファイル名で、`subagent_type` は
+  `records` の `subagent_type` キーと同じく、`Explore` のような種類です。
+  `--subagents --type call --by subagent_type` で、サブエージェントの種類ごとに
+  ツールの呼び出しを数えられます。セッション自身のレコードと、種類の分からない
+  サブエージェントのレコードは、どちらも値が `null` のグループに入ります。
+  `--by subagent_type,subagent` で両者を分けられます。
 - キーはマスク後の値なので、`--mask-values` を使うとプロジェクトはラベルで
   まとまります。
 - `--around`・`--context`・`--message-chars`・`--tool-chars` は、
   数える対象が変わってしまうのでエラーです。`--subagents` の無い
-  `--by subagent` も、サブエージェントのレコードがすべて外れるのでエラーです。
+  `--by subagent` と `--by subagent_type` も、サブエージェントのレコードが
+  すべて外れるのでエラーです。
 
 レコードは次のキーをこの順に持ちます。
 
@@ -498,11 +516,12 @@ ccdig digest --kind text --since 2026-11-16 --session '!current'
 ### version
 
 `ccdig version` はインストールされているバージョンを出します。
+`ccdig --version` と `ccdig -V` も同じものを出します。
 `--format json` では、バージョンと一緒に `schema` と `filter` を出します。
 この 2 つの意味は「JSON の包み」の節にあります。
 
 ```json
-{"version":"0.1.0","schema":15,"filter":"strict-v6"}
+{"version":"0.1.0","schema":17,"filter":"strict-v6"}
 ```
 
 ## 共通オプション
@@ -514,7 +533,7 @@ ccdig digest --kind text --since 2026-11-16 --session '!current'
 
 | フラグ | 残すもの |
 | --- | --- |
-| `--since`, `--until` | 開始から終了までのレコード。日付の `YYYY-MM-DD` か、分か秒までの時刻の `YYYY-MM-DDTHH:MM[:SS]` で指定し、`T` は空白でもよい |
+| `--since`, `--until` | 開始から終了までのレコード。日付の `YYYY-MM-DD` か、分か秒までの時刻の `YYYY-MM-DDTHH:MM[:SS]` で指定し、`T` は空白でもよい。`sessions` では、`started_at` と `first_prompt` が範囲内の最初の依頼文のものになる |
 | `--tz` | 日の境界と出力の時刻（Markdown も JSON も）をこの IANA タイムゾーンで扱う。既定はシステムのタイムゾーン（`TZ`、なければ `/etc/localtime`） |
 | `--project` | ディレクトリ名か cwd にこの値を含むプロジェクト |
 | `--session` | ID がこの値で始まるセッション。`current` なら ccdig を実行しているセッション |
@@ -564,9 +583,9 @@ ccdig digest --kind text --since 2026-11-16 --session '!current'
 
 | フラグ | 働き |
 | --- | --- |
-| `--mask` | マスクを足す。カンマ区切りか繰り返しで、`aws-account`・`aws-profile`・`email`・`git-user`・`ip`・`user`。先頭に `!` を付けると、その名前の組み込みのルールを外す（`'!credential-assignment'` など） |
+| `--mask` | マスクを足す。カンマ区切りか繰り返しで、`aws-account`・`aws-profile`・`email`・`git-name`・`git-email`・`git-user`・`ip`・`user`。先頭に `!` を付けると、その名前の組み込みのルールを外す（`'!credential-assignment'` など） |
 | `--mask-values` | ラベルから値の一覧への JSON オブジェクト（先頭が `@` ならそのファイル）にある値をマスクする。繰り返し指定できる |
-| `--mask-report` | 各ルールが何回マスクしたかを、`text` か `json` で stderr に書く |
+| `--mask-report` | 各ルールが何回マスクしたかを、`text` か `json` で stderr に書く。`values` は伏せた値ごとの件数も書く |
 | `--no-mask` | マスクをすべて切る。`--mask` や `--mask-values` とは一緒に使えない |
 
 ### 出力の指定
@@ -833,7 +852,7 @@ Markdown と HTML の見出しは、最初の 4 つが `Prompt`、`answer` が `
 `--format json` は、レコードをバージョンと実行時のフラグで包みます。
 
 ```json
-{"schema":15,"filter":"strict-v6","ccdig":"0.1.0",
+{"schema":17,"filter":"strict-v6","ccdig":"0.1.0",
  "run":{"since":"2026-10-05","until":"2026-10-11","tz":"Asia/Tokyo",
         "mask":["email","user"],"mask_values":["repo","person"],
         "no_mask":false},
@@ -1058,7 +1077,9 @@ ID・パス・名前は折り返さず、ページより広い表はその中で
 | `aws-account` | 文脈のある 12 桁の AWS アカウント ID。ARN の中、`Account`・`AWS_ACCOUNT_ID`・`OwnerId`・`AWS` のプリンシパルなどの名前への代入、ECR・S3・コンソールのサインインのホスト名、`--account-id` や `--owners` の後、`PS1` や `PROMPT` の括弧の中、「アカウント」の直後（カンマ区切りの並びも含む）と、同じ行か、見出しならその次の行の括弧の中。括弧の中の ID の隣にあるプロファイル名やアカウント名も伏せる。単独の 12 桁は残す |
 | `aws-profile` | 文脈のある AWS のプロファイル名。`--profile` の後、`AWS_PROFILE`・`AWS_DEFAULT_PROFILE`・`profile` キーへの代入、`[profile name]`・`[sso-session name]`・認証情報ファイルの見出し、`source_profile`。文中の名前は残す |
 | `email` | メールアドレス。`git@github.com:` のような SSH のリモートは除く |
-| `git-user` | git config の `user.name` と `user.email`。大文字・小文字を問わない。どちらかが未設定ならコマンドは失敗する |
+| `git-name` | git config の `user.name`。大文字・小文字を問わない。未設定ならコマンドは失敗する。URL やパスの中でも伏せるので、GitHub の owner 名と同じなら `https://github.com/<name>/repo` の owner も伏せる。残したいときは `git-email` だけを指定する |
+| `git-email` | git config の `user.email`。大文字・小文字を問わない。未設定ならコマンドは失敗する |
+| `git-user` | `git-name` と `git-email` の両方。どちらかが未設定ならコマンドは失敗する |
 | `ip` | `127.x.x.x`・`0.0.0.0`・`255.255.255.255` 以外の IPv4 アドレスと、3 グループ以上の IPv6 アドレス |
 | `user` | ユーザー名（`$HOME` の最後の部分）。大文字・小文字を問わず、区切りが `.`・`_`・`-` のどれでも。そのため `-Users-alice-b-blog` のようなプロジェクトのディレクトリ名の中でも |
 
@@ -1117,8 +1138,23 @@ ccdig: masked 3 by github-token, 2 by values/repo, 1 by email
 {"masked":{"github-token":3,"values/repo":2,"email":1}}
 ```
 
-- 絞り込みや `--limit` で出力しなかったレコードは数えず、値そのものは決して
-  書きません。
+`--mask-report values` は、`text` の行に続けて、伏せた値ごとの件数を多い順に
+1 行ずつ書きます。リポジトリの URL の中の `git-name` のように、マスクが
+伏せすぎていないかを手元の端末で確かめられます。
+
+```text
+ccdig: masked 2 by values/repo, 1 by git-name
+ccdig: masked 2 by values/repo: "acme-billing"
+ccdig: masked 1 by git-name: "alice"
+```
+
+- 絞り込みや `--limit` で出力しなかったレコードは数えません。
+- 値そのものを書くのは `values` だけで、引用符で囲み、制御文字は
+  エスケープして stderr にだけ書きます。出力と HTML のページの先頭は
+  `text` のときと同じです。値は伏せた秘密そのものなので、この出力は
+  共有したりログに残したりしないでください。また、Claude Code の中ではなく
+  自分の端末で実行してください。Claude Code の中で実行すると値がトランスクリプトに
+  引用された形で残り、後で同じ値をマスクしても一致しないことがあります。
 - 数えるのは各レコードの全フィールドで、形式が省くフィールドも数えます。
   Markdown と HTML は JSON のツールの出力を字下げし、デコードで現れた文字列も
   マスクするので、同じレコードでも `--format jsonl` より件数が多くなることが
@@ -1130,7 +1166,7 @@ ccdig: masked 3 by github-token, 2 by values/repo, 1 by email
 | --- | --- |
 | `aws-key-id`・`credential-assignment` など | 組み込みのルール。見つけるものの名前が付いている |
 | `credential-key` | ツールの入力で、キーを理由に丸ごと伏せた文字列 |
-| `email`・`ip` など `--mask` の値 | そのマスク |
+| `email`・`ip` など `--mask` の値 | そのマスク。`git-user` は `git-email` と `git-name` に分けて数える |
 | `values` | `--mask-values` の `""` の下の値 |
 | `values/` とラベル | `--mask-values` のそのラベルの下の値 |
 

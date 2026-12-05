@@ -23,14 +23,21 @@ use crate::render::json::{Fields, Run};
 use crate::stats::{By, Grouping, Sort};
 use crate::text::{Lang, Span};
 use crate::when::DayRange;
+use jiff::tz::TimeZone;
+
+/// The keys renamed in the output, each by its old name, for `--fields`
+/// to point from the old name to the new one.
+const RENAMED_KEYS: [(&str, &str); 1] = [("title", "session_title")];
 
 /// The shared flags with the environment's defaults filled in, and what
 /// they ask to be looked up.
 struct Flags {
     /// The flags.
     common: Common,
-    /// The git user name and email, looked up for `--mask git-user`.
-    git_users: Vec<String>,
+    /// The git user email, looked up for `--mask git-email` or `git-user`.
+    git_email: Option<String>,
+    /// The git user name, looked up for `--mask git-name` or `git-user`.
+    git_name: Option<String>,
     /// The language `CCDIG_LANG` names, kept apart from `--lang`, which
     /// only the formats it applies to take.
     lang: Option<Lang>,
@@ -85,7 +92,7 @@ struct Narrowing {
     /// `--skill`.
     skills: Vec<String>,
     /// Whether to read how each sub-agent was started, for `records`,
-    /// whose records say it.
+    /// whose records say it, and `stats --by subagent_type`.
     spawns: bool,
     /// `--subagents`.
     subagents: bool,
@@ -131,6 +138,10 @@ struct SessionsFlags {
     output: Output,
     /// `--sort`.
     sort: SessionSort,
+    /// `--started-since`.
+    started_since: Option<String>,
+    /// `--started-until`.
+    started_until: Option<String>,
     /// `--subagents`.
     subagents: bool,
     /// `--type`.
@@ -214,7 +225,8 @@ impl Flags {
         let current = unnamed_current(&self.common.sessions, environment);
         let Self {
             common,
-            git_users,
+            git_email,
+            git_name,
             lang: _env_lang,
             values,
         } = self;
@@ -226,7 +238,8 @@ impl Flags {
                 aws_accounts: has(MaskKind::AwsAccount),
                 aws_profiles: has(MaskKind::AwsProfile),
                 emails: has(MaskKind::Email),
-                git_users,
+                git_email,
+                git_name,
                 ips: has(MaskKind::Ip),
                 user,
                 values: values.pairs,
@@ -268,6 +281,7 @@ impl Flags {
                 mentions: narrowing.mentions.filter(|_| finds),
                 mentions_all: sessions_all && finds,
                 spawns: narrowing.spawns,
+                started: None,
                 subagents: narrowing.subagents,
                 usage: narrowing.usage,
             },
@@ -329,7 +343,8 @@ impl Flags {
             .map(Into::into);
         let mut flags = Self {
             common,
-            git_users: Vec::new(),
+            git_email: None,
+            git_name: None,
             lang,
             values: Values::default(),
         };
@@ -348,19 +363,21 @@ impl Flags {
             flags.common.mask_values = vec![value.to_string_lossy().into_owned()];
         }
         flags.values = values::parse(&flags.common.mask_values, Environment::read_file)?;
-        if flags
-            .common
-            .masks
-            .contains(&MaskValue::Add(MaskKind::GitUser))
-        {
-            for key in ["user.name", "user.email"] {
-                flags.git_users.push(
+        let has = |kind| flags.common.masks.contains(&MaskValue::Add(kind));
+        let both = has(MaskKind::GitUser).then_some("git-user");
+        let name = both.or_else(|| has(MaskKind::GitName).then_some("git-name"));
+        let email = both.or_else(|| has(MaskKind::GitEmail).then_some("git-email"));
+        let look_up = |asked: Option<&'static str>, key| {
+            asked
+                .map(|kind| {
                     environment
                         .git_config(key)
-                        .ok_or(Failure::MaskGitUser { key })?,
-                );
-            }
-        }
+                        .ok_or(Failure::MaskGitUser { key, kind })
+                })
+                .transpose()
+        };
+        flags.git_name = look_up(name, "user.name")?;
+        flags.git_email = look_up(email, "user.email")?;
         Ok(flags)
     }
 }
@@ -698,6 +715,15 @@ fn fields(names: Vec<String>, known: &[&str]) -> Result<Fields, Failure> {
         .chain(&picked.exclude)
         .find(|name| !known.contains(&name.as_str()))
     {
+        if let Some(&(_, now)) = RENAMED_KEYS
+            .iter()
+            .find(|&&(old, now)| old == unknown && known.contains(&now))
+        {
+            return Err(Failure::RenamedField {
+                now,
+                name: unknown.clone(),
+            });
+        }
         return Err(Failure::UnknownField {
             known: listed(known),
             name: unknown.clone(),
@@ -811,6 +837,8 @@ pub fn resolve(
             common: later,
             output,
             sort,
+            started_since,
+            started_until,
             subagents,
             types,
         } => sessions_config(
@@ -818,6 +846,8 @@ pub fn resolve(
                 common: earlier.merged(later),
                 output,
                 sort: sort.into(),
+                started_since,
+                started_until,
                 subagents,
                 types,
             },
@@ -951,7 +981,13 @@ fn sessions_config(given: SessionsFlags, environment: &Environment) -> Result<Co
     };
     let format: Format = given.output.format.into();
     let picked = fields(given.output.fields, &SESSION_KEYS)?;
-    let shared = flags.shared(narrowing, format.is_read(), environment)?;
+    let mut shared = flags.shared(narrowing, format.is_read(), environment)?;
+    // An empty value, as from an unset variable, leaves that end open.
+    let since = given.started_since.unwrap_or_default();
+    let until = given.started_until.unwrap_or_default();
+    if !since.is_empty() || !until.is_empty() {
+        shared.reading.started = Some(started_range(&since, &until, &shared.zone)?);
+    }
     let counts = shared.reading.mentions.is_some();
     for (flagged, flag) in [
         (!given.types.is_empty(), "--type"),
@@ -972,11 +1008,27 @@ fn sessions_config(given: SessionsFlags, environment: &Environment) -> Result<Co
     })
 }
 
+/// The range `--started-since` and `--started-until` give, read as
+/// `--since` and `--until` are, with a failure that names them.
+fn started_range(since: &str, until: &str, zone: &TimeZone) -> Result<DayRange, Failure> {
+    DayRange::parse(since, until, zone).map_err(|failure| {
+        if let Failure::Since(ref message) = failure {
+            Failure::Started(format!("parse started-since: {message}"))
+        } else if let Failure::Until(ref message) = failure {
+            Failure::Started(format!("parse started-until: {message}"))
+        } else if matches!(failure, Failure::SinceAfterUntil) {
+            Failure::Started("started-since is after started-until".to_owned())
+        } else {
+            failure
+        }
+    })
+}
+
 /// Resolves `stats`, with `--limit` taken out of the shared flags to count
 /// groups, so every record is read.
 fn stats_config(given: StatsFlags, environment: &Environment) -> Result<Config, Failure> {
     let subagents = given.activity.subagents;
-    let (kinds, narrowing) = picked(given.selection, given.activity, given.prompted)?;
+    let (kinds, mut narrowing) = picked(given.selection, given.activity, given.prompted)?;
     let format: Format = given.output.format.into();
     let picked_fields = fields(given.output.fields, &STATS_KEYS)?;
     let keys = grouping_keys(given.by, given.sort)?;
@@ -991,9 +1043,13 @@ fn stats_config(given: StatsFlags, environment: &Environment) -> Result<Config, 
         }
     }
     // Without the sub-agent transcripts, every record has no sub-agent.
-    if keys.contains(&By::Subagent) && !subagents {
-        return Err(Failure::ByNeedsSubagents);
+    for key in [By::Subagent, By::SubagentType] {
+        if keys.contains(&key) && !subagents {
+            return Err(Failure::ByNeedsSubagents { by: key.name() });
+        }
     }
+    // A sub-agent's kind is in its meta file, read only when asked for.
+    narrowing.spawns = keys.contains(&By::SubagentType);
     // Only a reply, a call, or a thinking block carries tokens.
     let usage = kinds.replies || kinds.calls || kinds.thinking;
     if !usage {

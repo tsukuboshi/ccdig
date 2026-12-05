@@ -186,20 +186,23 @@ fn edgy_text() -> impl Strategy<Value = String> {
 fn any_extra_masks() -> impl Strategy<Value = ExtraMasks> {
     (
         option::of(hostile_text()),
-        vec(hostile_text(), 0..3),
+        (option::of(hostile_text()), option::of(hostile_text())),
         vec((hostile_text(), hostile_text(), hostile_text()), 0..3),
         uniform4(any::<bool>()),
     )
         .prop_map(
-            |(user, git_users, values, [aws_accounts, aws_profiles, emails, ips])| ExtraMasks {
-                aws_accounts,
-                aws_profiles,
-                emails,
-                git_users,
-                ips,
-                user,
-                values,
-                skipped: Vec::new(),
+            |(user, (git_name, git_email), values, [aws_accounts, aws_profiles, emails, ips])| {
+                ExtraMasks {
+                    aws_accounts,
+                    aws_profiles,
+                    emails,
+                    git_email,
+                    git_name,
+                    ips,
+                    user,
+                    values,
+                    skipped: Vec::new(),
+                }
             },
         )
 }
@@ -401,7 +404,7 @@ fn counts_merge_in_any_order_and_rank_most_first() -> TestResult {
             let tally = |names: &[&str]| {
                 let mut counts = Counts::default();
                 for name in names {
-                    counts.add(name);
+                    counts.add(name, &name.to_uppercase());
                 }
                 counts
             };
@@ -422,6 +425,15 @@ fn counts_merge_in_any_order_and_rank_most_first() -> TestResult {
             .windows(2)
             .all(|pair| matches!(pair, [left, right] if left.1 > right.1 || (left.1 == right.1 && left.0 < right.0)));
             check_eq(&sorted, &true, &format!("{ranked:?}"))?;
+            for &(ref rule, count) in &ranked {
+                let by_value: usize = forward
+                    .by_value()
+                    .iter()
+                    .filter(|valued| valued.0 == *rule)
+                    .map(|valued| valued.2)
+                    .sum();
+                check_eq(&by_value, &count, rule)?;
+            }
             Ok(())
         },
     )

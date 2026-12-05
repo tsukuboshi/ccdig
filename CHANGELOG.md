@@ -8,6 +8,37 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- `ccdig --version` and `ccdig -V` print the version as `ccdig version`
+  does, in place of failing with an unexpected argument.
+- `sessions --started-since` and `--started-until` keep the sessions whose
+  first prompt, whatever `--since` and the other filters select, falls
+  between them, so a week's sessions can be listed from their first
+  prompts. `sessions --help` now says that `--since` moves `started_at`
+  and `first_prompt` of a session resumed in the range.
+- `stats --by subagent_type` groups the records by the kind of sub-agent,
+  such as `Explore`, read from its meta file, so the sub-agents of each
+  kind can be counted without jq. Like `--by subagent`, it needs
+  `--subagents`. The schema is now 16.
+- `--mask git-name` masks the `user.name` of git config alone, and
+  `--mask git-email` its `user.email`, so a name that is also a GitHub
+  owner can stay in repository URLs while the email is masked. Each needs
+  only its own key to be set. `git-user` still masks both.
+- `--mask-report values` writes the `text` line, then the count of each
+  value masked, quoted, on stderr alone, to check on your own terminal
+  whether a mask hides more than it should. The output, the top of an
+  HTML page, and `text` and `json` still never write the values.
+
+### Changed
+
+- `sessions` writes the session's title as `session_title`, the key
+  `records` and `stats --by session` write it with, in place of `title`.
+  `--fields title` fails and names the new key. The schema is now 17.
+- `--mask-report` and the HTML page count what `--mask git-user` masks
+  under `git-email` and `git-name`, so the report says which of the two
+  masked how much.
+
 ## [0.1.0] - 2026-12-03
 
 ### Added
