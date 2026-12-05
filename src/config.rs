@@ -108,6 +108,9 @@ pub enum MaskReport {
     Json,
     /// `ccdig: masked N by rule, ...`.
     Text,
+    /// The `Text` line, then a line for each value masked, which shows
+    /// the secrets themselves.
+    Values,
 }
 
 /// What to do when a file or line cannot be read.

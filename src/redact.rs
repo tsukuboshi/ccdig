@@ -12,7 +12,7 @@
 mod name;
 
 use alloc::collections::BTreeMap;
-use core::mem;
+use core::{fmt, mem};
 use std::collections::HashSet;
 
 use aho_corasick::{AhoCorasick, MatchKind};
@@ -330,9 +330,16 @@ enum Replacement {
     UrlPassword,
 }
 
-/// How many times each rule masked something, by the rule's name.
-#[derive(Clone, Debug, Default, Eq, PartialEq)]
-pub struct Counts(BTreeMap<String, usize>);
+/// How many times each rule masked something, by the rule's name, and
+/// how many times it masked each value, which only `--mask-report values`
+/// writes, on stderr. Its `Debug` leaves the values out.
+#[derive(Clone, Default, Eq, PartialEq)]
+pub struct Counts {
+    /// By rule.
+    rules: BTreeMap<String, usize>,
+    /// By rule and the value masked, as it was found.
+    values: BTreeMap<(String, String), usize>,
+}
 
 /// One pattern and its replacement.
 struct Rule {
@@ -415,17 +422,54 @@ pub struct Redactor {
     rules: Vec<Rule>,
 }
 
+impl fmt::Debug for Counts {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        // The values are the secrets masked, so only the rules are shown.
+        f.debug_struct("Counts")
+            .field("rules", &self.rules)
+            .finish_non_exhaustive()
+    }
+}
+
 impl Counts {
-    /// Counts one mask by the rule named `rule`.
-    pub fn add(&mut self, rule: &str) {
-        let count = self.0.entry(rule.to_owned()).or_default();
+    /// Counts one mask of `value` by the rule named `rule`.
+    pub fn add(&mut self, rule: &str, value: &str) {
+        let count = self.rules.entry(rule.to_owned()).or_default();
         *count = count.saturating_add(1);
+        let times = self
+            .values
+            .entry((rule.to_owned(), value.to_owned()))
+            .or_default();
+        *times = times.saturating_add(1);
+    }
+
+    /// The values masked, each with its rule and count, most first, then
+    /// by rule and value. They are the secrets themselves, so only
+    /// `--mask-report values` writes them, on stderr.
+    pub fn by_value(&self) -> Vec<(String, String, usize)> {
+        let mut ranked: Vec<(String, String, usize)> = self
+            .values
+            .iter()
+            .map(|(key, &count)| (key.0.clone(), key.1.clone(), count))
+            .collect();
+        ranked.sort_by(|left, right| {
+            right
+                .2
+                .cmp(&left.2)
+                .then_with(|| left.0.cmp(&right.0))
+                .then_with(|| left.1.cmp(&right.1))
+        });
+        ranked
     }
 
     /// Adds the counts in `other`.
     pub fn merge(&mut self, other: &Self) {
-        for (rule, &count) in &other.0 {
-            let total = self.0.entry(rule.clone()).or_default();
+        for (rule, &count) in &other.rules {
+            let total = self.rules.entry(rule.clone()).or_default();
+            *total = total.saturating_add(count);
+        }
+        for (key, &count) in &other.values {
+            let total = self.values.entry(key.clone()).or_default();
             *total = total.saturating_add(count);
         }
     }
@@ -433,7 +477,7 @@ impl Counts {
     /// The rules and their counts, most first, then by name.
     pub fn ranked(&self) -> Vec<(String, usize)> {
         let mut ranked: Vec<(String, usize)> = self
-            .0
+            .rules
             .iter()
             .map(|(rule, &count)| (rule.clone(), count))
             .collect();
@@ -606,7 +650,7 @@ impl Redactor {
                         let out = format!("{}{MARKER}@", group(1));
                         // A password that is already the marker stays.
                         if out != group(0) {
-                            counts.add(rule.name);
+                            counts.add(rule.name, group(2));
                         }
                         out
                     })
@@ -619,8 +663,16 @@ impl Redactor {
                         // A match that is already masked, such as
                         // `mysql -p***REDACTED***`, stays as it is, so it
                         // counts nothing.
-                        if captures.get(0).is_none_or(|found| found.as_str() != out) {
-                            counts.add(rule.name);
+                        if let Some(found) = captures.get(0)
+                            && found.as_str() != out
+                        {
+                            // What the marker stands for: all of the match
+                            // but the prefix a rule keeps.
+                            let kept = captures
+                                .get(1)
+                                .filter(|_| matches!(rule.kind, Replacement::KeepPrefix));
+                            let start = kept.map_or(0, |prefix| prefix.len());
+                            counts.add(rule.name, found.as_str().get(start..).unwrap_or_default());
                         }
                         out
                     })
@@ -667,7 +719,7 @@ impl Redactor {
             };
             masked.push_str(text.get(copied..prefix.end()).unwrap_or_default());
             masked.push_str(MARKER);
-            counts.add(rule);
+            counts.add(rule, value);
             copied = prefix.end().saturating_add(value.len());
             from = copied;
         }
@@ -748,8 +800,8 @@ impl Redactor {
                         && key.is_ascii()
                         && name::masks(key, text)
                     {
+                        counts.add(CREDENTIAL_KEY, text);
                         MARKER.clone_into(text);
-                        counts.add(CREDENTIAL_KEY);
                         changed = true;
                     } else {
                         changed |= self.redact_json_counted(field, counts);
@@ -863,18 +915,19 @@ fn is_ssh_path(after: &str) -> bool {
 /// whose values are all markers already stays as it is, so masking a text
 /// again counts nothing.
 fn mask_aws(captures: &Captures<'_>, name: &str, counts: &mut Counts, more: &mut bool) -> String {
-    let fresh = [2, 4]
+    let fresh: Vec<&str> = [2, 4]
         .into_iter()
         .filter_map(|group| captures.get(group))
-        .filter(|value| value.as_str() != MARKER)
-        .count();
-    if fresh == 0 {
+        .map(|value| value.as_str())
+        .filter(|&value| value != MARKER)
+        .collect();
+    if fresh.is_empty() {
         return captures
             .get(0)
             .map_or_else(String::new, |whole| whole.as_str().to_owned());
     }
-    for _ in 0..fresh {
-        counts.add(name);
+    for value in fresh {
+        counts.add(name, value);
     }
     *more = true;
     let template = if captures.get(4).is_some() {
@@ -912,7 +965,10 @@ fn replace_values(
         out.push_str(text.get(copied..found.start()).unwrap_or_default());
         let replacement = replacements.get(found.pattern().as_usize());
         out.push_str(replacement.map_or(MARKER, |pair| pair.0.as_str()));
-        counts.add(replacement.map_or("values", |pair| pair.1.as_str()));
+        counts.add(
+            replacement.map_or("values", |pair| pair.1.as_str()),
+            text.get(found.range()).unwrap_or_default(),
+        );
         copied = found.end();
     }
     out.push_str(text.get(copied..).unwrap_or_default());
@@ -939,7 +995,7 @@ fn replace_unless_followed(
             if keep(found.as_str(), after) {
                 whole.to_owned()
             } else {
-                counts.add(rule);
+                counts.add(rule, found.as_str());
                 format!("{boundary}{MARKER}")
             }
         })

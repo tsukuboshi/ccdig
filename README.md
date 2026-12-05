@@ -616,7 +616,7 @@ masked; the Masking section lists the rules.
 | --- | --- |
 | `--mask` | Adds masks, comma-separated or repeated: `aws-account`, `aws-profile`, `email`, `git-name`, `git-email`, `git-user`, `ip`, and `user`; with a leading `!`, leaves out the built-in rule of that name, as in `'!credential-assignment'` |
 | `--mask-values` | Masks the values in a JSON object of labels to lists of values, or with a leading `@`, in a file. Repeatable |
-| `--mask-report` | Writes on stderr how many times each rule masked something, as `text` or `json` |
+| `--mask-report` | Writes on stderr how many times each rule masked something, as `text` or `json`, or with `values`, each value masked too |
 | `--no-mask` | Turns all masking off. Cannot be combined with `--mask` or `--mask-values` |
 
 ### Output
@@ -1192,8 +1192,23 @@ ccdig: masked 3 by github-token, 2 by values/repo, 1 by email
 {"masked":{"github-token":3,"values/repo":2,"email":1}}
 ```
 
-- Records left out by a filter or `--limit` are not counted, and the
-  values themselves are never written.
+`--mask-report values` writes the `text` line, then a line for each value
+masked, most first, so you can see on your own terminal whether a mask
+hides more than it should, such as `git-name` in repository URLs:
+
+```text
+ccdig: masked 2 by values/repo, 1 by git-name
+ccdig: masked 2 by values/repo: "acme-billing"
+ccdig: masked 1 by git-name: "alice"
+```
+
+- Records left out by a filter or `--limit` are not counted.
+- Only `values` writes the values themselves, quoted, with control
+  characters escaped, and only on stderr: the output and the top of an
+  HTML page stay as with `text`. The values are the secrets that were
+  masked, so do not share or log that output, and run it on your own
+  terminal rather than inside Claude Code, whose transcript would keep
+  them, quoted so a later mask of the same value can miss them.
 - Each record counts in all its fields, those a format leaves out too.
   Markdown and HTML indent a tool's output that is JSON and mask the
   strings decoding brings out, so they can count more than

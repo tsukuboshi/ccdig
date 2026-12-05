@@ -25,6 +25,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   `--mask git-email` its `user.email`, so a name that is also a GitHub
   owner can stay in repository URLs while the email is masked. Each needs
   only its own key to be set. `git-user` still masks both.
+- `--mask-report values` writes the `text` line, then the count of each
+  value masked, quoted, on stderr alone, to check on your own terminal
+  whether a mask hides more than it should. The output, the top of an
+  HTML page, and `text` and `json` still never write the values.
 
 ### Changed
 

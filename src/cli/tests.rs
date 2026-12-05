@@ -42,6 +42,20 @@ use crate::testing::{TestResult, check_eq, snapshot, time, write_transcript};
 /// The home directory the runs see, whatever the test process has.
 const HOME: &str = "/home/tester";
 
+/// `records` of the prompts of `rrrr` with the email and repository
+/// masks on.
+const MASKED_PROMPTS: [&str; 9] = [
+    "records",
+    "--type",
+    "prompt",
+    "--session",
+    "rrrr",
+    "--mask",
+    "email",
+    "--mask-values",
+    r#"{"repo": ["acme-billing"]}"#,
+];
+
 /// The flags that pin the sample week, in JST so the snapshots do not
 /// depend on the host's zone.
 const WEEK: [&str; 6] = [
@@ -2255,8 +2269,9 @@ fn labeled_mask_values_get_a_number_per_label_kept_across_fields() -> TestResult
     Ok(())
 }
 
-#[test]
-fn mask_report_counts_what_was_masked_in_the_printed_records_by_rule() -> TestResult {
+/// The fixture with session `rrrr`, two prompts that hold two email
+/// addresses, a repository name, and a password, which it returns.
+fn history_with_values_to_mask() -> Result<(History, String), Box<dyn Error>> {
     let history = History::new("root")?;
     // Assembled at run time so that no secret-shaped literal is committed.
     let secret = "a1B2".repeat(5);
@@ -2271,17 +2286,66 @@ fn mask_report_counts_what_was_masked_in_the_printed_records_by_rule() -> TestRe
             r#"{"type":"user","uuid":"r-2","sessionId":"rrrr","timestamp":"2026-10-15T00:01:00Z","message":{"role":"user","content":"mail carol@example.com"}}"#,
         ],
     )?;
-    let base = [
+    Ok((history, secret))
+}
+
+#[test]
+fn mask_report_values_lists_each_value_on_stderr_alone() -> TestResult {
+    let (history, secret) = history_with_values_to_mask()?;
+    let mut args = MASKED_PROMPTS.to_vec();
+    args.extend(["--mask-report", "values"]);
+    let ran = history.run_week(&args);
+    check_eq(&ran.code, &0, &ran.err)?;
+    check_eq(
+        &ran.err,
+        &format!(
+            "ccdig: masked 2 by email, 1 by credential-assignment, 1 by values/repo\n\
+             ccdig: masked 1 by credential-assignment: \"{secret}\"\n\
+             ccdig: masked 1 by email: \"bob@example.com\"\n\
+             ccdig: masked 1 by email: \"carol@example.com\"\n\
+             ccdig: masked 1 by values/repo: \"acme-billing\"\n"
+        ),
+        "values",
+    )?;
+    let mut page = args.clone();
+    page.extend(["--format", "html"]);
+    let mut counted = MASKED_PROMPTS.to_vec();
+    counted.extend(["--mask-report", "text", "--format", "html"]);
+    let with_values = history.run_week(&page);
+    check_eq(
+        &with_values.out,
+        &history.run_week(&counted).out,
+        "the page is the same",
+    )?;
+    for value in [secret.as_str(), "bob@example.com", "acme-billing"] {
+        check_eq(&with_values.out.contains(value), &false, value)?;
+    }
+    history.write(
+        "-Users-alice-blog/ssss.jsonl",
+        fixture_time()?,
+        &[r#"{"type":"user","uuid":"s-1","sessionId":"ssss","timestamp":"2026-10-15T00:00:00Z","message":{"role":"user","content":"mail bob\u001b[31m@example.com"}}"#],
+    )?;
+    let quoted = history.run_week(&[
         "records",
-        "--type",
-        "prompt",
         "--session",
-        "rrrr",
-        "--mask",
-        "email",
+        "ssss",
         "--mask-values",
-        r#"{"repo": ["acme-billing"]}"#,
-    ];
+        r#"{"": ["bob\u001b[31m"]}"#,
+        "--mask-report",
+        "values",
+    ]);
+    check_eq(
+        &(quoted.err.contains("\"bob\\u{1b}[31m\"") && !quoted.err.contains('\u{1b}')),
+        &true,
+        &quoted.err,
+    )?;
+    Ok(())
+}
+
+#[test]
+fn mask_report_counts_what_was_masked_in_the_printed_records_by_rule() -> TestResult {
+    let (history, secret) = history_with_values_to_mask()?;
+    let base = MASKED_PROMPTS;
     let plain = history.run_week(&base);
     for (extra, want) in [
         (

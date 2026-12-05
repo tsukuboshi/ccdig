@@ -349,6 +349,15 @@ fn mask_report(format: MaskReport, total: &Counts) -> Result<String, Failure> {
                 .collect();
             serde_json::to_string(&serde_json::json!({ "masked": counts })).map_err(Failure::Json)
         }
+        MaskReport::Values => {
+            let mut lines = vec![mask_report(MaskReport::Text, total)?];
+            lines.extend(
+                total.by_value().into_iter().map(|(rule, value, count)| {
+                    format!("ccdig: masked {count} by {rule}: {value:?}")
+                }),
+            );
+            Ok(lines.join("\n"))
+        }
         MaskReport::Text if ranked.is_empty() => Ok("ccdig: masked nothing".to_owned()),
         MaskReport::Text => {
             let parts: Vec<String> = ranked

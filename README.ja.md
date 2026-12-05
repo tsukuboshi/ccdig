@@ -585,7 +585,7 @@ ccdig digest --kind text --since 2026-11-16 --session '!current'
 | --- | --- |
 | `--mask` | マスクを足す。カンマ区切りか繰り返しで、`aws-account`・`aws-profile`・`email`・`git-name`・`git-email`・`git-user`・`ip`・`user`。先頭に `!` を付けると、その名前の組み込みのルールを外す（`'!credential-assignment'` など） |
 | `--mask-values` | ラベルから値の一覧への JSON オブジェクト（先頭が `@` ならそのファイル）にある値をマスクする。繰り返し指定できる |
-| `--mask-report` | 各ルールが何回マスクしたかを、`text` か `json` で stderr に書く |
+| `--mask-report` | 各ルールが何回マスクしたかを、`text` か `json` で stderr に書く。`values` は伏せた値ごとの件数も書く |
 | `--no-mask` | マスクをすべて切る。`--mask` や `--mask-values` とは一緒に使えない |
 
 ### 出力の指定
@@ -1138,8 +1138,23 @@ ccdig: masked 3 by github-token, 2 by values/repo, 1 by email
 {"masked":{"github-token":3,"values/repo":2,"email":1}}
 ```
 
-- 絞り込みや `--limit` で出力しなかったレコードは数えず、値そのものは決して
-  書きません。
+`--mask-report values` は、`text` の行に続けて、伏せた値ごとの件数を多い順に
+1 行ずつ書きます。リポジトリの URL の中の `git-name` のように、マスクが
+伏せすぎていないかを手元の端末で確かめられます。
+
+```text
+ccdig: masked 2 by values/repo, 1 by git-name
+ccdig: masked 2 by values/repo: "acme-billing"
+ccdig: masked 1 by git-name: "alice"
+```
+
+- 絞り込みや `--limit` で出力しなかったレコードは数えません。
+- 値そのものを書くのは `values` だけで、引用符で囲み、制御文字は
+  エスケープして stderr にだけ書きます。出力と HTML のページの先頭は
+  `text` のときと同じです。値は伏せた秘密そのものなので、この出力は
+  共有したりログに残したりしないでください。また、Claude Code の中ではなく
+  自分の端末で実行してください。Claude Code の中で実行すると値がトランスクリプトに
+  引用された形で残り、後で同じ値をマスクしても一致しないことがあります。
 - 数えるのは各レコードの全フィールドで、形式が省くフィールドも数えます。
   Markdown と HTML は JSON のツールの出力を字下げし、デコードで現れた文字列も
   マスクするので、同じレコードでも `--format jsonl` より件数が多くなることが

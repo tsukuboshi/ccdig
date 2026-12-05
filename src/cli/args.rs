@@ -577,7 +577,8 @@ pub struct Common {
     pub no_mask: bool,
     /// After the output, write on stderr how many times each rule masked
     /// something in the records printed, in all their fields as JSONL holds
-    /// them, as text or as one JSON object.
+    /// them, as text or as one JSON object, or with values, each value
+    /// masked too, which shows the secrets.
     #[arg(
         long,
         value_name = "FORMAT",
@@ -676,6 +677,11 @@ pub enum MaskReport {
     Json,
     /// `ccdig: masked N by rule, ...`.
     Text,
+    /// The text line, then `ccdig: masked N by rule: "value"` for each
+    /// value masked, to check on your own terminal what was masked; it
+    /// shows the secrets, so do not share it, nor run it inside Claude
+    /// Code, whose transcript would keep them.
+    Values,
 }
 
 /// What `--on-skip` does when a file or line cannot be read.
@@ -932,6 +938,7 @@ impl From<MaskReport> for config::MaskReport {
         match report {
             MaskReport::Json => Self::Json,
             MaskReport::Text => Self::Text,
+            MaskReport::Values => Self::Values,
         }
     }
 }

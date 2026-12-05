@@ -1092,6 +1092,45 @@ fn a_git_name_that_holds_the_email_is_masked_whole() -> TestResult {
 }
 
 #[test]
+fn counts_hold_each_value_a_rule_masked() -> TestResult {
+    let redactor = Redactor::new()?;
+    let token = fake_github("ghp");
+    let password = fake(12);
+    let mut counts = Counts::default();
+    redactor.redact_counted(
+        &format!(
+            "push with {token} to https://bob:{password}@git.example.com and {token}, password={password}"
+        ),
+        &mut counts,
+    );
+    check_eq(
+        &counts.by_value(),
+        &vec![
+            ("github-token".to_owned(), token, 2_usize),
+            ("credential-assignment".to_owned(), password.clone(), 1),
+            ("url-password".to_owned(), password, 1),
+        ],
+        "the token whole, without the text before it, and the password alone",
+    )?;
+    let mut starred = Counts::default();
+    redactor.redact_counted(
+        "mysql -u root -p*hunter2* and postgres://app:*pw*@db.example.com",
+        &mut starred,
+    );
+    check_eq(
+        &starred.by_value(),
+        &vec![
+            ("mysql-password".to_owned(), "*hunter2*".to_owned(), 1_usize),
+            ("url-password".to_owned(), "*pw*".to_owned(), 1),
+        ],
+        "a value with the marker's characters at its ends stays whole",
+    )?;
+    let shown = format!("{starred:?}");
+    check_eq(&shown.contains("hunter2"), &false, &shown)?;
+    Ok(())
+}
+
+#[test]
 fn account_masks_count_each_value_once_and_nothing_masked_again() -> TestResult {
     let redactor = account_redactor()?;
     let mut counts = Counts::default();
