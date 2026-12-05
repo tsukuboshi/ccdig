@@ -498,6 +498,7 @@ ccdig digest --kind text --since 2026-11-16 --session '!current'
 ### version
 
 `ccdig version` はインストールされているバージョンを出します。
+`ccdig --version` と `ccdig -V` も同じものを出します。
 `--format json` では、バージョンと一緒に `schema` と `filter` を出します。
 この 2 つの意味は「JSON の包み」の節にあります。
 

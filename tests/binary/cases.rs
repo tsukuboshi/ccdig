@@ -97,7 +97,11 @@ fn an_error_exits_1_with_one_line_on_stderr() -> Result<(), Box<dyn Error>> {
 #[test]
 fn version_and_bare_help_exit_0() -> Result<(), Box<dyn Error>> {
     let version = ccdig(&["version"], "UTC")?;
+    let flag = ccdig(&["--version"], "UTC")?;
     let help = ccdig(&[], "UTC")?;
+    if !flag.status.success() || flag.stdout != version.stdout {
+        return Err("--version differs from version".into());
+    }
     if !version.status.success()
         || !String::from_utf8(version.stdout)?.starts_with("ccdig v")
         || !help.status.success()

@@ -528,7 +528,8 @@ ccdig digest --kind text --since 2026-11-16 --session '!current'
 
 ### version
 
-`ccdig version` prints the installed version. With `--format json` it
+`ccdig version` prints the installed version, and so do `ccdig --version`
+and `ccdig -V`. With `--format json` it
 prints the version together with `schema` and `filter`, described under
 JSON envelope:
 

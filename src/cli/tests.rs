@@ -898,6 +898,12 @@ fn version_and_help() -> TestResult {
         &format!("{{\"version\":\"{VERSION}\",\"schema\":15,\"filter\":\"strict-v6\"}}\n"),
         "version --format json",
     )?;
+    for flag in ["--version", "-V"] {
+        let ran = history.run(&[flag]);
+        check_eq(&ran.code, &0, flag)?;
+        check_eq(&ran.out, &format!("ccdig v{VERSION}\n"), flag)?;
+        check_eq(ran.err.as_str(), "", flag)?;
+    }
     for args in [&[][..], &["--help"][..], &["records", "--help"][..]] {
         let ran = history.run(args);
         let name = format!("help for {args:?}");

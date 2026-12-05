@@ -46,7 +46,7 @@ const KIND_FLAGS: [&str; 2] = ["--kind", "--kinds"];
                   \n\
                   ccdig records --help lists --type, --tool, --status, --skill, --subagents, --around, and --context.",
     disable_help_subcommand = true,
-    disable_version_flag = true
+    version = concat!("v", env!("CARGO_PKG_VERSION"))
 )]
 pub struct Cli {
     /// The subcommand; none prints the help.

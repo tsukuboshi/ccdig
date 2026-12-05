@@ -8,6 +8,11 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- `ccdig --version` and `ccdig -V` print the version as `ccdig version`
+  does, in place of failing with an unexpected argument.
+
 ## [0.1.0] - 2026-12-03
 
 ### Added
