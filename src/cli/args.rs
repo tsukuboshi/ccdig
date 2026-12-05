@@ -607,7 +607,12 @@ pub enum MaskKind {
     AwsProfile,
     /// Email addresses.
     Email,
-    /// The `user.name` and `user.email` of git config.
+    /// The `user.email` of git config, wherever it appears.
+    GitEmail,
+    /// The `user.name` of git config, wherever it appears, as in a URL or
+    /// a path, such as a GitHub owner of the same name.
+    GitName,
+    /// Both git-name and git-email.
     GitUser,
     /// IPv4 and IPv6 addresses.
     Ip,

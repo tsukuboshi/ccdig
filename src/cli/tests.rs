@@ -1544,7 +1544,7 @@ fn ccdig_variables_give_the_masks_and_the_command_line_replaces_them() -> TestRe
     check_eq(&bad.code, &1, "unknown mask")?;
     check_eq(
         bad.err.as_str(),
-        "ccdig: CCDIG_MASK: unknown mask \"phone\": use aws-account, aws-profile, email, git-user, ip, or user\n",
+        "ccdig: CCDIG_MASK: unknown mask \"phone\": use aws-account, aws-profile, email, git-email, git-name, git-user, ip, or user\n",
         "unknown mask",
     )?;
     Ok(())
@@ -2044,6 +2044,85 @@ fn configured_git(key: &str) -> Option<String> {
 /// What a git with only `user.email` configured answers.
 fn git_without_a_name(key: &str) -> Option<String> {
     (key == "user.email").then(|| "hanako@example.com".to_owned())
+}
+
+/// What a git with `hanako <hanako@example.com>` configured answers, the
+/// name that of a GitHub owner too.
+fn owner_git(key: &str) -> Option<String> {
+    match key {
+        "user.name" => Some("hanako".to_owned()),
+        "user.email" => Some("hanako@example.com".to_owned()),
+        _ => None,
+    }
+}
+
+#[test]
+fn mask_git_name_and_git_email_mask_one_each() -> TestResult {
+    let history = History::new("root")?;
+    history.write(
+        "-Users-alice-blog/hhhh.jsonl",
+        fixture_time()?,
+        &[
+            r#"{"type":"user","uuid":"h-1","sessionId":"hhhh","timestamp":"2026-10-15T00:00:00Z","message":{"role":"user","content":"clone https://github.com/hanako/ccdig as hanako@example.com"}}"#,
+        ],
+    )?;
+    let git = |lookup: fn(&str) -> Option<String>| Environment {
+        git_config: Some(lookup),
+        ..environment()
+    };
+    let run = |lookup, mask: &str| {
+        let mut args = vec![
+            "records",
+            "--session",
+            "hhhh",
+            "--fields",
+            "text",
+            "--mask",
+            mask,
+            "--mask-report",
+            "text",
+        ];
+        args.extend(WEEK);
+        history.run_in(&git(lookup), &args)
+    };
+    for (mask, text, report) in [
+        (
+            "git-email",
+            "clone https://github.com/hanako/ccdig as ***REDACTED***",
+            "ccdig: masked 1 by git-email\n",
+        ),
+        (
+            "git-name",
+            "clone https://github.com/***REDACTED***/ccdig as ***REDACTED***@example.com",
+            "ccdig: masked 2 by git-name\n",
+        ),
+        (
+            "git-user",
+            "clone https://github.com/***REDACTED***/ccdig as ***REDACTED***",
+            "ccdig: masked 1 by git-email, 1 by git-name\n",
+        ),
+    ] {
+        let ran = run(owner_git, mask);
+        check_eq(&ran.code, &0, &ran.err)?;
+        check_eq(&ran.out, &format!("{{\"text\":\"{text}\"}}\n"), mask)?;
+        check_eq(ran.err.as_str(), report, mask)?;
+    }
+    // Only the key a mask needs has to be set.
+    let email_only = run(git_without_a_name, "git-email");
+    check_eq(&email_only.code, &0, &email_only.err)?;
+    check_eq(
+        email_only.out.as_str(),
+        "{\"text\":\"clone https://github.com/hanako/ccdig as ***REDACTED***\"}\n",
+        "git-email without user.name",
+    )?;
+    let missing = run(git_without_a_name, "git-name");
+    check_eq(&missing.code, &1, "no user.name")?;
+    check_eq(
+        missing.err.as_str(),
+        "ccdig: mask git-name: git config has no user.name\n",
+        "no user.name",
+    )?;
+    Ok(())
 }
 
 #[test]

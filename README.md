@@ -614,7 +614,7 @@ masked; the Masking section lists the rules.
 
 | Flag | Does |
 | --- | --- |
-| `--mask` | Adds masks, comma-separated or repeated: `aws-account`, `aws-profile`, `email`, `git-user`, `ip`, and `user`; with a leading `!`, leaves out the built-in rule of that name, as in `'!credential-assignment'` |
+| `--mask` | Adds masks, comma-separated or repeated: `aws-account`, `aws-profile`, `email`, `git-name`, `git-email`, `git-user`, `ip`, and `user`; with a leading `!`, leaves out the built-in rule of that name, as in `'!credential-assignment'` |
 | `--mask-values` | Masks the values in a JSON object of labels to lists of values, or with a leading `@`, in a file. Repeatable |
 | `--mask-report` | Writes on stderr how many times each rule masked something, as `text` or `json` |
 | `--no-mask` | Turns all masking off. Cannot be combined with `--mask` or `--mask-values` |
@@ -1131,7 +1131,9 @@ comma-separated or repeated, as in `--mask email,user`:
 | `aws-account` | 12-digit AWS account IDs in context: in an ARN, assigned to a name such as `Account`, `AWS_ACCOUNT_ID`, `OwnerId`, or an `AWS` principal, in an ECR, S3, or console sign-in host, after `--account-id` or `--owners`, in brackets in a `PS1` or `PROMPT`, and after the Japanese word for account, directly or as a comma-separated list, or in brackets on its line or on the line after it when it is a heading, with the profile or account name beside an ID in brackets; 12 digits on their own stay |
 | `aws-profile` | AWS profile names in context: after `--profile`, assigned to `AWS_PROFILE`, `AWS_DEFAULT_PROFILE`, or a `profile` key, in a `[profile name]` or `[sso-session name]` header or a credentials file header, and as a `source_profile`; a name in prose stays |
 | `email` | Email addresses, but not an SSH remote such as `git@github.com:` |
-| `git-user` | The `user.name` and `user.email` of git config, in any case; the command fails when either is not set |
+| `git-name` | The `user.name` of git config, in any case; the command fails when it is not set. It masks the name inside a URL or a path too, so when it is also a GitHub owner name, `https://github.com/<name>/repo` loses the owner: give `git-email` alone to keep it |
+| `git-email` | The `user.email` of git config, in any case; the command fails when it is not set |
+| `git-user` | Both `git-name` and `git-email`; the command fails when either is not set |
 | `ip` | IPv4 addresses other than `127.x.x.x`, `0.0.0.0`, and `255.255.255.255`, and IPv6 addresses of three groups or more |
 | `user` | The user name, the last part of `$HOME`, in any case and with any of `.`, `_`, and `-` between its parts, so also in a project directory name such as `-Users-alice-b-blog` |
 
@@ -1203,7 +1205,7 @@ ccdig: masked 3 by github-token, 2 by values/repo, 1 by email
 | --- | --- |
 | `aws-key-id`, `credential-assignment`, and the like | A built-in rule, named after what it finds |
 | `credential-key` | A string masked whole for its key in a tool's input |
-| `email`, `ip`, and the other values of `--mask` | That mask |
+| `email`, `ip`, and the other values of `--mask` | That mask; `git-user` counts under `git-email` and `git-name` |
 | `values` | The values of `--mask-values` under `""` |
 | `values/` and a label | The values of `--mask-values` under that label |
 

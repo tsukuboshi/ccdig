@@ -12,7 +12,6 @@
 mod name;
 
 use alloc::collections::BTreeMap;
-use core::cmp::Reverse;
 use core::mem;
 use std::collections::HashSet;
 
@@ -362,9 +361,11 @@ pub struct ExtraMasks {
     pub aws_profiles: bool,
     /// Mask email addresses.
     pub emails: bool,
-    /// The git user name and email to mask wherever they appear, in any
-    /// case.
-    pub git_users: Vec<String>,
+    /// The git user email to mask wherever it appears, in any case.
+    pub git_email: Option<String>,
+    /// The git user name to mask wherever it appears, in any case, after
+    /// the email unless it is the longer, so the longer is masked whole.
+    pub git_name: Option<String>,
     /// Mask IP addresses.
     pub ips: bool,
     /// The built-in rules to leave out, by the names `rule_names` gives,
@@ -386,8 +387,13 @@ struct ExtraRules {
     /// Email addresses; an SSH remote such as `git@github.com:alice/x`
     /// stays.
     email: Option<Regex>,
-    /// The git user name and email, with the boundary as `${1}`.
-    git_user: Option<Regex>,
+    /// The git user email, with the boundary as `${1}`.
+    git_email: Option<Regex>,
+    /// The git user name, with the boundary as `${1}`.
+    git_name: Option<Regex>,
+    /// Whether the name is matched before the email, as when it is the
+    /// longer and can hold the email, so the longer is masked whole.
+    git_name_first: bool,
     /// IPv4 and IPv6 addresses.
     ip: Option<(Regex, Regex)>,
     /// The user name, with its boundary as `${1}`.
@@ -496,7 +502,14 @@ impl ExtraRules {
         if let Some((ref values, ref replacements)) = self.values {
             masked = replace_values(values, replacements, &masked, counts);
         }
-        for (name, pattern) in [("git-user", &self.git_user), ("user", &self.user)] {
+        let git_email = ("git-email", &self.git_email);
+        let git_name = ("git-name", &self.git_name);
+        let (first, second) = if self.git_name_first {
+            (git_name, git_email)
+        } else {
+            (git_email, git_name)
+        };
+        for (name, pattern) in [first, second, ("user", &self.user)] {
             if let Some(ref found) = *pattern {
                 masked = replace_unless_followed(
                     found,
@@ -539,7 +552,12 @@ impl ExtraRules {
         Ok(Self {
             aws,
             email: extra.emails.then(|| Regex::new(EMAIL)).transpose()?,
-            git_user: names_pattern(extra.git_users)
+            git_name_first: extra.git_name.as_ref().map_or(0, String::len)
+                > extra.git_email.as_ref().map_or(0, String::len),
+            git_email: name_pattern(extra.git_email)
+                .map(|pattern| Regex::new(&pattern))
+                .transpose()?,
+            git_name: name_pattern(extra.git_name)
                 .map(|pattern| Regex::new(&pattern))
                 .transpose()?,
             ip: if extra.ips {
@@ -928,18 +946,12 @@ fn replace_unless_followed(
         .into_owned()
 }
 
-/// The pattern for any of `names`, longest first so that one holding
-/// another is masked whole: in any case, after the start or a character
+/// The pattern for `name`: in any case, after the start or a character
 /// that is not a letter or a digit, captured as `${1}`. `None` when there
-/// are no names.
-fn names_pattern(mut names: Vec<String>) -> Option<String> {
-    names.retain(|name| !name.is_empty());
-    if names.is_empty() {
-        return None;
-    }
-    names.sort_by_key(|name| Reverse(name.len()));
-    let body: Vec<String> = names.iter().map(|name| regex::escape(name)).collect();
-    Some(format!("(?i)(^|[^0-9A-Za-z])({})", body.join("|")))
+/// is no name or it is empty.
+fn name_pattern(name: Option<String>) -> Option<String> {
+    name.filter(|given| !given.is_empty())
+        .map(|given| format!("(?i)(^|[^0-9A-Za-z])({})", regex::escape(&given)))
 }
 
 /// The pattern for the user name `name`: case-insensitive, with any of `.`,

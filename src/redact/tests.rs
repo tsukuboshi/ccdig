@@ -1024,6 +1024,74 @@ fn extra_cases() -> Vec<Case> {
 }
 
 #[test]
+fn the_git_name_and_email_mask_apart() -> TestResult {
+    let text = "clone https://github.com/hanako/ccdig as hanako@example.com";
+    for (name, email, want, counted) in [
+        (
+            None,
+            Some("hanako@example.com"),
+            "clone https://github.com/hanako/ccdig as ***REDACTED***",
+            vec![("git-email".to_owned(), 1_usize)],
+        ),
+        (
+            Some("hanako"),
+            None,
+            "clone https://github.com/***REDACTED***/ccdig as ***REDACTED***@example.com",
+            vec![("git-name".to_owned(), 2_usize)],
+        ),
+        (
+            Some("hanako"),
+            Some("hanako@example.com"),
+            "clone https://github.com/***REDACTED***/ccdig as ***REDACTED***",
+            vec![
+                ("git-email".to_owned(), 1_usize),
+                ("git-name".to_owned(), 1),
+            ],
+        ),
+    ] {
+        let redactor = Redactor::with(ExtraMasks {
+            git_email: email.map(str::to_owned),
+            git_name: name.map(str::to_owned),
+            ..ExtraMasks::default()
+        })?;
+        let mut counts = Counts::default();
+        let (masked, _) = redactor.redact_counted(text, &mut counts);
+        let label = format!("name {name:?}, email {email:?}");
+        check_eq(&masked.as_str(), &want, &label)?;
+        check_eq(&counts.ranked(), &counted, &label)?;
+    }
+    Ok(())
+}
+
+#[test]
+fn a_git_name_that_holds_the_email_is_masked_whole() -> TestResult {
+    let redactor = Redactor::with(ExtraMasks {
+        git_email: Some("hanako@example.com".to_owned()),
+        git_name: Some("Hanako <hanako@example.com>".to_owned()),
+        ..ExtraMasks::default()
+    })?;
+    let mut counts = Counts::default();
+    let (masked, _) = redactor.redact_counted(
+        "by Hanako <hanako@example.com>, or hanako@example.com",
+        &mut counts,
+    );
+    check_eq(
+        &masked.as_str(),
+        &"by ***REDACTED***, or ***REDACTED***",
+        "masked",
+    )?;
+    check_eq(
+        &counts.ranked(),
+        &vec![
+            ("git-email".to_owned(), 1_usize),
+            ("git-name".to_owned(), 1),
+        ],
+        "counted",
+    )?;
+    Ok(())
+}
+
+#[test]
 fn account_masks_count_each_value_once_and_nothing_masked_again() -> TestResult {
     let redactor = account_redactor()?;
     let mut counts = Counts::default();
@@ -1142,7 +1210,8 @@ fn account_redactor() -> Result<Redactor, regex::Error> {
     Redactor::with(ExtraMasks {
         aws_accounts: true,
         aws_profiles: true,
-        git_users: vec!["Hanako Sato".to_owned(), "hanako@example.com".to_owned()],
+        git_email: Some("hanako@example.com".to_owned()),
+        git_name: Some("Hanako Sato".to_owned()),
         ..ExtraMasks::default()
     })
 }

@@ -583,7 +583,7 @@ ccdig digest --kind text --since 2026-11-16 --session '!current'
 
 | フラグ | 働き |
 | --- | --- |
-| `--mask` | マスクを足す。カンマ区切りか繰り返しで、`aws-account`・`aws-profile`・`email`・`git-user`・`ip`・`user`。先頭に `!` を付けると、その名前の組み込みのルールを外す（`'!credential-assignment'` など） |
+| `--mask` | マスクを足す。カンマ区切りか繰り返しで、`aws-account`・`aws-profile`・`email`・`git-name`・`git-email`・`git-user`・`ip`・`user`。先頭に `!` を付けると、その名前の組み込みのルールを外す（`'!credential-assignment'` など） |
 | `--mask-values` | ラベルから値の一覧への JSON オブジェクト（先頭が `@` ならそのファイル）にある値をマスクする。繰り返し指定できる |
 | `--mask-report` | 各ルールが何回マスクしたかを、`text` か `json` で stderr に書く |
 | `--no-mask` | マスクをすべて切る。`--mask` や `--mask-values` とは一緒に使えない |
@@ -1077,7 +1077,9 @@ ID・パス・名前は折り返さず、ページより広い表はその中で
 | `aws-account` | 文脈のある 12 桁の AWS アカウント ID。ARN の中、`Account`・`AWS_ACCOUNT_ID`・`OwnerId`・`AWS` のプリンシパルなどの名前への代入、ECR・S3・コンソールのサインインのホスト名、`--account-id` や `--owners` の後、`PS1` や `PROMPT` の括弧の中、「アカウント」の直後（カンマ区切りの並びも含む）と、同じ行か、見出しならその次の行の括弧の中。括弧の中の ID の隣にあるプロファイル名やアカウント名も伏せる。単独の 12 桁は残す |
 | `aws-profile` | 文脈のある AWS のプロファイル名。`--profile` の後、`AWS_PROFILE`・`AWS_DEFAULT_PROFILE`・`profile` キーへの代入、`[profile name]`・`[sso-session name]`・認証情報ファイルの見出し、`source_profile`。文中の名前は残す |
 | `email` | メールアドレス。`git@github.com:` のような SSH のリモートは除く |
-| `git-user` | git config の `user.name` と `user.email`。大文字・小文字を問わない。どちらかが未設定ならコマンドは失敗する |
+| `git-name` | git config の `user.name`。大文字・小文字を問わない。未設定ならコマンドは失敗する。URL やパスの中でも伏せるので、GitHub の owner 名と同じなら `https://github.com/<name>/repo` の owner も伏せる。残したいときは `git-email` だけを指定する |
+| `git-email` | git config の `user.email`。大文字・小文字を問わない。未設定ならコマンドは失敗する |
+| `git-user` | `git-name` と `git-email` の両方。どちらかが未設定ならコマンドは失敗する |
 | `ip` | `127.x.x.x`・`0.0.0.0`・`255.255.255.255` 以外の IPv4 アドレスと、3 グループ以上の IPv6 アドレス |
 | `user` | ユーザー名（`$HOME` の最後の部分）。大文字・小文字を問わず、区切りが `.`・`_`・`-` のどれでも。そのため `-Users-alice-b-blog` のようなプロジェクトのディレクトリ名の中でも |
 
@@ -1149,7 +1151,7 @@ ccdig: masked 3 by github-token, 2 by values/repo, 1 by email
 | --- | --- |
 | `aws-key-id`・`credential-assignment` など | 組み込みのルール。見つけるものの名前が付いている |
 | `credential-key` | ツールの入力で、キーを理由に丸ごと伏せた文字列 |
-| `email`・`ip` など `--mask` の値 | そのマスク |
+| `email`・`ip` など `--mask` の値 | そのマスク。`git-user` は `git-email` と `git-name` に分けて数える |
 | `values` | `--mask-values` の `""` の下の値 |
 | `values/` とラベル | `--mask-values` のそのラベルの下の値 |
 

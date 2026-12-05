@@ -186,20 +186,23 @@ fn edgy_text() -> impl Strategy<Value = String> {
 fn any_extra_masks() -> impl Strategy<Value = ExtraMasks> {
     (
         option::of(hostile_text()),
-        vec(hostile_text(), 0..3),
+        (option::of(hostile_text()), option::of(hostile_text())),
         vec((hostile_text(), hostile_text(), hostile_text()), 0..3),
         uniform4(any::<bool>()),
     )
         .prop_map(
-            |(user, git_users, values, [aws_accounts, aws_profiles, emails, ips])| ExtraMasks {
-                aws_accounts,
-                aws_profiles,
-                emails,
-                git_users,
-                ips,
-                user,
-                values,
-                skipped: Vec::new(),
+            |(user, (git_name, git_email), values, [aws_accounts, aws_profiles, emails, ips])| {
+                ExtraMasks {
+                    aws_accounts,
+                    aws_profiles,
+                    emails,
+                    git_email,
+                    git_name,
+                    ips,
+                    user,
+                    values,
+                    skipped: Vec::new(),
+                }
             },
         )
 }

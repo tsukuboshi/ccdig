@@ -34,8 +34,10 @@ const RENAMED_KEYS: [(&str, &str); 1] = [("title", "session_title")];
 struct Flags {
     /// The flags.
     common: Common,
-    /// The git user name and email, looked up for `--mask git-user`.
-    git_users: Vec<String>,
+    /// The git user email, looked up for `--mask git-email` or `git-user`.
+    git_email: Option<String>,
+    /// The git user name, looked up for `--mask git-name` or `git-user`.
+    git_name: Option<String>,
     /// The language `CCDIG_LANG` names, kept apart from `--lang`, which
     /// only the formats it applies to take.
     lang: Option<Lang>,
@@ -223,7 +225,8 @@ impl Flags {
         let current = unnamed_current(&self.common.sessions, environment);
         let Self {
             common,
-            git_users,
+            git_email,
+            git_name,
             lang: _env_lang,
             values,
         } = self;
@@ -235,7 +238,8 @@ impl Flags {
                 aws_accounts: has(MaskKind::AwsAccount),
                 aws_profiles: has(MaskKind::AwsProfile),
                 emails: has(MaskKind::Email),
-                git_users,
+                git_email,
+                git_name,
                 ips: has(MaskKind::Ip),
                 user,
                 values: values.pairs,
@@ -339,7 +343,8 @@ impl Flags {
             .map(Into::into);
         let mut flags = Self {
             common,
-            git_users: Vec::new(),
+            git_email: None,
+            git_name: None,
             lang,
             values: Values::default(),
         };
@@ -358,19 +363,21 @@ impl Flags {
             flags.common.mask_values = vec![value.to_string_lossy().into_owned()];
         }
         flags.values = values::parse(&flags.common.mask_values, Environment::read_file)?;
-        if flags
-            .common
-            .masks
-            .contains(&MaskValue::Add(MaskKind::GitUser))
-        {
-            for key in ["user.name", "user.email"] {
-                flags.git_users.push(
+        let has = |kind| flags.common.masks.contains(&MaskValue::Add(kind));
+        let both = has(MaskKind::GitUser).then_some("git-user");
+        let name = both.or_else(|| has(MaskKind::GitName).then_some("git-name"));
+        let email = both.or_else(|| has(MaskKind::GitEmail).then_some("git-email"));
+        let look_up = |asked: Option<&'static str>, key| {
+            asked
+                .map(|kind| {
                     environment
                         .git_config(key)
-                        .ok_or(Failure::MaskGitUser { key })?,
-                );
-            }
-        }
+                        .ok_or(Failure::MaskGitUser { key, kind })
+                })
+                .transpose()
+        };
+        flags.git_name = look_up(name, "user.name")?;
+        flags.git_email = look_up(email, "user.email")?;
         Ok(flags)
     }
 }

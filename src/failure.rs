@@ -108,11 +108,14 @@ pub enum Failure {
         #[source]
         source: io::Error,
     },
-    /// `--mask git-user` is given and git config has no `key`.
-    #[error("mask git-user: git config has no {key}")]
+    /// `--mask git-name`, `git-email`, or `git-user` is given and git
+    /// config has no `key`.
+    #[error("mask {kind}: git config has no {key}")]
     MaskGitUser {
         /// `user.name` or `user.email`.
         key: &'static str,
+        /// The mask given, as `git-user`.
+        kind: &'static str,
     },
     /// `--mask user` is given and `$HOME` names no user.
     #[error("mask user: HOME is not set or has no last part")]
