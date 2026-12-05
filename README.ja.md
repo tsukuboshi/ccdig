@@ -436,7 +436,7 @@ ccdig stats --type prompt --kind text --igrep 'commit' --igrep '^continue' --by 
 
 | フラグ | 働き |
 | --- | --- |
-| `--by KEY` | これらのキーで、指定した順にまとめる（カンマ区切りか繰り返しで指定）。キーは `session`・`project`・`branch`・`type`・`tool`・`skill`・`subagent`・`model`・`kind`・`denial`・`status`・`grep`・`day`・`week`・`month`。省くと全レコードで 1 グループで、レコードが無ければ何も出さない |
+| `--by KEY` | これらのキーで、指定した順にまとめる（カンマ区切りか繰り返しで指定）。キーは `session`・`project`・`branch`・`type`・`tool`・`skill`・`subagent`・`subagent_type`・`model`・`kind`・`denial`・`status`・`grep`・`day`・`week`・`month`。省くと全レコードで 1 グループで、レコードが無ければ何も出さない |
 | `--min-count N` | レコードが N 件未満のグループを出さない。`--type thinking` のときは、本文が残っていない思考ブロックも数える |
 | `--sort SORT` | `count`（既定）・`chars`・`output`・`cache_read` は多い順、`key` はキーの値の順で、`grep` のグループはパターンを打った順。同じ値のグループはキーの順に並ぶ |
 | `--limit N` | 並べ替えた後の先頭 N グループを残す |
@@ -461,11 +461,18 @@ ccdig stats --type prompt --kind text --igrep 'commit' --igrep '^continue' --by 
   選ぶフラグが必要です。`--by tool` での依頼文のようにキーを持たない
   レコードと、`--by skill` でのスキル外の返答のようにキーが空のレコードは、
   値が `null` のグループに入り、`--sort key` ではほかのグループの後に並びます。
+- `subagent` はサブエージェントのファイル名で、`subagent_type` は
+  `records` の `subagent_type` キーと同じく、`Explore` のような種類です。
+  `--subagents --type call --by subagent_type` で、サブエージェントの種類ごとに
+  ツールの呼び出しを数えられます。セッション自身のレコードと、種類の分からない
+  サブエージェントのレコードは、どちらも値が `null` のグループに入ります。
+  `--by subagent_type,subagent` で両者を分けられます。
 - キーはマスク後の値なので、`--mask-values` を使うとプロジェクトはラベルで
   まとまります。
 - `--around`・`--context`・`--message-chars`・`--tool-chars` は、
   数える対象が変わってしまうのでエラーです。`--subagents` の無い
-  `--by subagent` も、サブエージェントのレコードがすべて外れるのでエラーです。
+  `--by subagent` と `--by subagent_type` も、サブエージェントのレコードが
+  すべて外れるのでエラーです。
 
 レコードは次のキーをこの順に持ちます。
 
@@ -514,7 +521,7 @@ ccdig digest --kind text --since 2026-11-16 --session '!current'
 この 2 つの意味は「JSON の包み」の節にあります。
 
 ```json
-{"version":"0.1.0","schema":15,"filter":"strict-v6"}
+{"version":"0.1.0","schema":16,"filter":"strict-v6"}
 ```
 
 ## 共通オプション
@@ -845,7 +852,7 @@ Markdown と HTML の見出しは、最初の 4 つが `Prompt`、`answer` が `
 `--format json` は、レコードをバージョンと実行時のフラグで包みます。
 
 ```json
-{"schema":15,"filter":"strict-v6","ccdig":"0.1.0",
+{"schema":16,"filter":"strict-v6","ccdig":"0.1.0",
  "run":{"since":"2026-10-05","until":"2026-10-11","tz":"Asia/Tokyo",
         "mask":["email","user"],"mask_values":["repo","person"],
         "no_mask":false},

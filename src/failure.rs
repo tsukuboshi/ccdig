@@ -20,10 +20,13 @@ pub enum Failure {
         /// The pattern given to both.
         pattern: String,
     },
-    /// `stats --by subagent` is given without `--subagents`, so no record
-    /// has a sub-agent.
-    #[error("--by subagent needs --subagents")]
-    ByNeedsSubagents,
+    /// `stats --by subagent` or `--by subagent_type` is given without
+    /// `--subagents`, so no record has a sub-agent.
+    #[error("--by {by} needs --subagents")]
+    ByNeedsSubagents {
+        /// The `--by` key.
+        by: &'static str,
+    },
     /// `--message-chars` or `--tool-chars` is neither a positive count nor
     /// a range counted from 1.
     #[error(

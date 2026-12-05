@@ -465,7 +465,7 @@ ccdig stats --type prompt --kind text --igrep 'commit' --igrep '^continue' --by 
 
 | Flag | Does |
 | --- | --- |
-| `--by KEY` | Groups by these keys, comma-separated or repeated, in that order: `session`, `project`, `branch`, `type`, `tool`, `skill`, `subagent`, `model`, `kind`, `denial`, `status`, `grep`, `day`, `week`, or `month`. Without it, all the records are one group, and nothing is written when there are none |
+| `--by KEY` | Groups by these keys, comma-separated or repeated, in that order: `session`, `project`, `branch`, `type`, `tool`, `skill`, `subagent`, `subagent_type`, `model`, `kind`, `denial`, `status`, `grep`, `day`, `week`, or `month`. Without it, all the records are one group, and nothing is written when there are none |
 | `--min-count N` | Leaves out the groups with fewer than N records, counting the thinking blocks without text with `--type thinking` |
 | `--sort SORT` | `count` (default), `chars`, `output`, or `cache_read`, the most first, or `key`, by the values of the keys, those of `grep` in the order the patterns were typed. Groups that tie are in the order of their keys |
 | `--limit N` | Keeps the first N groups after sorting |
@@ -491,11 +491,18 @@ ccdig stats --type prompt --kind text --igrep 'commit' --igrep '^continue' --by 
   prompt with `--by tool`, or with it empty, such as a reply outside a
   skill with `--by skill`, is in a group whose value is `null`, after the
   others with `--sort key`.
+- `subagent` is the sub-agent's file name, and `subagent_type` its kind,
+  such as `Explore`, as in the `subagent_type` key of `records`, so
+  `--subagents --type call --by subagent_type` counts the calls of each
+  kind of sub-agent. The session's own records and a sub-agent whose kind
+  is not known are both in the `null` group; `--by subagent_type,subagent`
+  tells them apart.
 - The keys hold the values after masking, so with `--mask-values` the
   projects are grouped by their labels.
 - `--around`, `--context`, `--message-chars`, and `--tool-chars`
-  are errors, as they would change what is counted. So is `--by subagent`
-  without `--subagents`, which leaves out every sub-agent's record.
+  are errors, as they would change what is counted. So are `--by subagent`
+  and `--by subagent_type` without `--subagents`, which leaves out every
+  sub-agent's record.
 
 A record has these keys, in this order:
 
@@ -547,7 +554,7 @@ prints the version together with `schema` and `filter`, described under
 JSON envelope:
 
 ```json
-{"version":"0.1.0","schema":15,"filter":"strict-v6"}
+{"version":"0.1.0","schema":16,"filter":"strict-v6"}
 ```
 
 ## Shared options
@@ -886,7 +893,7 @@ the first four `Prompt`, an `answer` `Answer`, and a `plan` `Plan`.
 run:
 
 ```json
-{"schema":15,"filter":"strict-v6","ccdig":"0.1.0",
+{"schema":16,"filter":"strict-v6","ccdig":"0.1.0",
  "run":{"since":"2026-10-05","until":"2026-10-11","tz":"Asia/Tokyo",
         "mask":["email","user"],"mask_values":["repo","person"],
         "no_mask":false},

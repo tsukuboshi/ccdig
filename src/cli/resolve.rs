@@ -86,7 +86,7 @@ struct Narrowing {
     /// `--skill`.
     skills: Vec<String>,
     /// Whether to read how each sub-agent was started, for `records`,
-    /// whose records say it.
+    /// whose records say it, and `stats --by subagent_type`.
     spawns: bool,
     /// `--subagents`.
     subagents: bool,
@@ -1008,7 +1008,7 @@ fn started_range(since: &str, until: &str, zone: &TimeZone) -> Result<DayRange, 
 /// groups, so every record is read.
 fn stats_config(given: StatsFlags, environment: &Environment) -> Result<Config, Failure> {
     let subagents = given.activity.subagents;
-    let (kinds, narrowing) = picked(given.selection, given.activity, given.prompted)?;
+    let (kinds, mut narrowing) = picked(given.selection, given.activity, given.prompted)?;
     let format: Format = given.output.format.into();
     let picked_fields = fields(given.output.fields, &STATS_KEYS)?;
     let keys = grouping_keys(given.by, given.sort)?;
@@ -1023,9 +1023,13 @@ fn stats_config(given: StatsFlags, environment: &Environment) -> Result<Config, 
         }
     }
     // Without the sub-agent transcripts, every record has no sub-agent.
-    if keys.contains(&By::Subagent) && !subagents {
-        return Err(Failure::ByNeedsSubagents);
+    for key in [By::Subagent, By::SubagentType] {
+        if keys.contains(&key) && !subagents {
+            return Err(Failure::ByNeedsSubagents { by: key.name() });
+        }
     }
+    // A sub-agent's kind is in its meta file, read only when asked for.
+    narrowing.spawns = keys.contains(&By::SubagentType);
     // Only a reply, a call, or a thinking block carries tokens.
     let usage = kinds.replies || kinds.calls || kinds.thinking;
     if !usage {

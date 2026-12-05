@@ -773,6 +773,11 @@ pub enum StatsKey {
     Status,
     /// The sub-agent file name.
     Subagent,
+    /// The kind of sub-agent, such as Explore, from its meta file; the
+    /// session's own records and a sub-agent of no known kind are in the
+    /// null line.
+    #[value(name = "subagent_type")]
+    SubagentType,
     /// The tool of a call or a result.
     Tool,
     /// The record type.
@@ -950,6 +955,7 @@ impl From<StatsKey> for By {
             StatsKey::Skill => Self::Skill,
             StatsKey::Status => Self::Status,
             StatsKey::Subagent => Self::Subagent,
+            StatsKey::SubagentType => Self::SubagentType,
             StatsKey::Tool => Self::Tool,
             StatsKey::Type => Self::Type,
             StatsKey::Week => Self::Week,

@@ -17,6 +17,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   between them, so a week's sessions can be listed from their first
   prompts. `sessions --help` now says that `--since` moves `started_at`
   and `first_prompt` of a session resumed in the range.
+- `stats --by subagent_type` groups the records by the kind of sub-agent,
+  such as `Explore`, read from its meta file, so the sub-agents of each
+  kind can be counted without jq. Like `--by subagent`, it needs
+  `--subagents`. The schema is now 16.
 
 ## [0.1.0] - 2026-12-03
 

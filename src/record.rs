@@ -85,7 +85,7 @@ pub const SESSION_KEYS: [&str; 18] = [
 
 /// The keys a line of `stats` can have, for `--fields`: the `--by` keys,
 /// in the order `--by` names them, then the rest in this order.
-pub const STATS_KEYS: [&str; 27] = [
+pub const STATS_KEYS: [&str; 28] = [
     "session",
     "project",
     "branch",
@@ -93,6 +93,7 @@ pub const STATS_KEYS: [&str; 27] = [
     "tool",
     "skill",
     "subagent",
+    "subagent_type",
     "model",
     "kind",
     "denial",
