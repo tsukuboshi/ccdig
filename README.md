@@ -390,7 +390,7 @@ the prompts. `--format` takes `jsonl` (default), `json`, `md`, or `html`.
   `[]`.
 - Markdown and HTML show `started_at`, `ended_at`, `session_id`,
   `project`, `cwd`, `git_branch`, `prompt_count`, `models`,
-  `first_prompt`, and `title` as a table in this order, with
+  `first_prompt`, and `session_title` as a table in this order, with
   `match_count` and `first_match` after `prompt_count` when there are
   matches. `--fields` leaves out the columns of the keys it leaves out.
 - `first_match` holds the first record a search matched in the
@@ -430,7 +430,7 @@ A record has these keys, in this order:
 | --- | --- |
 | `agent` | `claude-code` |
 | `session_id` | The session ID |
-| `title` | The session's last title, or empty |
+| `session_title` | The session's last title, or empty, under the name `records` and `stats --by session` give it |
 | `project` | The project directory's name |
 | `cwd`, `git_branch` | Those of the first selected prompt |
 | `file` | The transcript file |
@@ -554,7 +554,7 @@ prints the version together with `schema` and `filter`, described under
 JSON envelope:
 
 ```json
-{"version":"0.1.0","schema":16,"filter":"strict-v6"}
+{"version":"0.1.0","schema":17,"filter":"strict-v6"}
 ```
 
 ## Shared options
@@ -893,7 +893,7 @@ the first four `Prompt`, an `answer` `Answer`, and a `plan` `Plan`.
 run:
 
 ```json
-{"schema":16,"filter":"strict-v6","ccdig":"0.1.0",
+{"schema":17,"filter":"strict-v6","ccdig":"0.1.0",
  "run":{"since":"2026-10-05","until":"2026-10-11","tz":"Asia/Tokyo",
         "mask":["email","user"],"mask_values":["repo","person"],
         "no_mask":false},

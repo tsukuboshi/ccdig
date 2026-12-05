@@ -134,6 +134,14 @@ pub enum Failure {
         "--session current: CLAUDE_CODE_SESSION_ID is not set; run ccdig inside Claude Code or give a session ID"
     )]
     NoCurrentSession,
+    /// `--fields` names a key by the name it had before it was renamed.
+    #[error("--fields: {name:?} is now {now:?}")]
+    RenamedField {
+        /// The key's current name.
+        now: &'static str,
+        /// The old name given.
+        name: String,
+    },
     /// The masking rules do not compile, which is a bug.
     #[error("compile masking rules: {0}")]
     Rules(#[source] regex::Error),

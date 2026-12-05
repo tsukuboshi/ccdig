@@ -25,6 +25,10 @@ use crate::text::{Lang, Span};
 use crate::when::DayRange;
 use jiff::tz::TimeZone;
 
+/// The keys renamed in the output, each by its old name, for `--fields`
+/// to point from the old name to the new one.
+const RENAMED_KEYS: [(&str, &str); 1] = [("title", "session_title")];
+
 /// The shared flags with the environment's defaults filled in, and what
 /// they ask to be looked up.
 struct Flags {
@@ -704,6 +708,15 @@ fn fields(names: Vec<String>, known: &[&str]) -> Result<Fields, Failure> {
         .chain(&picked.exclude)
         .find(|name| !known.contains(&name.as_str()))
     {
+        if let Some(&(_, now)) = RENAMED_KEYS
+            .iter()
+            .find(|&&(old, now)| old == unknown && known.contains(&now))
+        {
+            return Err(Failure::RenamedField {
+                now,
+                name: unknown.clone(),
+            });
+        }
         return Err(Failure::UnknownField {
             known: listed(known),
             name: unknown.clone(),

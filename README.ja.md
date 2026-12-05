@@ -362,7 +362,7 @@ Claude Code は多くの思考ブロックで署名だけを残し、本文を�
   `[]` です。
 - Markdown と HTML は、`started_at`・`ended_at`・`session_id`・
   `project`・`cwd`・`git_branch`・`prompt_count`・`models`・
-  `first_prompt`・`title` をこの順に表にします。一致があれば
+  `first_prompt`・`session_title` をこの順に表にします。一致があれば
   `match_count` と `first_match` を `prompt_count` の後に加えます。
   `--fields` で除いたキーの列は出しません。
 - `first_match` は、そのセッションで検索が最初に一致したレコードです。
@@ -401,7 +401,7 @@ Claude Code は多くの思考ブロックで署名だけを残し、本文を�
 | --- | --- |
 | `agent` | `claude-code` |
 | `session_id` | セッション ID |
-| `title` | セッションの最後のタイトル。無ければ空 |
+| `session_title` | セッションの最後のタイトル。無ければ空。`records` と `stats --by session` と同じキー名 |
 | `project` | プロジェクトのディレクトリ名 |
 | `cwd`, `git_branch` | 選ばれた最初の依頼文のもの |
 | `file` | transcript のファイル |
@@ -521,7 +521,7 @@ ccdig digest --kind text --since 2026-11-16 --session '!current'
 この 2 つの意味は「JSON の包み」の節にあります。
 
 ```json
-{"version":"0.1.0","schema":16,"filter":"strict-v6"}
+{"version":"0.1.0","schema":17,"filter":"strict-v6"}
 ```
 
 ## 共通オプション
@@ -852,7 +852,7 @@ Markdown と HTML の見出しは、最初の 4 つが `Prompt`、`answer` が `
 `--format json` は、レコードをバージョンと実行時のフラグで包みます。
 
 ```json
-{"schema":16,"filter":"strict-v6","ccdig":"0.1.0",
+{"schema":17,"filter":"strict-v6","ccdig":"0.1.0",
  "run":{"since":"2026-10-05","until":"2026-10-11","tz":"Asia/Tokyo",
         "mask":["email","user"],"mask_values":["repo","person"],
         "no_mask":false},

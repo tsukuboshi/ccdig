@@ -22,6 +22,12 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   kind can be counted without jq. Like `--by subagent`, it needs
   `--subagents`. The schema is now 16.
 
+### Changed
+
+- `sessions` writes the session's title as `session_title`, the key
+  `records` and `stats --by session` write it with, in place of `title`.
+  `--fields title` fails and names the new key. The schema is now 17.
+
 ## [0.1.0] - 2026-12-03
 
 ### Added
