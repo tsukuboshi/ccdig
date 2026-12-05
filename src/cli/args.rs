@@ -301,7 +301,11 @@ pub enum Command {
                       Run from inside Claude Code, a search finds the prompt that asked for it,\n\
                       and says so on stderr; leave out the session it runs in with\n\
                       --session '!current', as in\n\
-                      \x20 ccdig sessions --session '!current' --igrep deploy --format md"
+                      \x20 ccdig sessions --session '!current' --igrep deploy --format md\n\
+                      started_at and first_prompt are those of the first prompt selected, so for a\n\
+                      session resumed in the range, --since lists it from the prompt it resumed with;\n\
+                      keep the sessions that started in a week, from their first prompt, with\n\
+                      \x20 ccdig sessions --started-since 2026-11-16 --started-until 2026-11-22"
     )]
     Sessions {
         /// The shared flags.
@@ -310,9 +314,10 @@ pub enum Command {
         /// The output format.
         #[command(flatten)]
         output: Output,
-        /// The order of the sessions: by the time of their first prompt, or
-        /// by how many records of the types --type picks --grep or --igrep
-        /// matched, most first, then by time.
+        /// The order of the sessions: by the time of their first selected
+        /// prompt, a resumed copy by the first it repeats from the session
+        /// it copied, or by how many records of the types --type picks
+        /// --grep or --igrep matched, most first, then by time.
         #[arg(
             long,
             default_value = "time",
@@ -320,6 +325,25 @@ pub enum Command {
             display_order = 65
         )]
         sort: SessionSort,
+        /// Keep the sessions that started on or after this day or time,
+        /// YYYY-MM-DD or YYYY-MM-DDTHH:MM[:SS] (in --tz): those whose first
+        /// prompt, whatever --since and the other filters select, is then.
+        #[arg(
+            long,
+            value_name = "WHEN",
+            help_heading = "Filters",
+            display_order = 22
+        )]
+        started_since: Option<String>,
+        /// Keep the sessions that started on or before this day, minute, or
+        /// second, YYYY-MM-DD or YYYY-MM-DDTHH:MM[:SS] (in --tz).
+        #[arg(
+            long,
+            value_name = "WHEN",
+            help_heading = "Filters",
+            display_order = 23
+        )]
+        started_until: Option<String>,
         /// Also search sub-agent transcripts, counting the matches in their
         /// replies, calls, and results toward their session; the
         /// instruction a sub-agent was given is not searched.

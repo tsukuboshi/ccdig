@@ -222,7 +222,7 @@ ccdig stats --by project,month --since 2026-10-01 --until 2026-10-31 \
 | Command | Lists | Own options |
 | --- | --- | --- |
 | `records` | One record per prompt, reply, tool call, tool result, summary, or thinking block, of the kinds `--type` picks, in the order they were written | `--type`, `--tool`, `--touched`, `--status`, `--denial`, `--skill`, `--kind`, `--superseded`, `--subagents`, `--around`, `--context`, `--format`, `--fields`, `--message-chars`, `--tool-chars` |
-| `sessions` | One record per session with a selected prompt | `--type`, `--subagents`, `--format`, `--fields`, `--sort` |
+| `sessions` | One record per session with a selected prompt | `--type`, `--subagents`, `--started-since`, `--started-until`, `--format`, `--fields`, `--sort` |
 | `stats` | One record per group of the records `records` would list, by the keys `--by` names | `--by`, `--min-count`, `--type`, `--tool`, `--touched`, `--status`, `--denial`, `--skill`, `--kind`, `--superseded`, `--subagents`, `--format`, `--fields`, `--sort` |
 | `digest` | A size-capped Markdown digest of the prompts | `--kind`, `--superseded`, `--max-prompt-chars`, `--max-session-chars` |
 | `version` | The installed version | `--format` |
@@ -372,6 +372,17 @@ the prompts. `--format` takes `jsonl` (default), `json`, `md`, or `html`.
 - `first_prompt` is the first selected prompt, masked, on one line and
   cut to 200 characters, as the `text` of `first_match` is, so a session
   without a title can be told apart.
+- As they come from the selected prompts, `--since` and the other
+  filters move `started_at`, `prompt_count`, and `first_prompt`: a
+  session resumed in the range is listed from the prompt it resumed with.
+  `--started-since` and `--started-until`, which take what `--since` and
+  `--until` take, keep the sessions whose first prompt, whatever the
+  filters select, falls between them, so
+  `ccdig sessions --started-since 2026-11-16 --started-until 2026-11-22`
+  lists the sessions started that week from their first prompts. A
+  resumed copy of a session starts with the prompts it copied, so it
+  started at its first prompt of its own. They read every transcript,
+  as a copy needs the session it copied to tell them apart.
 - `models` lists the models that wrote the responses `usage` adds up,
   masked as the `model` of `records` is, each once in the order it first
   wrote one. A reply Claude Code wrote itself, as when a request failed,
@@ -400,7 +411,9 @@ the prompts. `--format` takes `jsonl` (default), `json`, `md`, or `html`.
 - `--sort matches` lists the sessions with the most matches first, and
   those with as many in time order; `--limit` then keeps the first N of
   them. It needs a pattern that does not start with `!`. The default,
-  `--sort time`, lists them by their first selected prompt.
+  `--sort time`, lists them by their first selected prompt. A resumed
+  copy repeats the prompts of the session it copied, so it is placed by
+  the first of those, which can put it out of the order of `started_at`.
 - `resume` is the command that resumes the session in the directory its
   transcript starts in, whatever the range and the filters keep, such as
   `cd /Users/alice/blog && claude --resume <session id>`, with each part
@@ -546,7 +559,7 @@ of a repeatable flag on both sides add up.
 
 | Flag | Keeps |
 | --- | --- |
-| `--since`, `--until` | Records from the first to the last day, `YYYY-MM-DD`, or minute or second, `YYYY-MM-DDTHH:MM[:SS]`, with a space for the `T` if you like |
+| `--since`, `--until` | Records from the first to the last day, `YYYY-MM-DD`, or minute or second, `YYYY-MM-DDTHH:MM[:SS]`, with a space for the `T` if you like. In `sessions`, they move `started_at` and `first_prompt` to the first prompt in the range |
 | `--tz` | Day boundaries and the times in the output, Markdown and JSON alike, in this IANA zone. Defaults to the system time zone (`TZ`, else `/etc/localtime`) |
 | `--project` | Projects whose directory name or cwd contains the value |
 | `--session` | Sessions whose ID starts with the value, or with `current`, the session ccdig runs in |

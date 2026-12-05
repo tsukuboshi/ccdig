@@ -23,6 +23,7 @@ use crate::render::json::{Fields, Run};
 use crate::stats::{By, Grouping, Sort};
 use crate::text::{Lang, Span};
 use crate::when::DayRange;
+use jiff::tz::TimeZone;
 
 /// The shared flags with the environment's defaults filled in, and what
 /// they ask to be looked up.
@@ -131,6 +132,10 @@ struct SessionsFlags {
     output: Output,
     /// `--sort`.
     sort: SessionSort,
+    /// `--started-since`.
+    started_since: Option<String>,
+    /// `--started-until`.
+    started_until: Option<String>,
     /// `--subagents`.
     subagents: bool,
     /// `--type`.
@@ -268,6 +273,7 @@ impl Flags {
                 mentions: narrowing.mentions.filter(|_| finds),
                 mentions_all: sessions_all && finds,
                 spawns: narrowing.spawns,
+                started: None,
                 subagents: narrowing.subagents,
                 usage: narrowing.usage,
             },
@@ -811,6 +817,8 @@ pub fn resolve(
             common: later,
             output,
             sort,
+            started_since,
+            started_until,
             subagents,
             types,
         } => sessions_config(
@@ -818,6 +826,8 @@ pub fn resolve(
                 common: earlier.merged(later),
                 output,
                 sort: sort.into(),
+                started_since,
+                started_until,
                 subagents,
                 types,
             },
@@ -951,7 +961,13 @@ fn sessions_config(given: SessionsFlags, environment: &Environment) -> Result<Co
     };
     let format: Format = given.output.format.into();
     let picked = fields(given.output.fields, &SESSION_KEYS)?;
-    let shared = flags.shared(narrowing, format.is_read(), environment)?;
+    let mut shared = flags.shared(narrowing, format.is_read(), environment)?;
+    // An empty value, as from an unset variable, leaves that end open.
+    let since = given.started_since.unwrap_or_default();
+    let until = given.started_until.unwrap_or_default();
+    if !since.is_empty() || !until.is_empty() {
+        shared.reading.started = Some(started_range(&since, &until, &shared.zone)?);
+    }
     let counts = shared.reading.mentions.is_some();
     for (flagged, flag) in [
         (!given.types.is_empty(), "--type"),
@@ -969,6 +985,22 @@ fn sessions_config(given: SessionsFlags, environment: &Environment) -> Result<Co
         format,
         shared: Box::new(shared),
         sort: given.sort,
+    })
+}
+
+/// The range `--started-since` and `--started-until` give, read as
+/// `--since` and `--until` are, with a failure that names them.
+fn started_range(since: &str, until: &str, zone: &TimeZone) -> Result<DayRange, Failure> {
+    DayRange::parse(since, until, zone).map_err(|failure| {
+        if let Failure::Since(ref message) = failure {
+            Failure::Started(format!("parse started-since: {message}"))
+        } else if let Failure::Until(ref message) = failure {
+            Failure::Started(format!("parse started-until: {message}"))
+        } else if matches!(failure, Failure::SinceAfterUntil) {
+            Failure::Started("started-since is after started-until".to_owned())
+        } else {
+            failure
+        }
     })
 }
 

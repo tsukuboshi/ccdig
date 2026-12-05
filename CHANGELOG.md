@@ -12,6 +12,11 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 - `ccdig --version` and `ccdig -V` print the version as `ccdig version`
   does, in place of failing with an unexpected argument.
+- `sessions --started-since` and `--started-until` keep the sessions whose
+  first prompt, whatever `--since` and the other filters select, falls
+  between them, so a week's sessions can be listed from their first
+  prompts. `sessions --help` now says that `--since` moves `started_at`
+  and `first_prompt` of a session resumed in the range.
 
 ## [0.1.0] - 2026-12-03
 

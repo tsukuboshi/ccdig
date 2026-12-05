@@ -39,6 +39,10 @@ pub struct Read<T> {
     /// With `Reading::mentions`, the prompts and replies the including
     /// patterns matched, in file order.
     pub mentions: Option<Vec<Mention>>,
+    /// With `Reading::started`, in a session's own transcript, every
+    /// prompt picked, in or out of the range and whether the filters kept
+    /// it or not, in file order.
+    pub openings: Vec<Opening>,
     /// The selected records, in file order, each with its block's index in
     /// the line.
     pub records: Vec<(usize, T)>,
@@ -51,6 +55,10 @@ pub struct Read<T> {
     /// The tokens of each response in the range, by response ID.
     pub usage: Vec<Spent>,
 }
+
+/// A prompt picked, whatever the range and the other filters: its line
+/// ID, its block's index in the line, and its time.
+pub type Opening = (String, usize, Stamp);
 
 /// What one response in the range spent: its ID, which a resumed copy
 /// repeats, the model that wrote it, and its tokens.
@@ -657,6 +665,8 @@ where
     let mut responses = HashSet::new();
     let mut last: Option<Stamp> = None;
     let mut cwd = String::new();
+    let opens = reading.started.is_some() && file.parent.is_none();
+    let mut openings = Vec::new();
     for item in &mut lines {
         let (line, entry) = item.map_err(|error| format!("read transcript: {error}"))?;
         if entry.role == Role::AiTitle {
@@ -698,6 +708,10 @@ where
         let spot = titles.spot(file, line, mask, started, timestamp);
         let response = Response::of(&entry, line);
         for mut drafted in picker.pick(&spot, &entry) {
+            if opens {
+                let uuid = drafted.1.record().source().uuid.clone();
+                openings.push((uuid, drafted.0, timestamp));
+            }
             let found = verdict(query, &mut drafted.1, reading.hits);
             keeper.offer(
                 &mut kept,
@@ -724,6 +738,7 @@ where
         elsewhere,
         last,
         mentions: keeper.mentions(),
+        openings,
         records,
         skipped: Skipped {
             oversized: stats.oversized,

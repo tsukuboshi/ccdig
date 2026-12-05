@@ -165,6 +165,10 @@ pub enum Failure {
         /// The `--sort` order.
         sort: &'static str,
     },
+    /// `--started-since` or `--started-until` is neither a day nor a time,
+    /// or the two describe an empty range: the message, which names them.
+    #[error("{0}")]
+    Started(String),
     /// `--superseded` is given with `--around`, which keeps the records
     /// next to a prompt before its file tells whether it was sent again.
     #[error("--superseded cannot be used with --around")]

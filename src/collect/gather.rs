@@ -1,13 +1,14 @@
 //! Joining the files' records: titles for sub-agents, each record once
 //! across resumed copies, and one session record per file.
 
+use core::cmp::Ordering;
 use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 
 use super::mask::Mask;
 use regex::Regex;
 
-use super::read::{Mention, Spent};
+use super::read::{Mention, Opening, Spent};
 use super::{Corpus, Select};
 use crate::classify::human::HARNESS_MODEL;
 use crate::filter::Filter;
@@ -15,8 +16,8 @@ use crate::record::{AGENT, FIRST_MATCH_CHARS, Record, Session};
 use crate::redact::Counts;
 use crate::text::{Lang, cut_text, one_line, shell_quote};
 use crate::transcript::entry::Usage;
-use crate::transcript::walk::{SessionFile, is_dir};
-use crate::when::Stamp;
+use crate::transcript::walk::{self, SessionFile, is_dir};
+use crate::when::{DayRange, Stamp};
 
 /// A file's selected records, with what the session record needs of it.
 pub struct FileRecords<'file, T> {
@@ -31,6 +32,10 @@ pub struct FileRecords<'file, T> {
     pub mentions: Option<Vec<Mention>>,
     /// When the file was last written to.
     pub modified: Stamp,
+    /// Whether the session started in the range `Reading::started` gives,
+    /// or there is none; a session that did not is left out, after the
+    /// records it holds are marked as seen.
+    pub opened: bool,
     /// The records, each with its block's index in the line.
     pub records: Vec<(usize, T)>,
     /// What the file's responses in the range spent, by response ID.
@@ -133,37 +138,93 @@ where
         // `printed` counted the path with the first record.
         let shown_file = mask.meta(&session.file.path.to_string_lossy(), &mut Counts::default());
         let (resume, resume_unavailable) = resume(&head.session_id, &session.cwd, mask, &mut dirs);
-        corpus.sessions.push(Session {
-            agent: AGENT,
-            id: head.session_id.clone(),
-            title: head.session_title.clone(),
-            project: head.project.clone(),
-            cwd: head.cwd.clone(),
-            git_branch: head.git_branch.clone(),
-            file: shown_file,
-            mtime: session.modified,
-            started_at: head.timestamp,
-            ended_at: session.last.map_or(last_kept, |read| {
-                if read.instant() > last_kept.instant() {
-                    read
-                } else {
-                    last_kept
-                }
-            }),
-            prompt_count: kept.len(),
-            first_prompt: cut_text(&one_line(&first.grep_text()), FIRST_MATCH_CHARS, lang),
-            match_count,
-            first_match: first_match.map(|earliest| earliest.first_match(grep, lang)),
-            usage,
-            models,
-            resume,
-            resume_unavailable,
-            masked,
-            matched_types,
-        });
-        corpus.records.extend(kept);
+        // One left out still marks its records seen and its responses
+        // priced above, so a copy of it lists as it does without it.
+        if session.opened {
+            corpus.sessions.push(Session {
+                agent: AGENT,
+                id: head.session_id.clone(),
+                title: head.session_title.clone(),
+                project: head.project.clone(),
+                cwd: head.cwd.clone(),
+                git_branch: head.git_branch.clone(),
+                file: shown_file,
+                mtime: session.modified,
+                started_at: head.timestamp,
+                ended_at: session.last.map_or(last_kept, |read| {
+                    if read.instant() > last_kept.instant() {
+                        read
+                    } else {
+                        last_kept
+                    }
+                }),
+                prompt_count: kept.len(),
+                first_prompt: cut_text(&one_line(&first.grep_text()), FIRST_MATCH_CHARS, lang),
+                match_count,
+                first_match: first_match.map(|earliest| earliest.first_match(grep, lang)),
+                usage,
+                models,
+                resume,
+                resume_unavailable,
+                masked,
+                matched_types,
+            });
+            corpus.records.extend(kept);
+        }
     }
     corpus
+}
+
+/// Orders two sessions, each given by the time of its first record and
+/// its transcript, as `collect` lists them: by that time. A resumed copy
+/// starts with the original's times, so ties go to the older file, the
+/// original, and only then to the path, keeping the output deterministic.
+pub fn in_session_order(
+    (left_first, left): (Option<Stamp>, &SessionFile),
+    (right_first, right): (Option<Stamp>, &SessionFile),
+) -> Ordering {
+    left_first
+        .map(|at| at.instant())
+        .cmp(&right_first.map(|at| at.instant()))
+        .then_with(|| left.modified.cmp(&right.modified))
+        .then_with(|| walk::bytes(&left.path).cmp(walk::bytes(&right.path)))
+}
+
+/// Marks which of `sessions` started in `range`, by the time of the first
+/// prompt of their own transcript in `openings` that no transcript before
+/// it has, in the order `collect` lists them. A resumed copy starts with
+/// the original's prompts, IDs and times kept, so it started at its first
+/// prompt of its own; a session whose prompts are all copies did not
+/// start in any range.
+pub fn mark_opened<T>(
+    sessions: &mut [FileRecords<'_, T>],
+    mut openings: Vec<(&SessionFile, Vec<Opening>)>,
+    range: DayRange,
+) {
+    openings.sort_by(|left, right| {
+        let first = |prompts: &[Opening]| prompts.first().map(|prompt| prompt.2);
+        in_session_order((first(&left.1), left.0), (first(&right.1), right.0))
+    });
+    let mut seen: HashSet<(String, usize)> = HashSet::new();
+    let mut started = HashMap::new();
+    for (file, prompts) in openings {
+        let mut own = None;
+        for (uuid, block, at) in prompts {
+            let fresh = uuid.is_empty() || seen.insert((uuid, block));
+            if fresh && own.is_none() {
+                own = Some(at);
+            }
+        }
+        if let Some(at) = own {
+            started.insert(&file.path, at);
+        }
+    }
+    for session in sessions {
+        let own = session.file.parent.as_ref().unwrap_or(&session.file.path);
+        session.opened = started
+            .get(own)
+            .is_some_and(|at| range.contains(at.instant()));
+    }
 }
 
 /// The mentions of `found` that a file before has not counted, noting

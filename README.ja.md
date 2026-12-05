@@ -204,7 +204,7 @@ ccdig stats --by project,month --since 2026-10-01 --until 2026-10-31 \
 | コマンド | 出すもの | 専用のオプション |
 | --- | --- | --- |
 | `records` | `--type` で選んだ種類の依頼文・返答・ツールの呼び出し・ツールの結果・要約・思考ブロック 1 件につき 1 レコード。書かれた順に並ぶ | `--type`, `--tool`, `--touched`, `--status`, `--denial`, `--skill`, `--kind`, `--superseded`, `--subagents`, `--around`, `--context`, `--format`, `--fields`, `--message-chars`, `--tool-chars` |
-| `sessions` | 選ばれた依頼文を含むセッション 1 つにつき 1 レコード | `--type`, `--subagents`, `--format`, `--fields`, `--sort` |
+| `sessions` | 選ばれた依頼文を含むセッション 1 つにつき 1 レコード | `--type`, `--subagents`, `--started-since`, `--started-until`, `--format`, `--fields`, `--sort` |
 | `stats` | `records` が出すレコードを `--by` のキーでまとめたグループ 1 つにつき 1 レコード | `--by`, `--min-count`, `--type`, `--tool`, `--touched`, `--status`, `--denial`, `--skill`, `--kind`, `--superseded`, `--subagents`, `--format`, `--fields`, `--sort` |
 | `digest` | サイズ上限付きの、依頼文の Markdown ダイジェスト | `--kind`, `--superseded`, `--max-prompt-chars`, `--max-session-chars` |
 | `version` | インストールされているバージョン | `--format` |
@@ -345,6 +345,16 @@ Claude Code は多くの思考ブロックで署名だけを残し、本文を�
 - `first_prompt` は、選ばれた最初の依頼文です。`first_match` の `text` と
   同じく、マスク後、1 行にまとめて 200 文字で切ります。タイトルの無い
   セッションも見分けられます。
+- `started_at`、`prompt_count`、`first_prompt` は選ばれた依頼文から作るので、
+  `--since` などのフィルタで変わります。範囲内で再開したセッションは、
+  再開したときの依頼文から並びます。
+  `--started-since` と `--started-until` は `--since` と `--until` と同じ形式を
+  受け付け、フィルタに関係なく最初の依頼文がその間にあるセッションを残します。
+  `ccdig sessions --started-since 2026-11-16 --started-until 2026-11-22`
+  は、その週に始まったセッションを最初の依頼文から並べます。
+  再開で作られたコピーは、コピー元の依頼文から始まるので、自分の最初の
+  依頼文の時刻に始まったとみなします。コピー元と見分けるため、この 2 つは
+  すべてのトランスクリプトを読みます。
 - `models` は、`usage` が合計する応答を書いたモデルを、`records` の
   `model` と同じくマスクし、最初に書いた順に 1 回ずつ並べます。
   リクエストが失敗したときのように Claude Code 自身が書いた返答は
@@ -373,7 +383,8 @@ Claude Code は多くの思考ブロックで署名だけを残し、本文を�
 - `--sort matches` は一致の多いセッションから並べ、同数なら時刻順にします。
   `--limit` は並べ替えた後の先頭 N 件を残します。`!` で始まらない
   パターンが必要です。既定の `--sort time` は、選ばれた最初の依頼文の
-  時刻順に並べます。
+  時刻順に並べます。再開で作られたコピーはコピー元の依頼文を繰り返すので、
+  その最初の依頼文の位置に並び、`started_at` の順からずれることがあります。
 - `resume` は、そのセッションを transcript が始まったディレクトリで再開する
   コマンドです。範囲や絞り込みで何が残っても、そのディレクトリを使います。例えば
   `cd /Users/alice/blog && claude --resume <session id>` の形で、POSIX シェルで
@@ -515,7 +526,7 @@ ccdig digest --kind text --since 2026-11-16 --session '!current'
 
 | フラグ | 残すもの |
 | --- | --- |
-| `--since`, `--until` | 開始から終了までのレコード。日付の `YYYY-MM-DD` か、分か秒までの時刻の `YYYY-MM-DDTHH:MM[:SS]` で指定し、`T` は空白でもよい |
+| `--since`, `--until` | 開始から終了までのレコード。日付の `YYYY-MM-DD` か、分か秒までの時刻の `YYYY-MM-DDTHH:MM[:SS]` で指定し、`T` は空白でもよい。`sessions` では、`started_at` と `first_prompt` が範囲内の最初の依頼文のものになる |
 | `--tz` | 日の境界と出力の時刻（Markdown も JSON も）をこの IANA タイムゾーンで扱う。既定はシステムのタイムゾーン（`TZ`、なければ `/etc/localtime`） |
 | `--project` | ディレクトリ名か cwd にこの値を含むプロジェクト |
 | `--session` | ID がこの値で始まるセッション。`current` なら ccdig を実行しているセッション |

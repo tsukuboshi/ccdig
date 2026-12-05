@@ -19,6 +19,7 @@ mod properties;
 mod responses;
 mod resume;
 mod shell;
+mod started;
 mod stats;
 mod subagents;
 mod timeline;
@@ -955,6 +956,9 @@ fn help_shows_examples_and_where_the_record_flags_are() -> TestResult {
         "in sessions, they search the records of the types --type picks",
         "Given more than once, they keep the sessions that match one of them; keep\nthose that match every one, each in any of their records, as in\n  ccdig sessions --igrep deploy --igrep rollback --grep-mode all --format md\n",
         "Run from inside Claude Code, a search finds the prompt that asked for it,\nand says so on stderr; leave out the session it runs in with\n--session '!current', as in\n  ccdig sessions --session '!current' --igrep deploy --format md\n",
+        "started_at and first_prompt are those of the first prompt selected, so for a\nsession resumed in the range, --since lists it from the prompt it resumed with;\nkeep the sessions that started in a week, from their first prompt, with\n  ccdig sessions --started-since 2026-11-16 --started-until 2026-11-22\n",
+        "--started-since <WHEN>",
+        "--started-until <WHEN>",
     ] {
         check_eq(&sessions.contains(part), &true, &sessions)?;
     }
