@@ -117,6 +117,54 @@ fn first_prompt_is_masked_and_cut_to_200_characters() -> TestResult {
 }
 
 #[test]
+fn first_prompt_folds_each_paste_so_the_words_typed_after_it_show() -> TestResult {
+    let history = History::new("root")?;
+    let pasted = format!("line one\n{}\n", "x".repeat(300));
+    let prompt = format!(
+        "```\n<pasted_content id=\"49b5\">\n{pasted}</pasted_content id=\"49b5\">\n```\nmake a plan from this feedback"
+    );
+    with_prompts(&history, &[&prompt])?;
+    let session = the_session(&history, "ffff", &[])?;
+    check_eq(
+        &session.get("first_prompt"),
+        &Some(&Value::from(
+            "``` [pasted 309 chars] ``` make a plan from this feedback",
+        )),
+        &session.to_string(),
+    )?;
+    let kept = the_session(&history, "ffff", &["--pastes", "keep"])?;
+    let first = kept
+        .get("first_prompt")
+        .and_then(Value::as_str)
+        .unwrap_or_default();
+    check_eq(
+        &first.starts_with("``` <pasted_content id=\"49b5\"> line one x"),
+        &true,
+        first,
+    )?;
+    check_eq(&first.contains("make a plan"), &false, first)?;
+    let help = history.run(&["sessions", "-h"]).out;
+    check_eq(&help.contains("--pastes <PASTES>"), &true, &help)?;
+    let table = history
+        .run(&[
+            "sessions",
+            "--session",
+            "ffff",
+            "--format",
+            "md",
+            "--lang",
+            "ja",
+        ])
+        .out;
+    check_eq(
+        &table.contains("\\`\\`\\` \\[\u{8cbc}\u{308a}\u{4ed8}\u{3051} 309 \u{6587}\u{5b57}\\] \\`\\`\\` make a plan from this feedback"),
+        &true,
+        &table,
+    )?;
+    Ok(())
+}
+
+#[test]
 fn models_leave_out_the_replies_claude_code_wrote_itself() -> TestResult {
     let history = History::new("root")?;
     history.write(

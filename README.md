@@ -227,7 +227,7 @@ ccdig stats --by project,month --since 2026-10-01 --until 2026-10-31 \
 | Command | Lists | Own options |
 | --- | --- | --- |
 | `records` | One record per prompt, reply, tool call, tool result, summary, or thinking block, of the kinds `--type` picks, in the order they were written | `--type`, `--tool`, `--touched`, `--status`, `--denial`, `--skill`, `--kind`, `--superseded`, `--subagents`, `--turn`, `--around`, `--context`, `--format`, `--fields`, `--message-chars`, `--tool-chars`, `--no-preview` |
-| `sessions` | One record per session with a selected prompt | `--type`, `--subagents`, `--touched`, `--tool`, `--started-since`, `--started-until`, `--format`, `--fields`, `--sort` |
+| `sessions` | One record per session with a selected prompt | `--type`, `--subagents`, `--touched`, `--tool`, `--started-since`, `--started-until`, `--format`, `--fields`, `--sort`, `--pastes` |
 | `stats` | One record per group of the records `records` would list, by the keys `--by` names | `--by`, `--min-count`, `--type`, `--tool`, `--touched`, `--status`, `--denial`, `--skill`, `--kind`, `--superseded`, `--subagents`, `--format`, `--fields`, `--sort` |
 | `digest` | A size-capped Markdown digest of the prompts | `--kind`, `--superseded`, `--max-prompt-chars`, `--max-session-chars` |
 | `version` | The installed version | `--format` |
@@ -271,8 +271,8 @@ Nine options apply to some kinds only:
 | `--status` | `result` | Results with this status: `error` or `ok` |
 | `--denial` | `result` | Results of calls that did not run for this reason, such as `user-rejected` |
 | `--skill` | `reply`, `thinking`, `call`, `result` | Records written while the skill ran |
-| `--kind` | `prompt` | Prompts typed this way: `text`, `slash`, `bash`, `rejection`, `answer`, or `plan` |
-| `--superseded` | `prompt` | With `true`, the prompts the user sent another in place of, and with `false`, the others |
+| `--kind` | `prompt` | Prompts typed this way: `text`, words the user typed; `slash`, a slash command such as `/review`; `bash`, a command typed with `!`; `rejection`, a tool call turned down, as in `The user doesn't want to proceed with this tool use.`; `answer`, the answers to an `AskUserQuestion` dialog; or `plan`, a plan approved, as in `User has approved your plan.`, or rejected |
+| `--superseded` | `prompt` | With `true`, the prompts the user sent another in place of, and with `false`, the others, which folds a prompt sent again into the last one sent |
 | `--final` | `reply` | With `true`, the last reply of each turn, and with `false`, the replies before it; `records` only |
 | `--subagents` | `reply`, `thinking`, `call`, `result` | Sub-agent transcripts too |
 
@@ -385,7 +385,10 @@ the prompts. `--format` takes `jsonl` (default), `json`, `md`, or `html`.
   commands typed with `!`.
 - `first_prompt` is the first selected prompt, masked, on one line and
   cut to 200 characters, as the `text` of `first_match` is, so a session
-  without a title can be told apart.
+  without a title can be told apart. A paste and its `<pasted_content>`
+  tags become `[pasted N chars]`, as in `digest`, so the words typed
+  after a paste show; `--pastes keep` keeps them as Claude Code wrote
+  them.
 - As they come from the selected prompts, `--since` and the other
   filters move `started_at`, `prompt_count`, and `first_prompt`: a
   session resumed in the range is listed from the prompt it resumed with.
@@ -595,7 +598,7 @@ prints the version together with `schema` and `filter`, described under
 JSON envelope:
 
 ```json
-{"version":"0.1.0","schema":18,"filter":"strict-v6"}
+{"version":"0.1.0","schema":20,"filter":"strict-v6"}
 ```
 
 ## Shared options
@@ -742,7 +745,7 @@ have the same keys from `type` to `turn`, and end with `redacted`,
 | Type | Keys in between |
 | --- | --- |
 | `reply`, `thinking` | `text`, `final`, `model`, `skill`, `subagent`, `subagent_type`, `subagent_description`, `parent_tool_use_id`, `usage` |
-| `call` | `tool`, `input`, `tool_use_id`, `result`, `result_timestamp`, `duration_ms`, `skill`, `subagent`, `subagent_type`, `subagent_description`, `parent_tool_use_id`, `usage` |
+| `call` | `tool`, `input`, `plan_missing`, `tool_use_id`, `result`, `result_timestamp`, `duration_ms`, `skill`, `subagent`, `subagent_type`, `subagent_description`, `parent_tool_use_id`, `usage` |
 | `result` | `tool`, `input`, `tool_use_id`, `is_error`, `denial`, `text`, `subagent`, `subagent_type`, `subagent_description`, `parent_tool_use_id` |
 | `summary` | `text` |
 
@@ -907,7 +910,8 @@ the first four `Prompt`, an `answer` `Answer`, and a `plan` `Plan`.
   `user-rejected` is read, from the result's text. `is_error` is `true` for
   each of them too.
 - A prompt keeps pasted text where Claude Code put it, between
-  `<pasted_content id="...">` tags; only `digest` folds it. To read the
+  `<pasted_content id="...">` tags; only `digest` and the `first_prompt`
+  of `sessions` fold it. To read the
   typed words alone, drop the tags with jq:
 
   ```sh
@@ -939,6 +943,25 @@ the first four `Prompt`, an `answer` `Answer`, and a `plan` `Plan`.
   them, so the keys the model did not send, such as the `plan` of
   `ExitPlanMode`, stay. A result
   whose call was not found has an empty `tool` and a `null` `input`.
+- Claude Code adds the `plan` and `planFilePath` of `ExitPlanMode` from
+  the plan file, so it writes the input as `{}` when the plan file was
+  not there yet, as when the plan file is written in the same message as
+  the call. A call whose `input` has no `plan`, or an empty one, takes
+  the `content` of a `Write` to a file under `.claude/plans/` before it
+  in the transcript, as `plan` and its path as `planFilePath`: of the
+  file its `planFilePath` names, or else of the last one written since
+  the call of `ExitPlanMode` before it. A `Write` whose result is an
+  error, as when the user turned it down, does not count, nor does one
+  followed by an `Edit` or a `MultiEdit` of that file, as what the file
+  then held is not known. Without one, the call has `plan_missing: true`
+  and `input` stays as it was; the other calls leave `plan_missing`
+  out. The plan of a
+  prompt of kind `plan` comes from the same input. Read the plans with:
+
+  ```sh
+  ccdig records --type call --tool ExitPlanMode | jq -r 'select(.plan_missing | not) | .input.plan'
+  ```
+
 - `usage` is the tokens of the response; see Tokens.
 - `timestamp`, like the times of a `sessions` record, is RFC 3339 with
   the offset of the zone `--tz` names at that time, as in
@@ -979,7 +1002,7 @@ the first four `Prompt`, an `answer` `Answer`, and a `plan` `Plan`.
 run:
 
 ```json
-{"schema":18,"filter":"strict-v6","ccdig":"0.1.0",
+{"schema":20,"filter":"strict-v6","ccdig":"0.1.0",
  "run":{"since":"2026-10-05","until":"2026-10-11","tz":"Asia/Tokyo",
         "mask":["email","user"],"mask_values":["repo","person"],
         "no_mask":false},

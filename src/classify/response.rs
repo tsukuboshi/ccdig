@@ -4,12 +4,13 @@
 //! they reach the transcript as tool results.
 
 use super::denial::{Answer, USER_REJECTED, denial};
+use crate::transcript::entry::PLAN_TOOL;
 
 /// The tool that asks the user questions.
 pub const ASK: &str = "AskUserQuestion";
 
 /// The tool that shows the user a plan to approve.
-pub const PLAN: &str = "ExitPlanMode";
+pub const PLAN: &str = PLAN_TOOL;
 
 /// The tools that show the user a dialog, whose answers are prompts.
 pub const DIALOGS: [&str; 2] = [ASK, PLAN];

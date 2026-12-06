@@ -16,6 +16,7 @@ mod kinds;
 mod lang;
 mod mentions;
 mod overview;
+mod plans;
 mod properties;
 mod responses;
 mod resume;
@@ -1045,7 +1046,7 @@ fn version_and_help() -> TestResult {
     check_eq(&json.code, &0, &json.err)?;
     check_eq(
         &json.out,
-        &format!("{{\"version\":\"{VERSION}\",\"schema\":18,\"filter\":\"strict-v6\"}}\n"),
+        &format!("{{\"version\":\"{VERSION}\",\"schema\":20,\"filter\":\"strict-v6\"}}\n"),
         "version --format json",
     )?;
     for flag in ["--version", "-V"] {
@@ -1077,7 +1078,7 @@ fn help_shows_examples_and_where_the_record_flags_are() -> TestResult {
         "  ccdig records --type result --tool Bash --status error --subagents --format md\n",
         "  # Count usage\n",
         "  ccdig stats --by project,month --since 2026-11-01\n",
-        "ccdig records --help lists --type, --tool, --status, --skill, --subagents, --around, and --context.",
+        "ccdig records --help lists --type, --tool, --status, --skill, --subagents, --around, and --context,\nand the flags the commands share: the filters, --mask, --limit, and --format, which digest does not take.",
     ];
     for args in [&[][..], &["--help"][..], &["-h"][..]] {
         let out = history.run(args).out;
@@ -1116,14 +1117,15 @@ fn help_shows_examples_and_where_the_record_flags_are() -> TestResult {
     let prompt = "- prompt: The prompts a person typed: text, slash commands, ! commands, answers to a dialog, and plans approved or rejected; --kind narrows them in records, stats, and digest";
     let mask = "--mask <KIND> Also mask these, or with a leading !, leave out the built-in rule of this name as --mask-report counts it, such as '!credential-assignment'; the masks listed here are not built-in rules";
     for help in [&records, &sessions] {
-        let words = help.split_whitespace().collect::<Vec<_>>().join(" ");
+        let words = as_words(help);
         check_eq(&words.contains(prompt), &true, help)?;
         check_eq(&words.contains(mask), &true, help)?;
     }
     let top = history.run(&["--help"]).out;
+    let top_words = as_words(&top);
     check_eq(
-        &top.contains(
-            "Your user name and other personal data stay unless you\nadd them, as with --mask user",
+        &top_words.contains(
+            "Your user name and other personal data stay unless you add them, as with --mask user",
         ),
         &true,
         &top,
@@ -1131,7 +1133,7 @@ fn help_shows_examples_and_where_the_record_flags_are() -> TestResult {
     check_eq(&top.contains("kind of record"), &false, &top)?;
     check_eq(&top.contains("record type"), &true, &top)?;
     check_eq(
-        &top.contains("JSON Lines by default, on a terminal and in a pipe alike"),
+        &top_words.contains("JSON Lines by default, on a terminal and in a pipe alike"),
         &true,
         &top,
     )?;
@@ -1143,6 +1145,90 @@ fn help_shows_examples_and_where_the_record_flags_are() -> TestResult {
         check_eq(&long.contains(part), &true, &long)?;
     }
     Ok(())
+}
+
+#[test]
+fn the_top_help_leads_with_recipes_and_names_the_flags_to_read_prompts() -> TestResult {
+    let history = History::new("root")?;
+    let recipes = [
+        "Recipes:\n",
+        "  ccdig records --type prompt --kind text --superseded false --message-chars 300\n",
+        "  ccdig records --session <id> --type prompt,reply --final true --format md\n",
+        "  ccdig records --session <id> --turn 76,95 --type reply --final true\n",
+        "  ccdig records --session <id> --turn 76 --type reply --message-chars 301-1500\n",
+        "Examples:\n",
+    ];
+    for args in [&[][..], &["--help"][..], &["-h"][..]] {
+        let out = history.run(args).out;
+        check_eq(&in_order(&out, &recipes), &true, &out)?;
+        // An agent reads the help with `| head -40`.
+        let head = out.lines().take(40).collect::<Vec<_>>().join("\n");
+        for part in [
+            "  ccdig records --session <id> --turn 76 --type reply --message-chars 301-1500",
+            "--superseded false keeps the last of a prompt sent again",
+            "--kind",
+            "--final",
+            "--message-chars",
+            "--superseded",
+        ] {
+            check_eq(
+                &head.contains(part),
+                &true,
+                &format!("{args:?}: {part}\n{head}"),
+            )?;
+        }
+        // The shared flags are told in the help of each command.
+        for flag in ["--since <WHEN>", "--project <SUBSTRING>", "--mask <KIND>"] {
+            check_eq(&out.contains(flag), &false, &format!("{args:?}: {flag}"))?;
+        }
+        for part in ["-h, --help", "-V, --version", "ccdig records --help"] {
+            check_eq(&out.contains(part), &true, &format!("{args:?}: {part}"))?;
+        }
+    }
+    let top = history.run(&["--help"]).out;
+    let words = as_words(&top);
+    check_eq(
+        &words.contains(
+            "Plans approved or rejected, tool calls turned down, and answers to a dialog are not noise: they stay as prompts of their own kind; keep only what the user wrote with --kind text.",
+        ),
+        &true,
+        &top,
+    )?;
+    // Hidden from the help, the shared flags still work before the command.
+    let ran = history.run(&[
+        "--since",
+        "2026-10-13",
+        "--tz",
+        "Asia/Tokyo",
+        "records",
+        "--type",
+        "prompt",
+    ]);
+    check_eq(&ran.code, &0, &ran.err)?;
+    check_eq(&ran.out.is_empty(), &false, "records after --since")?;
+    let records = history.run(&["records", "--help"]).out;
+    let record_words = as_words(&records);
+    for part in [
+        "rejection, a tool call turned down, as in \"The user doesn't want to proceed with this tool use.\"",
+        "plan, a plan approved, as in \"User has approved your plan.\", or rejected",
+        "answer, the answers to an `AskUserQuestion` dialog",
+        "slash, a slash command such as /review",
+        "bash, a command typed with !",
+        "only the others (false), which folds a prompt sent again into the last one sent",
+    ] {
+        check_eq(
+            &record_words.contains(part),
+            &true,
+            &format!("{part}\n{records}"),
+        )?;
+    }
+    Ok(())
+}
+
+/// `text` with each run of whitespace as one space, to read help that
+/// wraps its lines where the terminal or the source ends them.
+fn as_words(text: &str) -> String {
+    text.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
 /// Whether each of `parts` is in `text`, in that order.
@@ -1161,7 +1247,7 @@ fn the_help_of_each_command_lists_the_keys_fields_takes() -> TestResult {
     ] {
         let help = history.run(&[command, "--help"]).out;
         // The list is wrapped across lines.
-        let flat = help.split_whitespace().collect::<Vec<_>>().join(" ");
+        let flat = as_words(&help);
         let want = format!("Keys for --fields: {}.", keys.join(", "));
         check_eq(&flat.contains(&want), &true, &format!("{command}: {help}"))?;
     }
@@ -1172,7 +1258,7 @@ fn the_help_of_each_command_lists_the_keys_fields_takes() -> TestResult {
 fn records_help_lists_the_main_keys_of_each_type_which_its_records_have() -> TestResult {
     let history = History::new("kinds/root")?;
     let help = history.run(&["records", "--help"]).out;
-    let flat = help.split_whitespace().collect::<Vec<_>>().join(" ");
+    let flat = as_words(&help);
     let (_, after) = flat
         .split_once("Main keys by type: ")
         .ok_or_else(|| format!("no main keys: {help}"))?;
@@ -2731,7 +2817,7 @@ fn the_json_envelope_records_how_the_output_was_made() -> TestResult {
     )?;
     check_eq(
         &document.get("schema"),
-        &Some(&serde_json::json!(18_i32)),
+        &Some(&serde_json::json!(20_i32)),
         "schema",
     )?;
     check_eq(

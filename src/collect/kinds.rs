@@ -931,6 +931,7 @@ impl Pick for Tools {
                     head: spot.head(entry),
                     tool: call.name.clone(),
                     input,
+                    plan_missing: call.plan_missing,
                     tool_use_id: call.id.clone(),
                     result: None,
                     result_timestamp: None,

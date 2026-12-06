@@ -660,11 +660,3 @@ pub fn omitted(lang: Lang, count: usize) -> String {
         ),
     }
 }
-
-/// What the digest writes in place of a paste of `chars` characters.
-pub fn pasted(lang: Lang, chars: usize) -> String {
-    match lang {
-        Lang::En => format!("[pasted {chars} chars]"),
-        Lang::Ja => format!("[貼り付け {chars} 文字]"),
-    }
-}

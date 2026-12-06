@@ -35,7 +35,7 @@ pub const FIRST_MATCH_CHARS: usize = 200;
 
 /// The keys a line of `records` can have, in the order the kinds write
 /// them, for `--fields`.
-pub const RECORD_KEYS: [&str; 40] = [
+pub const RECORD_KEYS: [&str; 41] = [
     "type",
     "agent",
     "agent_version",
@@ -49,6 +49,7 @@ pub const RECORD_KEYS: [&str; 40] = [
     "turn",
     "tool",
     "input",
+    "plan_missing",
     "tool_use_id",
     "result",
     "result_timestamp",
@@ -473,7 +474,8 @@ pub struct Session {
     pub ended_at: Stamp,
     /// How many prompts were selected.
     pub prompt_count: usize,
-    /// The first selected prompt, masked, on one line and cut to
+    /// The first selected prompt, masked, on one line, each paste folded
+    /// into a count of what was pasted unless `--pastes keep`, and cut to
     /// `FIRST_MATCH_CHARS` characters, so a session without a title can be
     /// told apart.
     pub first_prompt: String,
@@ -698,6 +700,11 @@ pub struct ToolCall {
     pub tool: String,
     /// The arguments, with every string in them masked.
     pub input: Value,
+    /// For `ExitPlanMode`: `true` when Claude Code wrote the input without
+    /// the plan, and no plan file written before the call in the
+    /// transcript holds it; left out otherwise.
+    #[serde(skip_serializing_if = "core::ops::Not::not")]
+    pub plan_missing: bool,
     /// The call's ID, which its result refers to.
     pub tool_use_id: String,
     /// What the call came to, as its result in the same file says, masked;

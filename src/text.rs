@@ -5,6 +5,7 @@
 //! archive they did not write. These helpers keep such text from driving the
 //! terminal or restructuring the Markdown or the HTML.
 
+use alloc::borrow::Cow;
 use std::sync::LazyLock;
 
 use regex::Regex;
@@ -12,6 +13,13 @@ use regex::Regex;
 /// The characters that can start emphasis, code, links, images, raw HTML,
 /// entities, or a table cell in inline Markdown.
 const INLINE_SPECIAL: &str = "\\`*_[]<>!&|";
+
+/// Where Claude Code starts the tag it puts around pasted text, up to the
+/// paste's id.
+const PASTE_OPEN: &str = "<pasted_content id=\"";
+
+/// Where the tag that ends a paste starts, up to the paste's id.
+const PASTE_CLOSE: &str = "</pasted_content id=\"";
 
 /// The language of the words ccdig writes around the records in Markdown,
 /// HTML, and the digest. The records' own text and the JSON stay as they are.
@@ -96,6 +104,46 @@ pub fn cut_text(text: &str, limit: usize, lang: Lang) -> String {
         Lang::En => format!("{kept}\u{2026} ({rest} more characters)"),
         Lang::Ja => format!("{kept}\u{2026} (残り {rest} 文字)"),
     }
+}
+
+/// `text` with each paste and its tags in place of a count of what was
+/// pasted, in `lang`, so that the words the user typed show. A paste
+/// without a closing tag of its id stays as it is.
+#[expect(
+    clippy::non_ascii_literal,
+    reason = "the Japanese words are written as they read"
+)]
+pub fn fold_pastes(text: &str, lang: Lang) -> Cow<'_, str> {
+    if !text.contains(PASTE_OPEN) {
+        return Cow::Borrowed(text);
+    }
+    let mut out = String::new();
+    let mut rest = text;
+    while let Some((before, tag)) = rest.split_once(PASTE_OPEN) {
+        out.push_str(before);
+        let paste = tag.split_once("\">").and_then(|(id, body)| {
+            body.match_indices(PASTE_CLOSE).find_map(|(at, _)| {
+                let after = body
+                    .get(at.saturating_add(PASTE_CLOSE.len())..)?
+                    .strip_prefix(id)?
+                    .strip_prefix("\">")?;
+                Some((body.get(..at)?, after))
+            })
+        });
+        if let Some((pasted, after)) = paste {
+            let chars = pasted.trim().chars().count().to_string();
+            out.extend(match lang {
+                Lang::En => ["[pasted ", &chars, " chars]"],
+                Lang::Ja => ["[貼り付け ", &chars, " 文字]"],
+            });
+            rest = after;
+        } else {
+            out.push_str(PASTE_OPEN);
+            rest = tag;
+        }
+    }
+    out.push_str(rest);
+    Cow::Owned(out)
 }
 
 /// `spans`, `[start, end]` code points with the end left out, of a text

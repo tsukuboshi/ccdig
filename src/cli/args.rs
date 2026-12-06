@@ -7,7 +7,10 @@ use std::path::PathBuf;
 
 use clap::builder::{EnumValueParser, PossibleValue, TypedValueParser};
 use clap::error::{ContextKind, ErrorKind};
-use clap::{Arg, Args, Command as ClapCommand, CommandFactory as _, Parser, Subcommand, ValueEnum};
+use clap::{
+    Arg, Args, Command as ClapCommand, CommandFactory as _, FromArgMatches as _, Parser,
+    Subcommand, ValueEnum,
+};
 
 use crate::config;
 use crate::failure::Failure;
@@ -27,15 +30,26 @@ const KIND_FLAGS: [&str; 2] = ["--kind", "--kinds"];
     name = "ccdig",
     long_about = "ccdig pulls the logs you want to share out of Claude Code session\n\
                   transcripts, formatted and masked. Filters for time, project, session,\n\
-                  branch, text, record type, tool, outcome, and skill narrow the history\n\
-                  down, and stats counts what they keep. records, sessions, and stats write\n\
-                  JSON Lines by default, on a terminal and in a pipe alike; give\n\
-                  --format md for Markdown to read, or --format html for one page to\n\
-                  pass on. Harness noise is dropped, slash commands are\n\
-                  folded back, and common secrets are masked by default.\n\
-                  Your user name and other personal data stay unless you\n\
-                  add them, as with --mask user, before you share the logs.",
-    after_help = "Examples:\n\
+                  record type, tool, and text narrow the history down, and stats counts\n\
+                  what they keep. records, sessions, and stats write JSON Lines by\n\
+                  default, on a terminal and in a pipe alike; give --format md to read,\n\
+                  or --format html for one page to pass on. Harness noise is dropped,\n\
+                  slash commands are folded back, and common secrets are masked.\n\
+                  Plans approved or rejected, tool calls turned down, and answers to a\n\
+                  dialog are not noise: they stay as prompts of their own kind; keep\n\
+                  only what the user wrote with --kind text. Your user name and other\n\
+                  personal data stay unless you add them, as with --mask user.",
+    after_help = "Recipes:\n\
+                  \x20 # Read only what the user wrote, short; --superseded false keeps the last of a prompt sent again\n\
+                  \x20 ccdig records --type prompt --kind text --superseded false --message-chars 300\n\
+                  \x20 # Read how a session went: its prompts and the last reply of each turn\n\
+                  \x20 ccdig records --session <id> --type prompt,reply --final true --format md\n\
+                  \x20 # Read some turns only\n\
+                  \x20 ccdig records --session <id> --turn 76,95 --type reply --final true\n\
+                  \x20 # Read on where a cut left off\n\
+                  \x20 ccdig records --session <id> --turn 76 --type reply --message-chars 301-1500\n\
+                  \n\
+                  Examples:\n\
                   \x20 # Share a log with people\n\
                   \x20 ccdig records --session 1a2b --type prompt,reply,call --format html --mask-report text > session.html\n\
                   \x20 # Search past sessions\n\
@@ -45,7 +59,8 @@ const KIND_FLAGS: [&str; 2] = ["--kind", "--kinds"];
                   \x20 # Count usage\n\
                   \x20 ccdig stats --by project,month --since 2026-11-01\n\
                   \n\
-                  ccdig records --help lists --type, --tool, --status, --skill, --subagents, --around, and --context.",
+                  ccdig records --help lists --type, --tool, --status, --skill, --subagents, --around, and --context,\n\
+                  and the flags the commands share: the filters, --mask, --limit, and --format, which digest does not take.",
     disable_help_subcommand = true,
     version = concat!("v", env!("CARGO_PKG_VERSION"))
 )]
@@ -81,9 +96,12 @@ pub struct Activity {
 /// how they were typed and whether another was sent in their place.
 #[derive(Args)]
 pub struct Prompted {
-    /// Keep prompts of this kind: text, slash, bash, rejection, answer,
-    /// or plan, or with a leading !, leave them out
-    /// (repeatable).
+    /// Keep prompts of this kind, or with a leading !, leave them out
+    /// (repeatable): text, words the user typed; slash, a slash command
+    /// such as /review; bash, a command typed with !; rejection, a tool
+    /// call turned down, as in "The user doesn't want to proceed with this
+    /// tool use."; answer, the answers to an `AskUserQuestion` dialog; plan,
+    /// a plan approved, as in "User has approved your plan.", or rejected.
     #[arg(
         long = "kind",
         value_name = "KIND",
@@ -92,7 +110,8 @@ pub struct Prompted {
     )]
     pub kinds: Vec<String>,
     /// Keep only the prompts the user sent another in place of (true), or
-    /// only the others (false).
+    /// only the others (false), which folds a prompt sent again into the
+    /// last one sent.
     #[arg(
         long,
         value_name = "BOOL",
@@ -235,9 +254,11 @@ pub enum Command {
                       takes out, as in\n\
                       \x20 ccdig records --type call --tool Edit | jq -r '.input.file_path'\n\
                       \x20 ccdig records --type call --tool Bash | jq -r '.input.command'\n\
+                      A call of ExitPlanMode whose input Claude Code wrote without the plan takes\n\
+                      it from the plan file written before it, or has plan_missing: true.\n\
                       Keys for --fields: type, agent, agent_version, session_id, session_title,\n\
                       session_title_then, project, cwd, git_branch, timestamp, turn, tool, input,\n\
-                      tool_use_id, result, result_timestamp, duration_ms, is_error, denial, text,\n\
+                      plan_missing, tool_use_id, result, result_timestamp, duration_ms, is_error, denial, text,\n\
                       kind, command, options, plan, approved, output, permission_mode, superseded,\n\
                       final, model, skill, subagent, subagent_type, subagent_description,\n\
                       parent_tool_use_id, usage, redacted, source, matched, matches."
@@ -366,6 +387,17 @@ pub enum Command {
             display_order = 65
         )]
         sort: SessionSort,
+        /// What `first_prompt` does with a paste: fold it and its
+        /// `<pasted_content>` tags into `[pasted N chars]`, so the words
+        /// typed after it show, or keep them as Claude Code wrote them.
+        #[arg(
+            long,
+            value_name = "PASTES",
+            default_value = "fold",
+            help_heading = "Output",
+            display_order = 65
+        )]
+        pastes: Pastes,
         /// Keep the sessions that started on or after this day or time,
         /// YYYY-MM-DD or YYYY-MM-DDTHH:MM[:SS] (in --tz): those whose first
         /// prompt, whatever --since and the other filters select, is then.
@@ -843,6 +875,15 @@ pub enum Format {
     Markdown,
 }
 
+/// What `sessions --pastes` does with a paste in `first_prompt`.
+#[derive(Clone, Copy, Eq, PartialEq, ValueEnum)]
+pub enum Pastes {
+    /// Fold each paste and its tags into a count of what was pasted.
+    Fold,
+    /// Keep each paste and its tags as Claude Code wrote them.
+    Keep,
+}
+
 /// The orders of `sessions --sort`.
 #[derive(Clone, Copy, ValueEnum)]
 pub enum SessionSort {
@@ -1207,7 +1248,9 @@ where
     I: IntoIterator<Item = T>,
     T: Into<OsString> + Clone,
 {
-    let cli = match Cli::try_parse_from(args) {
+    let cli = match top().try_get_matches_from(args).and_then(|matches| {
+        Cli::from_arg_matches(&matches).map_err(|error| error.format(&mut top()))
+    }) {
         Ok(cli) => cli,
         Err(error) if error.use_stderr() => {
             let rendered = error.render().to_string();
@@ -1224,8 +1267,18 @@ where
             command: Box::new(command),
             earlier: Box::new(cli.common),
         },
-        None => Parsed::Print(Cli::command().render_help().to_string()),
+        None => Parsed::Print(top().render_help().to_string()),
     }
+}
+
+/// The command line with the shared flags hidden from the top help, which
+/// leads with the recipes; each command's help tells the flags, and they
+/// still parse before the command.
+fn top() -> ClapCommand {
+    Cli::command().mut_args(|arg| match arg.get_id().as_str() {
+        "help" | "version" => arg,
+        _ => arg.hide(true),
+    })
 }
 
 /// The values a flag of `T` takes, as `a, b, or c`.

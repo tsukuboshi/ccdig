@@ -163,6 +163,7 @@ fn a_masked_value_reaches_no_record_nor_the_page_and_a_resumed_copy_adds_none() 
                         elsewhere: None,
                         excerpt,
                         hits: false,
+                        keep_pastes: false,
                         lang: Lang::En,
                         mentions: None,
                         mentions_all: false,

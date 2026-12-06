@@ -75,6 +75,28 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- `ccdig --help` leads with recipes for reading prompts and replies,
+  with `--kind`, `--superseded`, `--final`, `--turn`, and
+  `--message-chars`, and leaves the filters, masking, and output flags
+  to the help of each command, where they were told too. It says that
+  plans, tool calls turned down, and answers to a dialog stay as prompts
+  of their own kind, and that `--kind text` keeps only what the user
+  wrote. The help of `--kind` gives an example of each kind, and that of
+  `--superseded` says that `false` folds a prompt sent again into the
+  last one sent. The flags still parse before the command.
+- `sessions` folds a paste and its `<pasted_content>` tags in
+  `first_prompt` into `[pasted N chars]`, as `digest` does, so the words
+  typed after a paste show within its 200 characters. `--pastes keep`
+  keeps them as before. The schema is now 19.
+- A call of `ExitPlanMode` whose input Claude Code wrote as `{}`, as it
+  does when the plan file is written in the same message, takes the
+  plan from the `Write` to a file under `.claude/plans/` before it, of
+  the file its `planFilePath` names or else the last one written since
+  the call before it, as `plan` and `planFilePath`, and so does the
+  prompt of kind `plan` that answers it. When no such write holds it, as
+  when the write was turned down or the file edited after it, the call
+  has `plan_missing: true`, so a plan turned down can be read and a
+  missing one told apart. The schema is now 20.
 - `digest` heads a session without a title with `(untitled)` and the
   first 60 characters of its first prompt listed, in place of
   `(untitled)` alone, so it can be told apart. JSON keeps

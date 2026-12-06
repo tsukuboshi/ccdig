@@ -250,6 +250,7 @@ fn an_assistant_line_keeps_every_block_in_order() -> TestResult {
                 id: "toolu_1".to_owned(),
                 input: json!({"command": "cargo test"}),
                 name: "Bash".to_owned(),
+                plan_missing: false,
             }),
         ],
         "blocks",
@@ -348,6 +349,7 @@ fn wire_tool_inputs_that_are_not_an_object_leave_the_line_as_it_is() -> TestResu
                 id: "toolu_1".to_owned(),
                 input: json!({"command": "ls"}),
                 name: "Bash".to_owned(),
+                plan_missing: false,
             })],
             wire,
         )?;

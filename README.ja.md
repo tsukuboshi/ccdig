@@ -209,7 +209,7 @@ ccdig stats --by project,month --since 2026-10-01 --until 2026-10-31 \
 | コマンド | 出すもの | 専用のオプション |
 | --- | --- | --- |
 | `records` | `--type` で選んだ種類の依頼文・返答・ツールの呼び出し・ツールの結果・要約・思考ブロック 1 件につき 1 レコード。書かれた順に並ぶ | `--type`, `--tool`, `--touched`, `--status`, `--denial`, `--skill`, `--kind`, `--superseded`, `--subagents`, `--turn`, `--around`, `--context`, `--format`, `--fields`, `--message-chars`, `--tool-chars`, `--no-preview` |
-| `sessions` | 選ばれた依頼文を含むセッション 1 つにつき 1 レコード | `--type`, `--subagents`, `--touched`, `--tool`, `--started-since`, `--started-until`, `--format`, `--fields`, `--sort` |
+| `sessions` | 選ばれた依頼文を含むセッション 1 つにつき 1 レコード | `--type`, `--subagents`, `--touched`, `--tool`, `--started-since`, `--started-until`, `--format`, `--fields`, `--sort`, `--pastes` |
 | `stats` | `records` が出すレコードを `--by` のキーでまとめたグループ 1 つにつき 1 レコード | `--by`, `--min-count`, `--type`, `--tool`, `--touched`, `--status`, `--denial`, `--skill`, `--kind`, `--superseded`, `--subagents`, `--format`, `--fields`, `--sort` |
 | `digest` | サイズ上限付きの、依頼文の Markdown ダイジェスト | `--kind`, `--superseded`, `--max-prompt-chars`, `--max-session-chars` |
 | `version` | インストールされているバージョン | `--format` |
@@ -249,8 +249,8 @@ Claude Code は多くの思考ブロックで署名だけを残し、本文を�
 | `--status` | `result` | この状態の結果。`error` か `ok` |
 | `--denial` | `result` | この理由で実行されなかった呼び出しの結果。`user-rejected` など |
 | `--skill` | `reply`, `thinking`, `call`, `result` | そのスキルの実行中に書かれたレコード |
-| `--kind` | `prompt` | この打ち方の依頼文。`text`・`slash`・`bash`・`rejection`・`answer`・`plan` のいずれか |
-| `--superseded` | `prompt` | `true` なら、代わりに別の依頼文を送り直された依頼文。`false` ならそれ以外 |
+| `--kind` | `prompt` | この打ち方の依頼文。`text` はユーザーが打った文、`slash` は `/review` などのスラッシュコマンド、`bash` は `!` で打ったコマンド、`rejection` は `The user doesn't want to proceed with this tool use.` のように却下したツール呼び出し、`answer` は `AskUserQuestion` のダイアログへの回答、`plan` は `User has approved your plan.` のように承認した、または却下した計画 |
+| `--superseded` | `prompt` | `true` なら、代わりに別の依頼文を送り直された依頼文。`false` ならそれ以外で、送り直した依頼文は最後の 1 件に畳まれる |
 | `--final` | `reply` | `true` なら、各ターンの最後の返答。`false` ならそれより前の返答。`records` だけ |
 | `--subagents` | `reply`, `thinking`, `call`, `result` | サブエージェントの履歴も含める |
 
@@ -357,7 +357,10 @@ Claude Code は多くの思考ブロックで署名だけを残し、本文を�
   質問への回答、プランへの応答、`!` で打ったシェルコマンドも同じです。
 - `first_prompt` は、選ばれた最初の依頼文です。`first_match` の `text` と
   同じく、マスク後、1 行にまとめて 200 文字で切ります。タイトルの無い
-  セッションも見分けられます。
+  セッションも見分けられます。貼り付けは `digest` と同じく
+  `<pasted_content>` タグごと `[pasted N chars]` に縮め、貼り付けの後に
+  打った文が見えるようにします。`--pastes keep` を付けると、Claude Code が
+  書いたまま残します。
 - `started_at`、`prompt_count`、`first_prompt` は選ばれた依頼文から作るので、
   `--since` などのフィルタで変わります。範囲内で再開したセッションは、
   再開したときの依頼文から並びます。
@@ -559,7 +562,7 @@ ccdig digest --kind text --since 2026-11-16 --session '!current'
 この 2 つの意味は「JSON の包み」の節にあります。
 
 ```json
-{"version":"0.1.0","schema":18,"filter":"strict-v6"}
+{"version":"0.1.0","schema":20,"filter":"strict-v6"}
 ```
 
 ## 共通オプション
@@ -708,7 +711,7 @@ Markdown と HTML は人が読むための時刻を書くので、`--time-format
 | 種類 | 間に入るキー |
 | --- | --- |
 | `reply`, `thinking` | `text`, `final`, `model`, `skill`, `subagent`, `subagent_type`, `subagent_description`, `parent_tool_use_id`, `usage` |
-| `call` | `tool`, `input`, `tool_use_id`, `result`, `result_timestamp`, `duration_ms`, `skill`, `subagent`, `subagent_type`, `subagent_description`, `parent_tool_use_id`, `usage` |
+| `call` | `tool`, `input`, `plan_missing`, `tool_use_id`, `result`, `result_timestamp`, `duration_ms`, `skill`, `subagent`, `subagent_type`, `subagent_description`, `parent_tool_use_id`, `usage` |
 | `result` | `tool`, `input`, `tool_use_id`, `is_error`, `denial`, `text`, `subagent`, `subagent_type`, `subagent_description`, `parent_tool_use_id` |
 | `summary` | `text` |
 
@@ -861,7 +864,7 @@ Markdown と HTML の見出しは、最初の 4 つが `Prompt`、`answer` が `
   どの理由でも `is_error` は `true` です。
 - 依頼文は、貼り付けたテキストを Claude Code が書いた位置に
   `<pasted_content id="...">` タグで囲んだまま持ちます。縮めるのは
-  `digest` だけです。打った文だけを読むときは、jq でタグごと除きます。
+  `digest` と、`sessions` の `first_prompt` だけです。打った文だけを読むときは、jq でタグごと除きます。
 
   ```sh
   ccdig records --type prompt | jq '.text |= gsub(
@@ -892,6 +895,24 @@ Markdown と HTML の見出しは、最初の 4 つが `Prompt`、`answer` が `
   そのため、`ExitPlanMode` の `plan` のようにモデルが送らなかったキーも
   残ります。
   呼び出しが見つからなかった結果は、`tool` が空で `input` が `null` です。
+- `ExitPlanMode` の `plan` と `planFilePath` は Claude Code が計画ファイルから
+  書き足します。そのため、計画ファイルをまだ書いていなかったとき（計画ファイルを
+  呼び出しと同じメッセージで書いたときなど）は、入力を `{}` と書きます。
+  `input` に `plan` が無いか空の呼び出しは、transcript でその前にあった、
+  `.claude/plans/` 以下のファイルへの `Write` の `content` を `plan` に、
+  そのパスを `planFilePath` に補います。使うのは、`planFilePath` が指す
+  ファイル、無ければ一つ前の `ExitPlanMode` の呼び出し以降に最後に書いた
+  ファイルです。結果がエラーの `Write`（ユーザーが却下したときなど）は
+  使いません。その後に同じファイルへの `Edit` か `MultiEdit` があったときも、
+  中身が分からないので補いません。補えなかった呼び出しは
+  `plan_missing: true` を持ち、`input` は元のままです。ほかの呼び出しは
+  `plan_missing` を持ちません。種類が `plan` の依頼文の計画も、
+  同じ入力から取ります。計画は次のように読めます。
+
+  ```sh
+  ccdig records --type call --tool ExitPlanMode | jq -r 'select(.plan_missing | not) | .input.plan'
+  ```
+
 - `usage` は応答のトークン数です。「トークン数」の節を参照してください。
 - `timestamp` は、`sessions` のレコードの時刻と同じく、`--tz` のゾーンの
   その時点のオフセットを付けた RFC 3339 で、
@@ -932,7 +953,7 @@ Markdown と HTML の見出しは、最初の 4 つが `Prompt`、`answer` が `
 `--format json` は、レコードをバージョンと実行時のフラグで包みます。
 
 ```json
-{"schema":18,"filter":"strict-v6","ccdig":"0.1.0",
+{"schema":20,"filter":"strict-v6","ccdig":"0.1.0",
  "run":{"since":"2026-10-05","until":"2026-10-11","tz":"Asia/Tokyo",
         "mask":["email","user"],"mask_values":["repo","person"],
         "no_mask":false},
