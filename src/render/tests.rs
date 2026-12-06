@@ -787,6 +787,7 @@ fn the_new_kinds_as_json_lines_and_markdown() -> TestResult {
     };
     let call = ToolCall {
         model: String::new(),
+        plan_missing: false,
         usage: None,
         masked: Counts::default(),
         head: blog_head("2026-10-13T01:25:00Z")?,
@@ -925,6 +926,7 @@ fn call_at(
 ) -> Result<ToolCall, String> {
     Ok(ToolCall {
         model: String::new(),
+        plan_missing: false,
         usage: None,
         masked: Counts::default(),
         head: Head {
@@ -1218,7 +1220,11 @@ fn the_keys_fields_takes_are_the_keys_the_records_write_in_order() -> TestResult
     let head = blog_head("2026-10-13T01:00:00Z")?;
     let prompt = bare_prompt(head.clone(), BLOG_FILE, "hi");
     let reply = reply_at("2026-10-13T01:00:00Z", BLOG_FILE, 2, "hello")?;
-    let call = call_at(3, "Bash", json!({}), "", None)?;
+    // A call of ExitPlanMode without its plan writes plan_missing too.
+    let call = ToolCall {
+        plan_missing: true,
+        ..call_at(3, "ExitPlanMode", json!({}), "", None)?
+    };
     let result = result_at(4, "Bash", "", &outcome(false, "", ""))?;
     let summary = Summary {
         head,

@@ -13,6 +13,9 @@ use serde_json::{Map, Value};
 
 use crate::when::Stamp;
 
+/// The tool that shows the user a plan to approve.
+pub const PLAN_TOOL: &str = "ExitPlanMode";
+
 /// What the user answered through Claude Code's question dialog, as it
 /// records it on the line of the call's result (`toolUseResult`), by
 /// question.
@@ -292,6 +295,9 @@ pub struct ToolUse {
     pub input: Value,
     /// The tool's name, such as `Bash`.
     pub name: String,
+    /// For `ExitPlanMode`: whether Claude Code wrote the input without the
+    /// plan and no plan file written before it in the transcript holds it.
+    pub plan_missing: bool,
 }
 
 impl Usage {
@@ -537,6 +543,7 @@ fn tool_use(fields: &Map<String, Value>) -> Block {
         id: id.to_owned(),
         input: fields.get("input").cloned().unwrap_or(Value::Null),
         name: name.to_owned(),
+        plan_missing: false,
     })
 }
 

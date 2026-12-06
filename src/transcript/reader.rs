@@ -5,14 +5,24 @@
     reason = "opening a transcript is the start of the pipeline"
 )]
 
+use std::collections::HashMap;
 use std::fs::File;
 use std::io::{self, BufRead, BufReader, ErrorKind};
 use std::path::Path;
 
 use memchr::memchr;
 use memchr::memmem;
+use serde_json::{Map, Value};
 
-use super::entry::{Entry, Role, decode_line};
+use super::entry::{Block, Entry, PLAN_TOOL, Role, decode_line};
+
+/// The part of the path of a plan file Claude Code writes, in the
+/// directory it keeps the plans in, with `/` between the names.
+const PLANS_DIR: &str = "/.claude/plans/";
+
+/// `PLANS_DIR` as a Windows path is written in a JSON line, each `\`
+/// escaped.
+const PLANS_DIR_ESCAPED: &str = r"\\.claude\\plans\\";
 
 /// The read buffer `open` gives a file. Lines run longer; the buffer only
 /// sets how much is read at a time.
@@ -43,6 +53,9 @@ pub struct Lines<R> {
     max: usize,
     /// The number of the current line.
     number: usize,
+    /// The plan files written so far in the transcript, for the calls of
+    /// `ExitPlanMode` without the plan; `None` when no such call is read.
+    plans: Option<PlanFiles>,
     /// Which entries besides `ai-title` are delivered.
     roles: Roles,
     /// What has been skipped so far.
@@ -51,12 +64,14 @@ pub struct Lines<R> {
 
 impl<R: BufRead> Lines<R> {
     /// Reads `inner`, keeping lines of at most `max` bytes.
-    pub const fn new(inner: R, max: usize, roles: Roles) -> Self {
+    pub fn new(inner: R, max: usize, roles: Roles) -> Self {
         Self {
             buf: Vec::new(),
             inner,
             max,
             number: 0,
+            plans: (roles.assistant || roles.calls_to.contains(&PLAN_TOOL))
+                .then(PlanFiles::default),
             roles,
             stats: ReadStats {
                 oversized: 0,
@@ -126,6 +141,10 @@ impl<R: BufRead> Lines<R> {
             || (self.roles.user && has(r#""user""#))
             || (self.roles.assistant && has(r#""assistant""#))
             || (has(r#""assistant""#) && self.roles.calls_to.iter().any(|name| has(name)))
+            || self.plans.as_ref().is_some_and(|plans| {
+                (has(r#""assistant""#) && (has(PLANS_DIR) || has(PLANS_DIR_ESCAPED)))
+                    || (plans.awaits_results() && has(r#""is_error""#))
+            })
     }
 }
 
@@ -146,10 +165,13 @@ impl<R: BufRead> Iterator for Lines<R> {
             if !self.worth_decoding() {
                 continue;
             }
-            let Some(entry) = decode_line(&self.buf) else {
+            let Some(mut entry) = decode_line(&self.buf) else {
                 self.stats.undecodable = self.stats.undecodable.saturating_add(1);
                 continue;
             };
+            if let Some(ref mut plans) = self.plans {
+                plans.see(&mut entry);
+            }
             let wanted = match entry.role {
                 Role::AiTitle => true,
                 Role::Assistant => self.roles.assistant || !self.roles.calls_to.is_empty(),
@@ -158,6 +180,114 @@ impl<R: BufRead> Iterator for Lines<R> {
             };
             if wanted {
                 return Some(Ok((self.number, entry)));
+            }
+        }
+    }
+}
+
+/// The plan files a transcript wrote so far, with the last one written
+/// or edited: Claude Code writes the input of `ExitPlanMode` without the
+/// plan when the plan file was not there yet, as when it was written in
+/// the same message.
+#[derive(Default)]
+struct PlanFiles {
+    /// What each plan file holds, as its last `Write` wrote it, with the
+    /// path as the call wrote it, by the path with `/` between the names.
+    /// A file edited since, or whose `Write` failed or was turned down, is
+    /// left out, as what it holds is not known.
+    files: HashMap<String, (String, String)>,
+    /// The plan file written or edited last since the last call of
+    /// `ExitPlanMode`, by the path with `/` between the names.
+    last: Option<String>,
+    /// The plan files whose `Write` has no result yet, by the call's ID,
+    /// so a result that is an error leaves the file out.
+    writes: HashMap<String, String>,
+}
+
+impl PlanFiles {
+    /// Whether a `Write` of a plan file still waits for its result, which
+    /// the user lines that hold an error are then read for.
+    fn awaits_results(&self) -> bool {
+        !self.writes.is_empty()
+    }
+
+    /// Gives `call`, a call of `ExitPlanMode` without the plan, the plan
+    /// file its input names, or else the last one written, or marks the
+    /// plan missing when what that file holds is not known.
+    fn fill(&self, call: &mut super::entry::ToolUse) {
+        let named = call
+            .input
+            .get("planFilePath")
+            .and_then(Value::as_str)
+            .map(plan_key);
+        let Some(found) = named
+            .as_ref()
+            .or(self.last.as_ref())
+            .and_then(|key| self.files.get(key))
+        else {
+            call.plan_missing = true;
+            return;
+        };
+        let (file, plan) = (&found.0, &found.1);
+        if !call.input.is_object() {
+            call.input = Value::Object(Map::new());
+        }
+        if let Some(input) = call.input.as_object_mut() {
+            input.insert("plan".to_owned(), Value::from(plan.as_str()));
+            input.insert("planFilePath".to_owned(), Value::from(file.as_str()));
+        }
+    }
+
+    /// Notes the plan files the calls on `entry` write or edit, and the
+    /// writes its results say failed, and gives a call of `ExitPlanMode`
+    /// without the plan the plan file its input names or the last one
+    /// written, or marks the plan missing when there is none.
+    fn see(&mut self, entry: &mut Entry) {
+        for block in &mut entry.content.blocks {
+            match *block {
+                Block::ToolResult(ref result) => {
+                    if let Some(file) = self.writes.remove(&result.tool_use_id)
+                        && result.is_error
+                    {
+                        self.files.remove(&file);
+                    }
+                }
+                Block::ToolUse(ref mut call) => match call.name.as_str() {
+                    "Write" | "Edit" | "MultiEdit" => {
+                        let Some(file) = call
+                            .input
+                            .get("file_path")
+                            .and_then(Value::as_str)
+                            .filter(|file| plan_key(file).contains(PLANS_DIR))
+                        else {
+                            continue;
+                        };
+                        let key = plan_key(file);
+                        let written = call.input.get("content").and_then(Value::as_str);
+                        if let ("Write", Some(content)) = (call.name.as_str(), written) {
+                            self.files
+                                .insert(key.clone(), (file.to_owned(), content.to_owned()));
+                            self.writes.insert(call.id.clone(), key.clone());
+                        } else {
+                            self.files.remove(&key);
+                        }
+                        self.last = Some(key);
+                    }
+                    PLAN_TOOL => {
+                        let shown = call
+                            .input
+                            .get("plan")
+                            .and_then(Value::as_str)
+                            .is_some_and(|plan| !plan.is_empty());
+                        if !shown {
+                            self.fill(call);
+                        }
+                        // A later call shows a plan written after this one.
+                        self.last = None;
+                    }
+                    _ => {}
+                },
+                Block::Other | Block::Text(_) | Block::Thinking(_) => {}
             }
         }
     }
@@ -222,6 +352,13 @@ pub fn open(path: &Path, max: usize, roles: Roles) -> io::Result<Lines<BufReader
         max,
         roles,
     ))
+}
+
+/// `path` with `/` between the names, as a Windows path has `\\`, to
+/// find the plans directory in it and tell two spellings of a file apart
+/// from two files.
+fn plan_key(path: &str) -> String {
+    path.replace('\\', "/")
 }
 
 #[cfg(test)]

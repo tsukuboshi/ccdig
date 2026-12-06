@@ -598,7 +598,7 @@ prints the version together with `schema` and `filter`, described under
 JSON envelope:
 
 ```json
-{"version":"0.1.0","schema":19,"filter":"strict-v6"}
+{"version":"0.1.0","schema":20,"filter":"strict-v6"}
 ```
 
 ## Shared options
@@ -745,7 +745,7 @@ have the same keys from `type` to `turn`, and end with `redacted`,
 | Type | Keys in between |
 | --- | --- |
 | `reply`, `thinking` | `text`, `final`, `model`, `skill`, `subagent`, `subagent_type`, `subagent_description`, `parent_tool_use_id`, `usage` |
-| `call` | `tool`, `input`, `tool_use_id`, `result`, `result_timestamp`, `duration_ms`, `skill`, `subagent`, `subagent_type`, `subagent_description`, `parent_tool_use_id`, `usage` |
+| `call` | `tool`, `input`, `plan_missing`, `tool_use_id`, `result`, `result_timestamp`, `duration_ms`, `skill`, `subagent`, `subagent_type`, `subagent_description`, `parent_tool_use_id`, `usage` |
 | `result` | `tool`, `input`, `tool_use_id`, `is_error`, `denial`, `text`, `subagent`, `subagent_type`, `subagent_description`, `parent_tool_use_id` |
 | `summary` | `text` |
 
@@ -943,6 +943,25 @@ the first four `Prompt`, an `answer` `Answer`, and a `plan` `Plan`.
   them, so the keys the model did not send, such as the `plan` of
   `ExitPlanMode`, stay. A result
   whose call was not found has an empty `tool` and a `null` `input`.
+- Claude Code adds the `plan` and `planFilePath` of `ExitPlanMode` from
+  the plan file, so it writes the input as `{}` when the plan file was
+  not there yet, as when the plan file is written in the same message as
+  the call. A call whose `input` has no `plan`, or an empty one, takes
+  the `content` of a `Write` to a file under `.claude/plans/` before it
+  in the transcript, as `plan` and its path as `planFilePath`: of the
+  file its `planFilePath` names, or else of the last one written since
+  the call of `ExitPlanMode` before it. A `Write` whose result is an
+  error, as when the user turned it down, does not count, nor does one
+  followed by an `Edit` or a `MultiEdit` of that file, as what the file
+  then held is not known. Without one, the call has `plan_missing: true`
+  and `input` stays as it was; the other calls leave `plan_missing`
+  out. The plan of a
+  prompt of kind `plan` comes from the same input. Read the plans with:
+
+  ```sh
+  ccdig records --type call --tool ExitPlanMode | jq -r 'select(.plan_missing | not) | .input.plan'
+  ```
+
 - `usage` is the tokens of the response; see Tokens.
 - `timestamp`, like the times of a `sessions` record, is RFC 3339 with
   the offset of the zone `--tz` names at that time, as in
@@ -983,7 +1002,7 @@ the first four `Prompt`, an `answer` `Answer`, and a `plan` `Plan`.
 run:
 
 ```json
-{"schema":19,"filter":"strict-v6","ccdig":"0.1.0",
+{"schema":20,"filter":"strict-v6","ccdig":"0.1.0",
  "run":{"since":"2026-10-05","until":"2026-10-11","tz":"Asia/Tokyo",
         "mask":["email","user"],"mask_values":["repo","person"],
         "no_mask":false},

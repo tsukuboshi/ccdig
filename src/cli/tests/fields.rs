@@ -170,7 +170,7 @@ fn fields_names_an_unknown_key() -> TestResult {
         ),
         (
             &["records", "--fields", "txt", "--format", "md"][..],
-            "ccdig: --fields: unknown key \"txt\": use type, agent, agent_version, session_id, session_title, session_title_then, project, cwd, git_branch, timestamp, turn, tool, input, tool_use_id, result, result_timestamp, duration_ms, is_error, denial, text, kind, command, options, plan, approved, output, permission_mode, superseded, final, model, skill, subagent, subagent_type, subagent_description, parent_tool_use_id, usage, redacted, source, matched, or matches\n",
+            "ccdig: --fields: unknown key \"txt\": use type, agent, agent_version, session_id, session_title, session_title_then, project, cwd, git_branch, timestamp, turn, tool, input, plan_missing, tool_use_id, result, result_timestamp, duration_ms, is_error, denial, text, kind, command, options, plan, approved, output, permission_mode, superseded, final, model, skill, subagent, subagent_type, subagent_description, parent_tool_use_id, usage, redacted, source, matched, or matches\n",
         ),
     ] {
         let ran = history.run(args);

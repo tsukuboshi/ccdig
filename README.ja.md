@@ -562,7 +562,7 @@ ccdig digest --kind text --since 2026-11-16 --session '!current'
 この 2 つの意味は「JSON の包み」の節にあります。
 
 ```json
-{"version":"0.1.0","schema":19,"filter":"strict-v6"}
+{"version":"0.1.0","schema":20,"filter":"strict-v6"}
 ```
 
 ## 共通オプション
@@ -711,7 +711,7 @@ Markdown と HTML は人が読むための時刻を書くので、`--time-format
 | 種類 | 間に入るキー |
 | --- | --- |
 | `reply`, `thinking` | `text`, `final`, `model`, `skill`, `subagent`, `subagent_type`, `subagent_description`, `parent_tool_use_id`, `usage` |
-| `call` | `tool`, `input`, `tool_use_id`, `result`, `result_timestamp`, `duration_ms`, `skill`, `subagent`, `subagent_type`, `subagent_description`, `parent_tool_use_id`, `usage` |
+| `call` | `tool`, `input`, `plan_missing`, `tool_use_id`, `result`, `result_timestamp`, `duration_ms`, `skill`, `subagent`, `subagent_type`, `subagent_description`, `parent_tool_use_id`, `usage` |
 | `result` | `tool`, `input`, `tool_use_id`, `is_error`, `denial`, `text`, `subagent`, `subagent_type`, `subagent_description`, `parent_tool_use_id` |
 | `summary` | `text` |
 
@@ -895,6 +895,24 @@ Markdown と HTML の見出しは、最初の 4 つが `Prompt`、`answer` が `
   そのため、`ExitPlanMode` の `plan` のようにモデルが送らなかったキーも
   残ります。
   呼び出しが見つからなかった結果は、`tool` が空で `input` が `null` です。
+- `ExitPlanMode` の `plan` と `planFilePath` は Claude Code が計画ファイルから
+  書き足します。そのため、計画ファイルをまだ書いていなかったとき（計画ファイルを
+  呼び出しと同じメッセージで書いたときなど）は、入力を `{}` と書きます。
+  `input` に `plan` が無いか空の呼び出しは、transcript でその前にあった、
+  `.claude/plans/` 以下のファイルへの `Write` の `content` を `plan` に、
+  そのパスを `planFilePath` に補います。使うのは、`planFilePath` が指す
+  ファイル、無ければ一つ前の `ExitPlanMode` の呼び出し以降に最後に書いた
+  ファイルです。結果がエラーの `Write`（ユーザーが却下したときなど）は
+  使いません。その後に同じファイルへの `Edit` か `MultiEdit` があったときも、
+  中身が分からないので補いません。補えなかった呼び出しは
+  `plan_missing: true` を持ち、`input` は元のままです。ほかの呼び出しは
+  `plan_missing` を持ちません。種類が `plan` の依頼文の計画も、
+  同じ入力から取ります。計画は次のように読めます。
+
+  ```sh
+  ccdig records --type call --tool ExitPlanMode | jq -r 'select(.plan_missing | not) | .input.plan'
+  ```
+
 - `usage` は応答のトークン数です。「トークン数」の節を参照してください。
 - `timestamp` は、`sessions` のレコードの時刻と同じく、`--tz` のゾーンの
   その時点のオフセットを付けた RFC 3339 で、
@@ -935,7 +953,7 @@ Markdown と HTML の見出しは、最初の 4 つが `Prompt`、`answer` が `
 `--format json` は、レコードをバージョンと実行時のフラグで包みます。
 
 ```json
-{"schema":19,"filter":"strict-v6","ccdig":"0.1.0",
+{"schema":20,"filter":"strict-v6","ccdig":"0.1.0",
  "run":{"since":"2026-10-05","until":"2026-10-11","tz":"Asia/Tokyo",
         "mask":["email","user"],"mask_values":["repo","person"],
         "no_mask":false},
