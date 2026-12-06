@@ -74,6 +74,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- `digest` heads a session without a title with `(untitled)` and the
+  first 60 characters of its first prompt listed, in place of
+  `(untitled)` alone, so it can be told apart. JSON keeps
+  `session_title` empty.
 - The Markdown and HTML tables of `stats` leave out the columns of
   `usage` and `duration_ms` that are `null` on every line, as `usage` is
   with `--by tool`, and say above the table what `Chars` counts.

@@ -13,6 +13,10 @@ use crate::text::{Lang, code_span, cut_short, escape_inline, one_line};
 /// paste's id.
 const PASTE_OPEN: &str = "<pasted_content id=\"";
 
+/// How many characters of its first prompt the heading of a session
+/// without a title shows.
+const TITLE_START_CHARS: usize = 60;
+
 /// Where the tag that ends a paste starts, up to the paste's id.
 const PASTE_CLOSE: &str = "</pasted_content id=\"";
 
@@ -118,6 +122,24 @@ fn fold_pastes(text: &str, lang: Lang) -> Cow<'_, str> {
     Cow::Owned(out)
 }
 
+/// The title of the session of `first`, its first prompt listed, for its
+/// heading: for a session without one, the words that say so in `lang`,
+/// then the start of that prompt, so the session can be told apart.
+fn heading_title(first: &Prompt, lang: Lang) -> String {
+    let title = words::title(lang, &first.head.session_title);
+    if !one_line(&first.head.session_title).is_empty() {
+        return title;
+    }
+    let start = cut_short(
+        &one_line(&fold_pastes(&first.text, lang)),
+        TITLE_START_CHARS,
+    );
+    if start.is_empty() {
+        return title;
+    }
+    format!("{title} {}", escape_inline(&start))
+}
+
 /// Writes the section of one transcript file, with its date in `zone` and
 /// its words in `lang`.
 fn session(
@@ -136,7 +158,7 @@ fn session(
         " | ",
         &escape_inline(&one_line(&project_label(&first.head))),
         " | ",
-        &words::title(lang, &first.head.session_title),
+        &heading_title(first, lang),
         "\n",
     ]);
     let mut used = 0_usize;

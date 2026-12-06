@@ -530,7 +530,9 @@ ccdig stats --type prompt --kind text --igrep 'commit' --igrep '^continue' --by 
 前に `(rejection)` を付けて並べます。質問への回答には `(answer)`、
 プランへの応答には `(plan)` を付けます。`!` で打ったシェルコマンドは `!` で分かります。貼り付けは `<pasted_content>` タグごと
 `[pasted N chars]` に縮め、打った文が見えるようにします。回答からは、選んだ
-選択肢のプレビュー（`selected preview:`）を除きます。`records` はどちらも残します。
+選択肢のプレビュー（`selected preview:`）を除きます。`records` は `--no-preview` を
+付けない限りどちらも残します。タイトルの無いセッションの見出しには、`(untitled)` に
+続けて、最初に並べた依頼文の冒頭 60 文字を出すので、セッションを見分けられます。
 返答の後に続く依頼文の下には、その直前の返答の最初の 1 行を `- previous reply:`（`--lang ja` では `- 直前の返答:`）で添えます。
 「4つに絞りましょう」のような短い依頼文も、何への返事か分かります。依頼文と同じく
 切り詰め、`--max-session-chars` の文字数にも数えます。

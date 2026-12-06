@@ -1230,6 +1230,49 @@ fn sessions_help_shows_how_to_keep_the_output_small() -> TestResult {
 }
 
 #[test]
+fn digest_heads_a_session_without_a_title_with_the_start_of_its_first_prompt() -> TestResult {
+    let history = History::new("root")?;
+    for (session, minute, prompt) in [
+        ("ut01", 0_u8, "fix the *typo*"),
+        (
+            "ut02",
+            1_u8,
+            "deploy the blog and roll back when the health check fails, then write it up",
+        ),
+    ] {
+        history.write(
+            &format!("-Users-alice-blog/{session}.jsonl"),
+            fixture_time()?,
+            &[&format!(
+                r#"{{"type":"user","uuid":"{session}-1","sessionId":"{session}","cwd":"/Users/alice/blog","timestamp":"2026-10-15T00:0{minute}:00Z","message":{{"role":"user","content":"{prompt}"}}}}"#
+            )],
+        )?;
+    }
+    let digest = history
+        .run(&["digest", "--session", "ut0", "--tz", "UTC"])
+        .out;
+    let headings: Vec<&str> = digest
+        .lines()
+        .filter(|line| line.starts_with("## "))
+        .collect();
+    check_eq(
+        &headings,
+        &vec![
+            "## 2026-10-15 | ~/blog | (untitled) fix the \\*typo\\*",
+            "## 2026-10-15 | ~/blog | (untitled) deploy the blog and roll back when the health check fails, t\u{2026}",
+        ],
+        &digest,
+    )?;
+    let titled = history.run_week(&["digest", "--session", "aaaa"]).out;
+    check_eq(
+        &titled.lines().next(),
+        &Some("## 2026-10-13 | ~/blog | Weekly report draft"),
+        "a title stays alone",
+    )?;
+    Ok(())
+}
+
+#[test]
 fn help_lists_the_commands_and_the_flags_by_use() -> TestResult {
     let history = History::new("root")?;
     let top = history.run(&["--help"]).out;
