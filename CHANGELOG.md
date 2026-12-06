@@ -39,6 +39,13 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   under `git-email` and `git-name`, so the report says which of the two
   masked how much.
 
+### Fixed
+
+- `--mask user`, `git-name`, and `git-email` mask the name right after a
+  terminal escape such as a color (`ESC[31m`), the same written out
+  (`\e[31m`), a percent code (`%2F`), or an escaped newline (`\n`), where
+  colored test output left it visible.
+
 ## [0.1.0] - 2026-12-03
 
 ### Added

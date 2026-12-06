@@ -971,6 +971,22 @@ fn extra_cases() -> Vec<Case> {
             "ls /Users/alice.bx and malice.b and alice",
         ),
         case(
+            "user name after a color escape",
+            "got \u{1b}[31m\u{1b}[1m\u{1b}[31malice.b\u{1b}[0m".to_owned(),
+            "got \u{1b}[31m\u{1b}[1m\u{1b}[31m***REDACTED***\u{1b}[0m",
+        ),
+        case(
+            "user name after a written escape, a percent code, or an escaped newline",
+            r"\e[31malice.b \033[1;31malice.b \x1b[0malice.b \u001b[31malice.b /Users%2Falice.b%2F \nalice.b"
+                .to_owned(),
+            r"\e[31m***REDACTED*** \033[1;31m***REDACTED*** \x1b[0m***REDACTED*** \u001b[31m***REDACTED*** /Users%2F***REDACTED***%2F \n***REDACTED***",
+        ),
+        case(
+            "a letter that ends no escape still joins the name",
+            "31malice.b and [0malice.b and %zzalice.b".to_owned(),
+            "31malice.b and [0malice.b and %zzalice.b",
+        ),
+        case(
             "project directory name",
             "-Users-alice-b-blog".to_owned(),
             "-Users-***REDACTED***-blog",
@@ -1060,6 +1076,26 @@ fn the_git_name_and_email_mask_apart() -> TestResult {
         check_eq(&masked.as_str(), &want, &label)?;
         check_eq(&counts.ranked(), &counted, &label)?;
     }
+    Ok(())
+}
+
+#[test]
+fn the_git_name_and_email_are_masked_after_a_color_escape() -> TestResult {
+    let redactor = Redactor::with(ExtraMasks {
+        git_email: Some("hanako@example.com".to_owned()),
+        git_name: Some("Hanako".to_owned()),
+        ..ExtraMasks::default()
+    })?;
+    let mut counts = Counts::default();
+    let (masked, _) = redactor.redact_counted(
+        "by \u{1b}[1mHanako\u{1b}[0m <\u{1b}[36mhanako@example.com\u{1b}[0m>",
+        &mut counts,
+    );
+    check_eq(
+        &masked.as_str(),
+        &"by \u{1b}[1m***REDACTED***\u{1b}[0m <\u{1b}[36m***REDACTED***\u{1b}[0m>",
+        "masked",
+    )?;
     Ok(())
 }
 

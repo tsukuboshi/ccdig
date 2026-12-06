@@ -364,6 +364,37 @@ fn mask_hides_emails_the_user_name_and_ips_and_mask_values_hides_its_values() ->
 }
 
 #[test]
+fn mask_user_hides_the_user_name_in_colored_tool_output_in_every_format() -> TestResult {
+    let history = History::new("root")?;
+    history.write(
+        "-Users-alice-blog/cccc.jsonl",
+        fixture_time()?,
+        &[
+            r#"{"type":"user","uuid":"c-1","sessionId":"cccc","timestamp":"2026-10-15T00:00:00Z","message":{"role":"user","content":"run the tests"}}"#,
+            r#"{"type":"assistant","uuid":"c-2","sessionId":"cccc","timestamp":"2026-10-15T00:00:01Z","message":{"model":"claude-fable-5-2","content":[{"type":"tool_use","id":"t-c1","name":"Bash","input":{"command":"cargo test"}}]}}"#,
+            r#"{"type":"user","uuid":"c-3","sessionId":"cccc","timestamp":"2026-10-15T00:00:02Z","message":{"role":"user","content":[{"type":"tool_result","tool_use_id":"t-c1","content":"got '\u001b[31m\u001b[1m\u001b[31mtester\u001b[0m' in -rw-r--r-- tester staff"}]}}"#,
+        ],
+    )?;
+    for format in ["jsonl", "md", "html"] {
+        let ran = history.run_week(&[
+            "records",
+            "--session",
+            "cccc",
+            "--type",
+            "call,result",
+            "--mask",
+            "user",
+            "--format",
+            format,
+        ]);
+        check_eq(&ran.code, &0, format)?;
+        check_eq(&ran.out.contains("tester"), &false, &ran.out)?;
+        check_eq(&ran.out.contains("31m***REDACTED***"), &true, format)?;
+    }
+    Ok(())
+}
+
+#[test]
 fn the_user_name_is_the_last_part_of_the_home_directory() -> TestResult {
     check_eq(
         &user_name("/Users/alice.b"),

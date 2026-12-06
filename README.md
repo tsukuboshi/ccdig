@@ -1148,6 +1148,11 @@ secret used as a key, such as a token, is masked there.
 - The IPv4 rule cannot tell a bare version number such as `1.2.3.4` from
   an address, so it masks that too; one after a letter or a dot, as in
   `v1.2.3.4`, stays.
+- The user name, `git-name`, and `git-email` are masked after a character
+  that is not a letter or a digit, and also after a terminal escape such
+  as a color (`ESC[31m`), the same written out (`\e[31m`, `\033[31m`), a
+  percent code (`%2F`), or an escaped newline (`\n`); right after another
+  letter, as in `malice`, they stay.
 - A part of the user name alone, such as a first name, stays; add it to
   `--mask-values`.
 - An AWS account name on its own, away from an ID, stays; add it to
