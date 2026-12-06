@@ -386,8 +386,9 @@ pub enum Command {
         )]
         started_until: Option<String>,
         /// Also search sub-agent transcripts, counting the matches in their
-        /// replies, calls, and results toward their session; the
-        /// instruction a sub-agent was given is not searched.
+        /// replies, calls, and results toward their session, and with
+        /// --touched, their calls; the instruction a sub-agent was given is
+        /// not searched.
         #[arg(long, help_heading = "Input", display_order = 41)]
         subagents: bool,
         /// With --touched, count only the calls of this tool, or with a

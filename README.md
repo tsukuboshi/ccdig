@@ -227,7 +227,7 @@ ccdig stats --by project,month --since 2026-10-01 --until 2026-10-31 \
 | Command | Lists | Own options |
 | --- | --- | --- |
 | `records` | One record per prompt, reply, tool call, tool result, summary, or thinking block, of the kinds `--type` picks, in the order they were written | `--type`, `--tool`, `--touched`, `--status`, `--denial`, `--skill`, `--kind`, `--superseded`, `--subagents`, `--turn`, `--around`, `--context`, `--format`, `--fields`, `--message-chars`, `--tool-chars`, `--no-preview` |
-| `sessions` | One record per session with a selected prompt | `--type`, `--subagents`, `--started-since`, `--started-until`, `--format`, `--fields`, `--sort` |
+| `sessions` | One record per session with a selected prompt | `--type`, `--subagents`, `--touched`, `--tool`, `--started-since`, `--started-until`, `--format`, `--fields`, `--sort` |
 | `stats` | One record per group of the records `records` would list, by the keys `--by` names | `--by`, `--min-count`, `--type`, `--tool`, `--touched`, `--status`, `--denial`, `--skill`, `--kind`, `--superseded`, `--subagents`, `--format`, `--fields`, `--sort` |
 | `digest` | A size-capped Markdown digest of the prompts | `--kind`, `--superseded`, `--max-prompt-chars`, `--max-session-chars` |
 | `version` | The installed version | `--format` |

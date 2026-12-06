@@ -657,19 +657,10 @@ fn skipped_rules(masks: &[MaskValue], flag: &'static str) -> Result<Vec<String>,
 ///
 /// When `.` is given and the current directory cannot be read.
 fn current_project(projects: &[String], environment: &Environment) -> Result<Vec<String>, Failure> {
-    projects
-        .iter()
-        .map(|value| {
-            let (bang, name) = value
-                .strip_prefix('!')
-                .map_or(("", value.as_str()), |name| ("!", name));
-            if name != "." {
-                return Ok(value.clone());
-            }
-            let cwd = environment.cwd.as_deref().ok_or(Failure::NoCurrentDir)?;
-            Ok(format!("{bang}={}", cwd.to_string_lossy()))
-        })
-        .collect()
+    replace_named(projects, ".", |bang| {
+        let cwd = environment.cwd.as_deref().ok_or(Failure::NoCurrentDir)?;
+        Ok(format!("{bang}={}", cwd.to_string_lossy()))
+    })
 }
 
 /// The `--session` values with `current`, alone or after `!`, replaced by
@@ -679,28 +670,44 @@ fn current_project(projects: &[String], environment: &Environment) -> Result<Vec
 ///
 /// When `current` is given and the environment names no session.
 fn current_session(sessions: &[String], environment: &Environment) -> Result<Vec<String>, Failure> {
-    sessions
+    replace_named(sessions, "current", |bang| {
+        let id = environment
+            .session_id
+            .as_deref()
+            .ok_or(Failure::NoCurrentSession)?;
+        // `Filter::names` reads a leading `!` as leaving out, so an ID
+        // that starts with one is escaped to stay an ID.
+        let shown = id.to_string_lossy();
+        let escape = if bang.is_empty() && shown.starts_with('!') {
+            "\\"
+        } else {
+            ""
+        };
+        Ok(format!("{bang}{escape}{shown}"))
+    })
+}
+
+/// `values` with each that is `name`, alone or after `!`, replaced by
+/// what `replace` makes of the `!`, or of none.
+///
+/// # Errors
+///
+/// When `replace` fails.
+fn replace_named<F>(values: &[String], name: &str, replace: F) -> Result<Vec<String>, Failure>
+where
+    F: Fn(&str) -> Result<String, Failure>,
+{
+    values
         .iter()
         .map(|value| {
-            let (bang, name) = value
+            let (bang, given) = value
                 .strip_prefix('!')
-                .map_or(("", value.as_str()), |name| ("!", name));
-            if name != "current" {
-                return Ok(value.clone());
-            }
-            let id = environment
-                .session_id
-                .as_deref()
-                .ok_or(Failure::NoCurrentSession)?;
-            // `Filter::names` reads a leading `!` as leaving out, so an ID
-            // that starts with one is escaped to stay an ID.
-            let shown = id.to_string_lossy();
-            let escape = if bang.is_empty() && shown.starts_with('!') {
-                "\\"
+                .map_or(("", value.as_str()), |rest| ("!", rest));
+            if given == name {
+                replace(bang)
             } else {
-                ""
-            };
-            Ok(format!("{bang}{escape}{shown}"))
+                Ok(value.clone())
+            }
         })
         .collect()
 }
