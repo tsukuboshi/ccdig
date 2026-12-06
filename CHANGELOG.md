@@ -65,6 +65,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- The Markdown and HTML tables of `stats` leave out the columns of
+  `usage` and `duration_ms` that are `null` on every line, as `usage` is
+  with `--by tool`, and say above the table what `Chars` counts.
 - `--project .` and a `--project` value that starts with `=` no longer
   match the projects that contain them; `\=` starts a value with `=`.
 - `sessions` writes the session's title as `session_title`, the key

@@ -1264,7 +1264,7 @@ fn stats_count_the_thinking_blocks_without_text_apart() -> TestResult {
     ]);
     check_eq(&table.code, &0, &table.err)?;
     check_eq(
-        &table.out.lines().skip(4).collect::<Vec<_>>(),
+        &table.out.lines().skip(5).collect::<Vec<_>>(),
         &vec![
             "| Model | Count | Empty | Chars |",
             "| --- | ---: | ---: | ---: |",

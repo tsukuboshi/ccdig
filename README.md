@@ -524,6 +524,10 @@ ccdig stats --type prompt --kind text --igrep 'commit' --igrep '^continue' --by 
   tells them apart.
 - The keys hold the values after masking, so with `--mask-values` the
   projects are grouped by their labels.
+- Markdown and HTML say above the table what `Chars` counts, and leave
+  out the columns of `usage` and `duration_ms` when they are `null` on
+  every line, as `usage` is with `--by tool`. JSON and JSON Lines write
+  them all the same.
 - `--around`, `--context`, `--message-chars`, and `--tool-chars`
   are errors, as they would change what is counted. So are `--by subagent`
   and `--by subagent_type` without `--subagents`, which leaves out every

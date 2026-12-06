@@ -7,7 +7,7 @@ use serde_json::Value;
 use super::json::Fields;
 use super::view::count_types;
 use super::words::{self, SESSION_COLUMNS};
-use crate::record::{Group, GroupUsage, Session};
+use crate::record::{Group, Session};
 use crate::text::Lang;
 use crate::when::Stamp;
 
@@ -67,6 +67,8 @@ pub struct Sessions<'records> {
 /// What the table of `stats` shows: how many groups there are, and the
 /// table.
 pub struct Stats<'records> {
+    /// Whether the table shows `chars`, which a note says what it counts.
+    pub chars: bool,
     /// How many groups there are.
     pub groups: usize,
     /// The table.
@@ -142,22 +144,22 @@ pub fn sessions<'records>(
     }
 }
 
-/// The cells of what the records of `group` spent: its tokens, when the
-/// line writes them, and how long its calls took, when `durations` says
-/// the table shows that.
-fn spent(group: &Group, durations: bool) -> Vec<Cell<'static>> {
-    let mut cells = match group.usage {
-        GroupUsage::Omitted => Vec::new(),
-        GroupUsage::Tokens(tokens) => [
-            tokens.input,
-            tokens.output,
-            tokens.cache_read,
-            tokens.cache_creation,
-        ]
-        .map(Cell::Tokens)
-        .to_vec(),
-        GroupUsage::Null => vec![Cell::Empty; 4],
-    };
+/// The cells of what the records of `group` spent: its tokens, when
+/// `usage` says the table shows them, and how long its calls took, when
+/// `durations` does.
+fn spent(group: &Group, usage: bool, durations: bool) -> Vec<Cell<'static>> {
+    let mut cells = Vec::new();
+    if usage {
+        cells.extend(group.usage.tokens().map_or([Cell::Empty; 4], |tokens| {
+            [
+                tokens.input,
+                tokens.output,
+                tokens.cache_read,
+                tokens.cache_creation,
+            ]
+            .map(Cell::Tokens)
+        }));
+    }
     if durations {
         cells.extend(
             group
@@ -186,8 +188,11 @@ pub fn stats<'records>(
     let sessions = Group::writes_sessions(columns);
     let weeks = Group::writes_weeks(columns);
     let empty = groups.iter().any(|group| group.empty.is_some());
-    let usage = groups.iter().any(|group| !group.usage.is_omitted());
-    let durations = groups.iter().any(|group| !group.duration_ms.is_omitted());
+    // A column `null` on every line tells nothing, so it is left out.
+    let usage = groups.iter().any(|group| group.usage.tokens().is_some());
+    let durations = groups
+        .iter()
+        .any(|group| group.duration_ms.spread().is_some());
     let mut names: Vec<&str> = columns.to_vec();
     names.push("count");
     if empty {
@@ -250,7 +255,7 @@ pub fn stats<'records>(
                 cells.push(Cell::Count(group.weeks.unwrap_or_default()));
             }
             cells.extend([Cell::Time(group.first), Cell::Time(group.last)]);
-            cells.extend(spent(group, durations));
+            cells.extend(spent(group, usage, durations));
             cells
                 .into_iter()
                 .enumerate()
@@ -260,6 +265,7 @@ pub fn stats<'records>(
         })
         .collect();
     Stats {
+        chars: fields.keeps("chars"),
         groups: groups.len(),
         table: Table {
             columns: headings,

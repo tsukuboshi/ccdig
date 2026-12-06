@@ -4,7 +4,8 @@ source: src/testing.rs
 # Stats
 
 - Groups: 1
+- Chars: the characters of the text, and of a call's input as compact JSON, after masking
 
-| Tool | Count | Chars | Sessions | Weeks | First | Last | Input | Output | Cache read | Cache creation |
-| --- | ---: | ---: | ---: | ---: | --- | --- | ---: | ---: | ---: | ---: |
-|  | 1 | 0 | 2 | 1 | 2026-10-14 00:05 UTC | 2026-10-14 00:05 UTC |  |  |  |  |
+| Tool | Count | Chars | Sessions | Weeks | First | Last |
+| --- | ---: | ---: | ---: | ---: | --- | --- |
+|  | 1 | 0 | 2 | 1 | 2026-10-14 00:05 UTC | 2026-10-14 00:05 UTC |

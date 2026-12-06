@@ -404,11 +404,41 @@ fn markdown_is_a_table() -> TestResult {
     ]);
     check_eq(&ran.code, &0, &ran.err)?;
     check_eq(
-        &ran.out.lines().nth(6),
-        &Some(
-            "| `ExitPlanMode` | 2 | 24 | 1 | 1 | 2026-10-15 09:00 JST | 2026-10-15 09:02 JST |  |  |  |  | 50000 | 60000 | 60000 | 60000 |",
-        ),
-        &ran.out,
+        &ran.out.lines().collect::<Vec<_>>(),
+        &vec![
+            "# Stats",
+            "",
+            "- Groups: 1",
+            "- Chars: the characters of the text, and of a call's input as compact JSON, after masking",
+            "",
+            "| Tool | Count | Chars | Sessions | Weeks | First | Last | Median ms | P90 ms | P95 ms | Max ms |",
+            "| --- | ---: | ---: | ---: | ---: | --- | --- | ---: | ---: | ---: | ---: |",
+            "| `ExitPlanMode` | 2 | 24 | 1 | 1 | 2026-10-15 09:00 JST | 2026-10-15 09:02 JST | 50000 | 60000 | 60000 | 60000 |",
+        ],
+        "the usage columns, null on every line, are left out",
+    )?;
+    let page = history
+        .run_week(&[
+            "stats",
+            "--session",
+            FIRST,
+            "--by",
+            "tool",
+            "--type",
+            "call",
+            "--format",
+            "html",
+        ])
+        .out;
+    check_eq(
+        &page.contains("Cache read"),
+        &false,
+        "no usage columns on the page",
+    )?;
+    check_eq(
+        &page.contains("input as compact JSON, after masking"),
+        &true,
+        "the page says what Chars counts",
     )?;
     Ok(())
 }

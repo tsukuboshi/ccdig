@@ -291,7 +291,7 @@ pub fn stats(
     lang: Lang,
 ) -> Result<String, Failure> {
     let shown = table::stats(groups, columns, fields, lang);
-    let mut out = words::stats_head(lang, shown.groups);
+    let mut out = words::stats_head(lang, shown.groups, shown.chars);
     write_table(&mut out, &shown.table, zone, lang)?;
     Ok(out)
 }

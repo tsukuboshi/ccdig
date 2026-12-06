@@ -492,6 +492,9 @@ ccdig stats --type prompt --kind text --igrep 'commit' --igrep '^continue' --by 
   `--by subagent_type,subagent` で両者を分けられます。
 - キーはマスク後の値なので、`--mask-values` を使うとプロジェクトはラベルで
   まとまります。
+- Markdown と HTML は、`Chars` が何を数えたかを表の上に書き、`usage` と
+  `duration_ms` が全行 `null` のとき（`--by tool` の `usage` など）は、その列を
+  省きます。JSON と JSON Lines は省かずに書きます。
 - `--around`・`--context`・`--message-chars`・`--tool-chars` は、
   数える対象が変わってしまうのでエラーです。`--subagents` の無い
   `--by subagent` と `--by subagent_type` も、サブエージェントのレコードが
