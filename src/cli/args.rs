@@ -281,6 +281,11 @@ pub enum Command {
             display_order = 62
         )]
         message_chars: Option<String>,
+        /// Leave out the previews of the options a question offered, the
+        /// ASCII drawings and tables shown beside them, from the answers,
+        /// keeping the labels chosen.
+        #[arg(long, help_heading = "Output", display_order = 63)]
+        no_preview: bool,
         /// Keep this many characters of each string in a tool's input and
         /// of each tool result's output, the one a call carries too, or
         /// with FROM-TO, those characters, counted from 1 [default: all of

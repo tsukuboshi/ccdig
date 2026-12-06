@@ -6,7 +6,7 @@ use jiff::tz::TimeZone;
 
 use super::words;
 use crate::failure::Failure;
-use crate::record::{Head, Kind, Prompt};
+use crate::record::{Head, Kind, Prompt, without_previews};
 use crate::text::{Lang, code_span, cut_short, escape_inline, one_line};
 
 /// Where Claude Code starts the tag it puts around pasted text, up to the
@@ -15,16 +15,6 @@ const PASTE_OPEN: &str = "<pasted_content id=\"";
 
 /// Where the tag that ends a paste starts, up to the paste's id.
 const PASTE_CLOSE: &str = "</pasted_content id=\"";
-
-/// What Claude Code writes after an answer, from its closing quote, before
-/// the preview of the option the user chose.
-const PREVIEW: &str = "\" selected preview:\n";
-
-/// What Claude Code writes between one answer and the next question.
-const NEXT_ANSWER: &str = ", \"";
-
-/// What Claude Code writes before the notes the user added to an answer.
-const NOTES: &str = " user notes: ";
 
 /// The size limits of a digest. Lengths count characters, not bytes, so
 /// multibyte text is cut on character boundaries.
@@ -126,39 +116,6 @@ fn fold_pastes(text: &str, lang: Lang) -> Cow<'_, str> {
     }
     out.push_str(rest);
     Cow::Owned(out)
-}
-
-/// The answers in `text` without the previews of the options chosen,
-/// which can be long and tell less than the answer does.
-fn without_previews(text: &str) -> Cow<'_, str> {
-    if !text.contains(PREVIEW) {
-        return Cow::Borrowed(text);
-    }
-    let mut out = String::new();
-    let mut rest = text;
-    while let Some((before, preview)) = rest.split_once(PREVIEW) {
-        out.extend([before, "\""]);
-        rest = preview.get(preview_end(preview)..).unwrap_or_default();
-    }
-    out.push_str(rest);
-    Cow::Owned(out)
-}
-
-/// Where the preview at the start of `preview` ends. Nothing marks it, so
-/// it is taken to end at the notes the user wrote, or at the first `, "`
-/// that starts the next answer: a question on one line up to `"="`. A
-/// preview runs over lines, and a question does not.
-fn preview_end(preview: &str) -> usize {
-    let next = preview.match_indices(NEXT_ANSWER).find_map(|(at, _)| {
-        let after = preview.get(at.saturating_add(NEXT_ANSWER.len())..)?;
-        let question = after.get(..after.find("\"=\"")?)?;
-        (!question.contains('\n')).then_some(at)
-    });
-    [next, preview.find(NOTES)]
-        .into_iter()
-        .flatten()
-        .min()
-        .unwrap_or(preview.len())
 }
 
 /// Writes the section of one transcript file, with its date in `zone` and

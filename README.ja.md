@@ -208,7 +208,7 @@ ccdig stats --by project,month --since 2026-10-01 --until 2026-10-31 \
 
 | コマンド | 出すもの | 専用のオプション |
 | --- | --- | --- |
-| `records` | `--type` で選んだ種類の依頼文・返答・ツールの呼び出し・ツールの結果・要約・思考ブロック 1 件につき 1 レコード。書かれた順に並ぶ | `--type`, `--tool`, `--touched`, `--status`, `--denial`, `--skill`, `--kind`, `--superseded`, `--subagents`, `--turn`, `--around`, `--context`, `--format`, `--fields`, `--message-chars`, `--tool-chars` |
+| `records` | `--type` で選んだ種類の依頼文・返答・ツールの呼び出し・ツールの結果・要約・思考ブロック 1 件につき 1 レコード。書かれた順に並ぶ | `--type`, `--tool`, `--touched`, `--status`, `--denial`, `--skill`, `--kind`, `--superseded`, `--subagents`, `--turn`, `--around`, `--context`, `--format`, `--fields`, `--message-chars`, `--tool-chars`, `--no-preview` |
 | `sessions` | 選ばれた依頼文を含むセッション 1 つにつき 1 レコード | `--type`, `--subagents`, `--started-since`, `--started-until`, `--format`, `--fields`, `--sort` |
 | `stats` | `records` が出すレコードを `--by` のキーでまとめたグループ 1 つにつき 1 レコード | `--by`, `--min-count`, `--type`, `--tool`, `--touched`, `--status`, `--denial`, `--skill`, `--kind`, `--superseded`, `--subagents`, `--format`, `--fields`, `--sort` |
 | `digest` | サイズ上限付きの、依頼文の Markdown ダイジェスト | `--kind`, `--superseded`, `--max-prompt-chars`, `--max-session-chars` |
@@ -277,6 +277,10 @@ Claude Code は多くの思考ブロックで署名だけを残し、本文を�
   呼び出しの入力は長くなりがちなので、`--limit` で出力を小さく保てます。
   `--message-chars` と `--tool-chars` で本文を切り、`--fields` で
   キーを省くこともできます。
+- 質問への回答には、選んだ選択肢のプレビュー（ASCII の図や表）が
+  `selected preview:` の後に入り、依頼文の半分近くを占めることがあります。
+  `--no-preview` を付けると、回答の `text` と `options` からプレビューを省き、
+  選んだラベルとメモだけを残します。`digest` は常にこの形です。
 - 呼び出しは結果を持つので、`--type call` だけでも、質問への回答のような
   ツールの返したものが抜けません。`--type result` は結果を単独で並べます。
   中断したときのように、同じファイルに結果が無い呼び出しの結果は `null` です。

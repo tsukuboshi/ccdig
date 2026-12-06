@@ -124,6 +124,8 @@ struct RecordsFlags {
     final_reply: Option<bool>,
     /// `--message-chars`.
     message_chars: Option<String>,
+    /// `--no-preview`.
+    no_preview: bool,
     /// `--format` and `--fields`.
     output: Output,
     /// `--kind` and `--superseded`.
@@ -837,6 +839,7 @@ pub fn resolve(
             context,
             final_reply,
             message_chars,
+            no_preview,
             output,
             prompted,
             selection,
@@ -850,6 +853,7 @@ pub fn resolve(
                 context,
                 final_reply,
                 message_chars,
+                no_preview,
                 output,
                 prompted,
                 selection,
@@ -949,6 +953,7 @@ fn records_config(given: RecordsFlags, environment: &Environment) -> Result<Conf
         context,
         final_reply,
         message_chars,
+        no_preview,
         output,
         prompted,
         selection,
@@ -978,6 +983,7 @@ fn records_config(given: RecordsFlags, environment: &Environment) -> Result<Conf
     let cuts = Cuts {
         message: char_span(message_chars, "--message-chars")?,
         tool: char_span(tool_chars, "--tool-chars")?,
+        without_previews: no_preview,
     };
     let narrowing = Narrowing {
         around,

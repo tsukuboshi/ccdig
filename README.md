@@ -226,7 +226,7 @@ ccdig stats --by project,month --since 2026-10-01 --until 2026-10-31 \
 
 | Command | Lists | Own options |
 | --- | --- | --- |
-| `records` | One record per prompt, reply, tool call, tool result, summary, or thinking block, of the kinds `--type` picks, in the order they were written | `--type`, `--tool`, `--touched`, `--status`, `--denial`, `--skill`, `--kind`, `--superseded`, `--subagents`, `--turn`, `--around`, `--context`, `--format`, `--fields`, `--message-chars`, `--tool-chars` |
+| `records` | One record per prompt, reply, tool call, tool result, summary, or thinking block, of the kinds `--type` picks, in the order they were written | `--type`, `--tool`, `--touched`, `--status`, `--denial`, `--skill`, `--kind`, `--superseded`, `--subagents`, `--turn`, `--around`, `--context`, `--format`, `--fields`, `--message-chars`, `--tool-chars`, `--no-preview` |
 | `sessions` | One record per session with a selected prompt | `--type`, `--subagents`, `--started-since`, `--started-until`, `--format`, `--fields`, `--sort` |
 | `stats` | One record per group of the records `records` would list, by the keys `--by` names | `--by`, `--min-count`, `--type`, `--tool`, `--touched`, `--status`, `--denial`, `--skill`, `--kind`, `--superseded`, `--subagents`, `--format`, `--fields`, `--sort` |
 | `digest` | A size-capped Markdown digest of the prompts | `--kind`, `--superseded`, `--max-prompt-chars`, `--max-session-chars` |
@@ -299,6 +299,11 @@ Nine options apply to some kinds only:
   can be long, so keep the output small with `--limit`, or cut the texts
   with `--message-chars` and `--tool-chars` and leave keys out
   with `--fields`.
+- An answer to a question holds the preview of each option chosen, as an
+  ASCII drawing or a table, after `selected preview:`, which can make up
+  half of the prompts. `--no-preview` leaves the previews out of the
+  `text` of the answers and of their `options`, keeping the labels
+  chosen and the notes, as `digest` always does.
 - A call carries its result, so `--type call` does not leave out what a
   tool returned, such as the answers to a question; `--type result` lists
   the results on their own. A call whose file has no result for it, as

@@ -2,6 +2,8 @@
 //! `render` writes them. Every key is written, in declaration order, unless
 //! `--fields` leaves it out, so consumers can rely on the keys.
 
+use alloc::borrow::Cow;
+
 use serde::Serialize;
 use serde_json::{Map, Value};
 
@@ -10,6 +12,16 @@ use crate::redact::Counts;
 use crate::text::{Lang, Span, cut_span, cut_spans, cut_text};
 use crate::transcript::entry::Usage;
 use crate::when::Stamp;
+
+/// What Claude Code writes after an answer, from its closing quote, before
+/// the preview of the option the user chose.
+const PREVIEW: &str = "\" selected preview:\n";
+
+/// What Claude Code writes between one answer and the next question.
+const NEXT_ANSWER: &str = ", \"";
+
+/// What Claude Code writes before the notes the user added to an answer.
+const NOTES: &str = " user notes: ";
 
 /// The `agent` of every record.
 pub const AGENT: &str = "claude-code";
@@ -127,6 +139,9 @@ pub struct Cuts {
     pub message: Option<Span>,
     /// Each string in a tool's input, and a tool result's text.
     pub tool: Option<Span>,
+    /// Whether to leave out the previews of the options a question offered,
+    /// keeping their labels, from the answers and their options.
+    pub without_previews: bool,
 }
 
 /// The keys every kind of record starts with.
@@ -1029,6 +1044,23 @@ impl Default for Search {
     }
 }
 
+impl Prompt {
+    /// Leaves out the previews of the options a question offered: from the
+    /// text of an answer, and from its options, keeping their labels.
+    pub fn drop_previews(&mut self) {
+        if self.kind == Kind::Answer
+            && let Cow::Owned(text) = without_previews(&self.text)
+        {
+            self.text = text;
+        }
+        for asked in &mut self.options {
+            for choice in &mut asked.choices {
+                choice.preview.clear();
+            }
+        }
+    }
+}
+
 impl Turn {
     /// Whether the record is a tool call that carries its result.
     pub const fn carries_result(&self) -> bool {
@@ -1042,6 +1074,9 @@ impl Turn {
     /// `tool`, with the notes of each cut in `lang`.
     pub fn cut(&mut self, cuts: Cuts, lang: Lang) {
         if let Self::Prompt(ref mut prompt) = *self {
+            if cuts.without_previews {
+                prompt.drop_previews();
+            }
             if let Some(span) = cuts.message {
                 prompt.plan = cut_span(&prompt.plan, span, lang);
             }
@@ -1220,4 +1255,37 @@ fn cut_strings(value: &mut Value, span: Span, lang: Lang) {
         }
         Value::Null | Value::Bool(_) | Value::Number(_) => {}
     }
+}
+
+/// The answers in `text` without the previews of the options chosen,
+/// which can be long and tell less than the answer does.
+pub fn without_previews(text: &str) -> Cow<'_, str> {
+    if !text.contains(PREVIEW) {
+        return Cow::Borrowed(text);
+    }
+    let mut out = String::new();
+    let mut rest = text;
+    while let Some((before, preview)) = rest.split_once(PREVIEW) {
+        out.extend([before, "\""]);
+        rest = preview.get(preview_end(preview)..).unwrap_or_default();
+    }
+    out.push_str(rest);
+    Cow::Owned(out)
+}
+
+/// Where the preview at the start of `preview` ends. Nothing marks it, so
+/// it is taken to end at the notes the user wrote, or at the first `, "`
+/// that starts the next answer: a question on one line up to `"="`. A
+/// preview runs over lines, and a question does not.
+fn preview_end(preview: &str) -> usize {
+    let next = preview.match_indices(NEXT_ANSWER).find_map(|(at, _)| {
+        let after = preview.get(at.saturating_add(NEXT_ANSWER.len())..)?;
+        let question = after.get(..after.find("\"=\"")?)?;
+        (!question.contains('\n')).then_some(at)
+    });
+    [next, preview.find(NOTES)]
+        .into_iter()
+        .flatten()
+        .min()
+        .unwrap_or(preview.len())
 }
