@@ -1197,6 +1197,39 @@ fn records_help_lists_the_main_keys_of_each_type_which_its_records_have() -> Tes
 }
 
 #[test]
+fn sessions_help_shows_how_to_keep_the_output_small() -> TestResult {
+    let history = History::new("root")?;
+    let help = history.run(&["sessions", "--help"]).out;
+    for example in [
+        "ccdig sessions --fields session_id,started_at,session_title --limit 20",
+        "ccdig sessions --started-since 2026-11-16 --format md",
+    ] {
+        check_eq(&help.contains(example), &true, example)?;
+    }
+    let small = json_lines(history.run(&[
+        "sessions",
+        "--fields",
+        "session_id,started_at,session_title",
+        "--limit",
+        "20",
+    ]))?;
+    let keys: Vec<Vec<String>> = small
+        .iter()
+        .map(|session| {
+            session
+                .as_object()
+                .map_or_else(Vec::new, |object| object.keys().cloned().collect())
+        })
+        .collect();
+    check_eq(
+        &keys.first(),
+        &Some(&strings_of(&["session_id", "session_title", "started_at"])),
+        "the example names keys sessions writes",
+    )?;
+    Ok(())
+}
+
+#[test]
 fn help_lists_the_commands_and_the_flags_by_use() -> TestResult {
     let history = History::new("root")?;
     let top = history.run(&["--help"]).out;

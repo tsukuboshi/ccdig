@@ -339,6 +339,10 @@ pub enum Command {
                       session resumed in the range, --since lists it from the prompt it resumed with;\n\
                       keep the sessions that started in a week, from their first prompt, with\n\
                       \x20 ccdig sessions --started-since 2026-11-16 --started-until 2026-11-22\n\
+                      Each line holds every key, so for a tool that reads the output, as an AI\n\
+                      agent, keep it small with --fields and --limit, or read a table, as in\n\
+                      \x20 ccdig sessions --fields session_id,started_at,session_title --limit 20\n\
+                      \x20 ccdig sessions --started-since 2026-11-16 --format md\n\
                       Keys for --fields: agent, session_id, session_title, project, cwd, git_branch,\n\
                       file, mtime, started_at, ended_at, prompt_count, first_prompt, match_count,\n\
                       first_match, usage, models, resume, resume_unavailable."

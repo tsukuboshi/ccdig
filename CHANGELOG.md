@@ -10,6 +10,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- `sessions --help` shows how to keep the output small for a tool that
+  reads it, as an AI agent, with `--fields` and `--limit`, or a table.
 - `stats --by command` groups the Bash calls by the head of their
   command, as `git diff` or `sed -n`, after the `cd` commands before it,
   so the candidates for the rules of `permissions.allow` are counted
