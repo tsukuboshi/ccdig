@@ -8,6 +8,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-06
+
 ### Added
 
 - `sessions --help` shows how to keep the output small for a tool that
@@ -702,7 +704,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Slack workflow and trigger webhook URLs longer than 56 characters are
   masked to the end.
 
-[Unreleased]: https://github.com/tsukuboshi/ccdig/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/tsukuboshi/ccdig/compare/v0.1.1...HEAD
+[0.1.1]: https://github.com/tsukuboshi/ccdig/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/tsukuboshi/ccdig/compare/v0.0.9...v0.1.0
 [0.0.9]: https://github.com/tsukuboshi/ccdig/compare/v0.0.8...v0.0.9
 [0.0.8]: https://github.com/tsukuboshi/ccdig/compare/v0.0.7...v0.0.8
