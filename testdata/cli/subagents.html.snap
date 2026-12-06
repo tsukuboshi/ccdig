@@ -16,7 +16,7 @@ source: src/testing.rs
 <body>
 <header>
 <h1>Records</h1>
-<p class="count">Records: 7 (prompt 1, reply 4, call 2)</p>
+<p class="count">Records: 7 (prompt 1, reply 4, call 2), 2 calls with their results</p>
 <p class="masking">Masked nothing</p>
 </header>
 <section>

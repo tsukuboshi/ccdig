@@ -63,6 +63,9 @@ pub struct Count {
     /// it, in the order a conversation has them, without the types that
     /// have none.
     pub types: Vec<(&'static str, usize)>,
+    /// How many of the calls shown carry their results, or 0 when
+    /// `--fields` leaves the results out.
+    pub with_results: usize,
 }
 
 /// The records of one transcript file.
@@ -445,7 +448,7 @@ pub fn records<'records>(
         });
     }
     Ok(View {
-        count: count(&shown),
+        count: count(&shown, fields),
         sections,
     })
 }
@@ -459,9 +462,10 @@ fn span(group: &[&Turn]) -> Option<(Stamp, Stamp)> {
     ))
 }
 
-/// How many of `shown` a search matched, by type, and how many are
-/// context.
-fn count(shown: &[&Turn]) -> Count {
+/// How many of `shown` a search matched, by type, how many are context,
+/// and how many are calls that show their results, which `fields` may
+/// leave out.
+fn count(shown: &[&Turn], fields: &Fields) -> Count {
     let matched: Vec<&str> = shown
         .iter()
         .copied()
@@ -472,6 +476,11 @@ fn count(shown: &[&Turn]) -> Count {
         context: shown.len().saturating_sub(matched.len()),
         matched: matched.len(),
         types: count_types(&matched),
+        with_results: if fields.keeps("result") {
+            shown.iter().filter(|turn| turn.carries_result()).count()
+        } else {
+            0
+        },
     }
 }
 

@@ -64,13 +64,14 @@ fn the_top_of_the_page_counts_the_masks_as_the_report_does() -> TestResult {
             "masked",
             &["--mask-report", "text"][..],
             "<p class=\"masking\">Masked 1 by aws-credential</p>",
-            "ccdig: masked 1 by aws-credential\n",
+            "ccdig: masked 1 by aws-credential\n\
+             ccdig: 1 tool call carries its result; leave it out with --fields '!result'\n",
         ),
         (
             "not masked",
             &["--no-mask"][..],
             "<p class=\"masking\">Not masked (--no-mask)</p>",
-            "",
+            "ccdig: 1 tool call carries its result; leave it out with --fields '!result'\n",
         ),
     ] {
         let mut args = vec![

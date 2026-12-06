@@ -484,6 +484,60 @@ fn a_call_carries_its_result_masked_without_type_result() -> TestResult {
 }
 
 #[test]
+fn calls_that_carry_their_results_are_said_on_stderr_and_in_the_count() -> TestResult {
+    let history = History::new("kinds/root")?;
+    history.write("-Users-alice-shop/nnnn.jsonl", fixture_time()?, &TURNS)?;
+    let both = "ccdig: 2 tool calls carry their results; leave them out with --fields '!result'\n";
+    let one = "ccdig: 1 tool call carries its result; leave it out with --fields '!result'\n";
+    for (args, err) in [
+        (vec!["--type", "call"], both),
+        (vec!["--type", "prompt,reply,call", "--format", "md"], both),
+        (vec!["--type", "call", "--format", "html"], both),
+        (vec!["--type", "call", "--tool", "Bash"], one),
+        (vec!["--type", "call", "--fields", "!result"], ""),
+        (vec!["--type", "call", "--fields", "tool,input"], ""),
+        (vec!["--type", "prompt,reply"], ""),
+        (vec!["--type", "result"], ""),
+    ] {
+        let mut full = vec!["records", "--session", "nnnn"];
+        full.extend_from_slice(&args);
+        let ran = history.run(&full);
+        let label = args.join(" ");
+        check_eq(&ran.code, &0, &label)?;
+        check_eq(ran.err.as_str(), err, &label)?;
+    }
+    for (args, line) in [
+        (
+            vec!["--format", "md"],
+            "- Records: 2 (call 2), 2 calls with their results\n",
+        ),
+        (
+            vec!["--format", "md", "--tool", "Bash"],
+            "- Records: 1 (call 1), 1 call with its result\n",
+        ),
+        (
+            vec!["--format", "md", "--lang", "ja"],
+            // "- 記録: 2 (call 2)、結果付きの call 2"
+            "- \u{8a18}\u{9332}: 2 (call 2)\u{3001}\u{7d50}\u{679c}\u{4ed8}\u{304d}\u{306e} call 2\n",
+        ),
+        (
+            vec!["--format", "md", "--fields", "!result"],
+            "- Records: 2 (call 2)\n",
+        ),
+        (
+            vec!["--format", "html"],
+            "<p class=\"count\">Records: 2 (call 2), 2 calls with their results</p>",
+        ),
+    ] {
+        let mut full = vec!["records", "--session", "nnnn", "--type", "call"];
+        full.extend_from_slice(&args);
+        let ran = history.run(&full);
+        check_eq(&ran.out.contains(line), &true, &ran.out)?;
+    }
+    Ok(())
+}
+
+#[test]
 fn a_call_without_a_result_in_its_file_has_a_null_result() -> TestResult {
     let history = History::new("kinds/root")?;
     history.write(
@@ -520,7 +574,8 @@ fn markdown_shows_a_result_under_its_call_and_not_again() -> TestResult {
     // Only the result whose call is not in the file stands alone.
     check_eq(&ran.out.matches(" - Tool result\n").count(), &1, &ran.out)?;
     check_eq(
-        &ran.out.contains("- Records: 3 (call 2, result 1)\n"),
+        &ran.out
+            .contains("- Records: 3 (call 2, result 1), 2 calls with their results\n"),
         &true,
         &ran.out,
     )?;

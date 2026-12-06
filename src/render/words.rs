@@ -253,9 +253,15 @@ pub const fn records_title(lang: Lang) -> &'static str {
 }
 
 /// The count of `records`: how many records a search matched, with how
-/// many are each of `types` after the number, and how many `--around`
-/// added as context.
-pub fn record_count(lang: Lang, matched: usize, types: &[(&str, usize)], context: usize) -> String {
+/// many are each of `types` after the number, how many `--around` added
+/// as context, and how many calls show their results.
+pub fn record_count(
+    lang: Lang,
+    matched: usize,
+    types: &[(&str, usize)],
+    context: usize,
+    with_results: usize,
+) -> String {
     let by_type = by_type(types);
     let mut out = match lang {
         Lang::En => format!("Records: {matched}{by_type}"),
@@ -266,6 +272,14 @@ pub fn record_count(lang: Lang, matched: usize, types: &[(&str, usize)], context
         out.extend(match lang {
             Lang::En => [" + ", &count, " context"],
             Lang::Ja => [" + 前後の記録 ", &count, ""],
+        });
+    }
+    if with_results > 0 {
+        let count = with_results.to_string();
+        out.extend(match (lang, with_results) {
+            (Lang::En, 1) => [", ", &count, " call with its result"],
+            (Lang::En, _) => [", ", &count, " calls with their results"],
+            (Lang::Ja, _) => ["、結果付きの call ", &count, ""],
         });
     }
     out

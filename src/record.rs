@@ -968,6 +968,11 @@ impl Default for Search {
 }
 
 impl Turn {
+    /// Whether the record is a tool call that carries its result.
+    pub const fn carries_result(&self) -> bool {
+        matches!(*self, Self::Call(ref call) if call.result.is_some())
+    }
+
     /// Cuts the record's texts, and the lines `matches` lists of them, to
     /// what `cuts` keeps: a prompt's and its plan, a reply's, a summary's,
     /// or a thinking block's to `message`, and a tool's input and output,

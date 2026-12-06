@@ -218,6 +218,8 @@ pub enum Command {
                       \x20 ccdig records --session 1a2b --type prompt,reply --final true --format md\n\
                       --type call shows each call with its result, so the answers to a\n\
                       question are not left out; --type result lists the results alone.\n\
+                      Leave the results out, as before sharing the output, with\n\
+                      \x20 ccdig records --type prompt,reply,call --fields '!result' --format html\n\
                       List the records around each match with --around, as in\n\
                       \x20 ccdig records --type prompt,reply,call --igrep deploy --around 2 --format md\n\
                       or the lines around it in each record with --context, as in\n\

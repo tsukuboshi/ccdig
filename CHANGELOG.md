@@ -38,6 +38,11 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - `--mask-report` and the HTML page count what `--mask git-user` masks
   under `git-email` and `git-name`, so the report says which of the two
   masked how much.
+- When `records` writes tool calls with their results, stderr says how
+  many and that `--fields '!result'` leaves the results out, and the
+  count line of Markdown and HTML adds them, as in
+  `2 calls with their results`, so the results do not go out unnoticed in
+  an output to share. `records --help` shows the same flag.
 
 ### Fixed
 

@@ -275,6 +275,9 @@ Claude Code は多くの思考ブロックで署名だけを残し、本文を�
 - 呼び出しは結果を持つので、`--type call` だけでも、質問への回答のような
   ツールの返したものが抜けません。`--type result` は結果を単独で並べます。
   中断したときのように、同じファイルに結果が無い呼び出しの結果は `null` です。
+  結果を持つ呼び出しを出力したときは、その数を stderr と Markdown・HTML の
+  件数の行に出します。出力を共有する前などに結果を外すには
+  `--fields '!result'` を付けます。
 - サブエージェントの履歴は、`--subagents` を付けない限り読みません。
   サブエージェントに渡された指示は人間が打った依頼文ではないので、出力
   されません。出力されるのは、その返答・呼び出し・結果のうち `--type` で
@@ -873,8 +876,8 @@ Markdown と HTML の見出しは、最初の 4 つが `Prompt`、`answer` が `
 ### Markdown
 
 `records --format md` は、出すレコードの件数を種類別に、`--around` が
-前後のレコードとして足した件数と合わせて最初に示します
-（例: `- Records: 7 (prompt 4, call 3) + 2 context`）。0 件なら
+前後のレコードとして足した件数、結果を出す呼び出しの件数と合わせて最初に示します
+（例: `- Records: 7 (prompt 4, call 3) + 2 context, 3 calls with their results`）。0 件なら
 `- Records: 0` です。`sessions` と `stats` は、出すセッションかグループの
 件数を最初に示し、`sessions` の検索では一致の件数も種類別に示します。
 セッションの表には、`records --session` と `--project` に渡せる

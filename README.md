@@ -297,7 +297,10 @@ Nine options apply to some kinds only:
 - A call carries its result, so `--type call` does not leave out what a
   tool returned, such as the answers to a question; `--type result` lists
   the results on their own. A call whose file has no result for it, as
-  when it was interrupted, has a `null` result.
+  when it was interrupted, has a `null` result. When the output holds
+  calls with their results, stderr says how many, and so does the count
+  line of Markdown and HTML; leave the results out with
+  `--fields '!result'`, as before sharing the output.
 - Sub-agent transcripts are left out unless `--subagents` is given. The
   instruction a sub-agent was given is not a prompt a person typed, so it
   is never listed; its replies, calls, and results are, of the types
@@ -913,9 +916,11 @@ A script can check `schema` and `filter` with
 
 ### Markdown
 
-`records --format md` starts with how many records it lists, by type, and
-how many `--around` added as context, as in
-`- Records: 7 (prompt 4, call 3) + 2 context`, so an empty list reads
+`records --format md` starts with how many records it lists, by type,
+how many `--around` added as context, and how many calls show their
+results, as in
+`- Records: 7 (prompt 4, call 3) + 2 context, 3 calls with their results`,
+so an empty list reads
 `- Records: 0`. `sessions` and `stats` start with how many sessions or
 groups they list, and a search of `sessions` with how many matches, by
 type. The sessions table has a `Session` and a `Cwd` column, which

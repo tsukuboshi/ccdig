@@ -16,7 +16,7 @@ source: src/testing.rs
 <body>
 <header>
 <h1>Records</h1>
-<p class="count">Records: 3 (reply 1, call 1, result 1)</p>
+<p class="count">Records: 3 (reply 1, call 1, result 1), 1 call with its result</p>
 <p class="masking">Masked nothing</p>
 </header>
 <section>

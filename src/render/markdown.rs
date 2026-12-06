@@ -83,7 +83,13 @@ fn write_view(view: &View<'_>, zone: &TimeZone, lang: Lang) -> Result<String, Fa
 fn record_count(count: &Count, lang: Lang) -> String {
     format!(
         "- {}\n",
-        words::record_count(lang, count.matched, &count.types, count.context)
+        words::record_count(
+            lang,
+            count.matched,
+            &count.types,
+            count.context,
+            count.with_results,
+        )
     )
 }
 

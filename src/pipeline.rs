@@ -234,7 +234,30 @@ fn records(
         corpus.records.iter().map(Record::masked),
     )?;
     done.notes.extend(calls_also_match(elsewhere));
+    if fields.keeps("result") {
+        let carried = corpus
+            .records
+            .iter()
+            .filter(|turn| turn.carries_result())
+            .count();
+        done.notes.extend(results_carried(carried));
+    }
     Ok(done)
+}
+
+/// The note that `calls` tool calls in the output carry their results, and
+/// how to leave the results out; `None` when none does.
+fn results_carried(calls: usize) -> Option<String> {
+    match calls {
+        0 => None,
+        1 => Some(
+            "ccdig: 1 tool call carries its result; leave it out with --fields '!result'"
+                .to_owned(),
+        ),
+        _ => Some(format!(
+            "ccdig: {calls} tool calls carry their results; leave them out with --fields '!result'"
+        )),
+    }
 }
 
 /// The note that `calls` tool calls, which a search without `--type` left

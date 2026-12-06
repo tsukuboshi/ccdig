@@ -988,6 +988,7 @@ fn help_shows_examples_and_where_the_record_flags_are() -> TestResult {
         "Markdown and HTML write none of those keys in each record; read replies with\n  ccdig records --session 1a2b --type reply --message-chars 1500 --format md\nor a session as its prompts and the last reply of each turn, with\n  ccdig records --session 1a2b --type prompt,reply --final true --format md\n",
         "Also read sub-agent transcripts, which are left out by default",
         "--type call shows each call with its result, so the answers to a\nquestion are not left out",
+        "Leave the results out, as before sharing the output, with\n  ccdig records --type prompt,reply,call --fields '!result' --format html\n",
         "  ccdig records --type prompt,reply,call --igrep deploy --around 2 --format md\n",
         "  ccdig records --type call --tool Bash --igrep error --context 3 --format md\n",
         "  ccdig records --type call --tool-chars 2001-4000\n",
