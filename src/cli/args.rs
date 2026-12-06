@@ -290,7 +290,7 @@ pub enum Command {
         message_chars: Option<String>,
         /// Leave out the previews of the options a question offered, the
         /// ASCII drawings and tables shown beside them, from the answers and
-        /// from the AskUserQuestion calls and results, keeping the labels
+        /// from the `AskUserQuestion` calls and results, keeping the labels
         /// and the notes.
         #[arg(long, help_heading = "Output", display_order = 63)]
         no_preview: bool,
