@@ -208,7 +208,7 @@ ccdig stats --by project,month --since 2026-10-01 --until 2026-10-31 \
 
 | コマンド | 出すもの | 専用のオプション |
 | --- | --- | --- |
-| `records` | `--type` で選んだ種類の依頼文・返答・ツールの呼び出し・ツールの結果・要約・思考ブロック 1 件につき 1 レコード。書かれた順に並ぶ | `--type`, `--tool`, `--touched`, `--status`, `--denial`, `--skill`, `--kind`, `--superseded`, `--subagents`, `--around`, `--context`, `--format`, `--fields`, `--message-chars`, `--tool-chars` |
+| `records` | `--type` で選んだ種類の依頼文・返答・ツールの呼び出し・ツールの結果・要約・思考ブロック 1 件につき 1 レコード。書かれた順に並ぶ | `--type`, `--tool`, `--touched`, `--status`, `--denial`, `--skill`, `--kind`, `--superseded`, `--subagents`, `--turn`, `--around`, `--context`, `--format`, `--fields`, `--message-chars`, `--tool-chars` |
 | `sessions` | 選ばれた依頼文を含むセッション 1 つにつき 1 レコード | `--type`, `--subagents`, `--started-since`, `--started-until`, `--format`, `--fields`, `--sort` |
 | `stats` | `records` が出すレコードを `--by` のキーでまとめたグループ 1 つにつき 1 レコード | `--by`, `--min-count`, `--type`, `--tool`, `--touched`, `--status`, `--denial`, `--skill`, `--kind`, `--superseded`, `--subagents`, `--format`, `--fields`, `--sort` |
 | `digest` | サイズ上限付きの、依頼文の Markdown ダイジェスト | `--kind`, `--superseded`, `--max-prompt-chars`, `--max-session-chars` |
@@ -691,6 +691,9 @@ Markdown と HTML の見出しは、最初の 4 つが `Prompt`、`answer` が `
   直前の依頼文と同じ番号になり、2 つ目の依頼文への返答なら `turn` は 2 です。
   ダイアログへの回答と、却下した呼び出しへのコメントは、その前の依頼文と同じ
   番号です。最初の依頼文より前と、サブエージェントの履歴では 0 です。
+  `records --turn 1-3,7` は、Markdown と HTML の見出しに出る番号どおり、
+  ファイルごとに数えたそのターンのレコードを残します。`0` は最初の依頼文より前と
+  サブエージェントのレコードを残し、先頭の `!` はそのターンを除きます。
 - ターンが返答を求めないときに Claude Code がモデル `<synthetic>` として書く
   `No response requested.` だけの返答は除きます。
 - `matched` は、`--around` が一致の前後に出したレコードでは `false`、

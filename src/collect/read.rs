@@ -616,6 +616,7 @@ where
         timestamp: head.timestamp.instant(),
         tool: extra.tool,
         touched: extra.touched,
+        turn: head.turn,
     };
     if !hits {
         return query.verdict(&facts);

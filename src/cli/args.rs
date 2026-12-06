@@ -286,6 +286,18 @@ pub enum Command {
             display_order = 63
         )]
         tool_chars: Option<String>,
+        /// Keep the records of these turns, numbered in each transcript
+        /// file as the headings of md and html show them: N or FROM-TO, 0
+        /// for the records before the first prompt and a sub-agent's, or
+        /// with a leading !, leave them out (comma-separated, repeatable).
+        #[arg(
+            long = "turn",
+            value_name = "N|FROM-TO",
+            value_delimiter = ',',
+            help_heading = "Filters",
+            display_order = 35
+        )]
+        turns: Vec<String>,
         /// The output format.
         #[command(flatten)]
         output: Output,

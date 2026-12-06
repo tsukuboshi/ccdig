@@ -691,6 +691,44 @@ fn a_reply_the_harness_wrote_in_place_of_none_is_dropped() -> TestResult {
 }
 
 #[test]
+fn turn_keeps_the_records_of_the_turns_it_names() -> TestResult {
+    let history = History::new("root")?;
+    history.write("-Users-alice-shop/nnnn.jsonl", fixture_time()?, &TURNS)?;
+    let base = ["records", "--session", "nnnn", "--type", "reply"];
+    for (turn, want) in [
+        (vec!["--turn", "1"], vec![Some(1), Some(1)]),
+        (vec!["--turn", "0,2"], vec![Some(0), Some(2)]),
+        (vec!["--turn", "2", "--turn", "0"], vec![Some(0), Some(2)]),
+        (vec!["--turn", "1-2"], vec![Some(1), Some(1), Some(2)]),
+        (vec!["--turn", "0-0,2-2"], vec![Some(0), Some(2)]),
+        (vec!["--turn", "!1"], vec![Some(0), Some(2)]),
+        (
+            vec!["--turn", "0-2", "--turn", "!0"],
+            vec![Some(1), Some(1), Some(2)],
+        ),
+        (vec!["--turn", "5"], vec![]),
+    ] {
+        let replies = records(&history, &[&base[..], turn.as_slice()].concat())?;
+        check_eq(&turns(&replies), &want, &turn.join(" "))?;
+    }
+    let md = history.run(&[&base[..], &["--turn", "2", "--format", "md"]].concat());
+    check_eq(&md.out.contains(" - turn 2 - Reply"), &true, &md.out)?;
+    check_eq(&md.out.contains(" - turn 1 - "), &false, &md.out)?;
+    for value in ["2-1", "x", "1-", "1-2-3", ""] {
+        let ran = history.run(&[&base[..], &["--turn", value]].concat());
+        check_eq(&ran.code, &1, value)?;
+        check_eq(
+            &ran.err,
+            &format!(
+                "ccdig: --turn: {value:?} is not a turn or a range of turns from low to high, such as 3 or 1-3\n"
+            ),
+            value,
+        )?;
+    }
+    Ok(())
+}
+
+#[test]
 fn every_record_names_the_turn_of_the_prompt_it_follows() -> TestResult {
     let history = History::new("root")?;
     history.write("-Users-alice-shop/nnnn.jsonl", fixture_time()?, &TURNS)?;

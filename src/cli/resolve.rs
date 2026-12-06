@@ -15,7 +15,7 @@ use crate::collect::kinds::Types;
 use crate::collect::mask::Mask;
 use crate::config::{Config, Format, SessionSort, Shared};
 use crate::failure::Failure;
-use crate::filter::{Filter, GrepMode, Query, names_a_path, patterns};
+use crate::filter::{Filter, GrepMode, Query, names_a_path, patterns, turn_ranges};
 use crate::record::{Cuts, Kind, RECORD_KEYS, SESSION_KEYS, STATS_KEYS};
 use crate::redact::{ExtraMasks, rule_names};
 use crate::render::digest::Limits;
@@ -103,6 +103,8 @@ struct Narrowing {
     tools: Vec<String>,
     /// `--touched`.
     touched: Vec<String>,
+    /// `--turn`, as ranges of turns.
+    turns: Filter<(usize, usize)>,
     /// Whether to add up each session's tokens, for `sessions`.
     usage: bool,
 }
@@ -129,6 +131,8 @@ struct RecordsFlags {
     selection: Selection,
     /// `--tool-chars`.
     tool_chars: Option<String>,
+    /// `--turn`.
+    turns: Vec<String>,
 }
 
 /// What `ccdig sessions` was given, its shared flags merged.
@@ -222,7 +226,6 @@ impl Flags {
         )?;
         let root = self.history_root(environment)?;
         let user = self.user(environment)?;
-        let fail_on = fail_on(&self.common.fail_on, environment)?;
         let sessions = current_session(&self.common.sessions, environment)?;
         let current = unnamed_current(&self.common.sessions, environment);
         let Self {
@@ -251,7 +254,7 @@ impl Flags {
         let names = mask_names(&common.masks);
         Ok(Shared {
             current,
-            fail_on,
+            fail_on: fail_on(&common.fail_on, environment)?,
             lang,
             limit: common.limit,
             mask,
@@ -272,6 +275,7 @@ impl Flags {
                 superseded: narrowing.superseded,
                 tools: Filter::names(narrowing.tools),
                 touched: Filter::names(narrowing.touched),
+                turns: narrowing.turns,
             },
             reading: Reading {
                 around: narrowing.around,
@@ -821,6 +825,7 @@ pub fn resolve(
             prompted,
             selection,
             tool_chars,
+            turns,
         } => records_config(
             RecordsFlags {
                 activity,
@@ -833,6 +838,7 @@ pub fn resolve(
                 prompted,
                 selection,
                 tool_chars,
+                turns,
             },
             environment,
         ),
@@ -927,7 +933,9 @@ fn records_config(given: RecordsFlags, environment: &Environment) -> Result<Conf
         prompted,
         selection,
         tool_chars,
+        turns: turn_values,
     } = given;
+    let turns = turn_ranges(turn_values)?;
     if around.is_some_and(|records| records > 0) && prompted.superseded.is_some() {
         return Err(Failure::SupersededWithAround);
     }
@@ -960,6 +968,7 @@ fn records_config(given: RecordsFlags, environment: &Environment) -> Result<Conf
         }),
         final_reply,
         spawns: true,
+        turns,
         ..picks
     };
     let flags = Flags::with_env(common, environment)?;

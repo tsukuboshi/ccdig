@@ -226,7 +226,7 @@ ccdig stats --by project,month --since 2026-10-01 --until 2026-10-31 \
 
 | Command | Lists | Own options |
 | --- | --- | --- |
-| `records` | One record per prompt, reply, tool call, tool result, summary, or thinking block, of the kinds `--type` picks, in the order they were written | `--type`, `--tool`, `--touched`, `--status`, `--denial`, `--skill`, `--kind`, `--superseded`, `--subagents`, `--around`, `--context`, `--format`, `--fields`, `--message-chars`, `--tool-chars` |
+| `records` | One record per prompt, reply, tool call, tool result, summary, or thinking block, of the kinds `--type` picks, in the order they were written | `--type`, `--tool`, `--touched`, `--status`, `--denial`, `--skill`, `--kind`, `--superseded`, `--subagents`, `--turn`, `--around`, `--context`, `--format`, `--fields`, `--message-chars`, `--tool-chars` |
 | `sessions` | One record per session with a selected prompt | `--type`, `--subagents`, `--started-since`, `--started-until`, `--format`, `--fields`, `--sort` |
 | `stats` | One record per group of the records `records` would list, by the keys `--by` names | `--by`, `--min-count`, `--type`, `--tool`, `--touched`, `--status`, `--denial`, `--skill`, `--kind`, `--superseded`, `--subagents`, `--format`, `--fields`, `--sort` |
 | `digest` | A size-capped Markdown digest of the prompts | `--kind`, `--superseded`, `--max-prompt-chars`, `--max-session-chars` |
@@ -724,7 +724,10 @@ the first four `Prompt`, an `answer` `Answer`, and a `plan` `Plan`.
   follows, as a reply to the second prompt has `turn` 2. An answer to a
   dialog and a comment on a call turned down have the number of the
   prompt before them. It is 0 before the first prompt and in a
-  sub-agent's transcript.
+  sub-agent's transcript. `records --turn 1-3,7` keeps the records of
+  those turns, numbered in each file on its own, as the headings of
+  Markdown and HTML show them; `0` keeps the records before the first
+  prompt and a sub-agent's, and a leading `!` leaves turns out.
 - A reply that is only `No response requested.`, which Claude Code writes
   with the model `<synthetic>` when a turn wants no reply, is left out.
 - `matched` is `false` for a record `--around` lists next to a match, and

@@ -229,6 +229,14 @@ pub enum Failure {
         /// The value given.
         value: String,
     },
+    /// A value of `--turn` is not a turn or a range of turns.
+    #[error(
+        "--turn: {value:?} is not a turn or a range of turns from low to high, such as 3 or 1-3"
+    )]
+    Turn {
+        /// The value as given.
+        value: String,
+    },
     /// A kind-specific flag is given without a `--type` it applies to.
     #[error("{flag} needs --type {kinds}")]
     TypeForFlag {

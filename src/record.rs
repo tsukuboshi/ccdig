@@ -156,12 +156,13 @@ pub struct Head {
     pub git_branch: String,
     /// When the line was written.
     pub timestamp: Stamp,
-    /// How many prompts of kind `text` or `slash` the transcript file has
-    /// up to the line, in the order written, those sent again in place of
-    /// another included, so a record shares the number of the prompt it
-    /// follows, and an answer to a dialog or a comment on a call turned
-    /// down that of the prompt before it: 0 before the first, and in a
-    /// sub-agent's transcript, which has none. Only `records` counts them.
+    /// How many prompts of kind `text`, `slash`, or `bash` the transcript
+    /// file has up to the line, in the order written, those sent again in
+    /// place of another included, so a record shares the number of the
+    /// prompt it follows, and an answer to a dialog or a comment on a call
+    /// turned down that of the prompt before it: 0 before the first, and in
+    /// a sub-agent's transcript, which has none. Only `records` counts
+    /// them, and `--turn` keeps the records of the turns it names.
     pub turn: usize,
     /// What masking these keys counted, for `--mask-report`; not written.
     #[serde(skip)]

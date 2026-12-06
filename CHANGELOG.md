@@ -35,6 +35,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   it, and says on stderr how often each pattern matched and its first
   match, so a list of names that must not go out can be checked before
   sharing in one run. A pattern that matches an empty string is refused.
+- `records --turn 1-3,7` keeps the records of those turns, numbered in
+  each transcript file as the headings of Markdown and HTML show them, so
+  a few turns of a session can be shared without finding their times for
+  `--since` and `--until`. A leading `!` leaves turns out.
 
 ### Changed
 
