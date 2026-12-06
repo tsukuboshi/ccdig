@@ -391,6 +391,18 @@ the prompts. `--format` takes `jsonl` (default), `json`, `md`, or `html`.
   resumed copy of a session starts with the prompts it copied, so it
   started at its first prompt of its own. They read every transcript,
   as a copy needs the session it copied to tell them apart.
+- `--touched PATH` keeps the sessions with a call that edited or wrote
+  that file, or a file under that directory, or a Bash command that names
+  it, as `records --touched` picks them; with a leading `!`, it keeps the
+  sessions with no such call, so
+  `ccdig sessions --touched '!lint/rules' --tool Edit --tool Write`
+  lists the sessions that never edited `lint/rules`. In `records`, `!`
+  leaves records out; here it leaves out the sessions. `--tool` counts
+  only the calls of that tool, and needs `--touched`. A resumed copy
+  repeats the calls of the session it copied, which count for that
+  session alone, so the sessions match those of the calls
+  `records --touched` lists. `--subagents` counts the calls of each
+  session's sub-agents toward it.
 - `models` lists the models that wrote the responses `usage` adds up,
   masked as the `model` of `records` is, each once in the order it first
   wrote one. A reply Claude Code wrote itself, as when a request failed,

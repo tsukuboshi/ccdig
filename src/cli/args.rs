@@ -372,6 +372,27 @@ pub enum Command {
         /// instruction a sub-agent was given is not searched.
         #[arg(long, help_heading = "Input", display_order = 41)]
         subagents: bool,
+        /// With --touched, count only the calls of this tool, or with a
+        /// leading !, leave its calls out (repeatable).
+        #[arg(
+            long = "tool",
+            value_name = "NAME",
+            help_heading = "Filters",
+            display_order = 28
+        )]
+        tools: Vec<String>,
+        /// Keep the sessions with a call that edited or wrote this file, or
+        /// a file under this directory, or a Bash command that names it;
+        /// with a leading !, keep those with no such call (repeatable).
+        /// Unlike records, where ! leaves records out, ! here leaves out
+        /// the sessions that touched the path.
+        #[arg(
+            long = "touched",
+            value_name = "PATH",
+            help_heading = "Filters",
+            display_order = 34
+        )]
+        touched: Vec<String>,
         /// The record types --grep and --igrep search, to count and show
         /// the matches of each session (comma-separated, repeatable)
         /// [default: prompt,reply]; a session is listed for its prompts all

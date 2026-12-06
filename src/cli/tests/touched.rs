@@ -2,6 +2,7 @@
 //! command that names it, against synthetic history.
 
 use core::error::Error;
+use core::time::Duration;
 
 use serde_json::Value;
 
@@ -189,6 +190,175 @@ fn touched_without_calls_or_results_or_a_path_is_an_error() -> TestResult {
         (
             &["records", "--touched", "!/"][..],
             "ccdig: --touched needs a path with a part other than / and ., not \"!/\"\n",
+        ),
+    ] {
+        check_eq(&history.run(args).err.as_str(), &want, &args.join(" "))?;
+    }
+    Ok(())
+}
+
+/// The lines of a session `id` in `cwd` that starts with a prompt at
+/// minute `minute` and then makes `calls`, each a call ID, a tool, and its
+/// input, with its result; the line IDs start with `uuid`, so a resumed
+/// copy can repeat them.
+fn session_lines(id: &str, uuid: &str, minute: u8, calls: &[(&str, &str, &str)]) -> Vec<String> {
+    let cwd = "/home/tester/lint";
+    let mut lines = vec![format!(
+        r#"{{"type":"user","uuid":"{uuid}-p","sessionId":"{id}","cwd":"{cwd}","timestamp":"2026-10-15T00:{minute:02}:00Z","message":{{"role":"user","content":"fix the rules"}}}}"#
+    )];
+    for (index, &(call, tool, input)) in calls.iter().enumerate() {
+        lines.push(format!(
+            r#"{{"type":"assistant","uuid":"{uuid}-c{index}","sessionId":"{id}","cwd":"{cwd}","timestamp":"2026-10-15T00:{minute:02}:1{index}Z","message":{{"content":[{{"type":"tool_use","id":"{call}","name":"{tool}","input":{input}}}]}}}}"#
+        ));
+        lines.push(format!(
+            r#"{{"type":"user","uuid":"{uuid}-r{index}","sessionId":"{id}","cwd":"{cwd}","timestamp":"2026-10-15T00:{minute:02}:2{index}Z","message":{{"role":"user","content":[{{"type":"tool_result","tool_use_id":"{call}","content":"ok"}}]}}}}"#
+        ));
+    }
+    lines
+}
+
+/// A history of four sessions under `/home/tester/lint`: `sa01` edits a
+/// file under `lint/rules`, `sb02` edits another file and reads one under
+/// `lint/rules`, `sc03` names `lint/rules` in a shell command, and `sd04`
+/// resumes `sa01`, starting with a copy of its lines, IDs kept, and asks
+/// one more thing.
+fn sessions_history() -> Result<History, Box<dyn Error>> {
+    let history = History::new("root")?;
+    let edit = r#"{"file_path":"/home/tester/lint/lint/rules/no_foo.rs","old_string":"a","new_string":"b"}"#;
+    let original = session_lines("sa01", "a", 0, &[("a-edit", "Edit", edit)]);
+    let copy = session_lines("sd04", "a", 0, &[("a-edit", "Edit", edit)]);
+    let mut resumed: Vec<String> = copy;
+    resumed.extend(session_lines("sd04", "d", 30, &[]));
+    for (name, lines, minutes) in [
+        ("sa01", original, 1),
+        (
+            "sb02",
+            session_lines(
+                "sb02",
+                "b",
+                10,
+                &[
+                    (
+                        "b-edit",
+                        "Edit",
+                        r#"{"file_path":"/home/tester/lint/src/main.rs","old_string":"a","new_string":"b"}"#,
+                    ),
+                    (
+                        "b-read",
+                        "Read",
+                        r#"{"file_path":"/home/tester/lint/lint/rules/no_foo.rs"}"#,
+                    ),
+                ],
+            ),
+            2,
+        ),
+        (
+            "sc03",
+            session_lines(
+                "sc03",
+                "c",
+                20,
+                &[("c-bash", "Bash", r#"{"command":"ls lint/rules"}"#)],
+            ),
+            3,
+        ),
+        ("sd04", resumed, 4),
+    ] {
+        let borrowed: Vec<&str> = lines.iter().map(String::as_str).collect();
+        let mtime = fixture_time()?
+            .checked_add(Duration::from_secs(minutes))
+            .ok_or("mtime out of range")?;
+        history.write(&format!("-home-tester-lint/{name}.jsonl"), mtime, &borrowed)?;
+    }
+    Ok(history)
+}
+
+/// The IDs of the sessions `ccdig sessions` lists for `args` in the
+/// project of `sessions_history`, in order.
+fn listed(history: &History, args: &[&str]) -> Result<Vec<String>, Box<dyn Error>> {
+    let mut full = vec!["sessions", "--project", "tester-lint"];
+    full.extend_from_slice(args);
+    Ok(strings(&json_lines(history.run(&full))?, "session_id")
+        .into_iter()
+        .map(str::to_owned)
+        .collect())
+}
+
+#[test]
+fn sessions_keeps_those_that_touched_a_path_or_never_did() -> TestResult {
+    let history = sessions_history()?;
+    for (args, want) in [
+        // A resumed copy lists by the first prompt it copied.
+        (&[][..], vec!["sa01", "sd04", "sb02", "sc03"]),
+        (&["--touched", "lint/rules"][..], vec!["sa01", "sc03"]),
+        (
+            &[
+                "--touched",
+                "lint/rules",
+                "--tool",
+                "Edit",
+                "--tool",
+                "Write",
+            ][..],
+            vec!["sa01"],
+        ),
+        // A resumed copy repeats the edit, which counts once, for the
+        // session it was made in.
+        (
+            &[
+                "--touched",
+                "!lint/rules",
+                "--tool",
+                "Edit",
+                "--tool",
+                "Write",
+            ][..],
+            vec!["sd04", "sb02", "sc03"],
+        ),
+        (&["--touched", "!lint/rules"][..], vec!["sd04", "sb02"]),
+        (
+            &["--touched", "src", "--touched", "!lint/rules"][..],
+            vec!["sb02"],
+        ),
+    ] {
+        check_eq(
+            &listed(&history, args)?,
+            &want.into_iter().map(str::to_owned).collect::<Vec<_>>(),
+            &args.join(" "),
+        )?;
+    }
+    Ok(())
+}
+
+#[test]
+fn sessions_touched_lists_the_sessions_records_touched_lists_calls_of() -> TestResult {
+    let history = sessions_history()?;
+    for touched in ["lint/rules", "src/main.rs", "lint"] {
+        let args = ["--touched", touched, "--tool", "Edit", "--tool", "Write"];
+        let mut full = vec!["records", "--project", "tester-lint"];
+        full.extend_from_slice(&args);
+        let calls = json_lines(history.run(&full))?;
+        let mut from_records: Vec<String> = strings(&calls, "session_id")
+            .into_iter()
+            .map(str::to_owned)
+            .collect();
+        from_records.dedup();
+        check_eq(&listed(&history, &args)?, &from_records, touched)?;
+    }
+    Ok(())
+}
+
+#[test]
+fn sessions_tool_without_touched_is_an_error() -> TestResult {
+    let history = sessions_history()?;
+    for (args, want) in [
+        (
+            &["sessions", "--tool", "Edit"][..],
+            "ccdig: --tool needs --touched for sessions\n",
+        ),
+        (
+            &["sessions", "--touched", "."][..],
+            "ccdig: --touched needs a path with a part other than / and ., not \".\"\n",
         ),
     ] {
         check_eq(&history.run(args).err.as_str(), &want, &args.join(" "))?;

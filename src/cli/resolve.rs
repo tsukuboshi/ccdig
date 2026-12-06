@@ -149,6 +149,10 @@ struct SessionsFlags {
     started_until: Option<String>,
     /// `--subagents`.
     subagents: bool,
+    /// `--tool`.
+    tools: Vec<String>,
+    /// `--touched`.
+    touched: Vec<String>,
     /// `--type`.
     types: Vec<RecordType>,
 }
@@ -288,9 +292,9 @@ impl Flags {
                 mentions: narrowing.mentions.filter(|_| finds),
                 mentions_all: sessions_all && finds,
                 spawns: narrowing.spawns,
-                started: None,
                 subagents: narrowing.subagents,
                 usage: narrowing.usage,
+                ..Reading::default()
             },
             root,
             run: Run {
@@ -849,6 +853,8 @@ pub fn resolve(
             started_since,
             started_until,
             subagents,
+            tools,
+            touched,
             types,
         } => sessions_config(
             SessionsFlags {
@@ -858,6 +864,8 @@ pub fn resolve(
                 started_since,
                 started_until,
                 subagents,
+                tools,
+                touched,
                 types,
             },
             environment,
@@ -985,9 +993,16 @@ fn records_config(given: RecordsFlags, environment: &Environment) -> Result<Conf
 /// matches are counted have a pattern to count.
 fn sessions_config(given: SessionsFlags, environment: &Environment) -> Result<Config, Failure> {
     let flags = Flags::with_env(given.common, environment)?;
+    check_touched(&given.touched)?;
+    if !given.tools.is_empty() && given.touched.is_empty() {
+        return Err(Failure::ToolNeedsTouched);
+    }
+    let touches = !given.touched.is_empty();
     let narrowing = Narrowing {
         mentions: Some(record_types(&given.types, false, false, false)),
         subagents: given.subagents,
+        tools: given.tools,
+        touched: given.touched,
         usage: true,
         ..Narrowing::default()
     };
@@ -1000,10 +1015,12 @@ fn sessions_config(given: SessionsFlags, environment: &Environment) -> Result<Co
     if !since.is_empty() || !until.is_empty() {
         shared.reading.started = Some(started_range(&since, &until, &shared.zone)?);
     }
+    shared.reading.touches = touches;
     let counts = shared.reading.mentions.is_some();
     for (flagged, flag) in [
         (!given.types.is_empty(), "--type"),
-        (given.subagents, "--subagents"),
+        // The sub-agents' calls count toward --touched too.
+        (given.subagents && !touches, "--subagents"),
     ] {
         if flagged && !counts {
             return Err(Failure::SessionFlagNeedsGrep { flag });

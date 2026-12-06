@@ -14,10 +14,12 @@ use core::mem;
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 
-use self::gather::{FileRecords, gather, in_session_order, inherit_title, mark_opened};
+use self::gather::{
+    FileRecords, gather, in_session_order, inherit_title, mark_opened, mark_touched,
+};
 use self::kinds::Types;
 use self::mask::{Draft, Mask};
-use self::read::{Mention, Skipped, read_file};
+use self::read::{Mention, Skipped, Touches, Touching, read_file};
 use crate::failure::Failure;
 use crate::filter::Query;
 use crate::record::{AGENT, Head, Outcome, Record, Search, Session, Source, Spawned, Touch};
@@ -85,6 +87,9 @@ pub struct Reading {
     pub started: Option<DayRange>,
     /// Whether to read sub-agent transcripts too.
     pub subagents: bool,
+    /// For `sessions --touched`: whether to note the calls that touched a
+    /// `--touched` path, to keep the sessions that did or never did.
+    pub touches: bool,
     /// Whether to add up the tokens of each session's responses in the
     /// range.
     pub usage: bool,
@@ -329,6 +334,60 @@ impl Started {
     }
 }
 
+/// What each session's sub-agents found, by the session's file, which
+/// counts toward the session: the matches of `Reading::mentions` and the
+/// calls of `Reading::touches`.
+#[derive(Default)]
+struct Delegated {
+    /// The matches.
+    mentions: HashMap<PathBuf, Vec<Mention>>,
+    /// The calls that touched a path.
+    touches: HashMap<PathBuf, Vec<Touching>>,
+}
+
+impl Delegated {
+    /// Adds what the sub-agents of `session` found to it.
+    fn hand_over<T>(&mut self, session: &mut FileRecords<'_, T>) {
+        if let Some(theirs) = self.mentions.remove(&session.file.path)
+            && let Some(ref mut mentions) = session.mentions
+        {
+            mentions.extend(theirs);
+            // The first match of the session is the earliest of all.
+            mentions.sort_by_key(Mention::instant);
+        }
+        if let Some(theirs) = self.touches.remove(&session.file.path)
+            && let Some(ref mut touches) = session.touches
+        {
+            touches.calls.extend(theirs);
+        }
+    }
+
+    /// Takes `mentions` and `touches` from `file` when it is a sub-agent's,
+    /// to hand them over to its session.
+    fn take_from(
+        &mut self,
+        file: &SessionFile,
+        mentions: &mut Option<Vec<Mention>>,
+        touches: &mut Option<Touches>,
+    ) {
+        let Some(ref parent) = file.parent else {
+            return;
+        };
+        if let Some(theirs) = mentions.take() {
+            self.mentions
+                .entry(parent.clone())
+                .or_default()
+                .extend(theirs);
+        }
+        if let Some(theirs) = touches.take() {
+            self.touches
+                .entry(parent.clone())
+                .or_default()
+                .extend(theirs.calls);
+        }
+    }
+}
+
 /// The records of `Reading::elsewhere` the patterns matched across the
 /// files, by line ID and block, which a resumed copy repeats.
 #[derive(Default)]
@@ -392,9 +451,7 @@ where
     // What masking a sub-agent's own title counted, kept until it is known
     // whether its session's title replaces it.
     let mut own_titles: HashMap<PathBuf, Counts> = HashMap::new();
-    // The matches in each session's sub-agents, by the session's file,
-    // which count toward the session.
-    let mut delegated: HashMap<PathBuf, Vec<Mention>> = HashMap::new();
+    let mut delegated = Delegated::default();
     let mut elsewhere = Elsewhere::default();
     // With `Reading::started`, the prompts of each session's transcript.
     let mut openings = Vec::new();
@@ -414,11 +471,7 @@ where
         match read_file(file, &started, query, mask, new_picker(), reading) {
             Ok(mut read) => {
                 elsewhere.add(mem::take(&mut read.elsewhere));
-                if let Some(ref parent) = file.parent
-                    && let Some(theirs) = read.mentions.take()
-                {
-                    delegated.entry(parent.clone()).or_default().extend(theirs);
-                }
+                delegated.take_from(file, &mut read.mentions, &mut read.touches);
                 if file.parent.is_some() {
                     own_titles.insert(file.path.clone(), read.title_masked);
                 } else if reading.subagents && !read.title.is_empty() {
@@ -440,6 +493,7 @@ where
                         mentions: read.mentions,
                         opened: true,
                         records: read.records,
+                        touches: read.touches,
                         usage: read.usage,
                     });
                 }
@@ -453,13 +507,7 @@ where
     }
     for session in &mut sessions {
         inherit_title(session.file, &mut session.records, &titles, &own_titles);
-        if let Some(theirs) = delegated.remove(&session.file.path)
-            && let Some(ref mut mentions) = session.mentions
-        {
-            mentions.extend(theirs);
-            // The first match of the session is the earliest of all.
-            mentions.sort_by_key(Mention::instant);
-        }
+        delegated.hand_over(session);
     }
     sessions.sort_by(|left, right| {
         let first = |session: &FileRecords<'_, P::Record>| {
@@ -467,6 +515,7 @@ where
         };
         in_session_order((first(left), left.file), (first(right), right.file))
     });
+    mark_touched(&mut sessions);
     // A warning quotes a path, which can hold a masked value.
     let shown = warnings
         .iter()

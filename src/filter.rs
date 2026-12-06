@@ -331,6 +331,16 @@ impl Query {
                 .any(|want| id.starts_with(want.as_str()))
     }
 
+    /// Whether a call that `touch` tells of matches a `--touched` value
+    /// given without a leading `!`, and one given with it.
+    pub fn touch_sides(&self, touch: &Touch) -> (bool, bool) {
+        let matches = |values: &[String]| values.iter().any(|want| touch_matches(touch, want));
+        (
+            matches(&self.touched.include),
+            matches(&self.touched.exclude),
+        )
+    }
+
     /// What the filters make of a record with `facts`.
     pub fn verdict(&self, facts: &Facts<'_>) -> Verdict {
         if self.is_out(facts) {

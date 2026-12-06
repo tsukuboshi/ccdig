@@ -10,6 +10,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- `sessions --touched PATH` keeps the sessions that edited or wrote a
+  path, or named it in a Bash command, and `--touched '!PATH'` those that
+  never did, with `--tool` to count only the calls of some tools, so the
+  sessions that never edited a directory are listed without jq.
 - `ccdig --version` and `ccdig -V` print the version as `ccdig version`
   does, in place of failing with an unexpected argument.
 - `sessions --started-since` and `--started-until` keep the sessions whose

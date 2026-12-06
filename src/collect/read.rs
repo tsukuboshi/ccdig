@@ -8,7 +8,7 @@ use core::mem;
 use std::collections::{HashMap, HashSet};
 
 use super::excerpt::excerpt;
-use super::kinds::Records;
+use super::kinds::{Records, Types};
 use super::mask::{Draft, Mask, Title};
 use super::{Pick, Reading, Select, Spot, Started};
 use jiff::Timestamp;
@@ -52,8 +52,55 @@ pub struct Read<T> {
     pub title: String,
     /// What masking the title counted.
     pub title_masked: Counts,
+    /// With `Reading::touches`, the calls that touched a `--touched` path.
+    pub touches: Option<Touches>,
     /// The tokens of each response in the range, by response ID.
     pub usage: Vec<Spent>,
+}
+
+/// A call in the range that changed a path or named it in a shell command,
+/// for `sessions --touched`: which side of `--touched` it matched.
+#[derive(Clone, Debug)]
+pub struct Touching {
+    /// Whether it matched a value given with a leading `!`.
+    pub excluded: bool,
+    /// Whether it matched a value given without one.
+    pub included: bool,
+    /// Its line ID and block, which a resumed copy repeats.
+    pub key: (String, usize),
+}
+
+/// What `sessions --touched` reads of a file: its calls that touched a
+/// `--touched` path, and whether a session needs one that matched a value
+/// without a leading `!`.
+#[derive(Clone, Debug, Default)]
+pub struct Touches {
+    /// The calls, in file order.
+    pub calls: Vec<Touching>,
+    /// Whether a value without a leading `!` was given.
+    pub needs_one: bool,
+}
+
+/// Picks the calls of a file and notes those that touched a `--touched`
+/// path.
+struct Toucher {
+    /// What it noted so far.
+    found: Touches,
+    /// Picks the calls.
+    picker: Records,
+}
+
+impl Toucher {
+    /// Notes nothing yet, for the `--touched` values of `query`.
+    fn new(query: &Query) -> Self {
+        Self {
+            found: Touches {
+                calls: Vec::new(),
+                needs_one: !query.touched.include.is_empty(),
+            },
+            picker: Records::new(Types::CALLS),
+        }
+    }
 }
 
 /// A prompt picked, whatever the range and the other filters: its line
@@ -345,6 +392,15 @@ where
             self.responses.push(key);
         }
     }
+
+    /// Nothing kept yet.
+    fn new() -> Self {
+        Self {
+            drafts: Vec::new(),
+            priced: HashSet::new(),
+            responses: Vec::new(),
+        }
+    }
 }
 
 impl<T> Keeper<T>
@@ -483,6 +539,42 @@ fn matches_on<'file>(
         .collect()
 }
 
+/// Notes in `toucher`, when there is one, the calls of `entry` that changed
+/// a path or named one in a shell command and that the filters but
+/// `--touched` and `--grep` let through, each with the sides of `--touched`
+/// it matched, with `spot` saying where a line written at a time is.
+fn touches_on<'file>(
+    toucher: Option<&mut Toucher>,
+    entry: &Entry,
+    spot: impl Fn(Stamp) -> Spot<'file>,
+    query: &Query,
+) {
+    let Some(noting) = toucher else {
+        return;
+    };
+    let Some(timestamp) = entry.timestamp else {
+        return;
+    };
+    if !noting.picker.wants(entry) {
+        return;
+    }
+    for (block, draft) in noting.picker.pick(&spot(timestamp), entry) {
+        let record = draft.record();
+        let mut facts = facts_of(record, "");
+        let Some(touch) = facts.touched.take() else {
+            continue;
+        };
+        let (included, excluded) = query.touch_sides(touch);
+        if query.admits(&facts) && (included || excluded) {
+            noting.found.calls.push(Touching {
+                excluded,
+                included,
+                key: (record.source().uuid.clone(), block),
+            });
+        }
+    }
+}
+
 /// The lines the reader delivers: those the picker `wanted`, the assistant
 /// lines `reading` needs for the tokens and the matches it counts, and
 /// those `others`, picking the kinds a search leaves out, counts.
@@ -492,6 +584,7 @@ fn reader_roles(wanted: Roles, reading: Reading, others: Option<&Records>) -> Ro
         assistant: wanted.assistant
             || reading.usage
             || reading.mentions.is_some()
+            || reading.touches
             || left_out.is_some_and(|roles| roles.assistant),
         calls_to: wanted.calls_to,
         user: wanted.user || left_out.is_some_and(|roles| roles.user),
@@ -587,6 +680,30 @@ where
     sealed
 }
 
+/// What the filters read of `record`, with `text` for `--grep`.
+fn facts_of<'record, T>(record: &'record T, text: &'record str) -> Facts<'record>
+where
+    T: Select,
+{
+    let head = record.head();
+    let extra = record.extra();
+    Facts {
+        branch: &head.git_branch,
+        cwd: &head.cwd,
+        denial: extra.denial,
+        is_error: extra.is_error,
+        kind: extra.kind,
+        project: &head.project,
+        session_id: &head.session_id,
+        skill: extra.skill,
+        text,
+        timestamp: head.timestamp.instant(),
+        tool: extra.tool,
+        touched: extra.touched,
+        turn: head.turn,
+    }
+}
+
 /// What the filters in `query` make of `draft`, noting in it which
 /// including patterns matched it when `hits` asks and it is a match, each
 /// tested once. Without `hits`, the patterns stop at the first that
@@ -596,28 +713,12 @@ where
     T: Select,
 {
     let record = draft.record();
-    let head = record.head();
-    let extra = record.extra();
     let text = if query.grep.is_empty() {
         Cow::Borrowed("")
     } else {
         record.grep_text()
     };
-    let facts = Facts {
-        branch: &head.git_branch,
-        cwd: &head.cwd,
-        denial: extra.denial,
-        is_error: extra.is_error,
-        kind: extra.kind,
-        project: &head.project,
-        session_id: &head.session_id,
-        skill: extra.skill,
-        text: &text,
-        timestamp: head.timestamp.instant(),
-        tool: extra.tool,
-        touched: extra.touched,
-        turn: head.turn,
-    };
+    let facts = facts_of(record, &text);
     if !hits {
         return query.verdict(&facts);
     }
@@ -653,13 +754,10 @@ where
     let mut lines = reader::open(&file.path, MAX_LINE_BYTES, roles)
         .map_err(|error| format!("open transcript: {error}"))?;
     let mut titles = Titles::default();
-    let mut kept = Kept {
-        drafts: Vec::new(),
-        priced: HashSet::new(),
-        responses: Vec::new(),
-    };
+    let mut kept = Kept::new();
     let mut keeper = Keeper::new(reading);
     let mut counter = reading.mentions.map(Records::new);
+    let mut toucher = reading.touches.then(|| Toucher::new(query));
     let mut elsewhere = Vec::new();
     let mut untimed = 0_usize;
     let mut used = Vec::new();
@@ -690,6 +788,7 @@ where
                 Mention::of(draft.record(), block, hits)
             }));
         }
+        touches_on(toucher.as_mut(), &entry, at, query);
         elsewhere.extend(
             matches_on(others.as_mut(), &entry, at, query, false)
                 .into_iter()
@@ -748,6 +847,7 @@ where
         },
         title: masked_title,
         title_masked,
+        touches: toucher.map(|noted| noted.found),
         usage: used,
     })
 }

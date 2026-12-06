@@ -168,6 +168,16 @@ pub struct Results {
 }
 
 impl Types {
+    /// Calls alone, whose touched paths `sessions --touched` notes.
+    pub const CALLS: Self = Self {
+        calls: true,
+        prompts: false,
+        replies: false,
+        results: false,
+        summaries: false,
+        thinking: false,
+    };
+
     /// Prompts and replies: the conversation, which `records` lists and
     /// `sessions` searches by default.
     pub const CONVERSATION: Self = Self {
