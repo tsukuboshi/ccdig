@@ -302,8 +302,9 @@ Nine options apply to some kinds only:
 - An answer to a question holds the preview of each option chosen, as an
   ASCII drawing or a table, after `selected preview:`, which can make up
   half of the prompts. `--no-preview` leaves the previews out of the
-  `text` of the answers and of their `options`, keeping the labels
-  chosen and the notes, as `digest` always does.
+  `text` of the answers and of their `options`, and out of the `input`
+  and the result of the `AskUserQuestion` calls, keeping the labels and
+  the notes, as `digest` always does.
 - A call carries its result, so `--type call` does not leave out what a
   tool returned, such as the answers to a question; `--type result` lists
   the results on their own. A call whose file has no result for it, as

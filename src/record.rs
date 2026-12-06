@@ -13,6 +13,9 @@ use crate::text::{Lang, Span, cut_span, cut_spans, cut_text};
 use crate::transcript::entry::Usage;
 use crate::when::Stamp;
 
+/// The tool that asks the user questions with options to choose.
+const ASK: &str = "AskUserQuestion";
+
 /// What Claude Code writes after an answer, from its closing quote, before
 /// the preview of the option the user chose.
 const PREVIEW: &str = "\" selected preview:\n";
@@ -141,7 +144,8 @@ pub struct Cuts {
     /// Each string in a tool's input, and a tool result's text.
     pub tool: Option<Span>,
     /// Whether to leave out the previews of the options a question offered,
-    /// keeping their labels, from the answers and their options.
+    /// keeping their labels: from the answers and their options, and from
+    /// the input and the result of the question's call.
     pub without_previews: bool,
 }
 
@@ -1075,10 +1079,10 @@ impl Turn {
     /// and what a shell command wrote, to
     /// `tool`, with the notes of each cut in `lang`.
     pub fn cut(&mut self, cuts: Cuts, lang: Lang) {
+        if cuts.without_previews {
+            self.drop_previews();
+        }
         if let Self::Prompt(ref mut prompt) = *self {
-            if cuts.without_previews {
-                prompt.drop_previews();
-            }
             if let Some(span) = cuts.message {
                 prompt.plan = cut_span(&prompt.plan, span, lang);
             }
@@ -1128,6 +1132,46 @@ impl Turn {
         for line in &mut search.matches {
             line.text = cut_text(&line.text, span.take, lang);
             line.spans = cut_spans(&line.spans, span.take);
+        }
+    }
+
+    /// Leaves out the previews of the options a question offered: from an
+    /// answer and its options, and from the input and the result of an
+    /// `AskUserQuestion` call, keeping the labels and the notes.
+    fn drop_previews(&mut self) {
+        let (input, text) = match *self {
+            Self::Prompt(ref mut prompt) => {
+                prompt.drop_previews();
+                return;
+            }
+            Self::Call(ref mut call) if call.tool == ASK => (
+                &mut call.input,
+                call.result.as_mut().map(|result| &mut result.text),
+            ),
+            Self::Result(ref mut result) if result.tool == ASK => {
+                (&mut result.input, Some(&mut result.text))
+            }
+            Self::Call(_)
+            | Self::Reply(_)
+            | Self::Result(_)
+            | Self::Summary(_)
+            | Self::Thinking(_) => {
+                return;
+            }
+        };
+        if let Some(questions) = input.get_mut("questions").and_then(Value::as_array_mut) {
+            for question in questions {
+                if let Some(options) = question.get_mut("options").and_then(Value::as_array_mut) {
+                    for option in options.iter_mut().filter_map(Value::as_object_mut) {
+                        option.remove("preview");
+                    }
+                }
+            }
+        }
+        if let Some(said) = text
+            && let Cow::Owned(kept) = without_previews(said)
+        {
+            *said = kept;
         }
     }
 

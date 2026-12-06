@@ -925,3 +925,24 @@ fn no_preview_keeps_the_labels_of_the_options_chosen_and_drops_their_previews() 
     check_eq(&page.contains("main (Recommended)"), &true, &page)?;
     Ok(())
 }
+
+#[test]
+fn no_preview_leaves_the_previews_out_of_the_question_calls_and_results_too() -> TestResult {
+    let history = asked()?;
+    let records = json_lines(history.run(&[
+        "records",
+        "--session",
+        "oooo",
+        "--type",
+        "call,result",
+        "--tool",
+        "AskUserQuestion",
+        "--no-preview",
+    ]))?;
+    let printed = serde_json::to_string(&records)?;
+    check_eq(&printed.contains("git switch"), &false, &printed)?;
+    check_eq(&printed.contains("selected preview"), &false, &printed)?;
+    check_eq(&printed.contains("main (Recommended)"), &true, &printed)?;
+    check_eq(&printed.contains("keep it short"), &true, "the notes stay")?;
+    Ok(())
+}
