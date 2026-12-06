@@ -365,3 +365,55 @@ fn sessions_tool_without_touched_is_an_error() -> TestResult {
     }
     Ok(())
 }
+
+#[test]
+fn sessions_touched_and_tool_leave_the_matches_a_search_counts_alone() -> TestResult {
+    let history = sessions_history()?;
+    for (args, want) in [
+        (
+            &["--grep", "no_foo", "--type", "call", "--touched", "src"][..],
+            vec![("sb02", 1_u64)],
+        ),
+        (
+            &[
+                "--grep",
+                "no_foo|main",
+                "--type",
+                "call",
+                "--touched",
+                "src",
+                "--tool",
+                "Edit",
+            ][..],
+            vec![("sb02", 2_u64)],
+        ),
+    ] {
+        let mut full = vec!["sessions", "--project", "tester-lint"];
+        full.extend_from_slice(args);
+        let got: Vec<(String, u64)> = json_lines(history.run(&full))?
+            .iter()
+            .map(|session| {
+                (
+                    session
+                        .get("session_id")
+                        .and_then(Value::as_str)
+                        .unwrap_or_default()
+                        .to_owned(),
+                    session
+                        .get("match_count")
+                        .and_then(Value::as_u64)
+                        .unwrap_or_default(),
+                )
+            })
+            .collect();
+        check_eq(
+            &got,
+            &want
+                .into_iter()
+                .map(|(id, count)| (id.to_owned(), count))
+                .collect::<Vec<_>>(),
+            &args.join(" "),
+        )?;
+    }
+    Ok(())
+}

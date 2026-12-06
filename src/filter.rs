@@ -101,6 +101,12 @@ pub struct Query {
     pub projects: Filter<String>,
     /// `--since` and `--until`.
     pub range: DayRange,
+    /// `sessions --tool`: exact tool names, for the calls `sessions
+    /// --touched` counts alone.
+    pub session_tools: Filter<String>,
+    /// `sessions --touched`: paths, matched part by part by `touches`, for
+    /// the sessions alone, not the records a search counts.
+    pub session_touched: Filter<String>,
     /// `--session`: session ID prefixes.
     pub sessions: Filter<String>,
     /// `--skill`: exact skill names.
@@ -344,13 +350,17 @@ impl Query {
                 .any(|want| id.starts_with(want.as_str()))
     }
 
-    /// Whether a call that `touch` tells of matches a `--touched` value
-    /// given without a leading `!`, and one given with it.
-    pub fn touch_sides(&self, touch: &Touch) -> (bool, bool) {
+    /// Whether a call of `tool` that `touch` tells of counts for `sessions
+    /// --touched`: whether it matches a value given without a leading `!`,
+    /// and one given with it, of the calls `sessions --tool` lets through.
+    pub fn touch_sides(&self, tool: &str, touch: &Touch) -> (bool, bool) {
+        if !self.session_tools.allows_name(Some(tool)) {
+            return (false, false);
+        }
         let matches = |values: &[String]| values.iter().any(|want| touch_matches(touch, want));
         (
-            matches(&self.touched.include),
-            matches(&self.touched.exclude),
+            matches(&self.session_touched.include),
+            matches(&self.session_touched.exclude),
         )
     }
 

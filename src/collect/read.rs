@@ -8,7 +8,7 @@ use core::mem;
 use std::collections::{HashMap, HashSet};
 
 use super::excerpt::excerpt;
-use super::kinds::{Records, Types};
+use super::kinds::{Records, touch};
 use super::mask::{Draft, Mask, Title};
 use super::{Pick, Reading, Select, Spot, Started};
 use jiff::Timestamp;
@@ -19,7 +19,7 @@ use crate::filter::{Facts, Filter, Query, Verdict};
 use crate::record::{FIRST_MATCH_CHARS, FirstMatch, Record as _, Turn};
 use crate::redact::Counts;
 use crate::text::{Lang, cut_text, one_line, one_line_head, one_line_spans};
-use crate::transcript::entry::{Entry, Role, Usage};
+use crate::transcript::entry::{Block, Entry, Role, Usage};
 use crate::transcript::reader::{self, MAX_LINE_BYTES, Roles};
 use crate::transcript::walk::SessionFile;
 use crate::when::Stamp;
@@ -70,6 +70,27 @@ pub struct Touching {
     pub key: (String, usize),
 }
 
+impl Touches {
+    /// Notes the call in the block `block` of the line `uuid`, which
+    /// matched a value without a leading `!` when `included` and one with it
+    /// when `excluded`.
+    fn found_call(&mut self, uuid: String, block: usize, included: bool, excluded: bool) {
+        self.calls.push(Touching {
+            excluded,
+            included,
+            key: (uuid, block),
+        });
+    }
+
+    /// No call noted yet, for the `sessions --touched` values of `query`.
+    const fn new(query: &Query) -> Self {
+        Self {
+            calls: Vec::new(),
+            needs_one: !query.session_touched.include.is_empty(),
+        }
+    }
+}
+
 /// What `sessions --touched` reads of a file: its calls that touched a
 /// `--touched` path, and whether a session needs one that matched a value
 /// without a leading `!`.
@@ -79,28 +100,6 @@ pub struct Touches {
     pub calls: Vec<Touching>,
     /// Whether a value without a leading `!` was given.
     pub needs_one: bool,
-}
-
-/// Picks the calls of a file and notes those that touched a `--touched`
-/// path.
-struct Toucher {
-    /// What it noted so far.
-    found: Touches,
-    /// Picks the calls.
-    picker: Records,
-}
-
-impl Toucher {
-    /// Notes nothing yet, for the `--touched` values of `query`.
-    fn new(query: &Query) -> Self {
-        Self {
-            found: Touches {
-                calls: Vec::new(),
-                needs_one: !query.touched.include.is_empty(),
-            },
-            picker: Records::new(Types::CALLS),
-        }
-    }
 }
 
 /// A prompt picked, whatever the range and the other filters: its line
@@ -539,38 +538,49 @@ fn matches_on<'file>(
         .collect()
 }
 
-/// Notes in `toucher`, when there is one, the calls of `entry` that changed
-/// a path or named one in a shell command and that the filters but
-/// `--touched` and `--grep` let through, each with the sides of `--touched`
-/// it matched, with `spot` saying where a line written at a time is.
+/// Notes in `found`, when there is one, the calls of `entry` that changed
+/// a path or named one in a shell command, from their input before masking,
+/// and that the filters but `--grep` let through, each with the sides of
+/// `sessions --touched` it matched, with `spot` saying where a line written
+/// at a time is.
 fn touches_on<'file>(
-    toucher: Option<&mut Toucher>,
+    found: Option<&mut Touches>,
     entry: &Entry,
     spot: impl Fn(Stamp) -> Spot<'file>,
     query: &Query,
 ) {
-    let Some(noting) = toucher else {
+    let Some(noting) = found else {
         return;
     };
+    if entry.role != Role::Assistant {
+        return;
+    }
     let Some(timestamp) = entry.timestamp else {
         return;
     };
-    if !noting.picker.wants(entry) {
-        return;
-    }
-    for (block, draft) in noting.picker.pick(&spot(timestamp), entry) {
-        let record = draft.record();
-        let mut facts = facts_of(record, "");
-        let Some(touch) = facts.touched.take() else {
+    let head = spot(timestamp).head(entry);
+    for (block, content) in entry.content.blocks.iter().enumerate() {
+        let Block::ToolUse(ref call) = *content else {
             continue;
         };
-        let (included, excluded) = query.touch_sides(touch);
-        if query.admits(&facts) && (included || excluded) {
-            noting.found.calls.push(Touching {
-                excluded,
-                included,
-                key: (record.source().uuid.clone(), block),
-            });
+        let (included, excluded) = query.touch_sides(&call.name, &touch(&call.name, &call.input));
+        let facts = Facts {
+            branch: &head.git_branch,
+            cwd: &head.cwd,
+            denial: None,
+            is_error: None,
+            kind: None,
+            project: &head.project,
+            session_id: &head.session_id,
+            skill: Some(&entry.skill),
+            text: "",
+            timestamp: timestamp.instant(),
+            tool: Some(&call.name),
+            touched: None,
+            turn: head.turn,
+        };
+        if (included || excluded) && query.admits(&facts) {
+            noting.found_call(entry.uuid.clone(), block, included, excluded);
         }
     }
 }
@@ -758,7 +768,7 @@ where
     let mut kept = Kept::new();
     let mut keeper = Keeper::new(reading);
     let mut counter = reading.mentions.map(Records::new);
-    let mut toucher = reading.touches.then(|| Toucher::new(query));
+    let mut touching = reading.touches.then(|| Touches::new(query));
     let mut elsewhere = Vec::new();
     let mut untimed = 0_usize;
     let mut used = Vec::new();
@@ -789,7 +799,7 @@ where
                 Mention::of(draft.record(), block, hits)
             }));
         }
-        touches_on(toucher.as_mut(), &entry, at, query);
+        touches_on(touching.as_mut(), &entry, at, query);
         elsewhere.extend(
             matches_on(others.as_mut(), &entry, at, query, false)
                 .into_iter()
@@ -848,7 +858,7 @@ where
         },
         title: masked_title,
         title_masked,
-        touches: toucher.map(|noted| noted.found),
+        touches: touching,
         usage: used,
     })
 }

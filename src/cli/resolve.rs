@@ -285,6 +285,7 @@ impl Flags {
                 tools: Filter::names(narrowing.tools),
                 touched: Filter::names(narrowing.touched),
                 turns: narrowing.turns,
+                ..Query::default()
             },
             reading,
             root,
@@ -1058,8 +1059,6 @@ fn sessions_config(given: SessionsFlags, environment: &Environment) -> Result<Co
     let narrowing = Narrowing {
         mentions: Some(record_types(&given.types, false, false, false)),
         subagents: given.subagents,
-        tools: given.tools,
-        touched: given.touched,
         usage: true,
         ..Narrowing::default()
     };
@@ -1074,6 +1073,9 @@ fn sessions_config(given: SessionsFlags, environment: &Environment) -> Result<Co
     if !since.is_empty() || !until.is_empty() {
         shared.reading.started = Some(started_range(&since, &until, &shared.zone)?);
     }
+    // They pick the sessions, not the records a search counts.
+    shared.query.session_tools = Filter::names(given.tools);
+    shared.query.session_touched = Filter::names(given.touched);
     shared.reading.touches = touches;
     let counts = shared.reading.mentions.is_some();
     for (flagged, flag) in [

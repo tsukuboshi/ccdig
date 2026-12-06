@@ -172,16 +172,6 @@ pub struct Results {
 }
 
 impl Types {
-    /// Calls alone, whose touched paths `sessions --touched` notes.
-    pub const CALLS: Self = Self {
-        calls: true,
-        prompts: false,
-        replies: false,
-        results: false,
-        summaries: false,
-        thinking: false,
-    };
-
     /// Prompts and replies: the conversation, which `records` lists and
     /// `sessions` searches by default.
     pub const CONVERSATION: Self = Self {
@@ -1483,7 +1473,7 @@ fn source(spot: &Spot<'_>, entry: &Entry, masked: &mut Counts) -> Source {
 
 /// What a call of `tool` with `input`, before masking, changed: the file
 /// an edit or a write went to, or a shell command, whose words may name it.
-fn touch(tool: &str, input: &Value) -> Touch {
+pub fn touch(tool: &str, input: &Value) -> Touch {
     let text = |key: &str| {
         input
             .get(key)
