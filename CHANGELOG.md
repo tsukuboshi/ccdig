@@ -53,6 +53,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   count line of Markdown and HTML adds them, as in
   `2 calls with their results`, so the results do not go out unnoticed in
   an output to share. `records --help` shows the same flag.
+- `records --help`, `sessions --help`, and `stats --help` end with the
+  keys `--fields` takes, so a key such as `started_at`, which Markdown
+  heads `Started`, can be found before a run fails on it.
 
 ### Fixed
 

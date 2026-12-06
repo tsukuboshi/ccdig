@@ -38,6 +38,7 @@ use tempfile::TempDir;
 use super::environment::Environment;
 use super::resolve::user_name;
 use crate::pipeline::VERSION;
+use crate::record::{RECORD_KEYS, SESSION_KEYS, STATS_KEYS};
 use crate::testing::{TestResult, check_eq, snapshot, time, write_transcript};
 
 /// The home directory the runs see, whatever the test process has.
@@ -1046,6 +1047,23 @@ fn help_shows_examples_and_where_the_record_flags_are() -> TestResult {
 fn in_order(text: &str, parts: &[&str]) -> bool {
     let positions: Vec<Option<usize>> = parts.iter().map(|part| text.find(part)).collect();
     positions.iter().all(Option::is_some) && positions.is_sorted()
+}
+
+#[test]
+fn the_help_of_each_command_lists_the_keys_fields_takes() -> TestResult {
+    let history = History::new("root")?;
+    for (command, keys) in [
+        ("records", &RECORD_KEYS[..]),
+        ("sessions", &SESSION_KEYS[..]),
+        ("stats", &STATS_KEYS[..]),
+    ] {
+        let help = history.run(&[command, "--help"]).out;
+        // The list is wrapped across lines.
+        let flat = help.split_whitespace().collect::<Vec<_>>().join(" ");
+        let want = format!("Keys for --fields: {}.", keys.join(", "));
+        check_eq(&flat.contains(&want), &true, &format!("{command}: {help}"))?;
+    }
+    Ok(())
 }
 
 #[test]

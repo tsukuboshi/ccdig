@@ -226,7 +226,13 @@ pub enum Command {
                       \x20 ccdig records --type call --tool Bash --igrep error --context 3 --format md\n\
                       Read on where --tool-chars or --message-chars cut a text off with the\n\
                       range the cut names, as in\n\
-                      \x20 ccdig records --type call --tool-chars 2001-4000"
+                      \x20 ccdig records --type call --tool-chars 2001-4000\n\
+                      Keys for --fields: type, agent, agent_version, session_id, session_title,\n\
+                      session_title_then, project, cwd, git_branch, timestamp, turn, tool, input,\n\
+                      tool_use_id, result, is_error, denial, text, kind, command, options, plan,\n\
+                      approved, output, permission_mode, superseded, final, model, skill, subagent,\n\
+                      subagent_type, subagent_description, parent_tool_use_id, usage, redacted,\n\
+                      source, matched, matches."
     )]
     Records {
         /// The flags that pick the records.
@@ -319,7 +325,10 @@ pub enum Command {
                       started_at and first_prompt are those of the first prompt selected, so for a\n\
                       session resumed in the range, --since lists it from the prompt it resumed with;\n\
                       keep the sessions that started in a week, from their first prompt, with\n\
-                      \x20 ccdig sessions --started-since 2026-11-16 --started-until 2026-11-22"
+                      \x20 ccdig sessions --started-since 2026-11-16 --started-until 2026-11-22\n\
+                      Keys for --fields: agent, session_id, session_title, project, cwd, git_branch,\n\
+                      file, mtime, started_at, ended_at, prompt_count, first_prompt, match_count,\n\
+                      first_match, usage, models, resume, resume_unavailable."
     )]
     Sessions {
         /// The shared flags.
@@ -393,7 +402,11 @@ pub enum Command {
                       usage adds up each response once; it is null with --by tool, type, kind,\n\
                       denial, status, or grep, which split a response's records, and left out\n\
                       when --type picks none of reply, call, and thinking, where\n\
-                      --fields usage and --sort output or cache_read are errors."
+                      --fields usage and --sort output or cache_read are errors.\n\
+                      Keys for --fields: session, project, branch, type, tool, skill, subagent,\n\
+                      subagent_type, model, kind, denial, status, grep, day, week, week_start,\n\
+                      week_end, month, session_title, file, count, empty, chars, sessions, weeks,\n\
+                      first, last, usage."
     )]
     Stats {
         /// Group the records by these keys, in this order (comma-separated,
