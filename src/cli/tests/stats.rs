@@ -480,6 +480,10 @@ fn stats_rejects_what_would_change_what_it_counts() -> TestResult {
             "ccdig: --fields usage needs --type reply, call, or thinking",
         ),
         (
+            &["--type", "prompt", "--fields", "count,duration_ms"][..],
+            "ccdig: --fields duration_ms needs --type call",
+        ),
+        (
             &["--type", "prompt,result", "--sort", "output"][..],
             "ccdig: --sort output needs --type reply, call, or thinking",
         ),

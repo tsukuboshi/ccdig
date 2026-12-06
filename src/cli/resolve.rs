@@ -1148,6 +1148,18 @@ fn stats_config(given: StatsFlags, environment: &Environment) -> Result<Config, 
     }
     // A sub-agent's kind is in its meta file, read only when asked for.
     narrowing.spawns = keys.contains(&By::SubagentType);
+    // Only a call carries the time it took to its result.
+    if !kinds.calls
+        && picked_fields
+            .include
+            .iter()
+            .any(|name| name == "duration_ms")
+    {
+        return Err(Failure::TypeForFlag {
+            flag: "--fields duration_ms",
+            kinds: "call",
+        });
+    }
     // Only a reply, a call, or a thinking block carries tokens.
     let usage = kinds.replies || kinds.calls || kinds.thinking;
     if !usage {
@@ -1196,12 +1208,14 @@ fn stats_config(given: StatsFlags, environment: &Environment) -> Result<Config, 
         shared.reading.hits = true;
     }
     let weeks = picked_fields.keeps("weeks");
+    // The results are read for the times only when the lines write them.
+    let durations = kinds.calls && picked_fields.keeps("duration_ms");
     Ok(Config::Stats {
         fields: picked_fields,
         format,
         grouping: Grouping {
             by: keys,
-            durations: kinds.calls,
+            durations,
             empty: kinds.thinking,
             limit,
             min_count: given.min_count.unwrap_or_default(),

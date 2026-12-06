@@ -168,7 +168,7 @@ fn stats(
     shared: &Shared,
 ) -> Result<Printed, Failure> {
     let corpus = gather(shared, SessionSort::Time, || {
-        Records::counting_empty_thinking(kinds)
+        Records::counting_empty_thinking(kinds, grouping.durations)
     })?;
     let groups = tally(&corpus.records, grouping, &shared.zone)?;
     let keys = columns(&grouping.by);
