@@ -2,9 +2,7 @@
 //! that read the history at least once, in a command of some example, so a
 //! reader can follow them all from examples.
 
-use clap::CommandFactory as _;
-
-use crate::cli::args::Cli;
+use crate::cli::args::history_flags;
 use crate::testing::{TestResult, check_eq};
 
 /// Each README and the heading of its use cases, kept in the binary so no
@@ -64,19 +62,7 @@ fn shows(code: &str, flag: &str) -> bool {
 
 #[test]
 fn the_use_cases_name_every_flag_of_the_commands_that_read_the_history() -> TestResult {
-    let mut flags = Vec::new();
-    for command in Cli::command().get_subcommands() {
-        if command.get_name() == "version" {
-            continue;
-        }
-        for arg in command.get_arguments() {
-            if let Some(long) = arg.get_long().filter(|_| !arg.is_hide_set()) {
-                flags.push(format!("--{long}"));
-            }
-        }
-    }
-    flags.sort();
-    flags.dedup();
+    let flags = history_flags();
     for (name, readme, heading) in READMES {
         let code = use_case_code(readme, heading)?;
         let missing: Vec<&String> = flags.iter().filter(|flag| !shows(&code, flag)).collect();

@@ -1283,6 +1283,22 @@ fn top() -> ClapCommand {
     })
 }
 
+/// The long flags the commands that read the history show in their help,
+/// as `--name`, sorted and without repeats; `version` reads none.
+#[cfg(test)]
+pub fn history_flags() -> Vec<String> {
+    let mut flags: Vec<String> = Cli::command()
+        .get_subcommands()
+        .filter(|command| command.get_name() != "version")
+        .flat_map(ClapCommand::get_arguments)
+        .filter(|arg| !arg.is_hide_set())
+        .filter_map(|arg| arg.get_long().map(|long| format!("--{long}")))
+        .collect();
+    flags.sort();
+    flags.dedup();
+    flags
+}
+
 /// The values a flag of `T` takes, as `a, b, or c`.
 pub fn value_names<T>() -> String
 where
