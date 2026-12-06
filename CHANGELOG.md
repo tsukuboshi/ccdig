@@ -22,10 +22,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - `records --no-preview` leaves the previews of the options chosen out of
   the answers to a question, in their `text` and their `options`, keeping
   the labels and the notes, as `digest` does.
-- `--project '=VALUE'` keeps the projects whose directory name or cwd is
-  the value, the directory name also as Claude Code names it after a
-  path, and `--project .` those of the current directory, so a session
-  started in a parent directory that worked under it is left out.
+- `--project '=VALUE'` keeps the projects whose directory name is the
+  value, or the name Claude Code gives the directory of a session started
+  in that path, and `--project .` those of the current directory, so a
+  session started in a parent directory that moved under it is left out.
 - `--time-format unix` and `unix-ms` write every time of JSON and JSON
   Lines as the seconds or milliseconds since the Unix epoch, numbers jq
   can subtract, as its `strptime` reads neither a fraction of a second

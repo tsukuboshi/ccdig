@@ -308,16 +308,18 @@ impl Query {
         }
     }
 
-    /// Whether the project directory's name or the cwd matches a
-    /// `--project` value: contains it, or with a leading `=`, is it, the
-    /// directory name also as Claude Code names it after a path. The
-    /// directory name is how Claude Code encodes the cwd (`/` and `.`
-    /// become `-`), so both spellings work. A leading `\=` stands for a
-    /// `=` that is part of the value.
+    /// Whether the project directory's name or the cwd contains a
+    /// `--project` value, or with a leading `=`, whether the directory's
+    /// name is the value or what Claude Code names a directory after it as
+    /// a path. The directory name is how Claude Code encodes the cwd the
+    /// session started in (`/` and `.` become `-`), so both spellings work;
+    /// a whole match leaves the cwd of each record alone, as a session
+    /// started in a parent directory can move under the value. A leading
+    /// `\=` stands for a `=` that is part of the value.
     pub fn matches_project(&self, project: &str, cwd: &str) -> bool {
         self.projects.allows(|filter| {
             if let Some(whole) = filter.strip_prefix('=') {
-                return project == whole || project == project_dir(whole) || cwd == whole;
+                return project == whole || project == project_dir(whole);
             }
             let part = filter
                 .strip_prefix('\\')

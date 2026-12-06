@@ -797,28 +797,39 @@ fn project_matches_the_directory_name_or_the_cwd() -> TestResult {
 }
 
 /// A history with a session started in `/Users/tester/blog` that works in
-/// `speakerdeck/sub` under it, and one started in
-/// `/Users/tester/blog/speakerdeck`.
+/// `speakerdeck/sub` under it, then moves to `speakerdeck`, and one
+/// started in `/Users/tester/blog/speakerdeck`.
 fn nested_projects() -> Result<History, Box<dyn Error>> {
     let history = History::new("root")?;
-    for (project, session, cwd) in [
+    for (project, session, cwds) in [
         (
             "-Users-tester-blog",
             "pa01",
-            "/Users/tester/blog/speakerdeck/sub",
+            &[
+                "/Users/tester/blog/speakerdeck/sub",
+                "/Users/tester/blog/speakerdeck",
+            ][..],
         ),
         (
             "-Users-tester-blog-speakerdeck",
             "pb02",
-            "/Users/tester/blog/speakerdeck",
+            &["/Users/tester/blog/speakerdeck"][..],
         ),
     ] {
+        let lines: Vec<String> = cwds
+            .iter()
+            .enumerate()
+            .map(|(index, cwd)| {
+                format!(
+                    r#"{{"type":"user","uuid":"{session}-{index}","sessionId":"{session}","cwd":"{cwd}","timestamp":"2026-10-15T00:0{index}:00Z","message":{{"role":"user","content":"slides"}}}}"#
+                )
+            })
+            .collect();
+        let borrowed: Vec<&str> = lines.iter().map(String::as_str).collect();
         history.write(
             &format!("{project}/{session}.jsonl"),
             fixture_time()?,
-            &[&format!(
-                r#"{{"type":"user","uuid":"{session}-1","sessionId":"{session}","cwd":"{cwd}","timestamp":"2026-10-15T00:00:00Z","message":{{"role":"user","content":"slides"}}}}"#
-            )],
+            &borrowed,
         )?;
     }
     Ok(history)
