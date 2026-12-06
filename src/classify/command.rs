@@ -26,12 +26,16 @@ const SUBCOMMANDS: [&str; 16] = [
     "yarn",
 ];
 
-/// The head of `command`: in its first line that is not blank, after the
-/// `cd` commands that start it and the variables set before the program,
-/// the program, followed by its second word when that is a flag or the
-/// program takes a subcommand; `None` for a blank command.
+/// The head of `command`: in its first line that is neither blank nor a
+/// comment, after the `cd` commands that start it and the variables set
+/// before the program, the program, followed by its second word when that
+/// is a flag, up to an `=` that gives it a value, which can be a secret, or
+/// when the program takes a subcommand; `None` for a blank command.
 pub fn head(command: &str) -> Option<String> {
-    let line = command.lines().find(|line| !line.trim().is_empty())?;
+    let line = command.lines().find(|line| {
+        let trimmed = line.trim();
+        !trimmed.is_empty() && !trimmed.starts_with('#')
+    })?;
     let parts: Vec<&str> = line.split("&&").flat_map(|part| part.split(';')).collect();
     let words = |part: &str| -> Vec<String> {
         part.split_whitespace()
@@ -49,7 +53,13 @@ pub fn head(command: &str) -> Option<String> {
         .get(1)
         .filter(|word| word.starts_with('-') || SUBCOMMANDS.contains(&program.as_str()))
         .filter(|word| !word.starts_with(['|', '>', '<', '&']));
-    Some(second.map_or_else(|| program.clone(), |word| format!("{program} {word}")))
+    Some(second.map_or_else(
+        || program.clone(),
+        |word| {
+            let flag = word.split_once('=').map_or(word.as_str(), |(name, _)| name);
+            format!("{program} {flag}")
+        },
+    ))
 }
 
 /// Whether `word` sets a variable for the program after it, as `FOO=1`.

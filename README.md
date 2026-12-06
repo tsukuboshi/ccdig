@@ -526,9 +526,10 @@ ccdig stats --type prompt --kind text --igrep 'commit' --igrep '^continue' --by 
 - The keys hold the values after masking, so with `--mask-values` the
   projects are grouped by their labels.
 - `--by command` groups the Bash calls by the head of their command: in
-  its first line, after the `cd` commands that start it and the variables
-  set before the program, the program, with its second word when that is
-  a flag, as `sed -n`, or the program takes a subcommand, as `git diff`.
+  its first line that is not a comment, after the `cd` commands that
+  start it and the variables set before the program, the program, with
+  its second word when that is a flag, as `sed -n`, up to an `=` that
+  gives it a value, or the program takes a subcommand, as `git diff`.
   So `ccdig stats --type call --tool Bash --by command --min-count 5`
   lists candidates for the rules of `permissions.allow`. The calls of the
   other tools are in the `null` group, and it needs `--type call`.

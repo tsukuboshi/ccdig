@@ -493,10 +493,11 @@ ccdig stats --type prompt --kind text --igrep 'commit' --igrep '^continue' --by 
   `--by subagent_type,subagent` で両者を分けられます。
 - キーはマスク後の値なので、`--mask-values` を使うとプロジェクトはラベルで
   まとまります。
-- `--by command` は、Bash の呼び出しをコマンドの先頭でまとめます。最初の行から、
-  先頭の `cd` と、プログラムの前の変数の設定を除き、プログラム名を取ります。
-  2 語目がフラグ（`sed -n` など）か、サブコマンドを取るプログラム（`git diff` など）
-  なら、2 語目までを含めます。
+- `--by command` は、Bash の呼び出しをコマンドの先頭でまとめます。コメントでない
+  最初の行から、先頭の `cd` と、プログラムの前の変数の設定を除き、プログラム名を
+  取ります。2 語目がフラグ（`sed -n` など）か、サブコマンドを取るプログラム
+  （`git diff` など）なら、2 語目までを含めます。フラグに `=` で値が付いていれば、
+  その前だけを残します。
   `ccdig stats --type call --tool Bash --by command --min-count 5` で、
   `permissions.allow` に足すルールの候補を並べられます。ほかのツールの呼び出しは
   `null` のグループに入り、`--type call` が要ります。

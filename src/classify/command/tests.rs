@@ -21,6 +21,12 @@ fn the_head_is_the_program_and_its_subcommand_or_first_flag() -> TestResult {
         ("aws s3 ls", Some("aws s3")),
         ("\n  ls\n", Some("ls")),
         ("cd /repo", Some("cd")),
+        ("# look first\ngit status", Some("git status")),
+        (
+            "curl --user=me:secret https://example.com",
+            Some("curl --user"),
+        ),
+        ("mysql --password=hunter2 db", Some("mysql --password")),
         ("", None),
         ("   \n  ", None),
     ] {
