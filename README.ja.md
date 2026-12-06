@@ -637,6 +637,16 @@ JSON と JSON Lines はレコードだけを書くので、`--lang` を付ける
 なり、`CCDIG_LANG` は使いません。警告、エラー、`--mask-report` の行、
 `--help` は英語のままです。
 
+`records`、`sessions`、`stats` には `--time-format` もあり、JSON と JSON Lines
+がすべての時刻をどう書くかを決めます。`rfc3339`（既定）は
+`2026-06-04T15:46:21.133+09:00` の形式、`unix` と `unix-ms` は Unix エポックからの
+秒数（小数つき）とミリ秒数（整数）で、数値として書きます。
+jq の `strptime` は小数秒も `+09:00` のようなオフセットも読めませんが、数値なら
+そのまま引き算できます。たとえば
+`ccdig records --time-format unix-ms | jq '.timestamp'` は数値を出します。
+Markdown と HTML は人が読むための時刻を書くので、`--time-format` を付けると
+エラーになります。
+
 ### 環境変数
 
 | 変数 | 既定値を与えるフラグ | 値 |

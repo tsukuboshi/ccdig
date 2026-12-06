@@ -18,6 +18,7 @@ use crate::render::html::{self, Masking};
 use crate::render::json::{self, Fields, Run, document, lines, version};
 use crate::render::markdown;
 use crate::stats::{Grouping, columns, tally};
+use crate::when::Stamp;
 use regex::Regex;
 
 /// The version of this build.
@@ -318,21 +319,22 @@ where
             .truncate(limit_end(&corpus.records, limit, around));
         corpus.sessions.truncate(limit);
     }
-    // Sorting and joining compared instants; only the offset written
-    // changes.
+    // Sorting and joining compared instants; only the offset written, and
+    // how JSON writes the time, change.
+    let shown = |stamp: Stamp| stamp.shown_in(&shared.zone).written_as(shared.time_format);
     for record in &mut corpus.records {
         let head = record.head_mut();
-        head.timestamp = head.timestamp.shown_in(&shared.zone);
+        head.timestamp = shown(head.timestamp);
         if let Some((_, _, &mut Some(ref mut answered), _)) = record.answered_mut() {
-            *answered = answered.shown_in(&shared.zone);
+            *answered = shown(*answered);
         }
     }
     for session in &mut corpus.sessions {
-        session.mtime = session.mtime.shown_in(&shared.zone);
-        session.started_at = session.started_at.shown_in(&shared.zone);
-        session.ended_at = session.ended_at.shown_in(&shared.zone);
+        session.mtime = shown(session.mtime);
+        session.started_at = shown(session.started_at);
+        session.ended_at = shown(session.ended_at);
         if let Some(ref mut first) = session.first_match {
-            first.timestamp = first.timestamp.shown_in(&shared.zone);
+            first.timestamp = shown(first.timestamp);
         }
     }
     Ok(corpus)

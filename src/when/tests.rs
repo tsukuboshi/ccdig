@@ -8,7 +8,7 @@ use std::time::SystemTime;
 use jiff::Timestamp;
 use jiff::tz::{TimeZone, TimeZoneDatabase};
 
-use super::{DayRange, Stamp};
+use super::{DayRange, Stamp, TimeFormat};
 use crate::testing::{TestResult, check_eq, label_in, zone};
 
 /// The zone the tests use, so day boundaries fall mid-UTC-day.
@@ -477,6 +477,25 @@ fn millis_after_counts_whole_milliseconds_and_never_below_zero() -> TestResult {
             &want,
             &format!("{later} after {earlier}"),
         )?;
+    }
+    Ok(())
+}
+
+#[test]
+fn a_stamp_is_written_as_rfc3339_or_epoch_seconds_or_milliseconds() -> TestResult {
+    let stamp = Stamp::parse_rfc3339("2026-10-15T09:01:32.5+09:00").ok_or("not RFC 3339")?;
+    for (format, want) in [
+        (TimeFormat::Rfc3339, r#""2026-10-15T09:01:32.5+09:00""#),
+        (TimeFormat::Unix, "1792022492.5"),
+        (TimeFormat::UnixMs, "1792022492500"),
+    ] {
+        let written = stamp.written_as(format);
+        check_eq(
+            &serde_json::to_string(&written)?.as_str(),
+            &want,
+            &format!("{format:?}"),
+        )?;
+        check_eq(&(written == stamp), &true, "the format is not compared")?;
     }
     Ok(())
 }

@@ -2802,3 +2802,56 @@ fn json_times_are_written_in_the_zone_of_the_day_range() -> TestResult {
     }
     Ok(())
 }
+
+#[test]
+fn time_format_writes_every_time_as_epoch_milliseconds_or_seconds() -> TestResult {
+    let history = History::new("root")?;
+    let first = |args: &[&str], key: &str| -> Result<Value, Box<dyn Error>> {
+        let mut full = args.to_vec();
+        full.extend(["--session", "aaaa"]);
+        let lines = json_lines(history.run_week(&full))?;
+        lines
+            .first()
+            .and_then(|line| line.get(key))
+            .cloned()
+            .ok_or_else(|| format!("no {key}").into())
+    };
+    for (args, key, want) in [
+        (
+            &["records", "--time-format", "unix-ms"][..],
+            "timestamp",
+            serde_json::json!(1_791_853_201_000_u64),
+        ),
+        (
+            &["records", "--time-format", "unix"][..],
+            "timestamp",
+            serde_json::json!(1_791_853_201.0_f64),
+        ),
+        (
+            &["sessions", "--time-format", "unix-ms"][..],
+            "started_at",
+            serde_json::json!(1_791_853_201_000_u64),
+        ),
+        (
+            &["stats", "--time-format", "unix-ms", "--by", "session"][..],
+            "first",
+            serde_json::json!(1_791_853_201_000_u64),
+        ),
+        (
+            &["records", "--time-format", "rfc3339"][..],
+            "timestamp",
+            serde_json::json!("2026-10-13T10:00:01+09:00"),
+        ),
+    ] {
+        check_eq(&first(args, key)?, &want, &args.join(" "))?;
+    }
+    check_eq(
+        &history
+            .run(&["records", "--time-format", "unix", "--format", "md"])
+            .err
+            .as_str(),
+        &"ccdig: --time-format needs --format jsonl or json\n",
+        "a page writes times for people",
+    )?;
+    Ok(())
+}

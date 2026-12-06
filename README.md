@@ -669,6 +669,16 @@ takes, stay as they are. JSON and JSON Lines write the records alone, so
 `--lang` with them is an error, while `CCDIG_LANG` is left unused there.
 Warnings, errors, the `--mask-report` line, and `--help` stay in English.
 
+`records`, `sessions`, and `stats` take `--time-format` too, which sets
+how JSON and JSON Lines write every time: `rfc3339` (default), as
+`2026-06-04T15:46:21.133+09:00`, or `unix` and `unix-ms`, the seconds,
+with the fraction, and the whole milliseconds since the Unix epoch, as
+numbers. jq can subtract those, as its `strptime` reads neither the
+fraction nor an offset such as `+09:00`, so
+`ccdig records --time-format unix-ms | jq '.timestamp'` prints numbers.
+Markdown and HTML write times for people, so `--time-format` with them
+is an error.
+
 ### Environment variables
 
 | Variable | Sets the default of | Value |

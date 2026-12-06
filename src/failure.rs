@@ -223,6 +223,10 @@ pub enum Failure {
     /// A time cannot be formatted, such as one outside the supported years.
     #[error("format time: {0}")]
     TimeFormat(#[source] jiff::Error),
+    /// `--time-format` is given with `--format md` or `html`, which write
+    /// the times for people.
+    #[error("--time-format needs --format jsonl or json")]
+    TimeFormatNeedsJson,
     /// `sessions --tool` is given without `--touched`, the calls it
     /// narrows.
     #[error("--tool needs --touched for sessions")]

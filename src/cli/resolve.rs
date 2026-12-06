@@ -6,7 +6,8 @@ use std::path::{Path, PathBuf};
 
 use super::args::{
     Activity, Command, Common, GrepMode as ArgGrepMode, MaskKind, MaskValue, Output, Prompted,
-    RecordType, Selection, Status, env_value, listed, mask_kinds, value_names,
+    RecordType, Selection, Status, TimeFormat as TimeFormatArg, env_value, listed, mask_kinds,
+    value_names,
 };
 use super::environment::Environment;
 use super::values::{self, Values};
@@ -22,7 +23,7 @@ use crate::render::digest::Limits;
 use crate::render::json::{Fields, Run};
 use crate::stats::{By, Grouping, Sort};
 use crate::text::{Lang, Span};
-use crate::when::DayRange;
+use crate::when::{DayRange, TimeFormat};
 use jiff::tz::TimeZone;
 use regex::Regex;
 
@@ -256,6 +257,7 @@ impl Flags {
             },
         )?;
         let names = mask_names(&common.masks);
+        let reading = reading(&narrowing, finds, sessions_all, lang);
         Ok(Shared {
             current,
             fail_on: fail_on(&common.fail_on, environment)?,
@@ -281,21 +283,7 @@ impl Flags {
                 touched: Filter::names(narrowing.touched),
                 turns: narrowing.turns,
             },
-            reading: Reading {
-                around: narrowing.around,
-                elsewhere: narrowing.elsewhere.filter(|_| finds),
-                excerpt: narrowing
-                    .context
-                    .or_else(|| narrowing.context_by_default.filter(|_| finds)),
-                hits: false,
-                lang,
-                mentions: narrowing.mentions.filter(|_| finds),
-                mentions_all: sessions_all && finds,
-                spawns: narrowing.spawns,
-                subagents: narrowing.subagents,
-                usage: narrowing.usage,
-                ..Reading::default()
-            },
+            reading,
             root,
             run: Run {
                 since: common.since,
@@ -305,6 +293,7 @@ impl Flags {
                 mask_values: values.labels,
                 no_mask: common.no_mask,
             },
+            time_format: TimeFormat::default(),
             zone,
         })
     }
@@ -961,6 +950,7 @@ fn records_config(given: RecordsFlags, environment: &Environment) -> Result<Conf
         });
     }
     let format: Format = output.format.into();
+    let written = time_format(output.time_format, format)?;
     let fields = fields(output.fields, &RECORD_KEYS)?;
     let cuts = Cuts {
         message: char_span(message_chars, "--message-chars")?,
@@ -980,13 +970,51 @@ fn records_config(given: RecordsFlags, environment: &Environment) -> Result<Conf
         ..picks
     };
     let flags = Flags::with_env(common, environment)?;
+    let mut shared = flags.shared(narrowing, format.is_read(), environment)?;
+    shared.time_format = written;
     Ok(Config::Records {
         cuts,
         fields,
         format,
         kinds,
-        shared: Box::new(flags.shared(narrowing, format.is_read(), environment)?),
+        shared: Box::new(shared),
     })
+}
+
+/// How to read the transcripts for the filters in `narrowing`: what a
+/// search counts and shows only when it `finds` with a pattern without a
+/// leading `!`, `sessions_all` for `sessions --grep-mode all`, and `lang`
+/// for the notes of a cut.
+fn reading(narrowing: &Narrowing, finds: bool, sessions_all: bool, lang: Lang) -> Reading {
+    Reading {
+        around: narrowing.around,
+        elsewhere: narrowing.elsewhere.filter(|_| finds),
+        excerpt: narrowing
+            .context
+            .or_else(|| narrowing.context_by_default.filter(|_| finds)),
+        hits: false,
+        lang,
+        mentions: narrowing.mentions.filter(|_| finds),
+        mentions_all: sessions_all && finds,
+        spawns: narrowing.spawns,
+        subagents: narrowing.subagents,
+        usage: narrowing.usage,
+        ..Reading::default()
+    }
+}
+
+/// The way JSON writes the times that `given` names, for `format`.
+///
+/// # Errors
+///
+/// When `given` names one for Markdown or HTML, which write times for
+/// people.
+fn time_format(given: Option<TimeFormatArg>, format: Format) -> Result<TimeFormat, Failure> {
+    match given {
+        Some(_) if format.is_read() => Err(Failure::TimeFormatNeedsJson),
+        Some(chosen) => Ok(chosen.into()),
+        None => Ok(TimeFormat::default()),
+    }
 }
 
 /// Resolves `sessions`, after checking that the flags that change which
@@ -1007,8 +1035,10 @@ fn sessions_config(given: SessionsFlags, environment: &Environment) -> Result<Co
         ..Narrowing::default()
     };
     let format: Format = given.output.format.into();
+    let written = time_format(given.output.time_format, format)?;
     let picked = fields(given.output.fields, &SESSION_KEYS)?;
     let mut shared = flags.shared(narrowing, format.is_read(), environment)?;
+    shared.time_format = written;
     // An empty value, as from an unset variable, leaves that end open.
     let since = given.started_since.unwrap_or_default();
     let until = given.started_until.unwrap_or_default();
@@ -1059,6 +1089,7 @@ fn stats_config(given: StatsFlags, environment: &Environment) -> Result<Config, 
     let subagents = given.activity.subagents;
     let (kinds, mut narrowing) = picked(given.selection, given.activity, given.prompted)?;
     let format: Format = given.output.format.into();
+    let written = time_format(given.output.time_format, format)?;
     let picked_fields = fields(given.output.fields, &STATS_KEYS)?;
     let keys = grouping_keys(given.by, given.sort)?;
     // Only a result has a denial and a status, so without one every
@@ -1108,6 +1139,7 @@ fn stats_config(given: StatsFlags, environment: &Environment) -> Result<Config, 
     }
     let flags = Flags::with_env(given.common, environment)?;
     let mut shared = flags.shared(narrowing, format.is_read(), environment)?;
+    shared.time_format = written;
     let limit = shared.limit.take();
     let mut patterns: Vec<String> = Vec::new();
     if keys.contains(&By::Grep) {

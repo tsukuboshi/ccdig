@@ -14,6 +14,7 @@ use crate::failure::Failure;
 use crate::filter;
 use crate::stats::{By, Sort};
 use crate::text;
+use crate::when;
 
 /// The flags people type for `--type`, after the `kind` key of a prompt,
 /// which is how it was typed, not its record type.
@@ -756,6 +757,17 @@ pub enum OnSkip {
     Warn,
 }
 
+/// The ways `--time-format` takes to write the times.
+#[derive(Clone, Copy, Eq, PartialEq, ValueEnum)]
+pub enum TimeFormat {
+    /// RFC 3339 with the offset, as 2026-06-04T15:46:21.133+09:00.
+    Rfc3339,
+    /// The seconds since the Unix epoch, with the fraction.
+    Unix,
+    /// The whole milliseconds since the Unix epoch.
+    UnixMs,
+}
+
 /// The languages `--lang` takes.
 #[derive(Clone, Copy, Eq, PartialEq, ValueEnum)]
 pub enum Lang {
@@ -908,6 +920,16 @@ pub struct Output {
         display_order = 60
     )]
     pub format: Format,
+    /// How jsonl and json write the times: rfc3339 with the offset, or
+    /// unix or unix-ms, the seconds or milliseconds since the Unix epoch as
+    /// numbers jq can subtract [default: rfc3339].
+    #[arg(
+        long,
+        value_name = "FORMAT",
+        help_heading = "Output",
+        display_order = 61
+    )]
+    pub time_format: Option<TimeFormat>,
 }
 
 /// What the command line asks for.
@@ -975,6 +997,16 @@ impl From<Format> for config::Format {
             Format::Json => Self::Json,
             Format::Jsonl => Self::Jsonl,
             Format::Markdown => Self::Markdown,
+        }
+    }
+}
+
+impl From<TimeFormat> for when::TimeFormat {
+    fn from(format: TimeFormat) -> Self {
+        match format {
+            TimeFormat::Rfc3339 => Self::Rfc3339,
+            TimeFormat::Unix => Self::Unix,
+            TimeFormat::UnixMs => Self::UnixMs,
         }
     }
 }

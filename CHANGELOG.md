@@ -10,6 +10,11 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- `--time-format unix` and `unix-ms` write every time of JSON and JSON
+  Lines as the seconds or milliseconds since the Unix epoch, numbers jq
+  can subtract, as its `strptime` reads neither a fraction of a second
+  nor an offset such as `+09:00`. `rfc3339` stays the default, and
+  Markdown and HTML take none.
 - A call carries `result_timestamp`, when its result was written, and
   `duration_ms`, how many milliseconds after the call, both `null`
   without a result, so the time a question took to answer comes without
