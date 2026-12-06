@@ -26,6 +26,7 @@ mod stats;
 mod subagents;
 mod timeline;
 mod touched;
+mod use_cases;
 
 use core::error::Error;
 use std::fs::{self, File};
