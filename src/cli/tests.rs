@@ -1071,14 +1071,16 @@ fn help_shows_examples_and_where_the_record_flags_are() -> TestResult {
     let history = History::new("root")?;
     let examples = [
         "Examples:\n",
-        "  # Share a log with people\n",
-        "  ccdig records --session 1a2b --type prompt,reply,call --format html --mask-report text > session.html\n",
         "  # Search past sessions\n",
         "  ccdig sessions --session '!current' --igrep deploy --sort matches --format md --limit 10\n",
-        "  # Review how you use Claude Code\n",
-        "  ccdig records --type result --tool Bash --status error --subagents --format md\n",
+        "  # Hand context to an LLM\n",
+        "  ccdig digest --session 1a2b --max-session-chars 4000\n",
+        "  # Share a log with people\n",
+        "  ccdig records --session 1a2b --type prompt,reply,call --format html --mask-report text > session.html\n",
         "  # Count usage\n",
         "  ccdig stats --by project,month --since 2026-11-01\n",
+        "  # Review how you use Claude Code\n",
+        "  ccdig records --type result --tool Bash --status error --subagents --format md\n",
         "ccdig records --help lists --type, --tool, --status, --skill, --subagents, --around, and --context,\nand the flags the commands share: the filters, --mask, --limit, and --format, which digest does not take.",
     ];
     for args in [&[][..], &["--help"][..], &["-h"][..]] {

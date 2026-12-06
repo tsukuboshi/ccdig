@@ -50,14 +50,16 @@ const KIND_FLAGS: [&str; 2] = ["--kind", "--kinds"];
                   \x20 ccdig records --session <id> --turn 76 --type reply --message-chars 301-1500\n\
                   \n\
                   Examples:\n\
-                  \x20 # Share a log with people\n\
-                  \x20 ccdig records --session 1a2b --type prompt,reply,call --format html --mask-report text > session.html\n\
                   \x20 # Search past sessions\n\
                   \x20 ccdig sessions --session '!current' --igrep deploy --sort matches --format md --limit 10\n\
-                  \x20 # Review how you use Claude Code\n\
-                  \x20 ccdig records --type result --tool Bash --status error --subagents --format md\n\
+                  \x20 # Hand context to an LLM\n\
+                  \x20 ccdig digest --session 1a2b --max-session-chars 4000\n\
+                  \x20 # Share a log with people\n\
+                  \x20 ccdig records --session 1a2b --type prompt,reply,call --format html --mask-report text > session.html\n\
                   \x20 # Count usage\n\
                   \x20 ccdig stats --by project,month --since 2026-11-01\n\
+                  \x20 # Review how you use Claude Code\n\
+                  \x20 ccdig records --type result --tool Bash --status error --subagents --format md\n\
                   \n\
                   ccdig records --help lists --type, --tool, --status, --skill, --subagents, --around, and --context,\n\
                   and the flags the commands share: the filters, --mask, --limit, and --format, which digest does not take.",
