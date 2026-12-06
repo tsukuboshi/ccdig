@@ -433,17 +433,20 @@ pub enum Command {
                       \x20 ccdig stats --type prompt --kind text --igrep 'commit' --igrep '^continue' --by grep\n\
                       weeks counts the ISO weeks the records are in; --by week adds the\n\
                       week's Monday and Sunday as week_start and week_end.\n\
-                      usage adds up each response once; it is null with --by tool, type, kind,\n\
-                      denial, status, or grep, which split a response's records, and left out\n\
+                      usage adds up each response once; it is null with --by tool, command, type,\n\
+                      kind, denial, status, or grep, which split a response's records, and left out\n\
                       when --type picks none of reply, call, and thinking, where\n\
                       --fields usage and --sort output or cache_read are errors.\n\
                       duration_ms spreads how long the calls took to their results, in\n\
                       milliseconds, with nearest-rank percentiles, as in\n\
                       \x20 ccdig stats --type call --tool AskUserQuestion --by tool\n\
-                      Keys for --fields: session, project, branch, type, tool, skill, subagent,\n\
-                      subagent_type, model, kind, denial, status, grep, day, week, week_start,\n\
-                      week_end, month, session_title, file, count, empty, chars, sessions, weeks,\n\
-                      first, last, usage, duration_ms."
+                      --by command groups the Bash calls by the head of their command, as\n\
+                      candidates for the rules of permissions.allow, as in\n\
+                      \x20 ccdig stats --type call --tool Bash --by command --min-count 5\n\
+                      Keys for --fields: session, project, branch, type, tool, command, skill,\n\
+                      subagent, subagent_type, model, kind, denial, status, grep, day, week,\n\
+                      week_start, week_end, month, session_title, file, count, empty, chars,\n\
+                      sessions, weeks, first, last, usage, duration_ms."
     )]
     Stats {
         /// Group the records by these keys, in this order (comma-separated,
@@ -848,6 +851,10 @@ pub enum SessionSort {
 pub enum StatsKey {
     /// The git branch.
     Branch,
+    /// The head of the command a Bash call ran: the program, and its
+    /// subcommand or first flag, after the cd commands before it, as git
+    /// diff or sed -n; the other tools' calls are in the null line.
+    Command,
     /// The day, in --tz.
     Day,
     /// Why a tool call did not run, from its result.
@@ -1067,6 +1074,7 @@ impl From<StatsKey> for By {
     fn from(key: StatsKey) -> Self {
         match key {
             StatsKey::Branch => Self::Branch,
+            StatsKey::Command => Self::Command,
             StatsKey::Day => Self::Day,
             StatsKey::Denial => Self::Denial,
             StatsKey::Grep => Self::Grep,

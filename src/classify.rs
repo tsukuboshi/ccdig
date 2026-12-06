@@ -2,6 +2,7 @@
 //! command expansions back into what was typed, and reading what the user
 //! answered through a dialog.
 
+pub mod command;
 pub mod denial;
 pub mod human;
 pub mod response;

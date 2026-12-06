@@ -490,7 +490,7 @@ ccdig stats --type prompt --kind text --igrep 'commit' --igrep '^continue' --by 
 
 | Flag | Does |
 | --- | --- |
-| `--by KEY` | Groups by these keys, comma-separated or repeated, in that order: `session`, `project`, `branch`, `type`, `tool`, `skill`, `subagent`, `subagent_type`, `model`, `kind`, `denial`, `status`, `grep`, `day`, `week`, or `month`. Without it, all the records are one group, and nothing is written when there are none |
+| `--by KEY` | Groups by these keys, comma-separated or repeated, in that order: `session`, `project`, `branch`, `type`, `tool`, `command`, `skill`, `subagent`, `subagent_type`, `model`, `kind`, `denial`, `status`, `grep`, `day`, `week`, or `month`. Without it, all the records are one group, and nothing is written when there are none |
 | `--min-count N` | Leaves out the groups with fewer than N records, counting the thinking blocks without text with `--type thinking` |
 | `--sort SORT` | `count` (default), `chars`, `output`, or `cache_read`, the most first, or `key`, by the values of the keys, those of `grep` in the order the patterns were typed. Groups that tie are in the order of their keys |
 | `--limit N` | Keeps the first N groups after sorting |
@@ -524,6 +524,13 @@ ccdig stats --type prompt --kind text --igrep 'commit' --igrep '^continue' --by 
   tells them apart.
 - The keys hold the values after masking, so with `--mask-values` the
   projects are grouped by their labels.
+- `--by command` groups the Bash calls by the head of their command: in
+  its first line, after the `cd` commands that start it and the variables
+  set before the program, the program, with its second word when that is
+  a flag, as `sed -n`, or the program takes a subcommand, as `git diff`.
+  So `ccdig stats --type call --tool Bash --by command --min-count 5`
+  lists candidates for the rules of `permissions.allow`. The calls of the
+  other tools are in the `null` group, and it needs `--type call`.
 - Markdown and HTML say above the table what `Chars` counts, and leave
   out the columns of `usage` and `duration_ms` when they are `null` on
   every line, as `usage` is with `--by tool`. JSON and JSON Lines write
@@ -953,8 +960,8 @@ the first four `Prompt`, an `answer` `Answer`, and a `plan` `Plan`.
   `sessions` also reads the assistant lines.
 - A `stats` record adds up in `usage` the tokens its records carry, so
   each response counts once, and only when a record of it is kept; the
-  sum is not that of `sessions`. With `--by tool`, `type`, `kind`,
-  `denial`, `status`, or `grep`, the
+  sum is not that of `sessions`. With `--by tool`, `command`, `type`,
+  `kind`, `denial`, `status`, or `grep`, the
   records of one response are in different groups, so `usage` is `null`,
   and `--sort output` and `--sort cache_read` are errors. It is `null`
   too when no record carries tokens, and not written when `--type` picks

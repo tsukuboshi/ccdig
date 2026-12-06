@@ -459,7 +459,7 @@ ccdig stats --type prompt --kind text --igrep 'commit' --igrep '^continue' --by 
 
 | フラグ | 働き |
 | --- | --- |
-| `--by KEY` | これらのキーで、指定した順にまとめる（カンマ区切りか繰り返しで指定）。キーは `session`・`project`・`branch`・`type`・`tool`・`skill`・`subagent`・`subagent_type`・`model`・`kind`・`denial`・`status`・`grep`・`day`・`week`・`month`。省くと全レコードで 1 グループで、レコードが無ければ何も出さない |
+| `--by KEY` | これらのキーで、指定した順にまとめる（カンマ区切りか繰り返しで指定）。キーは `session`・`project`・`branch`・`type`・`tool`・`command`・`skill`・`subagent`・`subagent_type`・`model`・`kind`・`denial`・`status`・`grep`・`day`・`week`・`month`。省くと全レコードで 1 グループで、レコードが無ければ何も出さない |
 | `--min-count N` | レコードが N 件未満のグループを出さない。`--type thinking` のときは、本文が残っていない思考ブロックも数える |
 | `--sort SORT` | `count`（既定）・`chars`・`output`・`cache_read` は多い順、`key` はキーの値の順で、`grep` のグループはパターンを打った順。同じ値のグループはキーの順に並ぶ |
 | `--limit N` | 並べ替えた後の先頭 N グループを残す |
@@ -492,6 +492,13 @@ ccdig stats --type prompt --kind text --igrep 'commit' --igrep '^continue' --by 
   `--by subagent_type,subagent` で両者を分けられます。
 - キーはマスク後の値なので、`--mask-values` を使うとプロジェクトはラベルで
   まとまります。
+- `--by command` は、Bash の呼び出しをコマンドの先頭でまとめます。最初の行から、
+  先頭の `cd` と、プログラムの前の変数の設定を除き、プログラム名を取ります。
+  2 語目がフラグ（`sed -n` など）か、サブコマンドを取るプログラム（`git diff` など）
+  なら、2 語目までを含めます。
+  `ccdig stats --type call --tool Bash --by command --min-count 5` で、
+  `permissions.allow` に足すルールの候補を並べられます。ほかのツールの呼び出しは
+  `null` のグループに入り、`--type call` が要ります。
 - Markdown と HTML は、`Chars` が何を数えたかを表の上に書き、`usage` と
   `duration_ms` が全行 `null` のとき（`--by tool` の `usage` など）は、その列を
   省きます。JSON と JSON Lines は省かずに書きます。
@@ -907,8 +914,8 @@ Markdown と HTML の見出しは、最初の 4 つが `Prompt`、`answer` が `
   行も読みます。
 - `stats` のレコードの `usage` は、そのレコードが運ぶトークン数の合計です。
   1 回の応答は 1 回だけ数え、記録が 1 件でも残った応答だけが入るので、
-  `sessions` の合計とは一致しません。`--by tool`・`type`・`kind`・`denial`・
-  `status`・`grep` では 1 回の
+  `sessions` の合計とは一致しません。`--by tool`・`command`・`type`・`kind`・
+  `denial`・`status`・`grep` では 1 回の
   応答の記録が別々のグループに入るので `usage` は `null` で、
   `--sort output` と `--sort cache_read` はエラーです。トークン数を運ぶ記録が
   無いときも `null` で、`--type prompt` のように `--type` がトークン数を運ぶ

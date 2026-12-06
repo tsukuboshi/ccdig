@@ -1131,6 +1131,13 @@ fn stats_config(given: StatsFlags, environment: &Environment) -> Result<Config, 
             });
         }
     }
+    // Only a Bash call has a command.
+    if keys.contains(&By::Command) && !kinds.calls {
+        return Err(Failure::TypeForFlag {
+            flag: "--by command",
+            kinds: "call",
+        });
+    }
     // Without the sub-agent transcripts, every record has no sub-agent.
     for key in [By::Subagent, By::SubagentType] {
         if keys.contains(&key) && !subagents {

@@ -9,6 +9,7 @@ use std::io;
 use jiff::tz::TimeZone;
 use serde_json::Value;
 
+use crate::classify::command;
 use crate::failure::Failure;
 use crate::record::{Durations, Group, GroupDurations, GroupUsage, Record as _, Turn};
 use crate::transcript::entry::Usage;
@@ -19,6 +20,8 @@ use crate::when::Stamp;
 pub enum By {
     /// The git branch.
     Branch,
+    /// The head of the command a Bash call ran, such as `git diff`.
+    Command,
     /// The day the record was written, in the output's zone.
     Day,
     /// Why a tool call did not run, from its result.
@@ -172,6 +175,7 @@ impl By {
     pub const fn name(self) -> &'static str {
         match self {
             Self::Branch => "branch",
+            Self::Command => "command",
             Self::Day => "day",
             Self::Denial => "denial",
             Self::Grep => "grep",
@@ -197,7 +201,13 @@ impl By {
     pub const fn splits_responses(self) -> bool {
         matches!(
             self,
-            Self::Denial | Self::Grep | Self::Kind | Self::Status | Self::Tool | Self::Type
+            Self::Command
+                | Self::Denial
+                | Self::Grep
+                | Self::Kind
+                | Self::Status
+                | Self::Tool
+                | Self::Type
         )
     }
 
@@ -208,6 +218,20 @@ impl By {
         let head = turn.head();
         let text = match self {
             Self::Branch => head.git_branch.clone(),
+            Self::Command => match *turn {
+                Turn::Call(ref call) if call.tool == "Bash" => call
+                    .input
+                    .get("command")
+                    .and_then(Value::as_str)
+                    .and_then(command::head)
+                    .unwrap_or_default(),
+                Turn::Call(_)
+                | Turn::Prompt(_)
+                | Turn::Reply(_)
+                | Turn::Result(_)
+                | Turn::Summary(_)
+                | Turn::Thinking(_) => String::new(),
+            },
             Self::Day => head.timestamp.date_label(zone)?,
             Self::Denial => match *turn {
                 Turn::Result(ref result) => result.denial.clone(),

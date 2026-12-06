@@ -1271,6 +1271,7 @@ fn the_keys_fields_takes_are_the_keys_stats_writes() -> TestResult {
         By::Branch,
         By::Type,
         By::Tool,
+        By::Command,
         By::Skill,
         By::Subagent,
         By::SubagentType,

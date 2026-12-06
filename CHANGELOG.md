@@ -10,6 +10,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- `stats --by command` groups the Bash calls by the head of their
+  command, as `git diff` or `sed -n`, after the `cd` commands before it,
+  so the candidates for the rules of `permissions.allow` are counted
+  without jq. It needs `--type call`.
 - `records --help` lists the main keys of each type of record and shows
   how jq takes out a key of `input`, such as `file_path` of `Edit`, and
   the README lists the keys of `input` for the common tools.

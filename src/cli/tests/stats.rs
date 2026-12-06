@@ -664,3 +664,23 @@ fn by_tool_spreads_the_time_each_call_took_to_its_result() -> TestResult {
     )?;
     Ok(())
 }
+
+#[test]
+fn by_command_groups_the_bash_calls_by_the_head_of_their_command() -> TestResult {
+    let history = plans()?;
+    let got = stats(&history, &["--by", "command", "--type", "call"])?;
+    check_eq(
+        &pick(&got, &["command", "count", "usage"]),
+        &vec![json!([null, 3_u64, null]), json!(["ls", 1_u64, null])],
+        "the calls of other tools have no command",
+    )?;
+    check_eq(
+        &history
+            .run_week(&["stats", "--by", "command", "--type", "prompt"])
+            .err
+            .as_str(),
+        &"ccdig: --by command needs --type call\n",
+        "only calls have a command",
+    )?;
+    Ok(())
+}
