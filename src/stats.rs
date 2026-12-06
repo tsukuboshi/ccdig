@@ -9,8 +9,9 @@ use std::io;
 use jiff::tz::TimeZone;
 use serde_json::Value;
 
+use crate::classify::command;
 use crate::failure::Failure;
-use crate::record::{Group, GroupUsage, Record as _, Turn};
+use crate::record::{Durations, Group, GroupDurations, GroupUsage, Record as _, Turn};
 use crate::transcript::entry::Usage;
 use crate::when::Stamp;
 
@@ -19,6 +20,8 @@ use crate::when::Stamp;
 pub enum By {
     /// The git branch.
     Branch,
+    /// The head of the command a Bash call ran, such as `git diff`.
+    Command,
     /// The day the record was written, in the output's zone.
     Day,
     /// Why a tool call did not run, from its result.
@@ -56,10 +59,16 @@ pub enum By {
 
 /// How to group records and which groups to keep.
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "each bool turns on one key the lines write, apart from the others"
+)]
 pub struct Grouping {
     /// The keys, in the order the lines write them; none for one line of
     /// every record.
     pub by: Vec<By>,
+    /// Whether the lines write `duration_ms`: when calls are picked.
+    pub durations: bool,
     /// Whether the lines write `empty`: with `--type thinking`.
     pub empty: bool,
     /// How many groups to keep after sorting, `None` for all of them.
@@ -134,6 +143,8 @@ struct Tally<'records> {
     chars: usize,
     /// How many records, the thinking blocks without text left out.
     count: usize,
+    /// How long each call that got a result took to it, in milliseconds.
+    durations: Vec<u64>,
     /// How many thinking blocks without text.
     empty: usize,
     /// The time of the first record.
@@ -164,6 +175,7 @@ impl By {
     pub const fn name(self) -> &'static str {
         match self {
             Self::Branch => "branch",
+            Self::Command => "command",
             Self::Day => "day",
             Self::Denial => "denial",
             Self::Grep => "grep",
@@ -189,7 +201,13 @@ impl By {
     pub const fn splits_responses(self) -> bool {
         matches!(
             self,
-            Self::Denial | Self::Grep | Self::Kind | Self::Status | Self::Tool | Self::Type
+            Self::Command
+                | Self::Denial
+                | Self::Grep
+                | Self::Kind
+                | Self::Status
+                | Self::Tool
+                | Self::Type
         )
     }
 
@@ -200,6 +218,20 @@ impl By {
         let head = turn.head();
         let text = match self {
             Self::Branch => head.git_branch.clone(),
+            Self::Command => match *turn {
+                Turn::Call(ref call) if call.tool == "Bash" => call
+                    .input
+                    .get("command")
+                    .and_then(Value::as_str)
+                    .and_then(command::head)
+                    .unwrap_or_default(),
+                Turn::Call(_)
+                | Turn::Prompt(_)
+                | Turn::Reply(_)
+                | Turn::Result(_)
+                | Turn::Summary(_)
+                | Turn::Thinking(_) => String::new(),
+            },
             Self::Day => head.timestamp.date_label(zone)?,
             Self::Denial => match *turn {
                 Turn::Result(ref result) => result.denial.clone(),
@@ -295,6 +327,11 @@ impl<'records> Tally<'records> {
         if let Some(tokens) = usage(turn) {
             self.usage.get_or_insert_default().add(tokens);
         }
+        if let Turn::Call(ref call) = *turn
+            && let Some(took) = call.duration_ms
+        {
+            self.durations.push(took);
+        }
         if !self.lead.subagent().is_empty() && turn.subagent().is_empty() {
             self.lead = turn;
         }
@@ -340,6 +377,11 @@ impl<'records> Tally<'records> {
                 (true, false, Some(tokens)) => GroupUsage::Tokens(tokens),
                 (true, true, _) | (true, false, None) => GroupUsage::Null,
             },
+            duration_ms: if grouping.durations {
+                spread(self.durations).map_or(GroupDurations::Null, GroupDurations::Spread)
+            } else {
+                GroupDurations::Omitted
+            },
         })
     }
 
@@ -349,6 +391,7 @@ impl<'records> Tally<'records> {
         Self {
             chars: 0,
             count: 0,
+            durations: Vec::new(),
             empty: 0,
             first: at,
             last: at,
@@ -581,3 +624,27 @@ const fn usage(turn: &Turn) -> Option<Usage> {
 
 #[cfg(test)]
 mod tests;
+
+/// How long `values`, in milliseconds, took: how many, the median, the
+/// 90th and the 95th percentiles by nearest rank, and the longest; `None`
+/// for none.
+fn spread(mut values: Vec<u64>) -> Option<Durations> {
+    values.sort_unstable();
+    let count = values.len();
+    // The nearest rank of `percent`: the smallest value with at least that
+    // share of the values at or below it.
+    let rank = |percent: usize| {
+        let at = count
+            .saturating_mul(percent)
+            .div_ceil(100)
+            .saturating_sub(1);
+        values.get(at).copied()
+    };
+    Some(Durations {
+        count,
+        median: rank(50)?,
+        p90: rank(90)?,
+        p95: rank(95)?,
+        max: values.last().copied()?,
+    })
+}

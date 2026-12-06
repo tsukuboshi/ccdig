@@ -17,6 +17,7 @@ use crate::testing::{TestResult, check_eq, for_all, hostile_text};
 /// Every key `--by` takes.
 const KEYS: &[By] = &[
     By::Branch,
+    By::Command,
     By::Day,
     By::Kind,
     By::Model,

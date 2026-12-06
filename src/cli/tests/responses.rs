@@ -4,7 +4,7 @@
 
 use core::error::Error;
 
-use serde_json::Value;
+use serde_json::{Value, json};
 
 use super::{History, fixture_time, json_lines, strings};
 use crate::testing::{TestResult, check_eq};
@@ -867,5 +867,82 @@ fn a_search_does_not_match_an_option_the_user_did_not_pick() -> TestResult {
         "develop",
     ]))?;
     check_eq(&found.len(), &0, "records")?;
+    Ok(())
+}
+
+#[test]
+fn no_preview_keeps_the_labels_of_the_options_chosen_and_drops_their_previews() -> TestResult {
+    let history = asked()?;
+    let prompts = json_lines(history.run(&[
+        "records",
+        "--session",
+        "oooo",
+        "--type",
+        "prompt",
+        "--kind",
+        "answer",
+        "--no-preview",
+    ]))?;
+    let first = prompts.first().ok_or("no answer")?;
+    check_eq(
+        &first.get("text").and_then(Value::as_str),
+        &Some(
+            "\"Which branch?\"=\"main (Recommended)\" user notes: keep it short, \"Which parts?\"=\"docs, tests\"",
+        ),
+        "the text without the preview",
+    )?;
+    check_eq(
+        &first
+            .pointer("/options/0/choices")
+            .and_then(Value::as_array)
+            .map(|choices| {
+                choices
+                    .iter()
+                    .map(|choice| (choice.get("label").cloned(), choice.get("preview").cloned()))
+                    .collect::<Vec<_>>()
+            }),
+        &Some(vec![
+            (Some(json!("main (Recommended)")), Some(json!(""))),
+            (Some(json!("develop")), Some(json!(""))),
+        ]),
+        "the labels without the previews",
+    )?;
+    let page = history
+        .run(&[
+            "records",
+            "--session",
+            "oooo",
+            "--type",
+            "prompt",
+            "--kind",
+            "answer",
+            "--no-preview",
+            "--format",
+            "md",
+        ])
+        .out;
+    check_eq(&page.contains("git switch"), &false, &page)?;
+    check_eq(&page.contains("main (Recommended)"), &true, &page)?;
+    Ok(())
+}
+
+#[test]
+fn no_preview_leaves_the_previews_out_of_the_question_calls_and_results_too() -> TestResult {
+    let history = asked()?;
+    let records = json_lines(history.run(&[
+        "records",
+        "--session",
+        "oooo",
+        "--type",
+        "call,result",
+        "--tool",
+        "AskUserQuestion",
+        "--no-preview",
+    ]))?;
+    let printed = serde_json::to_string(&records)?;
+    check_eq(&printed.contains("git switch"), &false, &printed)?;
+    check_eq(&printed.contains("selected preview"), &false, &printed)?;
+    check_eq(&printed.contains("main (Recommended)"), &true, &printed)?;
+    check_eq(&printed.contains("keep it short"), &true, "the notes stay")?;
     Ok(())
 }

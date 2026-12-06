@@ -19,9 +19,9 @@ use super::markdown;
 use super::view::Fact;
 use super::words;
 use crate::record::{
-    AGENT, Asked, Choice, FirstMatch, Group, GroupUsage, Head, Kind, MatchLine, Outcome, Prompt,
-    RECORD_KEYS, Reply, SESSION_KEYS, STATS_KEYS, Search, Session, Source, Spawned, Summary,
-    ToolCall, ToolResult, Touch, Turn,
+    AGENT, Asked, Choice, FirstMatch, Group, GroupDurations, GroupUsage, Head, Kind, MatchLine,
+    Outcome, Prompt, RECORD_KEYS, Reply, SESSION_KEYS, STATS_KEYS, Search, Session, Source,
+    Spawned, Summary, ToolCall, ToolResult, Touch, Turn,
 };
 use crate::redact::Counts;
 use crate::stats::{By, Grouping, columns, tally};
@@ -192,6 +192,7 @@ fn sample_groups() -> Result<Vec<Group>, Box<dyn Error>> {
                 cache_read: 30_000,
                 cache_creation: 400,
             }),
+            duration_ms: GroupDurations::Omitted,
         },
         Group {
             keys: keys("22222222-2222-4222-8222-222222222222", None)?,
@@ -203,6 +204,7 @@ fn sample_groups() -> Result<Vec<Group>, Box<dyn Error>> {
             first: at("2026-10-14T00:05:00Z")?,
             last: at("2026-10-14T00:05:00Z")?,
             usage: GroupUsage::Null,
+            duration_ms: GroupDurations::Omitted,
         },
     ])
 }
@@ -423,12 +425,12 @@ fn stats_by_week_without_usage_have_its_days_and_no_token_columns() -> TestResul
         Lang::En,
     )?;
     check_eq(
-        &out.lines().nth(4),
+        &out.lines().nth(5),
         &Some("| Week | Week start | Week end | Count | Chars | Sessions | First | Last |"),
         &out,
     )?;
     check_eq(
-        &out.lines().nth(6),
+        &out.lines().nth(7),
         &Some(
             "| `2026-W53` | `2026-12-28` | `2027-01-03` | 1 | 0 | 1 | 2026-10-14 00:05 UTC | 2026-10-14 00:05 UTC |",
         ),
@@ -573,12 +575,19 @@ fn the_digest_in_japanese() -> TestResult {
 
 #[test]
 fn every_stats_column_has_a_japanese_heading() -> TestResult {
-    let keys = STATS_KEYS.into_iter().filter(|&key| key != "usage").chain([
-        "input",
-        "output",
-        "cache_read",
-        "cache_creation",
-    ]);
+    let keys = STATS_KEYS
+        .into_iter()
+        .filter(|&key| key != "usage" && key != "duration_ms")
+        .chain([
+            "input",
+            "output",
+            "cache_read",
+            "cache_creation",
+            "median_ms",
+            "p90_ms",
+            "p95_ms",
+            "max_ms",
+        ]);
     for key in keys {
         check_eq(&words::stats_column_ja(key).is_some(), &true, key)?;
     }
@@ -790,6 +799,8 @@ fn the_new_kinds_as_json_lines_and_markdown() -> TestResult {
             denial: String::new(),
             text: "fatal: not a git repository".to_owned(),
         }),
+        result_timestamp: None,
+        duration_ms: None,
         skill: "weekly-report".to_owned(),
         subagent: "agent-1".to_owned(),
         spawned: Spawned::default(),
@@ -925,6 +936,8 @@ fn call_at(
         tool_use_id: id.to_owned(),
         touched: Touch::Nothing,
         result,
+        result_timestamp: None,
+        duration_ms: None,
         skill: String::new(),
         subagent: String::new(),
         spawned: Spawned::default(),
@@ -1258,6 +1271,7 @@ fn the_keys_fields_takes_are_the_keys_stats_writes() -> TestResult {
         By::Branch,
         By::Type,
         By::Tool,
+        By::Command,
         By::Skill,
         By::Subagent,
         By::SubagentType,
@@ -1281,12 +1295,20 @@ fn the_keys_fields_takes_are_the_keys_stats_writes() -> TestResult {
             &[][..],
             false,
             vec![
-                "count", "chars", "sessions", "weeks", "first", "last", "usage",
+                "count",
+                "chars",
+                "sessions",
+                "weeks",
+                "first",
+                "last",
+                "usage",
+                "duration_ms",
             ],
         ),
     ] {
         let grouping = Grouping {
             by: keys.to_vec(),
+            durations: true,
             empty,
             usage: true,
             weeks: true,
@@ -1592,7 +1614,7 @@ fn markdown_counts_the_sessions_the_matches_and_the_groups() -> TestResult {
     )?;
     let stats = markdown::stats(&sample_groups()?, &[], &zone, &Fields::default(), Lang::En)?;
     check_eq(
-        &stats.starts_with("# Stats\n\n- Groups: 2\n\n| Count |"),
+        &stats.starts_with("# Stats\n\n- Groups: 2\n- Chars: "),
         &true,
         &stats,
     )?;

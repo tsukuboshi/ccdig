@@ -4,6 +4,7 @@ source: src/testing.rs
 # Stats
 
 - Groups: 2
+- Chars: the characters of the text, and of a call's input as compact JSON, after masking
 
 | Session | Session title | Project | File | Count | Chars | Weeks | First | Last | Input | Output | Cache read | Cache creation |
 | --- | --- | --- | --- | ---: | ---: | ---: | --- | --- | ---: | ---: | ---: | ---: |

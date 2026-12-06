@@ -8,7 +8,7 @@ use core::mem;
 use std::collections::{HashMap, HashSet};
 
 use super::excerpt::excerpt;
-use super::kinds::Records;
+use super::kinds::{Records, touch};
 use super::mask::{Draft, Mask, Title};
 use super::{Pick, Reading, Select, Spot, Started};
 use jiff::Timestamp;
@@ -19,7 +19,7 @@ use crate::filter::{Facts, Filter, Query, Verdict};
 use crate::record::{FIRST_MATCH_CHARS, FirstMatch, Record as _, Turn};
 use crate::redact::Counts;
 use crate::text::{Lang, cut_text, one_line, one_line_head, one_line_spans};
-use crate::transcript::entry::{Entry, Role, Usage};
+use crate::transcript::entry::{Block, Entry, Role, Usage};
 use crate::transcript::reader::{self, MAX_LINE_BYTES, Roles};
 use crate::transcript::walk::SessionFile;
 use crate::when::Stamp;
@@ -52,8 +52,54 @@ pub struct Read<T> {
     pub title: String,
     /// What masking the title counted.
     pub title_masked: Counts,
+    /// With `Reading::touches`, the calls that touched a `--touched` path.
+    pub touches: Option<Touches>,
     /// The tokens of each response in the range, by response ID.
     pub usage: Vec<Spent>,
+}
+
+/// A call in the range that changed a path or named it in a shell command,
+/// for `sessions --touched`: which side of `--touched` it matched.
+#[derive(Clone, Debug)]
+pub struct Touching {
+    /// Whether it matched a value given with a leading `!`.
+    pub excluded: bool,
+    /// Whether it matched a value given without one.
+    pub included: bool,
+    /// Its line ID and block, which a resumed copy repeats.
+    pub key: (String, usize),
+}
+
+impl Touches {
+    /// Notes the call in the block `block` of the line `uuid`, which
+    /// matched a value without a leading `!` when `included` and one with it
+    /// when `excluded`.
+    fn found_call(&mut self, uuid: String, block: usize, included: bool, excluded: bool) {
+        self.calls.push(Touching {
+            excluded,
+            included,
+            key: (uuid, block),
+        });
+    }
+
+    /// No call noted yet, for the `sessions --touched` values of `query`.
+    const fn new(query: &Query) -> Self {
+        Self {
+            calls: Vec::new(),
+            needs_one: !query.session_touched.include.is_empty(),
+        }
+    }
+}
+
+/// What `sessions --touched` reads of a file: its calls that touched a
+/// `--touched` path, and whether a session needs one that matched a value
+/// without a leading `!`.
+#[derive(Clone, Debug, Default)]
+pub struct Touches {
+    /// The calls, in file order.
+    pub calls: Vec<Touching>,
+    /// Whether a value without a leading `!` was given.
+    pub needs_one: bool,
 }
 
 /// A prompt picked, whatever the range and the other filters: its line
@@ -345,6 +391,15 @@ where
             self.responses.push(key);
         }
     }
+
+    /// Nothing kept yet.
+    fn new() -> Self {
+        Self {
+            drafts: Vec::new(),
+            priced: HashSet::new(),
+            responses: Vec::new(),
+        }
+    }
 }
 
 impl<T> Keeper<T>
@@ -483,6 +538,53 @@ fn matches_on<'file>(
         .collect()
 }
 
+/// Notes in `found`, when there is one, the calls of `entry` that changed
+/// a path or named one in a shell command, from their input before masking,
+/// and that the filters but `--grep` let through, each with the sides of
+/// `sessions --touched` it matched, with `spot` saying where a line written
+/// at a time is.
+fn touches_on<'file>(
+    found: Option<&mut Touches>,
+    entry: &Entry,
+    spot: impl Fn(Stamp) -> Spot<'file>,
+    query: &Query,
+) {
+    let Some(noting) = found else {
+        return;
+    };
+    if entry.role != Role::Assistant {
+        return;
+    }
+    let Some(timestamp) = entry.timestamp else {
+        return;
+    };
+    let head = spot(timestamp).head(entry);
+    for (block, content) in entry.content.blocks.iter().enumerate() {
+        let Block::ToolUse(ref call) = *content else {
+            continue;
+        };
+        let (included, excluded) = query.touch_sides(&call.name, &touch(&call.name, &call.input));
+        let facts = Facts {
+            branch: &head.git_branch,
+            cwd: &head.cwd,
+            denial: None,
+            is_error: None,
+            kind: None,
+            project: &head.project,
+            session_id: &head.session_id,
+            skill: Some(&entry.skill),
+            text: "",
+            timestamp: timestamp.instant(),
+            tool: Some(&call.name),
+            touched: None,
+            turn: head.turn,
+        };
+        if (included || excluded) && query.admits(&facts) {
+            noting.found_call(entry.uuid.clone(), block, included, excluded);
+        }
+    }
+}
+
 /// The lines the reader delivers: those the picker `wanted`, the assistant
 /// lines `reading` needs for the tokens and the matches it counts, and
 /// those `others`, picking the kinds a search leaves out, counts.
@@ -492,6 +594,7 @@ fn reader_roles(wanted: Roles, reading: Reading, others: Option<&Records>) -> Ro
         assistant: wanted.assistant
             || reading.usage
             || reading.mentions.is_some()
+            || reading.touches
             || left_out.is_some_and(|roles| roles.assistant),
         calls_to: wanted.calls_to,
         user: wanted.user || left_out.is_some_and(|roles| roles.user),
@@ -555,6 +658,7 @@ where
     let mut sealed = Vec::with_capacity(kept.drafts.len());
     for ((block, mut draft), response) in kept.drafts.into_iter().zip(kept.responses) {
         draft.answer(mask, |id| picker.outcome(id));
+        draft.time_answer(|id| picker.answered_at(id));
         draft.write_output(mask, |line| picker.output(line));
         let superseded = picker.superseded(draft.record());
         if superseded {
@@ -587,6 +691,30 @@ where
     sealed
 }
 
+/// What the filters read of `record`, with `text` for `--grep`.
+fn facts_of<'record, T>(record: &'record T, text: &'record str) -> Facts<'record>
+where
+    T: Select,
+{
+    let head = record.head();
+    let extra = record.extra();
+    Facts {
+        branch: &head.git_branch,
+        cwd: &head.cwd,
+        denial: extra.denial,
+        is_error: extra.is_error,
+        kind: extra.kind,
+        project: &head.project,
+        session_id: &head.session_id,
+        skill: extra.skill,
+        text,
+        timestamp: head.timestamp.instant(),
+        tool: extra.tool,
+        touched: extra.touched,
+        turn: head.turn,
+    }
+}
+
 /// What the filters in `query` make of `draft`, noting in it which
 /// including patterns matched it when `hits` asks and it is a match, each
 /// tested once. Without `hits`, the patterns stop at the first that
@@ -596,28 +724,12 @@ where
     T: Select,
 {
     let record = draft.record();
-    let head = record.head();
-    let extra = record.extra();
     let text = if query.grep.is_empty() {
         Cow::Borrowed("")
     } else {
         record.grep_text()
     };
-    let facts = Facts {
-        branch: &head.git_branch,
-        cwd: &head.cwd,
-        denial: extra.denial,
-        is_error: extra.is_error,
-        kind: extra.kind,
-        project: &head.project,
-        session_id: &head.session_id,
-        skill: extra.skill,
-        text: &text,
-        timestamp: head.timestamp.instant(),
-        tool: extra.tool,
-        touched: extra.touched,
-        turn: head.turn,
-    };
+    let facts = facts_of(record, &text);
     if !hits {
         return query.verdict(&facts);
     }
@@ -653,13 +765,10 @@ where
     let mut lines = reader::open(&file.path, MAX_LINE_BYTES, roles)
         .map_err(|error| format!("open transcript: {error}"))?;
     let mut titles = Titles::default();
-    let mut kept = Kept {
-        drafts: Vec::new(),
-        priced: HashSet::new(),
-        responses: Vec::new(),
-    };
+    let mut kept = Kept::new();
     let mut keeper = Keeper::new(reading);
     let mut counter = reading.mentions.map(Records::new);
+    let mut touching = reading.touches.then(|| Touches::new(query));
     let mut elsewhere = Vec::new();
     let mut untimed = 0_usize;
     let mut used = Vec::new();
@@ -690,6 +799,7 @@ where
                 Mention::of(draft.record(), block, hits)
             }));
         }
+        touches_on(touching.as_mut(), &entry, at, query);
         elsewhere.extend(
             matches_on(others.as_mut(), &entry, at, query, false)
                 .into_iter()
@@ -748,6 +858,7 @@ where
         },
         title: masked_title,
         title_masked,
+        touches: touching,
         usage: used,
     })
 }

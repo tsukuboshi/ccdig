@@ -23,6 +23,9 @@ pub struct Environment {
     /// `projects` is the root when neither `--root` nor `CCDIG_ROOT` is
     /// given.
     pub claude_config_dir: Option<OsString>,
+    /// The current directory, which `--project .` names; `None` when it
+    /// cannot be read.
+    pub cwd: Option<OsString>,
     /// `CCDIG_FAIL_ON`, for `--fail-on`.
     pub fail_on: Option<OsString>,
     /// Looks up a git config value for `--mask git-user`; `None` runs
@@ -69,6 +72,7 @@ impl Environment {
         let var = |name: &str| env::var_os(name).filter(|value| !value.is_empty());
         Self {
             claude_config_dir: var("CLAUDE_CONFIG_DIR"),
+            cwd: env::current_dir().ok().map(Into::into),
             fail_on: var("CCDIG_FAIL_ON"),
             git_config: None,
             home: var("HOME"),

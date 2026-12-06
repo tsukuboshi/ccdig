@@ -6,7 +6,8 @@ use std::path::{Path, PathBuf};
 
 use super::args::{
     Activity, Command, Common, GrepMode as ArgGrepMode, MaskKind, MaskValue, Output, Prompted,
-    RecordType, Selection, Status, env_value, listed, mask_kinds, value_names,
+    RecordType, Selection, Status, TimeFormat as TimeFormatArg, env_value, listed, mask_kinds,
+    value_names,
 };
 use super::environment::Environment;
 use super::values::{self, Values};
@@ -22,7 +23,7 @@ use crate::render::digest::Limits;
 use crate::render::json::{Fields, Run};
 use crate::stats::{By, Grouping, Sort};
 use crate::text::{Lang, Span};
-use crate::when::DayRange;
+use crate::when::{DayRange, TimeFormat};
 use jiff::tz::TimeZone;
 use regex::Regex;
 
@@ -123,6 +124,8 @@ struct RecordsFlags {
     final_reply: Option<bool>,
     /// `--message-chars`.
     message_chars: Option<String>,
+    /// `--no-preview`.
+    no_preview: bool,
     /// `--format` and `--fields`.
     output: Output,
     /// `--kind` and `--superseded`.
@@ -149,6 +152,10 @@ struct SessionsFlags {
     started_until: Option<String>,
     /// `--subagents`.
     subagents: bool,
+    /// `--tool`.
+    tools: Vec<String>,
+    /// `--touched`.
+    touched: Vec<String>,
     /// `--type`.
     types: Vec<RecordType>,
 }
@@ -227,6 +234,7 @@ impl Flags {
         let root = self.history_root(environment)?;
         let user = self.user(environment)?;
         let sessions = current_session(&self.common.sessions, environment)?;
+        let projects = current_project(&self.common.projects, environment)?;
         let current = unnamed_current(&self.common.sessions, environment);
         let Self {
             common,
@@ -252,6 +260,7 @@ impl Flags {
             },
         )?;
         let names = mask_names(&common.masks);
+        let reading = reading(&narrowing, finds, sessions_all, lang);
         Ok(Shared {
             current,
             fail_on: fail_on(&common.fail_on, environment)?,
@@ -268,7 +277,7 @@ impl Flags {
                 grep_mode: record_mode,
                 is_error: narrowing.is_error,
                 kinds: Filter::names(narrowing.kinds),
-                projects: Filter::names(common.projects),
+                projects: Filter::names(projects),
                 range,
                 sessions: Filter::names(sessions),
                 skills: Filter::names(narrowing.skills),
@@ -276,22 +285,9 @@ impl Flags {
                 tools: Filter::names(narrowing.tools),
                 touched: Filter::names(narrowing.touched),
                 turns: narrowing.turns,
+                ..Query::default()
             },
-            reading: Reading {
-                around: narrowing.around,
-                elsewhere: narrowing.elsewhere.filter(|_| finds),
-                excerpt: narrowing
-                    .context
-                    .or_else(|| narrowing.context_by_default.filter(|_| finds)),
-                hits: false,
-                lang,
-                mentions: narrowing.mentions.filter(|_| finds),
-                mentions_all: sessions_all && finds,
-                spawns: narrowing.spawns,
-                started: None,
-                subagents: narrowing.subagents,
-                usage: narrowing.usage,
-            },
+            reading,
             root,
             run: Run {
                 since: common.since,
@@ -301,6 +297,7 @@ impl Flags {
                 mask_values: values.labels,
                 no_mask: common.no_mask,
             },
+            time_format: TimeFormat::default(),
             zone,
         })
     }
@@ -653,6 +650,19 @@ fn skipped_rules(masks: &[MaskValue], flag: &'static str) -> Result<Vec<String>,
     Ok(skipped)
 }
 
+/// The `--project` values with `.`, alone or after `!`, replaced by `=`
+/// and the current directory, which matches that project alone.
+///
+/// # Errors
+///
+/// When `.` is given and the current directory cannot be read.
+fn current_project(projects: &[String], environment: &Environment) -> Result<Vec<String>, Failure> {
+    replace_named(projects, ".", |bang| {
+        let cwd = environment.cwd.as_deref().ok_or(Failure::NoCurrentDir)?;
+        Ok(format!("{bang}={}", cwd.to_string_lossy()))
+    })
+}
+
 /// The `--session` values with `current`, alone or after `!`, replaced by
 /// the ID of the session ccdig runs in.
 ///
@@ -660,28 +670,44 @@ fn skipped_rules(masks: &[MaskValue], flag: &'static str) -> Result<Vec<String>,
 ///
 /// When `current` is given and the environment names no session.
 fn current_session(sessions: &[String], environment: &Environment) -> Result<Vec<String>, Failure> {
-    sessions
+    replace_named(sessions, "current", |bang| {
+        let id = environment
+            .session_id
+            .as_deref()
+            .ok_or(Failure::NoCurrentSession)?;
+        // `Filter::names` reads a leading `!` as leaving out, so an ID
+        // that starts with one is escaped to stay an ID.
+        let shown = id.to_string_lossy();
+        let escape = if bang.is_empty() && shown.starts_with('!') {
+            "\\"
+        } else {
+            ""
+        };
+        Ok(format!("{bang}{escape}{shown}"))
+    })
+}
+
+/// `values` with each that is `name`, alone or after `!`, replaced by
+/// what `replace` makes of the `!`, or of none.
+///
+/// # Errors
+///
+/// When `replace` fails.
+fn replace_named<F>(values: &[String], name: &str, replace: F) -> Result<Vec<String>, Failure>
+where
+    F: Fn(&str) -> Result<String, Failure>,
+{
+    values
         .iter()
         .map(|value| {
-            let (bang, name) = value
+            let (bang, given) = value
                 .strip_prefix('!')
-                .map_or(("", value.as_str()), |name| ("!", name));
-            if name != "current" {
-                return Ok(value.clone());
-            }
-            let id = environment
-                .session_id
-                .as_deref()
-                .ok_or(Failure::NoCurrentSession)?;
-            // `Filter::names` reads a leading `!` as leaving out, so an ID
-            // that starts with one is escaped to stay an ID.
-            let shown = id.to_string_lossy();
-            let escape = if bang.is_empty() && shown.starts_with('!') {
-                "\\"
+                .map_or(("", value.as_str()), |rest| ("!", rest));
+            if given == name {
+                replace(bang)
             } else {
-                ""
-            };
-            Ok(format!("{bang}{escape}{shown}"))
+                Ok(value.clone())
+            }
         })
         .collect()
 }
@@ -821,6 +847,7 @@ pub fn resolve(
             context,
             final_reply,
             message_chars,
+            no_preview,
             output,
             prompted,
             selection,
@@ -834,6 +861,7 @@ pub fn resolve(
                 context,
                 final_reply,
                 message_chars,
+                no_preview,
                 output,
                 prompted,
                 selection,
@@ -849,6 +877,8 @@ pub fn resolve(
             started_since,
             started_until,
             subagents,
+            tools,
+            touched,
             types,
         } => sessions_config(
             SessionsFlags {
@@ -858,6 +888,8 @@ pub fn resolve(
                 started_since,
                 started_until,
                 subagents,
+                tools,
+                touched,
                 types,
             },
             environment,
@@ -929,6 +961,7 @@ fn records_config(given: RecordsFlags, environment: &Environment) -> Result<Conf
         context,
         final_reply,
         message_chars,
+        no_preview,
         output,
         prompted,
         selection,
@@ -953,10 +986,12 @@ fn records_config(given: RecordsFlags, environment: &Environment) -> Result<Conf
         });
     }
     let format: Format = output.format.into();
+    let written = time_format(output.time_format, format)?;
     let fields = fields(output.fields, &RECORD_KEYS)?;
     let cuts = Cuts {
         message: char_span(message_chars, "--message-chars")?,
         tool: char_span(tool_chars, "--tool-chars")?,
+        without_previews: no_preview,
     };
     let narrowing = Narrowing {
         around,
@@ -972,19 +1007,62 @@ fn records_config(given: RecordsFlags, environment: &Environment) -> Result<Conf
         ..picks
     };
     let flags = Flags::with_env(common, environment)?;
+    let mut shared = flags.shared(narrowing, format.is_read(), environment)?;
+    shared.time_format = written;
     Ok(Config::Records {
         cuts,
         fields,
         format,
         kinds,
-        shared: Box::new(flags.shared(narrowing, format.is_read(), environment)?),
+        shared: Box::new(shared),
     })
+}
+
+/// How to read the transcripts for the filters in `narrowing`: what a
+/// search counts and shows only when it `finds` with a pattern without a
+/// leading `!`, `sessions_all` for `sessions --grep-mode all`, and `lang`
+/// for the notes of a cut.
+fn reading(narrowing: &Narrowing, finds: bool, sessions_all: bool, lang: Lang) -> Reading {
+    Reading {
+        around: narrowing.around,
+        elsewhere: narrowing.elsewhere.filter(|_| finds),
+        excerpt: narrowing
+            .context
+            .or_else(|| narrowing.context_by_default.filter(|_| finds)),
+        hits: false,
+        lang,
+        mentions: narrowing.mentions.filter(|_| finds),
+        mentions_all: sessions_all && finds,
+        spawns: narrowing.spawns,
+        subagents: narrowing.subagents,
+        usage: narrowing.usage,
+        ..Reading::default()
+    }
+}
+
+/// The way JSON writes the times that `given` names, for `format`.
+///
+/// # Errors
+///
+/// When `given` names one for Markdown or HTML, which write times for
+/// people.
+fn time_format(given: Option<TimeFormatArg>, format: Format) -> Result<TimeFormat, Failure> {
+    match given {
+        Some(_) if format.is_read() => Err(Failure::TimeFormatNeedsJson),
+        Some(chosen) => Ok(chosen.into()),
+        None => Ok(TimeFormat::default()),
+    }
 }
 
 /// Resolves `sessions`, after checking that the flags that change which
 /// matches are counted have a pattern to count.
 fn sessions_config(given: SessionsFlags, environment: &Environment) -> Result<Config, Failure> {
     let flags = Flags::with_env(given.common, environment)?;
+    check_touched(&given.touched)?;
+    if !given.tools.is_empty() && given.touched.is_empty() {
+        return Err(Failure::ToolNeedsTouched);
+    }
+    let touches = !given.touched.is_empty();
     let narrowing = Narrowing {
         mentions: Some(record_types(&given.types, false, false, false)),
         subagents: given.subagents,
@@ -992,18 +1070,25 @@ fn sessions_config(given: SessionsFlags, environment: &Environment) -> Result<Co
         ..Narrowing::default()
     };
     let format: Format = given.output.format.into();
+    let written = time_format(given.output.time_format, format)?;
     let picked = fields(given.output.fields, &SESSION_KEYS)?;
     let mut shared = flags.shared(narrowing, format.is_read(), environment)?;
+    shared.time_format = written;
     // An empty value, as from an unset variable, leaves that end open.
     let since = given.started_since.unwrap_or_default();
     let until = given.started_until.unwrap_or_default();
     if !since.is_empty() || !until.is_empty() {
         shared.reading.started = Some(started_range(&since, &until, &shared.zone)?);
     }
+    // They pick the sessions, not the records a search counts.
+    shared.query.session_tools = Filter::names(given.tools);
+    shared.query.session_touched = Filter::names(given.touched);
+    shared.reading.touches = touches;
     let counts = shared.reading.mentions.is_some();
     for (flagged, flag) in [
         (!given.types.is_empty(), "--type"),
-        (given.subagents, "--subagents"),
+        // The sub-agents' calls count toward --touched too.
+        (given.subagents && !touches, "--subagents"),
     ] {
         if flagged && !counts {
             return Err(Failure::SessionFlagNeedsGrep { flag });
@@ -1042,6 +1127,7 @@ fn stats_config(given: StatsFlags, environment: &Environment) -> Result<Config, 
     let subagents = given.activity.subagents;
     let (kinds, mut narrowing) = picked(given.selection, given.activity, given.prompted)?;
     let format: Format = given.output.format.into();
+    let written = time_format(given.output.time_format, format)?;
     let picked_fields = fields(given.output.fields, &STATS_KEYS)?;
     let keys = grouping_keys(given.by, given.sort)?;
     // Only a result has a denial and a status, so without one every
@@ -1054,6 +1140,13 @@ fn stats_config(given: StatsFlags, environment: &Environment) -> Result<Config, 
             });
         }
     }
+    // Only a Bash call has a command.
+    if keys.contains(&By::Command) && !kinds.calls {
+        return Err(Failure::TypeForFlag {
+            flag: "--by command",
+            kinds: "call",
+        });
+    }
     // Without the sub-agent transcripts, every record has no sub-agent.
     for key in [By::Subagent, By::SubagentType] {
         if keys.contains(&key) && !subagents {
@@ -1062,6 +1155,18 @@ fn stats_config(given: StatsFlags, environment: &Environment) -> Result<Config, 
     }
     // A sub-agent's kind is in its meta file, read only when asked for.
     narrowing.spawns = keys.contains(&By::SubagentType);
+    // Only a call carries the time it took to its result.
+    if !kinds.calls
+        && picked_fields
+            .include
+            .iter()
+            .any(|name| name == "duration_ms")
+    {
+        return Err(Failure::TypeForFlag {
+            flag: "--fields duration_ms",
+            kinds: "call",
+        });
+    }
     // Only a reply, a call, or a thinking block carries tokens.
     let usage = kinds.replies || kinds.calls || kinds.thinking;
     if !usage {
@@ -1091,6 +1196,7 @@ fn stats_config(given: StatsFlags, environment: &Environment) -> Result<Config, 
     }
     let flags = Flags::with_env(given.common, environment)?;
     let mut shared = flags.shared(narrowing, format.is_read(), environment)?;
+    shared.time_format = written;
     let limit = shared.limit.take();
     let mut patterns: Vec<String> = Vec::new();
     if keys.contains(&By::Grep) {
@@ -1109,11 +1215,14 @@ fn stats_config(given: StatsFlags, environment: &Environment) -> Result<Config, 
         shared.reading.hits = true;
     }
     let weeks = picked_fields.keeps("weeks");
+    // The results are read for the times only when the lines write them.
+    let durations = kinds.calls && picked_fields.keeps("duration_ms");
     Ok(Config::Stats {
         fields: picked_fields,
         format,
         grouping: Grouping {
             by: keys,
+            durations,
             empty: kinds.thinking,
             limit,
             min_count: given.min_count.unwrap_or_default(),

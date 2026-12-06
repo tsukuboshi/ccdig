@@ -23,6 +23,7 @@ use crate::record::{
 use crate::redact::Counts;
 use crate::transcript::entry::{Answers, Block, Entry, Role, Usage};
 use crate::transcript::reader::Roles;
+use crate::when::Stamp;
 
 /// A call that shows the user a dialog.
 struct Dialog {
@@ -63,6 +64,9 @@ struct Call {
 /// Picks the records of the kinds in `types`, in the order they were
 /// written.
 pub struct Records {
+    /// When calls are picked to print or count: the time of each result
+    /// seen so far in the file, by its call's ID, the first one kept.
+    answered: Option<HashMap<String, Stamp>>,
     /// Whether the thinking blocks without text are picked too, for
     /// `stats` to count them.
     empty_thinking: bool,
@@ -70,9 +74,9 @@ pub struct Records {
     /// picked: the line ID and block of the last reply of each turn so far
     /// in the file, by the turn.
     last_replies: HashMap<usize, (String, usize)>,
-    /// When the calls carry their results: for each call picked so far in
-    /// the file, by its ID, what it came to, unmasked, once its result is
-    /// seen.
+    /// When the calls carry their results: for each call picked and each
+    /// result seen so far in the file, by the call's ID, what it came to,
+    /// unmasked, once its result is seen, which can be before the call.
     outcomes: Option<HashMap<String, Option<Outcome>>>,
     /// When the calls carry their results: the plans shown for approval so
     /// far in the file, by the call's ID, so a result does not repeat one.
@@ -199,9 +203,11 @@ impl Types {
 
 impl Records {
     /// Picks the kinds in `types` as `new` does, and the thinking blocks
-    /// without text too, for `stats` to count them.
-    pub fn counting_empty_thinking(types: Types) -> Self {
+    /// without text too, for `stats` to count them, with when each call got
+    /// its result when `timed`.
+    pub fn counting_empty_thinking(types: Types, timed: bool) -> Self {
         Self {
+            answered: (types.calls && timed).then(HashMap::new),
             empty_thinking: true,
             ..Self::new(types)
         }
@@ -211,6 +217,7 @@ impl Records {
     /// what counts the records and prints none.
     pub fn new(types: Types) -> Self {
         Self {
+            answered: None,
             empty_thinking: false,
             last_replies: HashMap::new(),
             outcomes: None,
@@ -257,15 +264,26 @@ impl Records {
         }
     }
 
-    /// Notes what the calls whose results are on `entry` came to.
+    /// Notes when the results on `entry` were written, and what the calls
+    /// whose results they are came to.
     fn note_outcomes(&mut self, entry: &Entry) {
+        if let Some(ref mut answered) = self.answered
+            && let Some(at) = entry.timestamp
+        {
+            for block in &entry.content.blocks {
+                if let Block::ToolResult(ref result) = *block {
+                    answered.entry(result.tool_use_id.clone()).or_insert(at);
+                }
+            }
+        }
         let Some(ref mut outcomes) = self.outcomes else {
             return;
         };
         for block in &entry.content.blocks {
-            if let Block::ToolResult(ref result) = *block
-                && let Some(slot) = outcomes.get_mut(&result.tool_use_id)
-            {
+            // Claude Code can write a result on a line before its call, so
+            // one is kept whether its call has been seen or not.
+            if let Block::ToolResult(ref result) = *block {
+                let slot = outcomes.entry(result.tool_use_id.clone()).or_insert(None);
                 let plan = self.plans.get(&result.tool_use_id).map(String::as_str);
                 let tool = self
                     .tools
@@ -287,6 +305,7 @@ impl Records {
     /// record numbered with its turn, for printing them.
     pub fn with_results(types: Types) -> Self {
         Self {
+            answered: types.calls.then(HashMap::new),
             outcomes: types.calls.then(HashMap::new),
             turns: true,
             ..Self::new(types)
@@ -296,6 +315,10 @@ impl Records {
 
 impl Pick for Records {
     type Record = Turn;
+
+    fn answered_at(&self, tool_use_id: &str) -> Option<Stamp> {
+        self.answered.as_ref()?.get(tool_use_id).copied()
+    }
 
     fn is_final(&self, record: &Turn, block: usize) -> bool {
         let Turn::Reply(ref reply) = *record else {
@@ -362,7 +385,9 @@ impl Pick for Records {
                     let calls = Tools.pick(spot, entry);
                     if let Some(ref mut outcomes) = self.outcomes {
                         for pair in &calls {
-                            outcomes.insert(pair.1.record().tool_use_id.clone(), None);
+                            outcomes
+                                .entry(pair.1.record().tool_use_id.clone())
+                                .or_insert(None);
                         }
                     }
                     turns.extend(
@@ -394,7 +419,8 @@ impl Pick for Records {
                 || self.types.prompts
                 || self.types.results
                 || self.types.summaries
-                || self.outcomes.is_some(),
+                || self.outcomes.is_some()
+                || self.answered.is_some(),
         }
     }
 
@@ -907,6 +933,8 @@ impl Pick for Tools {
                     input,
                     tool_use_id: call.id.clone(),
                     result: None,
+                    result_timestamp: None,
+                    duration_ms: None,
                     skill: entry.skill.clone(),
                     subagent: spot.subagent(),
                     spawned: spot.spawned(&mut masked),
@@ -1062,6 +1090,15 @@ impl Select for Summary {
 }
 
 impl Select for ToolCall {
+    fn answered_mut(&mut self) -> Option<(&str, Stamp, &mut Option<Stamp>, &mut Option<u64>)> {
+        Some((
+            &self.tool_use_id,
+            self.head.timestamp,
+            &mut self.result_timestamp,
+            &mut self.duration_ms,
+        ))
+    }
+
     fn extra(&self) -> Extra<'_> {
         Extra {
             skill: Some(&self.skill),
@@ -1126,6 +1163,10 @@ impl Select for ToolCall {
 }
 
 impl Select for Turn {
+    fn answered_mut(&mut self) -> Option<(&str, Stamp, &mut Option<Stamp>, &mut Option<u64>)> {
+        selected_mut(self).answered_mut()
+    }
+
     fn extra(&self) -> Extra<'_> {
         selected(self).extra()
     }
@@ -1433,7 +1474,7 @@ fn source(spot: &Spot<'_>, entry: &Entry, masked: &mut Counts) -> Source {
 
 /// What a call of `tool` with `input`, before masking, changed: the file
 /// an edit or a write went to, or a shell command, whose words may name it.
-fn touch(tool: &str, input: &Value) -> Touch {
+pub fn touch(tool: &str, input: &Value) -> Touch {
     let text = |key: &str| {
         input
             .get(key)

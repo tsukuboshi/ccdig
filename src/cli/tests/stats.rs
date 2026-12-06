@@ -112,6 +112,7 @@ fn by_session_finds_the_sessions_with_two_plans_or_more() -> TestResult {
             "first": "2026-10-15T09:00:10+09:00",
             "last": "2026-10-15T09:02:00+09:00",
             "usage": {"input": 11_u64, "output": 150_u64, "cache_read": 1500_u64, "cache_creation": 0_u64},
+            "duration_ms": {"count": 2_u64, "median": 50_000_u64, "p90": 60_000_u64, "p95": 60_000_u64, "max": 60_000_u64},
         })],
         "the calls carry the tokens once the replies are left out",
     )?;
@@ -403,11 +404,41 @@ fn markdown_is_a_table() -> TestResult {
     ]);
     check_eq(&ran.code, &0, &ran.err)?;
     check_eq(
-        &ran.out.lines().nth(6),
-        &Some(
-            "| `ExitPlanMode` | 2 | 24 | 1 | 1 | 2026-10-15 09:00 JST | 2026-10-15 09:02 JST |  |  |  |  |",
-        ),
-        &ran.out,
+        &ran.out.lines().collect::<Vec<_>>(),
+        &vec![
+            "# Stats",
+            "",
+            "- Groups: 1",
+            "- Chars: the characters of the text, and of a call's input as compact JSON, after masking",
+            "",
+            "| Tool | Count | Chars | Sessions | Weeks | First | Last | Median ms | P90 ms | P95 ms | Max ms |",
+            "| --- | ---: | ---: | ---: | ---: | --- | --- | ---: | ---: | ---: | ---: |",
+            "| `ExitPlanMode` | 2 | 24 | 1 | 1 | 2026-10-15 09:00 JST | 2026-10-15 09:02 JST | 50000 | 60000 | 60000 | 60000 |",
+        ],
+        "the usage columns, null on every line, are left out",
+    )?;
+    let page = history
+        .run_week(&[
+            "stats",
+            "--session",
+            FIRST,
+            "--by",
+            "tool",
+            "--type",
+            "call",
+            "--format",
+            "html",
+        ])
+        .out;
+    check_eq(
+        &page.contains("Cache read"),
+        &false,
+        "no usage columns on the page",
+    )?;
+    check_eq(
+        &page.contains("input as compact JSON, after masking"),
+        &true,
+        "the page says what Chars counts",
     )?;
     Ok(())
 }
@@ -447,6 +478,10 @@ fn stats_rejects_what_would_change_what_it_counts() -> TestResult {
         (
             &["--type", "prompt", "--fields", "count,usage"][..],
             "ccdig: --fields usage needs --type reply, call, or thinking",
+        ),
+        (
+            &["--type", "prompt", "--fields", "count,duration_ms"][..],
+            "ccdig: --fields duration_ms needs --type call",
         ),
         (
             &["--type", "prompt,result", "--sort", "output"][..],
@@ -603,6 +638,53 @@ fn by_subagent_type_counts_each_kind_of_sub_agent() -> TestResult {
         without.err.as_str(),
         "ccdig: --by subagent_type needs --subagents\n",
         "without --subagents",
+    )?;
+    Ok(())
+}
+
+#[test]
+fn by_tool_spreads_the_time_each_call_took_to_its_result() -> TestResult {
+    let history = plans()?;
+    let got = stats(&history, &["--by", "tool", "--type", "call"])?;
+    check_eq(
+        &pick(&got, &["tool", "duration_ms"]),
+        &vec![
+            json!([
+                "ExitPlanMode",
+                {"count": 3_u64, "median": 50_000_u64, "p90": 60_000_u64, "p95": 60_000_u64, "max": 60_000_u64}
+            ]),
+            json!([
+                "Bash",
+                {"count": 1_u64, "median": 60_000_u64, "p90": 60_000_u64, "p95": 60_000_u64, "max": 60_000_u64}
+            ]),
+        ],
+        "nearest-rank percentiles of 50 s, 50 s, and 60 s",
+    )?;
+    let prompts = stats(&history, &["--by", "session", "--type", "prompt"])?;
+    check_eq(
+        &prompts.iter().any(|line| line.get("duration_ms").is_some()),
+        &false,
+        "no duration without calls",
+    )?;
+    Ok(())
+}
+
+#[test]
+fn by_command_groups_the_bash_calls_by_the_head_of_their_command() -> TestResult {
+    let history = plans()?;
+    let got = stats(&history, &["--by", "command", "--type", "call"])?;
+    check_eq(
+        &pick(&got, &["command", "count", "usage"]),
+        &vec![json!([null, 3_u64, null]), json!(["ls", 1_u64, null])],
+        "the calls of other tools have no command",
+    )?;
+    check_eq(
+        &history
+            .run_week(&["stats", "--by", "command", "--type", "prompt"])
+            .err
+            .as_str(),
+        &"ccdig: --by command needs --type call\n",
+        "only calls have a command",
     )?;
     Ok(())
 }

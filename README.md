@@ -226,8 +226,8 @@ ccdig stats --by project,month --since 2026-10-01 --until 2026-10-31 \
 
 | Command | Lists | Own options |
 | --- | --- | --- |
-| `records` | One record per prompt, reply, tool call, tool result, summary, or thinking block, of the kinds `--type` picks, in the order they were written | `--type`, `--tool`, `--touched`, `--status`, `--denial`, `--skill`, `--kind`, `--superseded`, `--subagents`, `--turn`, `--around`, `--context`, `--format`, `--fields`, `--message-chars`, `--tool-chars` |
-| `sessions` | One record per session with a selected prompt | `--type`, `--subagents`, `--started-since`, `--started-until`, `--format`, `--fields`, `--sort` |
+| `records` | One record per prompt, reply, tool call, tool result, summary, or thinking block, of the kinds `--type` picks, in the order they were written | `--type`, `--tool`, `--touched`, `--status`, `--denial`, `--skill`, `--kind`, `--superseded`, `--subagents`, `--turn`, `--around`, `--context`, `--format`, `--fields`, `--message-chars`, `--tool-chars`, `--no-preview` |
+| `sessions` | One record per session with a selected prompt | `--type`, `--subagents`, `--touched`, `--tool`, `--started-since`, `--started-until`, `--format`, `--fields`, `--sort` |
 | `stats` | One record per group of the records `records` would list, by the keys `--by` names | `--by`, `--min-count`, `--type`, `--tool`, `--touched`, `--status`, `--denial`, `--skill`, `--kind`, `--superseded`, `--subagents`, `--format`, `--fields`, `--sort` |
 | `digest` | A size-capped Markdown digest of the prompts | `--kind`, `--superseded`, `--max-prompt-chars`, `--max-session-chars` |
 | `version` | The installed version | `--format` |
@@ -299,6 +299,12 @@ Nine options apply to some kinds only:
   can be long, so keep the output small with `--limit`, or cut the texts
   with `--message-chars` and `--tool-chars` and leave keys out
   with `--fields`.
+- An answer to a question holds the preview of each option chosen, as an
+  ASCII drawing or a table, after `selected preview:`, which can make up
+  half of the prompts. `--no-preview` leaves the previews out of the
+  `text` of the answers and of their `options`, and out of the `input`
+  and the result of the `AskUserQuestion` calls, keeping the labels and
+  the notes, as `digest` always does.
 - A call carries its result, so `--type call` does not leave out what a
   tool returned, such as the answers to a question; `--type result` lists
   the results on their own. A call whose file has no result for it, as
@@ -391,6 +397,18 @@ the prompts. `--format` takes `jsonl` (default), `json`, `md`, or `html`.
   resumed copy of a session starts with the prompts it copied, so it
   started at its first prompt of its own. They read every transcript,
   as a copy needs the session it copied to tell them apart.
+- `--touched PATH` keeps the sessions with a call that edited or wrote
+  that file, or a file under that directory, or a Bash command that names
+  it, as `records --touched` picks them; with a leading `!`, it keeps the
+  sessions with no such call, so
+  `ccdig sessions --touched '!lint/rules' --tool Edit --tool Write`
+  lists the sessions that never edited `lint/rules`. In `records`, `!`
+  leaves records out; here it leaves out the sessions. `--tool` counts
+  only the calls of that tool, and needs `--touched`. A resumed copy
+  repeats the calls of the session it copied, which count for that
+  session alone, so the sessions match those of the calls
+  `records --touched` lists. `--subagents` counts the calls of each
+  session's sub-agents toward it.
 - `models` lists the models that wrote the responses `usage` adds up,
   masked as the `model` of `records` is, each once in the order it first
   wrote one. A reply Claude Code wrote itself, as when a request failed,
@@ -473,7 +491,7 @@ ccdig stats --type prompt --kind text --igrep 'commit' --igrep '^continue' --by 
 
 | Flag | Does |
 | --- | --- |
-| `--by KEY` | Groups by these keys, comma-separated or repeated, in that order: `session`, `project`, `branch`, `type`, `tool`, `skill`, `subagent`, `subagent_type`, `model`, `kind`, `denial`, `status`, `grep`, `day`, `week`, or `month`. Without it, all the records are one group, and nothing is written when there are none |
+| `--by KEY` | Groups by these keys, comma-separated or repeated, in that order: `session`, `project`, `branch`, `type`, `tool`, `command`, `skill`, `subagent`, `subagent_type`, `model`, `kind`, `denial`, `status`, `grep`, `day`, `week`, or `month`. Without it, all the records are one group, and nothing is written when there are none |
 | `--min-count N` | Leaves out the groups with fewer than N records, counting the thinking blocks without text with `--type thinking` |
 | `--sort SORT` | `count` (default), `chars`, `output`, or `cache_read`, the most first, or `key`, by the values of the keys, those of `grep` in the order the patterns were typed. Groups that tie are in the order of their keys |
 | `--limit N` | Keeps the first N groups after sorting |
@@ -507,6 +525,18 @@ ccdig stats --type prompt --kind text --igrep 'commit' --igrep '^continue' --by 
   tells them apart.
 - The keys hold the values after masking, so with `--mask-values` the
   projects are grouped by their labels.
+- `--by command` groups the Bash calls by the head of their command: in
+  its first line that is not a comment, after the `cd` commands that
+  start it and the variables set before the program, the program, with
+  its second word when that is a flag, as `sed -n`, up to an `=` that
+  gives it a value, or the program takes a subcommand, as `git diff`.
+  So `ccdig stats --type call --tool Bash --by command --min-count 5`
+  lists candidates for the rules of `permissions.allow`. The calls of the
+  other tools are in the `null` group, and it needs `--type call`.
+- Markdown and HTML say above the table what `Chars` counts, and leave
+  out the columns of `usage` and `duration_ms` when they are `null` on
+  every line, as `usage` is with `--by tool`. JSON and JSON Lines write
+  them all the same.
 - `--around`, `--context`, `--message-chars`, and `--tool-chars`
   are errors, as they would change what is counted. So are `--by subagent`
   and `--by subagent_type` without `--subagents`, which leaves out every
@@ -525,6 +555,7 @@ A record has these keys, in this order:
 | `weeks` | How many ISO 8601 weeks the records are in, in the zone `--tz` names; not written with `--by week` or `--by day` |
 | `first`, `last` | The times of the first and the last record, written as `timestamp` is |
 | `usage` | The tokens; see Tokens. Not written when `--type` picks none of `reply`, `call`, and `thinking` |
+| `duration_ms` | How long the calls took to their results, in milliseconds: `count`, `median`, `p90`, `p95`, and `max`, the percentiles by nearest rank; `null` when no call got a result, and not written when `--type` does not pick `call`, where `--fields duration_ms` is an error. Markdown and HTML show the last four as `Median ms`, `P90 ms`, `P95 ms`, and `Max ms` |
 
 ### digest
 
@@ -536,7 +567,9 @@ listed with `(rejection)` before it, an answer to a question with
 with `!` shows by its `!`. A paste and its
 `<pasted_content>` tags become `[pasted N chars]`, so the typed words
 show, and the answers leave out the preview of each option chosen
-(`selected preview:`); `records` keeps both. Under a prompt that follows
+(`selected preview:`); `records` keeps both, but for `--no-preview`. A
+session without a title is headed `(untitled)` and the first 60
+characters of its first prompt listed, so it can be told apart. Under a prompt that follows
 a reply, `- previous reply:` (`- 直前の返答:` with `--lang ja`) shows
 the first line of that reply, so a short prompt such as "keep four of
 them" reads in context; it is cut as the prompt is, and counts toward
@@ -562,7 +595,7 @@ prints the version together with `schema` and `filter`, described under
 JSON envelope:
 
 ```json
-{"version":"0.1.0","schema":17,"filter":"strict-v6"}
+{"version":"0.1.0","schema":18,"filter":"strict-v6"}
 ```
 
 ## Shared options
@@ -576,7 +609,7 @@ of a repeatable flag on both sides add up.
 | --- | --- |
 | `--since`, `--until` | Records from the first to the last day, `YYYY-MM-DD`, or minute or second, `YYYY-MM-DDTHH:MM[:SS]`, with a space for the `T` if you like. In `sessions`, they move `started_at` and `first_prompt` to the first prompt in the range |
 | `--tz` | Day boundaries and the times in the output, Markdown and JSON alike, in this IANA zone. Defaults to the system time zone (`TZ`, else `/etc/localtime`) |
-| `--project` | Projects whose directory name or cwd contains the value |
+| `--project` | Projects whose directory name or cwd contains the value; with a leading `=`, those whose directory name is the value, or the name Claude Code gives the directory of a session started in that path, and `.` for `=` and the current directory, so a session started in a parent directory that moved under it is not one of them. `\=` starts a value that contains `=` |
 | `--session` | Sessions whose ID starts with the value, or with `current`, the session ccdig runs in |
 | `--branch` | Records on this git branch |
 | `--grep` | Records whose text matches the regular expression |
@@ -656,6 +689,16 @@ takes, stay as they are. JSON and JSON Lines write the records alone, so
 `--lang` with them is an error, while `CCDIG_LANG` is left unused there.
 Warnings, errors, the `--mask-report` line, and `--help` stay in English.
 
+`records`, `sessions`, and `stats` take `--time-format` too, which sets
+how JSON and JSON Lines write every time: `rfc3339` (default), as
+`2026-06-04T15:46:21.133+09:00`, or `unix` and `unix-ms`, the seconds,
+with the fraction, and the whole milliseconds since the Unix epoch, as
+numbers. jq can subtract those, as its `strptime` reads neither the
+fraction nor an offset such as `+09:00`, so
+`ccdig records --time-format unix-ms | jq '.timestamp'` prints numbers.
+Markdown and HTML write times for people, so `--time-format` with them
+is an error.
+
 ### Environment variables
 
 | Variable | Sets the default of | Value |
@@ -699,9 +742,27 @@ have the same keys from `type` to `turn`, and end with `redacted`,
 | Type | Keys in between |
 | --- | --- |
 | `reply`, `thinking` | `text`, `final`, `model`, `skill`, `subagent`, `subagent_type`, `subagent_description`, `parent_tool_use_id`, `usage` |
-| `call` | `tool`, `input`, `tool_use_id`, `result`, `skill`, `subagent`, `subagent_type`, `subagent_description`, `parent_tool_use_id`, `usage` |
+| `call` | `tool`, `input`, `tool_use_id`, `result`, `result_timestamp`, `duration_ms`, `skill`, `subagent`, `subagent_type`, `subagent_description`, `parent_tool_use_id`, `usage` |
 | `result` | `tool`, `input`, `tool_use_id`, `is_error`, `denial`, `text`, `subagent`, `subagent_type`, `subagent_description`, `parent_tool_use_id` |
 | `summary` | `text` |
+
+`input` holds the arguments the tool was called with, under the tool's
+own keys. `--fields` picks the top-level keys alone, so take one of
+these out with jq:
+
+| Tool | Keys of `input` |
+| --- | --- |
+| `Edit`, `MultiEdit`, `Write`, `Read` | `file_path` |
+| `NotebookEdit` | `notebook_path` |
+| `Bash` | `command`, `description` |
+| `Grep`, `Glob` | `pattern`, `path` |
+| `AskUserQuestion` | `questions` |
+| `Agent`, `Task` | `subagent_type`, `description`, `prompt` |
+
+```sh
+ccdig records --type call --tool Edit | jq -r '.input.file_path'
+ccdig records --type call --tool Bash | jq -r '[.timestamp, .input.command] | @tsv'
+```
 
 Every key is always present unless `--fields` leaves it out. The `kind` of a prompt is how it was typed,
 `slash` or `text`, `bash` for a shell command typed with `!`, or
@@ -713,6 +774,13 @@ the first four `Prompt`, an `answer` `Answer`, and a `plan` `Plan`.
 - `result` of a call is what its result in the same file says, masked:
   `is_error`, `denial`, and `text`, as a result has them, or `null` when
   the file has no result for it.
+- `result_timestamp` of a call is when that result was written, in the
+  zone of `timestamp`, and `duration_ms` how many milliseconds after the
+  call: for an `AskUserQuestion` call, how long the user took to answer,
+  as in
+  `ccdig records --type call --tool AskUserQuestion --fields timestamp,duration_ms`.
+  Both are `null` when the file has no result for it, and `duration_ms`
+  when the result's time is before the call's.
 - The result of an `ExitPlanMode` call leaves out the plan when it is the
   one in the call's input, with `(the plan in the call's input)` under
   `## Approved Plan:` in its place, in `result` and in the `text` of the
@@ -897,8 +965,8 @@ the first four `Prompt`, an `answer` `Answer`, and a `plan` `Plan`.
   `sessions` also reads the assistant lines.
 - A `stats` record adds up in `usage` the tokens its records carry, so
   each response counts once, and only when a record of it is kept; the
-  sum is not that of `sessions`. With `--by tool`, `type`, `kind`,
-  `denial`, `status`, or `grep`, the
+  sum is not that of `sessions`. With `--by tool`, `command`, `type`,
+  `kind`, `denial`, `status`, or `grep`, the
   records of one response are in different groups, so `usage` is `null`,
   and `--sort output` and `--sort cache_read` are errors. It is `null`
   too when no record carries tokens, and not written when `--type` picks
@@ -911,7 +979,7 @@ the first four `Prompt`, an `answer` `Answer`, and a `plan` `Plan`.
 run:
 
 ```json
-{"schema":17,"filter":"strict-v6","ccdig":"0.1.0",
+{"schema":18,"filter":"strict-v6","ccdig":"0.1.0",
  "run":{"since":"2026-10-05","until":"2026-10-11","tz":"Asia/Tokyo",
         "mask":["email","user"],"mask_values":["repo","person"],
         "no_mask":false},

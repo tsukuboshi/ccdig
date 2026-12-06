@@ -565,9 +565,13 @@ pub fn stats(
     masking: &Masking,
 ) -> Result<String, Failure> {
     let shown = table::stats(groups, columns, fields, lang);
+    let mut lines = vec![words::groups_counted(lang, shown.groups)];
+    if shown.chars {
+        lines.push(words::chars_counted(lang).to_owned());
+    }
     table_page(
         words::stats_title(lang),
-        &[words::groups_counted(lang, shown.groups)],
+        &lines,
         &shown.table,
         zone,
         lang,

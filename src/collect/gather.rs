@@ -8,7 +8,7 @@ use std::path::PathBuf;
 use super::mask::Mask;
 use regex::Regex;
 
-use super::read::{Mention, Opening, Spent};
+use super::read::{Mention, Opening, Spent, Touches};
 use super::{Corpus, Select};
 use crate::classify::human::HARNESS_MODEL;
 use crate::filter::Filter;
@@ -33,11 +33,14 @@ pub struct FileRecords<'file, T> {
     /// When the file was last written to.
     pub modified: Stamp,
     /// Whether the session started in the range `Reading::started` gives,
-    /// or there is none; a session that did not is left out, after the
-    /// records it holds are marked as seen.
+    /// or there is none, and passes `--touched`; a session that does not is
+    /// left out, after the records it holds are marked as seen.
     pub opened: bool,
     /// The records, each with its block's index in the line.
     pub records: Vec<(usize, T)>,
+    /// With `Reading::touches`, the calls that touched a `--touched` path,
+    /// its sub-agents' too.
+    pub touches: Option<Touches>,
     /// What the file's responses in the range spent, by response ID.
     pub usage: Vec<Spent>,
 }
@@ -224,6 +227,28 @@ pub fn mark_opened<T>(
         session.opened = started
             .get(own)
             .is_some_and(|at| range.contains(at.instant()));
+    }
+}
+
+/// Leaves out of `sessions`, in the order `collect` lists them, those that
+/// fail `--touched`, by their calls `Reading::touches` noted that no
+/// session before counted, as a resumed copy repeats them: a session needs
+/// one that matched a value without a leading `!`, when one was given, and
+/// none that matched a value with it.
+pub fn mark_touched<T>(sessions: &mut [FileRecords<'_, T>]) {
+    let mut counted: HashSet<(String, usize)> = HashSet::new();
+    for session in sessions {
+        let Some(ref touches) = session.touches else {
+            continue;
+        };
+        let fresh: Vec<_> = touches
+            .calls
+            .iter()
+            .filter(|call| call.key.0.is_empty() || counted.insert(call.key.clone()))
+            .collect();
+        let passes = (!touches.needs_one || fresh.iter().any(|call| call.included))
+            && !fresh.iter().any(|call| call.excluded);
+        session.opened = session.opened && passes;
     }
 }
 

@@ -7,11 +7,11 @@ use core::slice;
 use jiff::tz::TimeZone;
 use serde_json::{Value, json};
 
-use super::{By, Grouping, Sort, tally};
+use super::{By, Grouping, Sort, spread, tally};
 use crate::failure::Failure;
 use crate::record::{
-    AGENT, Group, Head, Kind, Prompt, Reply, Search, Source, Spawned, ToolCall, ToolResult, Touch,
-    Turn,
+    AGENT, Durations, Group, Head, Kind, Prompt, Reply, Search, Source, Spawned, ToolCall,
+    ToolResult, Touch, Turn,
 };
 use crate::redact::Counts;
 use crate::testing::{TestResult, check_eq, zone};
@@ -112,6 +112,8 @@ fn call(
         tool_use_id: String::new(),
         touched: Touch::Nothing,
         result: None,
+        result_timestamp: None,
+        duration_ms: None,
         skill: String::new(),
         subagent: String::new(),
         spawned: Spawned::default(),
@@ -159,6 +161,7 @@ const fn tokens(output: u64, cache_read: u64) -> Usage {
 fn by(by: &[By]) -> Grouping {
     Grouping {
         by: by.to_vec(),
+        durations: false,
         empty: false,
         min_count: 0,
         patterns: Vec::new(),
@@ -800,5 +803,35 @@ fn thinking_without_text_counts_as_empty_but_still_places_the_group() -> TestRes
         &vec![None, None],
         "not written without --type thinking",
     )?;
+    Ok(())
+}
+
+#[test]
+fn spread_takes_nearest_rank_percentiles() -> TestResult {
+    for (values, want) in [
+        (vec![], None),
+        (
+            vec![300, 100, 1_000, 200, 500, 400, 700, 600, 900, 800],
+            Some(Durations {
+                count: 10,
+                median: 500,
+                p90: 900,
+                p95: 1_000,
+                max: 1_000,
+            }),
+        ),
+        (
+            vec![7],
+            Some(Durations {
+                count: 1,
+                median: 7,
+                p90: 7,
+                p95: 7,
+                max: 7,
+            }),
+        ),
+    ] {
+        check_eq(&spread(values.clone()), &want, &format!("{values:?}"))?;
+    }
     Ok(())
 }

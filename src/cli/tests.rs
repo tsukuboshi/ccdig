@@ -796,6 +796,108 @@ fn project_matches_the_directory_name_or_the_cwd() -> TestResult {
     Ok(())
 }
 
+/// A history with a session started in `/Users/tester/blog` that works in
+/// `speakerdeck/sub` under it, then moves to `speakerdeck`, and one
+/// started in `/Users/tester/blog/speakerdeck`.
+fn nested_projects() -> Result<History, Box<dyn Error>> {
+    let history = History::new("root")?;
+    for (project, session, cwds) in [
+        (
+            "-Users-tester-blog",
+            "pa01",
+            &[
+                "/Users/tester/blog/speakerdeck/sub",
+                "/Users/tester/blog/speakerdeck",
+            ][..],
+        ),
+        (
+            "-Users-tester-blog-speakerdeck",
+            "pb02",
+            &["/Users/tester/blog/speakerdeck"][..],
+        ),
+    ] {
+        let lines: Vec<String> = cwds
+            .iter()
+            .enumerate()
+            .map(|(index, cwd)| {
+                format!(
+                    r#"{{"type":"user","uuid":"{session}-{index}","sessionId":"{session}","cwd":"{cwd}","timestamp":"2026-10-15T00:0{index}:00Z","message":{{"role":"user","content":"slides"}}}}"#
+                )
+            })
+            .collect();
+        let borrowed: Vec<&str> = lines.iter().map(String::as_str).collect();
+        history.write(
+            &format!("{project}/{session}.jsonl"),
+            fixture_time()?,
+            &borrowed,
+        )?;
+    }
+    Ok(history)
+}
+
+#[test]
+fn project_with_a_leading_equals_sign_or_a_dot_matches_one_project_whole() -> TestResult {
+    let history = nested_projects()?;
+    let here = Environment {
+        cwd: Some("/Users/tester/blog/speakerdeck".into()),
+        ..environment()
+    };
+    for (project, want) in [
+        // Started at the same time, they list in the order of their paths.
+        ("speakerdeck", vec!["pb02", "pa01"]),
+        ("=/Users/tester/blog/speakerdeck", vec!["pb02"]),
+        ("=-Users-tester-blog-speakerdeck", vec!["pb02"]),
+        ("=/Users/tester/blog", vec!["pa01"]),
+        (".", vec!["pb02"]),
+        ("!.", vec!["pa01"]),
+    ] {
+        let ran = history.run_in(
+            &here,
+            &[
+                "sessions",
+                "--session",
+                "p",
+                "--project",
+                project,
+                "--fields",
+                "session_id",
+            ],
+        );
+        check_eq(&session_ids(&ran.out)?, &strings_of(&want), project)?;
+    }
+    let none = Environment {
+        cwd: None,
+        ..environment()
+    };
+    check_eq(
+        &history
+            .run_in(&none, &["sessions", "--project", "."])
+            .err
+            .as_str(),
+        &"ccdig: --project . needs the current directory, which cannot be read\n",
+        "no current directory",
+    )?;
+    Ok(())
+}
+
+#[test]
+fn project_with_a_backslash_before_the_equals_sign_matches_a_part() -> TestResult {
+    let history = History::new("root")?;
+    history.write(
+        "-Users-tester-a-b/pc03.jsonl",
+        fixture_time()?,
+        &[r#"{"type":"user","uuid":"pc03-1","sessionId":"pc03","cwd":"/Users/tester/a=b","timestamp":"2026-10-15T00:00:00Z","message":{"role":"user","content":"x"}}"#],
+    )?;
+    let ran = history.run(&["sessions", "--project", "\\=b", "--fields", "session_id"]);
+    check_eq(&session_ids(&ran.out)?, &strings_of(&["pc03"]), "a=b")?;
+    Ok(())
+}
+
+/// `values` as owned strings.
+fn strings_of(values: &[&str]) -> Vec<String> {
+    values.iter().map(|value| (*value).to_owned()).collect()
+}
+
 #[test]
 fn shared_flags_go_before_or_after_the_subcommand_and_add_up() -> TestResult {
     let ran = History::new("root")?.run_week(&[
@@ -943,7 +1045,7 @@ fn version_and_help() -> TestResult {
     check_eq(&json.code, &0, &json.err)?;
     check_eq(
         &json.out,
-        &format!("{{\"version\":\"{VERSION}\",\"schema\":17,\"filter\":\"strict-v6\"}}\n"),
+        &format!("{{\"version\":\"{VERSION}\",\"schema\":18,\"filter\":\"strict-v6\"}}\n"),
         "version --format json",
     )?;
     for flag in ["--version", "-V"] {
@@ -1063,6 +1165,121 @@ fn the_help_of_each_command_lists_the_keys_fields_takes() -> TestResult {
         let want = format!("Keys for --fields: {}.", keys.join(", "));
         check_eq(&flat.contains(&want), &true, &format!("{command}: {help}"))?;
     }
+    Ok(())
+}
+
+#[test]
+fn records_help_lists_the_main_keys_of_each_type_which_its_records_have() -> TestResult {
+    let history = History::new("kinds/root")?;
+    let help = history.run(&["records", "--help"]).out;
+    let flat = help.split_whitespace().collect::<Vec<_>>().join(" ");
+    let (_, after) = flat
+        .split_once("Main keys by type: ")
+        .ok_or_else(|| format!("no main keys: {help}"))?;
+    let (listed, _) = after.split_once('.').ok_or("no end of the main keys")?;
+    let mut types = Vec::new();
+    for part in listed.split("; ") {
+        let (kind, keys) = part
+            .split_once(": ")
+            .ok_or_else(|| format!("not TYPE: KEYS: {part}"))?;
+        types.push(kind.to_owned());
+        let records = json_lines(history.run(&["records", "--type", kind]))?;
+        let record = records.first().ok_or_else(|| format!("no {kind} record"))?;
+        for key in keys.split(", ") {
+            check_eq(
+                &record.get(key).is_some(),
+                &true,
+                &format!("{kind} has {key}"),
+            )?;
+        }
+    }
+    check_eq(
+        &types,
+        &strings_of(&["prompt", "reply", "call", "result"]),
+        "the types",
+    )?;
+    for example in [
+        "ccdig records --type call --tool Edit | jq -r '.input.file_path'",
+        "ccdig records --type call --tool Bash | jq -r '.input.command'",
+    ] {
+        check_eq(&flat.contains(example), &true, example)?;
+    }
+    Ok(())
+}
+
+#[test]
+fn sessions_help_shows_how_to_keep_the_output_small() -> TestResult {
+    let history = History::new("root")?;
+    let help = history.run(&["sessions", "--help"]).out;
+    for example in [
+        "ccdig sessions --fields session_id,started_at,session_title --limit 20",
+        "ccdig sessions --started-since 2026-11-16 --format md",
+    ] {
+        check_eq(&help.contains(example), &true, example)?;
+    }
+    let small = json_lines(history.run(&[
+        "sessions",
+        "--fields",
+        "session_id,started_at,session_title",
+        "--limit",
+        "20",
+    ]))?;
+    let keys: Vec<Vec<String>> = small
+        .iter()
+        .map(|session| {
+            session
+                .as_object()
+                .map_or_else(Vec::new, |object| object.keys().cloned().collect())
+        })
+        .collect();
+    check_eq(
+        &keys.first(),
+        &Some(&strings_of(&["session_id", "session_title", "started_at"])),
+        "the example names keys sessions writes",
+    )?;
+    Ok(())
+}
+
+#[test]
+fn digest_heads_a_session_without_a_title_with_the_start_of_its_first_prompt() -> TestResult {
+    let history = History::new("root")?;
+    for (session, minute, prompt) in [
+        ("ut01", 0_u8, "fix the *typo*"),
+        (
+            "ut02",
+            1_u8,
+            "deploy the blog and roll back when the health check fails, then write it up",
+        ),
+    ] {
+        history.write(
+            &format!("-Users-alice-blog/{session}.jsonl"),
+            fixture_time()?,
+            &[&format!(
+                r#"{{"type":"user","uuid":"{session}-1","sessionId":"{session}","cwd":"/Users/alice/blog","timestamp":"2026-10-15T00:0{minute}:00Z","message":{{"role":"user","content":"{prompt}"}}}}"#
+            )],
+        )?;
+    }
+    let digest = history
+        .run(&["digest", "--session", "ut0", "--tz", "UTC"])
+        .out;
+    let headings: Vec<&str> = digest
+        .lines()
+        .filter(|line| line.starts_with("## "))
+        .collect();
+    check_eq(
+        &headings,
+        &vec![
+            "## 2026-10-15 | ~/blog | (untitled) fix the \\*typo\\*",
+            "## 2026-10-15 | ~/blog | (untitled) deploy the blog and roll back when the health check fails, t\u{2026}",
+        ],
+        &digest,
+    )?;
+    let titled = history.run_week(&["digest", "--session", "aaaa"]).out;
+    check_eq(
+        &titled.lines().next(),
+        &Some("## 2026-10-13 | ~/blog | Weekly report draft"),
+        "a title stays alone",
+    )?;
     Ok(())
 }
 
@@ -2514,7 +2731,7 @@ fn the_json_envelope_records_how_the_output_was_made() -> TestResult {
     )?;
     check_eq(
         &document.get("schema"),
-        &Some(&serde_json::json!(17_i32)),
+        &Some(&serde_json::json!(18_i32)),
         "schema",
     )?;
     check_eq(
@@ -2800,5 +3017,58 @@ fn json_times_are_written_in_the_zone_of_the_day_range() -> TestResult {
             )?;
         }
     }
+    Ok(())
+}
+
+#[test]
+fn time_format_writes_every_time_as_epoch_milliseconds_or_seconds() -> TestResult {
+    let history = History::new("root")?;
+    let first = |args: &[&str], key: &str| -> Result<Value, Box<dyn Error>> {
+        let mut full = args.to_vec();
+        full.extend(["--session", "aaaa"]);
+        let lines = json_lines(history.run_week(&full))?;
+        lines
+            .first()
+            .and_then(|line| line.get(key))
+            .cloned()
+            .ok_or_else(|| format!("no {key}").into())
+    };
+    for (args, key, want) in [
+        (
+            &["records", "--time-format", "unix-ms"][..],
+            "timestamp",
+            serde_json::json!(1_791_853_201_000_u64),
+        ),
+        (
+            &["records", "--time-format", "unix"][..],
+            "timestamp",
+            serde_json::json!(1_791_853_201.0_f64),
+        ),
+        (
+            &["sessions", "--time-format", "unix-ms"][..],
+            "started_at",
+            serde_json::json!(1_791_853_201_000_u64),
+        ),
+        (
+            &["stats", "--time-format", "unix-ms", "--by", "session"][..],
+            "first",
+            serde_json::json!(1_791_853_201_000_u64),
+        ),
+        (
+            &["records", "--time-format", "rfc3339"][..],
+            "timestamp",
+            serde_json::json!("2026-10-13T10:00:01+09:00"),
+        ),
+    ] {
+        check_eq(&first(args, key)?, &want, &args.join(" "))?;
+    }
+    check_eq(
+        &history
+            .run(&["records", "--time-format", "unix", "--format", "md"])
+            .err
+            .as_str(),
+        &"ccdig: --time-format needs --format jsonl or json\n",
+        "a page writes times for people",
+    )?;
     Ok(())
 }

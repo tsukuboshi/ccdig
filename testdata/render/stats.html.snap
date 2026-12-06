@@ -17,6 +17,7 @@ source: src/testing.rs
 <header>
 <h1>Stats</h1>
 <p class="count">Groups: 2</p>
+<p class="count">Chars: the characters of the text, and of a call&#39;s input as compact JSON, after masking</p>
 <p class="masking">Masked nothing</p>
 </header>
 <div class="table">

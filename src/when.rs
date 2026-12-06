@@ -37,13 +37,28 @@ enum Bound {
 
 /// A transcript time: the instant and the offset to write it with, which is
 /// the one in the transcript until `shown_in` moves it to the output's
-/// zone.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+/// zone, and how JSON writes it, which `written_as` sets. Two stamps are
+/// equal when their instants and offsets are.
+#[derive(Clone, Copy, Debug)]
 pub struct Stamp {
     /// When it happened.
     instant: Timestamp,
     /// The offset in the transcript, `Z` being zero.
     offset: Offset,
+    /// How JSON writes it.
+    written: TimeFormat,
+}
+
+/// How JSON writes a time, as `--time-format` names it.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub enum TimeFormat {
+    /// RFC 3339 with the offset, as `2026-06-04T15:46:21.133+09:00`.
+    #[default]
+    Rfc3339,
+    /// Seconds since the Unix epoch, with the fraction.
+    Unix,
+    /// Whole milliseconds since the Unix epoch.
+    UnixMs,
 }
 
 impl Bound {
@@ -126,6 +141,7 @@ impl Stamp {
         Ok(Self {
             instant,
             offset: Offset::UTC,
+            written: TimeFormat::Rfc3339,
         })
     }
 
@@ -137,6 +153,16 @@ impl Stamp {
     /// When it happened.
     pub const fn instant(&self) -> Timestamp {
         self.instant
+    }
+
+    /// How many whole milliseconds this is after `earlier`, `None` when it
+    /// is before it.
+    pub fn millis_after(&self, earlier: &Self) -> Option<u64> {
+        let millis = self
+            .instant
+            .as_millisecond()
+            .checked_sub(earlier.instant.as_millisecond())?;
+        u64::try_from(millis).ok()
     }
 
     /// Formats the time in `zone` as `2006-01-02 15:04 MST`, for Markdown.
@@ -202,7 +228,11 @@ impl Stamp {
         )
         .ok()?;
         let instant = offset.to_timestamp(datetime).ok()?;
-        Some(Self { instant, offset })
+        Some(Self {
+            instant,
+            offset,
+            written: TimeFormat::Rfc3339,
+        })
     }
 
     /// Formats the time as RFC 3339: with its offset, `Z` for zero, and the
@@ -227,6 +257,7 @@ impl Stamp {
         Self {
             instant: self.instant,
             offset: zone.to_offset(self.instant),
+            written: self.written,
         }
     }
 
@@ -254,6 +285,14 @@ impl Stamp {
         let week = self.in_zone(zone).iso_week_date();
         (week.year(), week.week())
     }
+
+    /// The same time, written in JSON as `format` says.
+    pub const fn written_as(self, format: TimeFormat) -> Self {
+        Self {
+            written: format,
+            ..self
+        }
+    }
 }
 
 /// Written as RFC 3339 with its offset.
@@ -262,7 +301,19 @@ impl Serialize for Stamp {
     where
         S: Serializer,
     {
-        serializer.serialize_str(&self.rfc3339())
+        match self.written {
+            TimeFormat::Rfc3339 => serializer.serialize_str(&self.rfc3339()),
+            TimeFormat::Unix => serializer.serialize_f64(self.instant.as_duration().as_secs_f64()),
+            TimeFormat::UnixMs => serializer.serialize_i64(self.instant.as_millisecond()),
+        }
+    }
+}
+
+impl Eq for Stamp {}
+
+impl PartialEq for Stamp {
+    fn eq(&self, other: &Self) -> bool {
+        self.instant == other.instant && self.offset == other.offset
     }
 }
 

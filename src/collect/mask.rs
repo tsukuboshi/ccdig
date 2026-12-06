@@ -10,6 +10,7 @@ use crate::failure::Failure;
 use crate::record::{MatchLine, Outcome, Turn};
 use crate::redact::{Counts, ExtraMasks, Redactor};
 use crate::transcript::entry::Usage;
+use crate::when::Stamp;
 
 /// A record whose text is masked and whose metadata is not yet. The record
 /// cannot be taken out but through `Mask::seal`.
@@ -118,6 +119,23 @@ where
     /// Whether the record can be superseded: a prompt.
     pub fn supersedable(&mut self) -> bool {
         self.0.superseded_mut().is_some()
+    }
+
+    /// Gives a call when `find` says its result was written, and how long
+    /// after the call that was.
+    pub fn time_answer<F>(&mut self, find: F)
+    where
+        F: FnOnce(&str) -> Option<Stamp>,
+    {
+        let Some((id, called, at, took)) = self.0.answered_mut() else {
+            return;
+        };
+        let Some(answered) = find(id) else {
+            return;
+        };
+        *at = Some(answered);
+        // A result written with a time before its call's tells no time.
+        *took = answered.millis_after(&called);
     }
 
     /// Where the record carries the tokens of its response, `None` for a

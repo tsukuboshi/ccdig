@@ -14,6 +14,7 @@ use crate::failure::Failure;
 use crate::filter;
 use crate::stats::{By, Sort};
 use crate::text;
+use crate::when;
 
 /// The flags people type for `--type`, after the `kind` key of a prompt,
 /// which is how it was typed, not its record type.
@@ -227,12 +228,19 @@ pub enum Command {
                       Read on where --tool-chars or --message-chars cut a text off with the\n\
                       range the cut names, as in\n\
                       \x20 ccdig records --type call --tool-chars 2001-4000\n\
+                      Main keys by type: prompt: text, kind, options; reply: text, final, model;\n\
+                      call: tool, input, tool_use_id, result, result_timestamp, duration_ms;\n\
+                      result: tool, input, tool_use_id, is_error, denial, text. input holds the\n\
+                      tool's own keys, such as file_path for Edit and command for Bash, which jq\n\
+                      takes out, as in\n\
+                      \x20 ccdig records --type call --tool Edit | jq -r '.input.file_path'\n\
+                      \x20 ccdig records --type call --tool Bash | jq -r '.input.command'\n\
                       Keys for --fields: type, agent, agent_version, session_id, session_title,\n\
                       session_title_then, project, cwd, git_branch, timestamp, turn, tool, input,\n\
-                      tool_use_id, result, is_error, denial, text, kind, command, options, plan,\n\
-                      approved, output, permission_mode, superseded, final, model, skill, subagent,\n\
-                      subagent_type, subagent_description, parent_tool_use_id, usage, redacted,\n\
-                      source, matched, matches."
+                      tool_use_id, result, result_timestamp, duration_ms, is_error, denial, text,\n\
+                      kind, command, options, plan, approved, output, permission_mode, superseded,\n\
+                      final, model, skill, subagent, subagent_type, subagent_description,\n\
+                      parent_tool_use_id, usage, redacted, source, matched, matches."
     )]
     Records {
         /// The flags that pick the records.
@@ -280,6 +288,12 @@ pub enum Command {
             display_order = 62
         )]
         message_chars: Option<String>,
+        /// Leave out the previews of the options a question offered, the
+        /// ASCII drawings and tables shown beside them, from the answers and
+        /// from the `AskUserQuestion` calls and results, keeping the labels
+        /// and the notes.
+        #[arg(long, help_heading = "Output", display_order = 63)]
+        no_preview: bool,
         /// Keep this many characters of each string in a tool's input and
         /// of each tool result's output, the one a call carries too, or
         /// with FROM-TO, those characters, counted from 1 [default: all of
@@ -326,6 +340,10 @@ pub enum Command {
                       session resumed in the range, --since lists it from the prompt it resumed with;\n\
                       keep the sessions that started in a week, from their first prompt, with\n\
                       \x20 ccdig sessions --started-since 2026-11-16 --started-until 2026-11-22\n\
+                      Each line holds every key, so for a tool that reads the output, as an AI\n\
+                      agent, keep it small with --fields and --limit, or read a table, as in\n\
+                      \x20 ccdig sessions --fields session_id,started_at,session_title --limit 20\n\
+                      \x20 ccdig sessions --started-since 2026-11-16 --format md\n\
                       Keys for --fields: agent, session_id, session_title, project, cwd, git_branch,\n\
                       file, mtime, started_at, ended_at, prompt_count, first_prompt, match_count,\n\
                       first_match, usage, models, resume, resume_unavailable."
@@ -368,10 +386,32 @@ pub enum Command {
         )]
         started_until: Option<String>,
         /// Also search sub-agent transcripts, counting the matches in their
-        /// replies, calls, and results toward their session; the
-        /// instruction a sub-agent was given is not searched.
+        /// replies, calls, and results toward their session, and with
+        /// --touched, their calls; the instruction a sub-agent was given is
+        /// not searched.
         #[arg(long, help_heading = "Input", display_order = 41)]
         subagents: bool,
+        /// With --touched, count only the calls of this tool, or with a
+        /// leading !, leave its calls out (repeatable).
+        #[arg(
+            long = "tool",
+            value_name = "NAME",
+            help_heading = "Filters",
+            display_order = 28
+        )]
+        tools: Vec<String>,
+        /// Keep the sessions with a call that edited or wrote this file, or
+        /// a file under this directory, or a Bash command that names it;
+        /// with a leading !, keep those with no such call (repeatable).
+        /// Unlike records, where ! leaves records out, ! here leaves out
+        /// the sessions that touched the path.
+        #[arg(
+            long = "touched",
+            value_name = "PATH",
+            help_heading = "Filters",
+            display_order = 34
+        )]
+        touched: Vec<String>,
         /// The record types --grep and --igrep search, to count and show
         /// the matches of each session (comma-separated, repeatable)
         /// [default: prompt,reply]; a session is listed for its prompts all
@@ -399,14 +439,20 @@ pub enum Command {
                       \x20 ccdig stats --type prompt --kind text --igrep 'commit' --igrep '^continue' --by grep\n\
                       weeks counts the ISO weeks the records are in; --by week adds the\n\
                       week's Monday and Sunday as week_start and week_end.\n\
-                      usage adds up each response once; it is null with --by tool, type, kind,\n\
-                      denial, status, or grep, which split a response's records, and left out\n\
+                      usage adds up each response once; it is null with --by tool, command, type,\n\
+                      kind, denial, status, or grep, which split a response's records, and left out\n\
                       when --type picks none of reply, call, and thinking, where\n\
                       --fields usage and --sort output or cache_read are errors.\n\
-                      Keys for --fields: session, project, branch, type, tool, skill, subagent,\n\
-                      subagent_type, model, kind, denial, status, grep, day, week, week_start,\n\
-                      week_end, month, session_title, file, count, empty, chars, sessions, weeks,\n\
-                      first, last, usage."
+                      duration_ms spreads how long the calls took to their results, in\n\
+                      milliseconds, with nearest-rank percentiles, as in\n\
+                      \x20 ccdig stats --type call --tool AskUserQuestion --by tool\n\
+                      --by command groups the Bash calls by the head of their command, as\n\
+                      candidates for the rules of permissions.allow, as in\n\
+                      \x20 ccdig stats --type call --tool Bash --by command --min-count 5\n\
+                      Keys for --fields: session, project, branch, type, tool, command, skill,\n\
+                      subagent, subagent_type, model, kind, denial, status, grep, day, week,\n\
+                      week_start, week_end, month, session_title, file, count, empty, chars,\n\
+                      sessions, weeks, first, last, usage, duration_ms."
     )]
     Stats {
         /// Group the records by these keys, in this order (comma-separated,
@@ -502,7 +548,10 @@ pub struct Common {
     )]
     pub tz: Option<String>,
     /// Keep projects whose directory name or cwd contains this, or with a
-    /// leading !, leave them out (repeatable).
+    /// leading =, whose directory is named this or after this path; . is
+    /// the current directory, matched whole; with a leading !, leave them
+    /// out (repeatable). A session started in a parent directory that moved
+    /// under this one is not of this one.
     #[arg(
         long = "project",
         value_name = "SUBSTRING",
@@ -732,6 +781,17 @@ pub enum OnSkip {
     Warn,
 }
 
+/// The ways `--time-format` takes to write the times.
+#[derive(Clone, Copy, Eq, PartialEq, ValueEnum)]
+pub enum TimeFormat {
+    /// RFC 3339 with the offset, as 2026-06-04T15:46:21.133+09:00.
+    Rfc3339,
+    /// The seconds since the Unix epoch, with the fraction.
+    Unix,
+    /// The whole milliseconds since the Unix epoch.
+    UnixMs,
+}
+
 /// The languages `--lang` takes.
 #[derive(Clone, Copy, Eq, PartialEq, ValueEnum)]
 pub enum Lang {
@@ -797,6 +857,10 @@ pub enum SessionSort {
 pub enum StatsKey {
     /// The git branch.
     Branch,
+    /// The head of the command a Bash call ran: the program, and its
+    /// subcommand or first flag, after the cd commands before it, as git
+    /// diff or sed -n; the other tools' calls are in the null line.
+    Command,
     /// The day, in --tz.
     Day,
     /// Why a tool call did not run, from its result.
@@ -884,6 +948,16 @@ pub struct Output {
         display_order = 60
     )]
     pub format: Format,
+    /// How jsonl and json write the times: rfc3339 with the offset, or
+    /// unix or unix-ms, the seconds or milliseconds since the Unix epoch as
+    /// numbers jq can subtract [default: rfc3339].
+    #[arg(
+        long,
+        value_name = "FORMAT",
+        help_heading = "Output",
+        display_order = 61
+    )]
+    pub time_format: Option<TimeFormat>,
 }
 
 /// What the command line asks for.
@@ -955,6 +1029,16 @@ impl From<Format> for config::Format {
     }
 }
 
+impl From<TimeFormat> for when::TimeFormat {
+    fn from(format: TimeFormat) -> Self {
+        match format {
+            TimeFormat::Rfc3339 => Self::Rfc3339,
+            TimeFormat::Unix => Self::Unix,
+            TimeFormat::UnixMs => Self::UnixMs,
+        }
+    }
+}
+
 impl From<Lang> for text::Lang {
     fn from(lang: Lang) -> Self {
         match lang {
@@ -996,6 +1080,7 @@ impl From<StatsKey> for By {
     fn from(key: StatsKey) -> Self {
         match key {
             StatsKey::Branch => Self::Branch,
+            StatsKey::Command => Self::Command,
             StatsKey::Day => Self::Day,
             StatsKey::Denial => Self::Denial,
             StatsKey::Grep => Self::Grep,

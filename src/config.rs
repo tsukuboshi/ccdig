@@ -15,6 +15,7 @@ use crate::render::digest::Limits;
 use crate::render::json::{Fields, Run};
 use crate::stats::Grouping;
 use crate::text::Lang;
+use crate::when::TimeFormat;
 
 /// A subcommand with everything it needs.
 pub enum Config {
@@ -153,6 +154,8 @@ pub struct Shared {
     pub root: PathBuf,
     /// The flags that decide what the records hold, for the JSON envelope.
     pub run: Run,
+    /// How JSON and JSON Lines write the times.
+    pub time_format: TimeFormat,
     /// The zone for days and the times of Markdown and HTML.
     pub zone: TimeZone,
 }

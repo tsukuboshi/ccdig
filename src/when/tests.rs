@@ -8,7 +8,7 @@ use std::time::SystemTime;
 use jiff::Timestamp;
 use jiff::tz::{TimeZone, TimeZoneDatabase};
 
-use super::{DayRange, Stamp};
+use super::{DayRange, Stamp, TimeFormat};
 use crate::testing::{TestResult, check_eq, label_in, zone};
 
 /// The zone the tests use, so day boundaries fall mid-UTC-day.
@@ -459,5 +459,47 @@ fn the_time_zone_database_is_bundled_into_the_binary() -> TestResult {
         "2026-10-13 10:00 JST",
         "bundled Tokyo",
     )?;
+    Ok(())
+}
+
+#[test]
+fn millis_after_counts_whole_milliseconds_or_none_before() -> TestResult {
+    let stamp =
+        |text: &str| Stamp::parse_rfc3339(text).ok_or_else(|| format!("not RFC 3339: {text}"));
+    for (later, earlier, want) in [
+        (
+            "2026-10-15T00:01:32.5Z",
+            "2026-10-15T00:00:02Z",
+            Some(90_500_u64),
+        ),
+        ("2026-10-15T09:00:00+09:00", "2026-10-15T00:00:00Z", Some(0)),
+        ("2026-10-15T00:00:00.0019Z", "2026-10-15T00:00:00Z", Some(1)),
+        ("2026-10-15T00:00:00Z", "2026-10-15T00:00:01Z", None),
+    ] {
+        check_eq(
+            &stamp(later)?.millis_after(&stamp(earlier)?),
+            &want,
+            &format!("{later} after {earlier}"),
+        )?;
+    }
+    Ok(())
+}
+
+#[test]
+fn a_stamp_is_written_as_rfc3339_or_epoch_seconds_or_milliseconds() -> TestResult {
+    let stamp = Stamp::parse_rfc3339("2026-10-15T09:01:32.5+09:00").ok_or("not RFC 3339")?;
+    for (format, want) in [
+        (TimeFormat::Rfc3339, r#""2026-10-15T09:01:32.5+09:00""#),
+        (TimeFormat::Unix, "1792022492.5"),
+        (TimeFormat::UnixMs, "1792022492500"),
+    ] {
+        let written = stamp.written_as(format);
+        check_eq(
+            &serde_json::to_string(&written)?.as_str(),
+            &want,
+            &format!("{format:?}"),
+        )?;
+        check_eq(&(written == stamp), &true, "the format is not compared")?;
+    }
     Ok(())
 }

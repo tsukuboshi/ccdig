@@ -33,12 +33,13 @@ pub const SESSION_COLUMNS: [Column; 12] = [
 
 /// The Japanese headings of the `stats` columns, by key. In English a
 /// heading is the key itself, as `Session title` for `session_title`.
-const STATS_COLUMNS: [(&str, &str); 31] = [
+const STATS_COLUMNS: [(&str, &str); 36] = [
     ("session", "セッション"),
     ("project", "プロジェクト"),
     ("branch", "ブランチ"),
     ("type", "種別"),
     ("tool", "ツール"),
+    ("command", "コマンド"),
     ("skill", "スキル"),
     ("subagent", "サブエージェント"),
     ("subagent_type", "サブエージェントの種類"),
@@ -65,6 +66,10 @@ const STATS_COLUMNS: [(&str, &str); 31] = [
     ("output", "出力"),
     ("cache_read", "キャッシュ読み取り"),
     ("cache_creation", "キャッシュ作成"),
+    ("median_ms", "中央値 (ms)"),
+    ("p90_ms", "p90 (ms)"),
+    ("p95_ms", "p95 (ms)"),
+    ("max_ms", "最大 (ms)"),
 ];
 
 /// A column of a table, with its heading in each language.
@@ -194,12 +199,28 @@ pub fn matches_counted(lang: Lang, total: usize, by_type: &str) -> String {
 }
 
 /// The title of the Markdown of `stats` and how many groups there are.
-pub fn stats_head(lang: Lang, groups: usize) -> String {
-    format!(
+pub fn stats_head(lang: Lang, groups: usize, chars: bool) -> String {
+    let mut head = format!(
         "# {}\n\n- {}\n",
         stats_title(lang),
         groups_counted(lang, groups)
-    )
+    );
+    if chars {
+        head.extend(["- ", chars_counted(lang), "\n"]);
+    }
+    head
+}
+
+/// What the `Chars` column of `stats` counts.
+pub const fn chars_counted(lang: Lang) -> &'static str {
+    match lang {
+        Lang::En => {
+            "Chars: the characters of the text, and of a call's input as compact JSON, after masking"
+        }
+        Lang::Ja => {
+            "文字数: 本文の文字数。呼び出しは入力をコンパクトな JSON にした文字数で、どちらもマスク後に数える"
+        }
+    }
 }
 
 /// The title of the Markdown and the page of `stats`.

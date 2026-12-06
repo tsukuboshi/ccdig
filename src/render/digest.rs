@@ -6,25 +6,19 @@ use jiff::tz::TimeZone;
 
 use super::words;
 use crate::failure::Failure;
-use crate::record::{Head, Kind, Prompt};
+use crate::record::{Head, Kind, Prompt, without_previews};
 use crate::text::{Lang, code_span, cut_short, escape_inline, one_line};
 
 /// Where Claude Code starts the tag it puts around pasted text, up to the
 /// paste's id.
 const PASTE_OPEN: &str = "<pasted_content id=\"";
 
+/// How many characters of its first prompt the heading of a session
+/// without a title shows.
+const TITLE_START_CHARS: usize = 60;
+
 /// Where the tag that ends a paste starts, up to the paste's id.
 const PASTE_CLOSE: &str = "</pasted_content id=\"";
-
-/// What Claude Code writes after an answer, from its closing quote, before
-/// the preview of the option the user chose.
-const PREVIEW: &str = "\" selected preview:\n";
-
-/// What Claude Code writes between one answer and the next question.
-const NEXT_ANSWER: &str = ", \"";
-
-/// What Claude Code writes before the notes the user added to an answer.
-const NOTES: &str = " user notes: ";
 
 /// The size limits of a digest. Lengths count characters, not bytes, so
 /// multibyte text is cut on character boundaries.
@@ -128,37 +122,22 @@ fn fold_pastes(text: &str, lang: Lang) -> Cow<'_, str> {
     Cow::Owned(out)
 }
 
-/// The answers in `text` without the previews of the options chosen,
-/// which can be long and tell less than the answer does.
-fn without_previews(text: &str) -> Cow<'_, str> {
-    if !text.contains(PREVIEW) {
-        return Cow::Borrowed(text);
+/// The title of the session of `first`, its first prompt listed, for its
+/// heading: for a session without one, the words that say so in `lang`,
+/// then the start of that prompt, so the session can be told apart.
+fn heading_title(first: &Prompt, lang: Lang) -> String {
+    let title = words::title(lang, &first.head.session_title);
+    if !one_line(&first.head.session_title).is_empty() {
+        return title;
     }
-    let mut out = String::new();
-    let mut rest = text;
-    while let Some((before, preview)) = rest.split_once(PREVIEW) {
-        out.extend([before, "\""]);
-        rest = preview.get(preview_end(preview)..).unwrap_or_default();
+    let start = cut_short(
+        &one_line(&fold_pastes(&first.text, lang)),
+        TITLE_START_CHARS,
+    );
+    if start.is_empty() {
+        return title;
     }
-    out.push_str(rest);
-    Cow::Owned(out)
-}
-
-/// Where the preview at the start of `preview` ends. Nothing marks it, so
-/// it is taken to end at the notes the user wrote, or at the first `, "`
-/// that starts the next answer: a question on one line up to `"="`. A
-/// preview runs over lines, and a question does not.
-fn preview_end(preview: &str) -> usize {
-    let next = preview.match_indices(NEXT_ANSWER).find_map(|(at, _)| {
-        let after = preview.get(at.saturating_add(NEXT_ANSWER.len())..)?;
-        let question = after.get(..after.find("\"=\"")?)?;
-        (!question.contains('\n')).then_some(at)
-    });
-    [next, preview.find(NOTES)]
-        .into_iter()
-        .flatten()
-        .min()
-        .unwrap_or(preview.len())
+    format!("{title} {}", escape_inline(&start))
 }
 
 /// Writes the section of one transcript file, with its date in `zone` and
@@ -179,7 +158,7 @@ fn session(
         " | ",
         &escape_inline(&one_line(&project_label(&first.head))),
         " | ",
-        &words::title(lang, &first.head.session_title),
+        &heading_title(first, lang),
         "\n",
     ]);
     let mut used = 0_usize;

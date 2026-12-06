@@ -208,8 +208,8 @@ ccdig stats --by project,month --since 2026-10-01 --until 2026-10-31 \
 
 | コマンド | 出すもの | 専用のオプション |
 | --- | --- | --- |
-| `records` | `--type` で選んだ種類の依頼文・返答・ツールの呼び出し・ツールの結果・要約・思考ブロック 1 件につき 1 レコード。書かれた順に並ぶ | `--type`, `--tool`, `--touched`, `--status`, `--denial`, `--skill`, `--kind`, `--superseded`, `--subagents`, `--turn`, `--around`, `--context`, `--format`, `--fields`, `--message-chars`, `--tool-chars` |
-| `sessions` | 選ばれた依頼文を含むセッション 1 つにつき 1 レコード | `--type`, `--subagents`, `--started-since`, `--started-until`, `--format`, `--fields`, `--sort` |
+| `records` | `--type` で選んだ種類の依頼文・返答・ツールの呼び出し・ツールの結果・要約・思考ブロック 1 件につき 1 レコード。書かれた順に並ぶ | `--type`, `--tool`, `--touched`, `--status`, `--denial`, `--skill`, `--kind`, `--superseded`, `--subagents`, `--turn`, `--around`, `--context`, `--format`, `--fields`, `--message-chars`, `--tool-chars`, `--no-preview` |
+| `sessions` | 選ばれた依頼文を含むセッション 1 つにつき 1 レコード | `--type`, `--subagents`, `--touched`, `--tool`, `--started-since`, `--started-until`, `--format`, `--fields`, `--sort` |
 | `stats` | `records` が出すレコードを `--by` のキーでまとめたグループ 1 つにつき 1 レコード | `--by`, `--min-count`, `--type`, `--tool`, `--touched`, `--status`, `--denial`, `--skill`, `--kind`, `--superseded`, `--subagents`, `--format`, `--fields`, `--sort` |
 | `digest` | サイズ上限付きの、依頼文の Markdown ダイジェスト | `--kind`, `--superseded`, `--max-prompt-chars`, `--max-session-chars` |
 | `version` | インストールされているバージョン | `--format` |
@@ -277,6 +277,11 @@ Claude Code は多くの思考ブロックで署名だけを残し、本文を�
   呼び出しの入力は長くなりがちなので、`--limit` で出力を小さく保てます。
   `--message-chars` と `--tool-chars` で本文を切り、`--fields` で
   キーを省くこともできます。
+- 質問への回答には、選んだ選択肢のプレビュー（ASCII の図や表）が
+  `selected preview:` の後に入り、依頼文の半分近くを占めることがあります。
+  `--no-preview` を付けると、回答の `text` と `options`、`AskUserQuestion` の
+  呼び出しの `input` と結果からプレビューを省き、ラベルとメモだけを残します。
+  `digest` は常にこの形です。
 - 呼び出しは結果を持つので、`--type call` だけでも、質問への回答のような
   ツールの返したものが抜けません。`--type result` は結果を単独で並べます。
   中断したときのように、同じファイルに結果が無い呼び出しの結果は `null` です。
@@ -363,6 +368,17 @@ Claude Code は多くの思考ブロックで署名だけを残し、本文を�
   再開で作られたコピーは、コピー元の依頼文から始まるので、自分の最初の
   依頼文の時刻に始まったとみなします。コピー元と見分けるため、この 2 つは
   すべてのトランスクリプトを読みます。
+- `--touched PATH` は、そのファイルかそのディレクトリ以下のファイルを
+  編集・書き込みした呼び出しか、そのパスを名指しした Bash コマンドがある
+  セッションを残します。対象は `records --touched` と同じです。先頭に `!`
+  を付けると、そうした呼び出しが一度も無いセッションを残します。
+  `ccdig sessions --touched '!lint/rules' --tool Edit --tool Write`
+  は、`lint/rules` を一度も編集していないセッションを並べます。
+  `records` の `!` はレコードを外しますが、ここではセッションを外します。
+  `--tool` は数える呼び出しをそのツールに絞り、`--touched` と一緒に使います。
+  再開で作られたコピーが繰り返す呼び出しはコピー元の分として数えるので、
+  `records --touched` が出す呼び出しのセッションと一致します。
+  `--subagents` を付けると、サブエージェントの呼び出しも親のセッションに数えます。
 - `models` は、`usage` が合計する応答を書いたモデルを、`records` の
   `model` と同じくマスクし、最初に書いた順に 1 回ずつ並べます。
   リクエストが失敗したときのように Claude Code 自身が書いた返答は
@@ -444,7 +460,7 @@ ccdig stats --type prompt --kind text --igrep 'commit' --igrep '^continue' --by 
 
 | フラグ | 働き |
 | --- | --- |
-| `--by KEY` | これらのキーで、指定した順にまとめる（カンマ区切りか繰り返しで指定）。キーは `session`・`project`・`branch`・`type`・`tool`・`skill`・`subagent`・`subagent_type`・`model`・`kind`・`denial`・`status`・`grep`・`day`・`week`・`month`。省くと全レコードで 1 グループで、レコードが無ければ何も出さない |
+| `--by KEY` | これらのキーで、指定した順にまとめる（カンマ区切りか繰り返しで指定）。キーは `session`・`project`・`branch`・`type`・`tool`・`command`・`skill`・`subagent`・`subagent_type`・`model`・`kind`・`denial`・`status`・`grep`・`day`・`week`・`month`。省くと全レコードで 1 グループで、レコードが無ければ何も出さない |
 | `--min-count N` | レコードが N 件未満のグループを出さない。`--type thinking` のときは、本文が残っていない思考ブロックも数える |
 | `--sort SORT` | `count`（既定）・`chars`・`output`・`cache_read` は多い順、`key` はキーの値の順で、`grep` のグループはパターンを打った順。同じ値のグループはキーの順に並ぶ |
 | `--limit N` | 並べ替えた後の先頭 N グループを残す |
@@ -477,6 +493,17 @@ ccdig stats --type prompt --kind text --igrep 'commit' --igrep '^continue' --by 
   `--by subagent_type,subagent` で両者を分けられます。
 - キーはマスク後の値なので、`--mask-values` を使うとプロジェクトはラベルで
   まとまります。
+- `--by command` は、Bash の呼び出しをコマンドの先頭でまとめます。コメントでない
+  最初の行から、先頭の `cd` と、プログラムの前の変数の設定を除き、プログラム名を
+  取ります。2 語目がフラグ（`sed -n` など）か、サブコマンドを取るプログラム
+  （`git diff` など）なら、2 語目までを含めます。フラグに `=` で値が付いていれば、
+  その前だけを残します。
+  `ccdig stats --type call --tool Bash --by command --min-count 5` で、
+  `permissions.allow` に足すルールの候補を並べられます。ほかのツールの呼び出しは
+  `null` のグループに入り、`--type call` が要ります。
+- Markdown と HTML は、`Chars` が何を数えたかを表の上に書き、`usage` と
+  `duration_ms` が全行 `null` のとき（`--by tool` の `usage` など）は、その列を
+  省きます。JSON と JSON Lines は省かずに書きます。
 - `--around`・`--context`・`--message-chars`・`--tool-chars` は、
   数える対象が変わってしまうのでエラーです。`--subagents` の無い
   `--by subagent` と `--by subagent_type` も、サブエージェントのレコードが
@@ -495,6 +522,7 @@ ccdig stats --type prompt --kind text --igrep 'commit' --igrep '^continue' --by 
 | `weeks` | レコードを含む ISO 8601 週の数。`--tz` のタイムゾーンで決める。`--by week` と `--by day` のときは書かない |
 | `first`, `last` | 最初と最後のレコードの時刻。`timestamp` と同じ形で書く |
 | `usage` | トークン数。「トークン数」の節を参照。`--type` が `reply`・`call`・`thinking` のどれも選ばないときは書かない |
+| `duration_ms` | 呼び出しから結果までのミリ秒数の分布。`count`・`median`・`p90`・`p95`・`max` を持ち、分位数は nearest-rank 方式で求める。結果を得た呼び出しが無ければ `null`、`--type` が `call` を選ばないときは書かず、`--fields duration_ms` はエラーになる。Markdown と HTML では後ろの 4 つを `Median ms`・`P90 ms`・`P95 ms`・`Max ms` の列で示す |
 
 ### digest
 
@@ -504,7 +532,9 @@ ccdig stats --type prompt --kind text --igrep 'commit' --igrep '^continue' --by 
 前に `(rejection)` を付けて並べます。質問への回答には `(answer)`、
 プランへの応答には `(plan)` を付けます。`!` で打ったシェルコマンドは `!` で分かります。貼り付けは `<pasted_content>` タグごと
 `[pasted N chars]` に縮め、打った文が見えるようにします。回答からは、選んだ
-選択肢のプレビュー（`selected preview:`）を除きます。`records` はどちらも残します。
+選択肢のプレビュー（`selected preview:`）を除きます。`records` は `--no-preview` を
+付けない限りどちらも残します。タイトルの無いセッションの見出しには、`(untitled)` に
+続けて、最初に並べた依頼文の冒頭 60 文字を出すので、セッションを見分けられます。
 返答の後に続く依頼文の下には、その直前の返答の最初の 1 行を `- previous reply:`（`--lang ja` では `- 直前の返答:`）で添えます。
 「4つに絞りましょう」のような短い依頼文も、何への返事か分かります。依頼文と同じく
 切り詰め、`--max-session-chars` の文字数にも数えます。
@@ -529,7 +559,7 @@ ccdig digest --kind text --since 2026-11-16 --session '!current'
 この 2 つの意味は「JSON の包み」の節にあります。
 
 ```json
-{"version":"0.1.0","schema":17,"filter":"strict-v6"}
+{"version":"0.1.0","schema":18,"filter":"strict-v6"}
 ```
 
 ## 共通オプション
@@ -543,7 +573,7 @@ ccdig digest --kind text --since 2026-11-16 --session '!current'
 | --- | --- |
 | `--since`, `--until` | 開始から終了までのレコード。日付の `YYYY-MM-DD` か、分か秒までの時刻の `YYYY-MM-DDTHH:MM[:SS]` で指定し、`T` は空白でもよい。`sessions` では、`started_at` と `first_prompt` が範囲内の最初の依頼文のものになる |
 | `--tz` | 日の境界と出力の時刻（Markdown も JSON も）をこの IANA タイムゾーンで扱う。既定はシステムのタイムゾーン（`TZ`、なければ `/etc/localtime`） |
-| `--project` | ディレクトリ名か cwd にこの値を含むプロジェクト |
+| `--project` | ディレクトリ名か cwd にこの値を含むプロジェクト。先頭に `=` を付けると、ディレクトリ名がこの値か、このパスで起動したセッションに Claude Code が付ける名前に一致するものに絞る。`.` は `=` と今の作業ディレクトリを渡すのと同じで、親ディレクトリで起動してその下へ移ったセッションは含まない。`\=` で始めると `=` を含む値の部分一致になる |
 | `--session` | ID がこの値で始まるセッション。`current` なら ccdig を実行しているセッション |
 | `--branch` | この git ブランチ上のレコード |
 | `--grep` | テキストが正規表現に一致するレコード |
@@ -625,6 +655,16 @@ JSON と JSON Lines はレコードだけを書くので、`--lang` を付ける
 なり、`CCDIG_LANG` は使いません。警告、エラー、`--mask-report` の行、
 `--help` は英語のままです。
 
+`records`、`sessions`、`stats` には `--time-format` もあり、JSON と JSON Lines
+がすべての時刻をどう書くかを決めます。`rfc3339`（既定）は
+`2026-06-04T15:46:21.133+09:00` の形式、`unix` と `unix-ms` は Unix エポックからの
+秒数（小数つき）とミリ秒数（整数）で、数値として書きます。
+jq の `strptime` は小数秒も `+09:00` のようなオフセットも読めませんが、数値なら
+そのまま引き算できます。たとえば
+`ccdig records --time-format unix-ms | jq '.timestamp'` は数値を出します。
+Markdown と HTML は人が読むための時刻を書くので、`--time-format` を付けると
+エラーになります。
+
 ### 環境変数
 
 | 変数 | 既定値を与えるフラグ | 値 |
@@ -668,9 +708,26 @@ JSON と JSON Lines はレコードだけを書くので、`--lang` を付ける
 | 種類 | 間に入るキー |
 | --- | --- |
 | `reply`, `thinking` | `text`, `final`, `model`, `skill`, `subagent`, `subagent_type`, `subagent_description`, `parent_tool_use_id`, `usage` |
-| `call` | `tool`, `input`, `tool_use_id`, `result`, `skill`, `subagent`, `subagent_type`, `subagent_description`, `parent_tool_use_id`, `usage` |
+| `call` | `tool`, `input`, `tool_use_id`, `result`, `result_timestamp`, `duration_ms`, `skill`, `subagent`, `subagent_type`, `subagent_description`, `parent_tool_use_id`, `usage` |
 | `result` | `tool`, `input`, `tool_use_id`, `is_error`, `denial`, `text`, `subagent`, `subagent_type`, `subagent_description`, `parent_tool_use_id` |
 | `summary` | `text` |
+
+`input` は、ツールを呼び出したときの引数を、ツールごとのキーで持ちます。
+`--fields` が選べるのは一番外側のキーだけなので、中のキーは jq で取り出します。
+
+| ツール | `input` のキー |
+| --- | --- |
+| `Edit`, `MultiEdit`, `Write`, `Read` | `file_path` |
+| `NotebookEdit` | `notebook_path` |
+| `Bash` | `command`, `description` |
+| `Grep`, `Glob` | `pattern`, `path` |
+| `AskUserQuestion` | `questions` |
+| `Agent`, `Task` | `subagent_type`, `description`, `prompt` |
+
+```sh
+ccdig records --type call --tool Edit | jq -r '.input.file_path'
+ccdig records --type call --tool Bash | jq -r '[.timestamp, .input.command] | @tsv'
+```
 
 `--fields` で除かない限り、どのキーも常に出力されます。依頼文の `kind` は打ち方（`slash` か `text`）で、
 `!` で打ったシェルコマンドなら `bash`、ツールの呼び出しを却下したときに
@@ -682,6 +739,12 @@ Markdown と HTML の見出しは、最初の 4 つが `Prompt`、`answer` が `
 - 呼び出しの `result` は、同じファイルにあるその結果の内容（マスク後）で、
   結果と同じ `is_error`・`denial`・`text` を持ちます。ファイルに結果が無ければ
   `null` です。
+- 呼び出しの `result_timestamp` はその結果が書かれた時刻で、`timestamp` と同じ
+  タイムゾーンで書きます。`duration_ms` は呼び出しから結果までのミリ秒数で、
+  `AskUserQuestion` ならユーザーが回答にかけた時間です。
+  `ccdig records --type call --tool AskUserQuestion --fields timestamp,duration_ms`
+  のように取り出せます。ファイルに結果が無ければ、どちらも `null` です。
+  結果の時刻が呼び出しより前なら、`duration_ms` だけがそうなります。
 - `ExitPlanMode` の呼び出しの結果は、プランが呼び出しの入力と同じなら
   プラン本文を省き、`## Approved Plan:` の下に `(the plan in the call's input)`
   と書きます。`result` でも結果の `text` でも同じです。ユーザーが編集した
@@ -856,8 +919,8 @@ Markdown と HTML の見出しは、最初の 4 つが `Prompt`、`answer` が `
   行も読みます。
 - `stats` のレコードの `usage` は、そのレコードが運ぶトークン数の合計です。
   1 回の応答は 1 回だけ数え、記録が 1 件でも残った応答だけが入るので、
-  `sessions` の合計とは一致しません。`--by tool`・`type`・`kind`・`denial`・
-  `status`・`grep` では 1 回の
+  `sessions` の合計とは一致しません。`--by tool`・`command`・`type`・`kind`・
+  `denial`・`status`・`grep` では 1 回の
   応答の記録が別々のグループに入るので `usage` は `null` で、
   `--sort output` と `--sort cache_read` はエラーです。トークン数を運ぶ記録が
   無いときも `null` で、`--type prompt` のように `--type` がトークン数を運ぶ
@@ -869,7 +932,7 @@ Markdown と HTML の見出しは、最初の 4 つが `Prompt`、`answer` が `
 `--format json` は、レコードをバージョンと実行時のフラグで包みます。
 
 ```json
-{"schema":17,"filter":"strict-v6","ccdig":"0.1.0",
+{"schema":18,"filter":"strict-v6","ccdig":"0.1.0",
  "run":{"since":"2026-10-05","until":"2026-10-11","tz":"Asia/Tokyo",
         "mask":["email","user"],"mask_values":["repo","person"],
         "no_mask":false},

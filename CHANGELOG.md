@@ -10,6 +10,39 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- `sessions --help` shows how to keep the output small for a tool that
+  reads it, as an AI agent, with `--fields` and `--limit`, or a table.
+- `stats --by command` groups the Bash calls by the head of their
+  command, as `git diff` or `sed -n`, after the `cd` commands before it,
+  so the candidates for the rules of `permissions.allow` are counted
+  without jq. It needs `--type call`.
+- `records --help` lists the main keys of each type of record and shows
+  how jq takes out a key of `input`, such as `file_path` of `Edit`, and
+  the README lists the keys of `input` for the common tools.
+- `records --no-preview` leaves the previews of the options out of the
+  answers to a question, in their `text` and their `options`, and out of
+  the input and the result of the `AskUserQuestion` calls, keeping the
+  labels and the notes, as `digest` does.
+- `--project '=VALUE'` keeps the projects whose directory name is the
+  value, or the name Claude Code gives the directory of a session started
+  in that path, and `--project .` those of the current directory, so a
+  session started in a parent directory that moved under it is left out.
+- `--time-format unix` and `unix-ms` write every time of JSON and JSON
+  Lines as the seconds or milliseconds since the Unix epoch, numbers jq
+  can subtract, as its `strptime` reads neither a fraction of a second
+  nor an offset such as `+09:00`. `rfc3339` stays the default, and
+  Markdown and HTML take none.
+- A call carries `result_timestamp`, when its result was written, and
+  `duration_ms`, how many milliseconds after the call, both `null`
+  without a result, so the time a question took to answer comes without
+  pairing calls and results in jq. `stats` writes `duration_ms` with the
+  count, the median, the 90th and 95th percentiles, and the longest of
+  the calls of each group, and Markdown and HTML show them as columns.
+  The schema is now 18.
+- `sessions --touched PATH` keeps the sessions that edited or wrote a
+  path, or named it in a Bash command, and `--touched '!PATH'` those that
+  never did, with `--tool` to count only the calls of some tools, so the
+  sessions that never edited a directory are listed without jq.
 - `ccdig --version` and `ccdig -V` print the version as `ccdig version`
   does, in place of failing with an unexpected argument.
 - `sessions --started-since` and `--started-until` keep the sessions whose
@@ -42,6 +75,15 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- `digest` heads a session without a title with `(untitled)` and the
+  first 60 characters of its first prompt listed, in place of
+  `(untitled)` alone, so it can be told apart. JSON keeps
+  `session_title` empty.
+- The Markdown and HTML tables of `stats` leave out the columns of
+  `usage` and `duration_ms` that are `null` on every line, as `usage` is
+  with `--by tool`, and say above the table what `Chars` counts.
+- `--project .` and a `--project` value that starts with `=` no longer
+  match the projects that contain them; `\=` starts a value with `=`.
 - `sessions` writes the session's title as `session_title`, the key
   `records` and `stats --by session` write it with, in place of `title`.
   `--fields title` fails and names the new key. The schema is now 17.
@@ -63,6 +105,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- A call carries its result when Claude Code wrote the result on a line
+  before the call, as it sometimes does, in place of `null`.
 - `--mask user`, `git-name`, and `git-email` mask the name right after a
   terminal escape such as a color (`ESC[31m`), the same written out
   (`\e[31m`), a percent code (`%2F`), or an escaped newline (`\n`), where

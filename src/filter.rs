@@ -101,6 +101,12 @@ pub struct Query {
     pub projects: Filter<String>,
     /// `--since` and `--until`.
     pub range: DayRange,
+    /// `sessions --tool`: exact tool names, for the calls `sessions
+    /// --touched` counts alone.
+    pub session_tools: Filter<String>,
+    /// `sessions --touched`: paths, matched part by part by `touches`, for
+    /// the sessions alone, not the records a search counts.
+    pub session_touched: Filter<String>,
     /// `--session`: session ID prefixes.
     pub sessions: Filter<String>,
     /// `--skill`: exact skill names.
@@ -309,11 +315,24 @@ impl Query {
     }
 
     /// Whether the project directory's name or the cwd contains a
-    /// `--project` value. The directory name is how Claude Code encodes
-    /// the cwd (`/` and `.` become `-`), so both spellings work.
+    /// `--project` value, or with a leading `=`, whether the directory's
+    /// name is the value or what Claude Code names a directory after it as
+    /// a path. The directory name is how Claude Code encodes the cwd the
+    /// session started in (`/` and `.` become `-`), so both spellings work;
+    /// a whole match leaves the cwd of each record alone, as a session
+    /// started in a parent directory can move under the value. A leading
+    /// `\=` stands for a `=` that is part of the value.
     pub fn matches_project(&self, project: &str, cwd: &str) -> bool {
-        self.projects
-            .allows(|filter| project.contains(filter.as_str()) || cwd.contains(filter.as_str()))
+        self.projects.allows(|filter| {
+            if let Some(whole) = filter.strip_prefix('=') {
+                return project == whole || project == project_dir(whole);
+            }
+            let part = filter
+                .strip_prefix('\\')
+                .filter(|rest| rest.starts_with('='))
+                .unwrap_or(filter);
+            project.contains(part) || cwd.contains(part)
+        })
     }
 
     /// Whether a transcript of the session `id` can hold a record
@@ -329,6 +348,20 @@ impl Query {
                 .include
                 .iter()
                 .any(|want| id.starts_with(want.as_str()))
+    }
+
+    /// Whether a call of `tool` that `touch` tells of counts for `sessions
+    /// --touched`: whether it matches a value given without a leading `!`,
+    /// and one given with it, of the calls `sessions --tool` lets through.
+    pub fn touch_sides(&self, tool: &str, touch: &Touch) -> (bool, bool) {
+        if !self.session_tools.allows_name(Some(tool)) {
+            return (false, false);
+        }
+        let matches = |values: &[String]| values.iter().any(|want| touch_matches(touch, want));
+        (
+            matches(&self.session_touched.include),
+            matches(&self.session_touched.exclude),
+        )
     }
 
     /// What the filters make of a record with `facts`.
@@ -374,6 +407,20 @@ fn path_parts(path: &str) -> Vec<&str> {
 /// `.`.
 pub fn names_a_path(value: &str) -> bool {
     !path_parts(value).is_empty()
+}
+
+/// The name Claude Code gives the project directory of `path`: each
+/// character other than an ASCII letter or digit becomes `-`.
+fn project_dir(path: &str) -> String {
+    path.chars()
+        .map(|character| {
+            if character.is_ascii_alphanumeric() {
+                character
+            } else {
+                '-'
+            }
+        })
+        .collect()
 }
 
 /// The ranges of turns `--turn` keeps, from values such as `3` and

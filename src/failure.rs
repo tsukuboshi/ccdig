@@ -164,6 +164,9 @@ pub enum Failure {
     /// `--no-mask` is given with `--mask` or `--mask-values`.
     #[error("--no-mask cannot be used with --mask or --mask-values")]
     MaskWithNoMask,
+    /// `--project .` is given and the current directory cannot be read.
+    #[error("--project . needs the current directory, which cannot be read")]
+    NoCurrentDir,
     /// `--session current` is given outside Claude Code, where no variable
     /// names the session ccdig runs in.
     #[error(
@@ -223,6 +226,14 @@ pub enum Failure {
     /// A time cannot be formatted, such as one outside the supported years.
     #[error("format time: {0}")]
     TimeFormat(#[source] jiff::Error),
+    /// `--time-format` is given with `--format md` or `html`, which write
+    /// the times for people.
+    #[error("--time-format needs --format jsonl or json")]
+    TimeFormatNeedsJson,
+    /// `sessions --tool` is given without `--touched`, the calls it
+    /// narrows.
+    #[error("--tool needs --touched for sessions")]
+    ToolNeedsTouched,
     /// A `--touched` value has no part to match, as `.` or `/`.
     #[error("--touched needs a path with a part other than / and ., not {value:?}")]
     TouchedPath {
