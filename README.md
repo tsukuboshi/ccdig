@@ -537,6 +537,7 @@ A record has these keys, in this order:
 | `weeks` | How many ISO 8601 weeks the records are in, in the zone `--tz` names; not written with `--by week` or `--by day` |
 | `first`, `last` | The times of the first and the last record, written as `timestamp` is |
 | `usage` | The tokens; see Tokens. Not written when `--type` picks none of `reply`, `call`, and `thinking` |
+| `duration_ms` | How long the calls took to their results, in milliseconds: `count`, `median`, `p90`, `p95`, and `max`, the percentiles by nearest rank; `null` when no call got a result, and not written when `--type` does not pick `call`. Markdown and HTML show the last four as `Median ms`, `P90 ms`, `P95 ms`, and `Max ms` |
 
 ### digest
 
@@ -574,7 +575,7 @@ prints the version together with `schema` and `filter`, described under
 JSON envelope:
 
 ```json
-{"version":"0.1.0","schema":17,"filter":"strict-v6"}
+{"version":"0.1.0","schema":18,"filter":"strict-v6"}
 ```
 
 ## Shared options
@@ -711,7 +712,7 @@ have the same keys from `type` to `turn`, and end with `redacted`,
 | Type | Keys in between |
 | --- | --- |
 | `reply`, `thinking` | `text`, `final`, `model`, `skill`, `subagent`, `subagent_type`, `subagent_description`, `parent_tool_use_id`, `usage` |
-| `call` | `tool`, `input`, `tool_use_id`, `result`, `skill`, `subagent`, `subagent_type`, `subagent_description`, `parent_tool_use_id`, `usage` |
+| `call` | `tool`, `input`, `tool_use_id`, `result`, `result_timestamp`, `duration_ms`, `skill`, `subagent`, `subagent_type`, `subagent_description`, `parent_tool_use_id`, `usage` |
 | `result` | `tool`, `input`, `tool_use_id`, `is_error`, `denial`, `text`, `subagent`, `subagent_type`, `subagent_description`, `parent_tool_use_id` |
 | `summary` | `text` |
 
@@ -725,6 +726,12 @@ the first four `Prompt`, an `answer` `Answer`, and a `plan` `Plan`.
 - `result` of a call is what its result in the same file says, masked:
   `is_error`, `denial`, and `text`, as a result has them, or `null` when
   the file has no result for it.
+- `result_timestamp` of a call is when that result was written, in the
+  zone of `timestamp`, and `duration_ms` how many milliseconds after the
+  call: for an `AskUserQuestion` call, how long the user took to answer,
+  as in
+  `ccdig records --type call --tool AskUserQuestion --fields timestamp,duration_ms`.
+  Both are `null` when the file has no result for it.
 - The result of an `ExitPlanMode` call leaves out the plan when it is the
   one in the call's input, with `(the plan in the call's input)` under
   `## Approved Plan:` in its place, in `result` and in the `text` of the
@@ -923,7 +930,7 @@ the first four `Prompt`, an `answer` `Answer`, and a `plan` `Plan`.
 run:
 
 ```json
-{"schema":17,"filter":"strict-v6","ccdig":"0.1.0",
+{"schema":18,"filter":"strict-v6","ccdig":"0.1.0",
  "run":{"since":"2026-10-05","until":"2026-10-11","tz":"Asia/Tokyo",
         "mask":["email","user"],"mask_values":["repo","person"],
         "no_mask":false},

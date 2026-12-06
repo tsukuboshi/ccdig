@@ -648,6 +648,7 @@ where
     let mut sealed = Vec::with_capacity(kept.drafts.len());
     for ((block, mut draft), response) in kept.drafts.into_iter().zip(kept.responses) {
         draft.answer(mask, |id| picker.outcome(id));
+        draft.time_answer(|id| picker.answered_at(id));
         draft.write_output(mask, |line| picker.output(line));
         let superseded = picker.superseded(draft.record());
         if superseded {

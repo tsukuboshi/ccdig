@@ -10,6 +10,13 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- A call carries `result_timestamp`, when its result was written, and
+  `duration_ms`, how many milliseconds after the call, both `null`
+  without a result, so the time a question took to answer comes without
+  pairing calls and results in jq. `stats` writes `duration_ms` with the
+  count, the median, the 90th and 95th percentiles, and the longest of
+  the calls of each group, and Markdown and HTML show them as columns.
+  The schema is now 18.
 - `sessions --touched PATH` keeps the sessions that edited or wrote a
   path, or named it in a Bash command, and `--touched '!PATH'` those that
   never did, with `--tool` to count only the calls of some tools, so the

@@ -506,6 +506,7 @@ ccdig stats --type prompt --kind text --igrep 'commit' --igrep '^continue' --by 
 | `weeks` | レコードを含む ISO 8601 週の数。`--tz` のタイムゾーンで決める。`--by week` と `--by day` のときは書かない |
 | `first`, `last` | 最初と最後のレコードの時刻。`timestamp` と同じ形で書く |
 | `usage` | トークン数。「トークン数」の節を参照。`--type` が `reply`・`call`・`thinking` のどれも選ばないときは書かない |
+| `duration_ms` | 呼び出しから結果までのミリ秒数の分布。`count`・`median`・`p90`・`p95`・`max` を持ち、分位数は nearest-rank 方式で求める。結果を得た呼び出しが無ければ `null`、`--type` が `call` を選ばないときは書かない。Markdown と HTML では後ろの 4 つを `Median ms`・`P90 ms`・`P95 ms`・`Max ms` の列で示す |
 
 ### digest
 
@@ -540,7 +541,7 @@ ccdig digest --kind text --since 2026-11-16 --session '!current'
 この 2 つの意味は「JSON の包み」の節にあります。
 
 ```json
-{"version":"0.1.0","schema":17,"filter":"strict-v6"}
+{"version":"0.1.0","schema":18,"filter":"strict-v6"}
 ```
 
 ## 共通オプション
@@ -679,7 +680,7 @@ JSON と JSON Lines はレコードだけを書くので、`--lang` を付ける
 | 種類 | 間に入るキー |
 | --- | --- |
 | `reply`, `thinking` | `text`, `final`, `model`, `skill`, `subagent`, `subagent_type`, `subagent_description`, `parent_tool_use_id`, `usage` |
-| `call` | `tool`, `input`, `tool_use_id`, `result`, `skill`, `subagent`, `subagent_type`, `subagent_description`, `parent_tool_use_id`, `usage` |
+| `call` | `tool`, `input`, `tool_use_id`, `result`, `result_timestamp`, `duration_ms`, `skill`, `subagent`, `subagent_type`, `subagent_description`, `parent_tool_use_id`, `usage` |
 | `result` | `tool`, `input`, `tool_use_id`, `is_error`, `denial`, `text`, `subagent`, `subagent_type`, `subagent_description`, `parent_tool_use_id` |
 | `summary` | `text` |
 
@@ -693,6 +694,11 @@ Markdown と HTML の見出しは、最初の 4 つが `Prompt`、`answer` が `
 - 呼び出しの `result` は、同じファイルにあるその結果の内容（マスク後）で、
   結果と同じ `is_error`・`denial`・`text` を持ちます。ファイルに結果が無ければ
   `null` です。
+- 呼び出しの `result_timestamp` はその結果が書かれた時刻で、`timestamp` と同じ
+  タイムゾーンで書きます。`duration_ms` は呼び出しから結果までのミリ秒数で、
+  `AskUserQuestion` ならユーザーが回答にかけた時間です。
+  `ccdig records --type call --tool AskUserQuestion --fields timestamp,duration_ms`
+  のように取り出せます。ファイルに結果が無ければ、どちらも `null` です。
 - `ExitPlanMode` の呼び出しの結果は、プランが呼び出しの入力と同じなら
   プラン本文を省き、`## Approved Plan:` の下に `(the plan in the call's input)`
   と書きます。`result` でも結果の `text` でも同じです。ユーザーが編集した
@@ -880,7 +886,7 @@ Markdown と HTML の見出しは、最初の 4 つが `Prompt`、`answer` が `
 `--format json` は、レコードをバージョンと実行時のフラグで包みます。
 
 ```json
-{"schema":17,"filter":"strict-v6","ccdig":"0.1.0",
+{"schema":18,"filter":"strict-v6","ccdig":"0.1.0",
  "run":{"since":"2026-10-05","until":"2026-10-11","tz":"Asia/Tokyo",
         "mask":["email","user"],"mask_values":["repo","person"],
         "no_mask":false},

@@ -33,7 +33,7 @@ pub const SESSION_COLUMNS: [Column; 12] = [
 
 /// The Japanese headings of the `stats` columns, by key. In English a
 /// heading is the key itself, as `Session title` for `session_title`.
-const STATS_COLUMNS: [(&str, &str); 31] = [
+const STATS_COLUMNS: [(&str, &str); 35] = [
     ("session", "セッション"),
     ("project", "プロジェクト"),
     ("branch", "ブランチ"),
@@ -65,6 +65,10 @@ const STATS_COLUMNS: [(&str, &str); 31] = [
     ("output", "出力"),
     ("cache_read", "キャッシュ読み取り"),
     ("cache_creation", "キャッシュ作成"),
+    ("median_ms", "中央値 (ms)"),
+    ("p90_ms", "p90 (ms)"),
+    ("p95_ms", "p95 (ms)"),
+    ("max_ms", "最大 (ms)"),
 ];
 
 /// A column of a table, with its heading in each language.

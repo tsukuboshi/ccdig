@@ -102,6 +102,13 @@ pub trait Pick {
     /// The record it makes.
     type Record: Select;
 
+    /// When the result of the call `tool_use_id` was written, as only the
+    /// whole file tells: asked once every line has been seen. Only calls
+    /// have one.
+    fn answered_at(&self, _tool_use_id: &str) -> Option<Stamp> {
+        None
+    }
+
     /// Whether `record`, from the block `block` of its line, is the last
     /// reply of its turn, as only the whole file tells: asked once every
     /// line has been seen. Only replies can be.
@@ -145,6 +152,12 @@ pub trait Pick {
 
 /// What a record offers to the collector besides its shared keys.
 pub trait Select: Record {
+    /// For a call: its ID, its time, and where it says when its result was
+    /// written and how long after it that was; `None` for the other kinds.
+    fn answered_mut(&mut self) -> Option<(&str, Stamp, &mut Option<Stamp>, &mut Option<u64>)> {
+        None
+    }
+
     /// The kind's own facts for the filters.
     fn extra(&self) -> Extra<'_>;
 

@@ -323,6 +323,9 @@ where
     for record in &mut corpus.records {
         let head = record.head_mut();
         head.timestamp = head.timestamp.shown_in(&shared.zone);
+        if let Some((_, _, &mut Some(ref mut answered), _)) = record.answered_mut() {
+            *answered = answered.shown_in(&shared.zone);
+        }
     }
     for session in &mut corpus.sessions {
         session.mtime = session.mtime.shown_in(&shared.zone);

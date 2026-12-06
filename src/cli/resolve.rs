@@ -1131,6 +1131,7 @@ fn stats_config(given: StatsFlags, environment: &Environment) -> Result<Config, 
         format,
         grouping: Grouping {
             by: keys,
+            durations: kinds.calls,
             empty: kinds.thinking,
             limit,
             min_count: given.min_count.unwrap_or_default(),

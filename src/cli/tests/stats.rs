@@ -112,6 +112,7 @@ fn by_session_finds_the_sessions_with_two_plans_or_more() -> TestResult {
             "first": "2026-10-15T09:00:10+09:00",
             "last": "2026-10-15T09:02:00+09:00",
             "usage": {"input": 11_u64, "output": 150_u64, "cache_read": 1500_u64, "cache_creation": 0_u64},
+            "duration_ms": {"count": 2_u64, "median": 50_000_u64, "p90": 60_000_u64, "p95": 60_000_u64, "max": 60_000_u64},
         })],
         "the calls carry the tokens once the replies are left out",
     )?;
@@ -405,7 +406,7 @@ fn markdown_is_a_table() -> TestResult {
     check_eq(
         &ran.out.lines().nth(6),
         &Some(
-            "| `ExitPlanMode` | 2 | 24 | 1 | 1 | 2026-10-15 09:00 JST | 2026-10-15 09:02 JST |  |  |  |  |",
+            "| `ExitPlanMode` | 2 | 24 | 1 | 1 | 2026-10-15 09:00 JST | 2026-10-15 09:02 JST |  |  |  |  | 50000 | 60000 | 60000 | 60000 |",
         ),
         &ran.out,
     )?;
@@ -603,6 +604,33 @@ fn by_subagent_type_counts_each_kind_of_sub_agent() -> TestResult {
         without.err.as_str(),
         "ccdig: --by subagent_type needs --subagents\n",
         "without --subagents",
+    )?;
+    Ok(())
+}
+
+#[test]
+fn by_tool_spreads_the_time_each_call_took_to_its_result() -> TestResult {
+    let history = plans()?;
+    let got = stats(&history, &["--by", "tool", "--type", "call"])?;
+    check_eq(
+        &pick(&got, &["tool", "duration_ms"]),
+        &vec![
+            json!([
+                "ExitPlanMode",
+                {"count": 3_u64, "median": 50_000_u64, "p90": 60_000_u64, "p95": 60_000_u64, "max": 60_000_u64}
+            ]),
+            json!([
+                "Bash",
+                {"count": 1_u64, "median": 60_000_u64, "p90": 60_000_u64, "p95": 60_000_u64, "max": 60_000_u64}
+            ]),
+        ],
+        "nearest-rank percentiles of 50 s, 50 s, and 60 s",
+    )?;
+    let prompts = stats(&history, &["--by", "session", "--type", "prompt"])?;
+    check_eq(
+        &prompts.iter().any(|line| line.get("duration_ms").is_some()),
+        &false,
+        "no duration without calls",
     )?;
     Ok(())
 }

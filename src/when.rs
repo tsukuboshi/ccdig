@@ -139,6 +139,16 @@ impl Stamp {
         self.instant
     }
 
+    /// How many whole milliseconds this is after `earlier`, or 0 when it
+    /// is not after it.
+    pub fn millis_after(&self, earlier: &Self) -> u64 {
+        self.instant
+            .as_millisecond()
+            .checked_sub(earlier.instant.as_millisecond())
+            .and_then(|millis| u64::try_from(millis).ok())
+            .unwrap_or_default()
+    }
+
     /// Formats the time in `zone` as `2006-01-02 15:04 MST`, for Markdown.
     pub fn minute_label(&self, zone: &TimeZone) -> Result<String, Failure> {
         strtime::format("%Y-%m-%d %H:%M %Z", &self.in_zone(zone)).map_err(Failure::TimeFormat)

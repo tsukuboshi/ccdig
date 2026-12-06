@@ -22,6 +22,15 @@ const TURNS: [&str; 9] = [
     r#"{"type":"assistant","uuid":"n-8","sessionId":"nnnn","timestamp":"2026-10-15T00:00:08Z","message":{"model":"claude-fable-5-2","content":[{"type":"text","text":"Cargo.toml it is"}]}}"#,
 ];
 
+/// A session with a question answered 90.5 seconds after it was asked,
+/// and a command that never got a result.
+const TIMED: [&str; 4] = [
+    r#"{"type":"user","uuid":"w-1","sessionId":"wwww","timestamp":"2026-10-15T00:00:00Z","message":{"role":"user","content":"ask me"}}"#,
+    r#"{"type":"assistant","uuid":"w-2","sessionId":"wwww","timestamp":"2026-10-15T00:00:02Z","message":{"model":"claude-fable-5-2","content":[{"type":"tool_use","id":"t-w1","name":"AskUserQuestion","input":{"questions":[]}}]}}"#,
+    r#"{"type":"user","uuid":"w-3","sessionId":"wwww","timestamp":"2026-10-15T00:01:32.5Z","message":{"role":"user","content":[{"type":"tool_result","tool_use_id":"t-w1","content":"Your questions have been answered: \"Which?\"=\"A\". You can now continue with these answers in mind."}]}}"#,
+    r#"{"type":"assistant","uuid":"w-4","sessionId":"wwww","timestamp":"2026-10-15T00:02:00Z","message":{"model":"claude-fable-5-2","content":[{"type":"tool_use","id":"t-w2","name":"Bash","input":{"command":"sleep 100"}}]}}"#,
+];
+
 /// The JSON Lines `args` print, parsed.
 fn records(history: &History, args: &[&str]) -> Result<Vec<Value>, Box<dyn Error>> {
     json_lines(history.run(args))
@@ -1295,6 +1304,43 @@ fn sessions_count_the_thinking_a_search_matches() -> TestResult {
         &session.pointer("/first_match/type"),
         &Some(&json!("thinking")),
         "first match",
+    )?;
+    Ok(())
+}
+
+#[test]
+fn a_call_carries_when_its_result_came_and_how_long_it_took() -> TestResult {
+    let history = History::new("kinds/root")?;
+    history.write("-Users-alice-shop/wwww.jsonl", fixture_time()?, &TIMED)?;
+    let calls = records(
+        &history,
+        &[
+            "records",
+            "--session",
+            "wwww",
+            "--type",
+            "call",
+            "--tz",
+            "Asia/Tokyo",
+            "--fields",
+            "tool_use_id,result_timestamp,duration_ms",
+        ],
+    )?;
+    check_eq(
+        &calls,
+        &vec![
+            json!({
+                "tool_use_id": "t-w1",
+                "result_timestamp": "2026-10-15T09:01:32.5+09:00",
+                "duration_ms": 90_500_u64,
+            }),
+            json!({
+                "tool_use_id": "t-w2",
+                "result_timestamp": null,
+                "duration_ms": null,
+            }),
+        ],
+        "the answer took 90.5 s; the command has no result",
     )?;
     Ok(())
 }

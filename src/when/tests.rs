@@ -461,3 +461,22 @@ fn the_time_zone_database_is_bundled_into_the_binary() -> TestResult {
     )?;
     Ok(())
 }
+
+#[test]
+fn millis_after_counts_whole_milliseconds_and_never_below_zero() -> TestResult {
+    let stamp =
+        |text: &str| Stamp::parse_rfc3339(text).ok_or_else(|| format!("not RFC 3339: {text}"));
+    for (later, earlier, want) in [
+        ("2026-10-15T00:01:32.5Z", "2026-10-15T00:00:02Z", 90_500_u64),
+        ("2026-10-15T09:00:00+09:00", "2026-10-15T00:00:00Z", 0),
+        ("2026-10-15T00:00:00.0019Z", "2026-10-15T00:00:00Z", 1),
+        ("2026-10-15T00:00:00Z", "2026-10-15T00:00:01Z", 0),
+    ] {
+        check_eq(
+            &stamp(later)?.millis_after(&stamp(earlier)?),
+            &want,
+            &format!("{later} after {earlier}"),
+        )?;
+    }
+    Ok(())
+}

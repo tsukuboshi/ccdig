@@ -20,7 +20,7 @@ pub const FIRST_MATCH_CHARS: usize = 200;
 
 /// The keys a line of `records` can have, in the order the kinds write
 /// them, for `--fields`.
-pub const RECORD_KEYS: [&str; 38] = [
+pub const RECORD_KEYS: [&str; 40] = [
     "type",
     "agent",
     "agent_version",
@@ -36,6 +36,8 @@ pub const RECORD_KEYS: [&str; 38] = [
     "input",
     "tool_use_id",
     "result",
+    "result_timestamp",
+    "duration_ms",
     "is_error",
     "denial",
     "text",
@@ -85,7 +87,7 @@ pub const SESSION_KEYS: [&str; 18] = [
 
 /// The keys a line of `stats` can have, for `--fields`: the `--by` keys,
 /// in the order `--by` names them, then the rest in this order.
-pub const STATS_KEYS: [&str; 28] = [
+pub const STATS_KEYS: [&str; 29] = [
     "session",
     "project",
     "branch",
@@ -114,6 +116,7 @@ pub const STATS_KEYS: [&str; 28] = [
     "first",
     "last",
     "usage",
+    "duration_ms",
 ];
 
 /// Which characters `--message-chars` and `--tool-chars` keep of each
@@ -548,6 +551,43 @@ pub struct Group {
     /// tokens: none of reply, call, and thinking.
     #[serde(skip_serializing_if = "GroupUsage::is_omitted")]
     pub usage: GroupUsage,
+    /// How long the calls took to their results, in milliseconds; `null`
+    /// when no call got one, and not written when calls are not picked.
+    #[serde(skip_serializing_if = "GroupDurations::is_omitted")]
+    pub duration_ms: GroupDurations,
+}
+
+/// How long some calls took to their results, in milliseconds, with
+/// nearest-rank percentiles.
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize)]
+#[expect(
+    clippy::arbitrary_source_item_ordering,
+    reason = "the JSON keys follow the declaration order"
+)]
+pub struct Durations {
+    /// How many calls got a result.
+    pub count: usize,
+    /// The median.
+    pub median: u64,
+    /// The 90th percentile.
+    pub p90: u64,
+    /// The 95th percentile.
+    pub p95: u64,
+    /// The longest.
+    pub max: u64,
+}
+
+/// What a line of `stats` writes under `duration_ms`.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq, Serialize)]
+#[serde(untagged)]
+pub enum GroupDurations {
+    /// `null`: no call of the group got a result.
+    Null,
+    /// Not written: calls are not picked.
+    #[default]
+    Omitted,
+    /// How long the calls took.
+    Spread(Durations),
 }
 
 /// The tokens a line of `stats` writes under `usage`.
@@ -644,6 +684,12 @@ pub struct ToolCall {
     /// `null` when the file has no result for it, as when it was
     /// interrupted.
     pub result: Option<Outcome>,
+    /// When the result was written, in the output's zone; `null` without
+    /// one.
+    pub result_timestamp: Option<Stamp>,
+    /// How many milliseconds after the call its result was written: for a
+    /// question, how long the user took to answer; `null` without one.
+    pub duration_ms: Option<u64>,
     /// The skill running at the time, or empty.
     pub skill: String,
     /// The sub-agent file name, or empty for the session itself.
@@ -785,6 +831,21 @@ impl Group {
     /// `weeks`: not with `week` or `day`, where it is always 1.
     pub fn writes_weeks(columns: &[&str]) -> bool {
         !columns.contains(&"week") && !columns.contains(&"day")
+    }
+}
+
+impl GroupDurations {
+    /// Whether the line leaves `duration_ms` out.
+    pub const fn is_omitted(&self) -> bool {
+        matches!(*self, Self::Omitted)
+    }
+
+    /// How long the calls took, `None` unless the line writes it.
+    pub const fn spread(self) -> Option<Durations> {
+        match self {
+            Self::Spread(durations) => Some(durations),
+            Self::Null | Self::Omitted => None,
+        }
     }
 }
 

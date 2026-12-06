@@ -229,10 +229,10 @@ pub enum Command {
                       \x20 ccdig records --type call --tool-chars 2001-4000\n\
                       Keys for --fields: type, agent, agent_version, session_id, session_title,\n\
                       session_title_then, project, cwd, git_branch, timestamp, turn, tool, input,\n\
-                      tool_use_id, result, is_error, denial, text, kind, command, options, plan,\n\
-                      approved, output, permission_mode, superseded, final, model, skill, subagent,\n\
-                      subagent_type, subagent_description, parent_tool_use_id, usage, redacted,\n\
-                      source, matched, matches."
+                      tool_use_id, result, result_timestamp, duration_ms, is_error, denial, text,\n\
+                      kind, command, options, plan, approved, output, permission_mode, superseded,\n\
+                      final, model, skill, subagent, subagent_type, subagent_description,\n\
+                      parent_tool_use_id, usage, redacted, source, matched, matches."
     )]
     Records {
         /// The flags that pick the records.
@@ -424,10 +424,13 @@ pub enum Command {
                       denial, status, or grep, which split a response's records, and left out\n\
                       when --type picks none of reply, call, and thinking, where\n\
                       --fields usage and --sort output or cache_read are errors.\n\
+                      duration_ms spreads how long the calls took to their results, in\n\
+                      milliseconds, with nearest-rank percentiles, as in\n\
+                      \x20 ccdig stats --type call --tool AskUserQuestion --by tool\n\
                       Keys for --fields: session, project, branch, type, tool, skill, subagent,\n\
                       subagent_type, model, kind, denial, status, grep, day, week, week_start,\n\
                       week_end, month, session_title, file, count, empty, chars, sessions, weeks,\n\
-                      first, last, usage."
+                      first, last, usage, duration_ms."
     )]
     Stats {
         /// Group the records by these keys, in this order (comma-separated,
