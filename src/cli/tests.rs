@@ -1162,18 +1162,24 @@ fn records_help_lists_the_main_keys_of_each_type_which_its_records_have() -> Tes
     let history = History::new("kinds/root")?;
     let help = history.run(&["records", "--help"]).out;
     let flat = help.split_whitespace().collect::<Vec<_>>().join(" ");
-    let (_, listed) = flat
+    let (_, after) = flat
         .split_once("Main keys by type: ")
         .ok_or_else(|| format!("no main keys: {help}"))?;
-    let (listed, _) = listed.split_once('.').ok_or("no end of the main keys")?;
+    let (listed, _) = after.split_once('.').ok_or("no end of the main keys")?;
     let mut types = Vec::new();
     for part in listed.split("; ") {
-        let (kind, keys) = part.split_once(": ").ok_or_else(|| format!("not TYPE: KEYS: {part}"))?;
+        let (kind, keys) = part
+            .split_once(": ")
+            .ok_or_else(|| format!("not TYPE: KEYS: {part}"))?;
         types.push(kind.to_owned());
         let records = json_lines(history.run(&["records", "--type", kind]))?;
         let record = records.first().ok_or_else(|| format!("no {kind} record"))?;
         for key in keys.split(", ") {
-            check_eq(&record.get(key).is_some(), &true, &format!("{kind} has {key}"))?;
+            check_eq(
+                &record.get(key).is_some(),
+                &true,
+                &format!("{kind} has {key}"),
+            )?;
         }
     }
     check_eq(
