@@ -134,7 +134,8 @@ where
             return;
         };
         *at = Some(answered);
-        *took = Some(answered.millis_after(&called));
+        // A result written with a time before its call's tells no time.
+        *took = answered.millis_after(&called);
     }
 
     /// Where the record carries the tokens of its response, `None` for a

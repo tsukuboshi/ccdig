@@ -704,7 +704,8 @@ pub struct ToolCall {
     /// one.
     pub result_timestamp: Option<Stamp>,
     /// How many milliseconds after the call its result was written: for a
-    /// question, how long the user took to answer; `null` without one.
+    /// question, how long the user took to answer; `null` without one, or
+    /// when its time is before the call's.
     pub duration_ms: Option<u64>,
     /// The skill running at the time, or empty.
     pub skill: String,

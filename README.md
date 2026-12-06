@@ -777,7 +777,8 @@ the first four `Prompt`, an `answer` `Answer`, and a `plan` `Plan`.
   call: for an `AskUserQuestion` call, how long the user took to answer,
   as in
   `ccdig records --type call --tool AskUserQuestion --fields timestamp,duration_ms`.
-  Both are `null` when the file has no result for it.
+  Both are `null` when the file has no result for it, and `duration_ms`
+  when the result's time is before the call's.
 - The result of an `ExitPlanMode` call leaves out the plan when it is the
   one in the call's input, with `(the plan in the call's input)` under
   `## Approved Plan:` in its place, in `result` and in the `text` of the

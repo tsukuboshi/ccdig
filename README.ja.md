@@ -742,6 +742,7 @@ Markdown と HTML の見出しは、最初の 4 つが `Prompt`、`answer` が `
   `AskUserQuestion` ならユーザーが回答にかけた時間です。
   `ccdig records --type call --tool AskUserQuestion --fields timestamp,duration_ms`
   のように取り出せます。ファイルに結果が無ければ、どちらも `null` です。
+  結果の時刻が呼び出しより前なら、`duration_ms` だけがそうなります。
 - `ExitPlanMode` の呼び出しの結果は、プランが呼び出しの入力と同じなら
   プラン本文を省き、`## Approved Plan:` の下に `(the plan in the call's input)`
   と書きます。`result` でも結果の `text` でも同じです。ユーザーが編集した
