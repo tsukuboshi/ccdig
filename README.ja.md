@@ -249,8 +249,8 @@ Claude Code は多くの思考ブロックで署名だけを残し、本文を�
 | `--status` | `result` | この状態の結果。`error` か `ok` |
 | `--denial` | `result` | この理由で実行されなかった呼び出しの結果。`user-rejected` など |
 | `--skill` | `reply`, `thinking`, `call`, `result` | そのスキルの実行中に書かれたレコード |
-| `--kind` | `prompt` | この打ち方の依頼文。`text`・`slash`・`bash`・`rejection`・`answer`・`plan` のいずれか |
-| `--superseded` | `prompt` | `true` なら、代わりに別の依頼文を送り直された依頼文。`false` ならそれ以外 |
+| `--kind` | `prompt` | この打ち方の依頼文。`text` はユーザーが打った文、`slash` は `/review` などのスラッシュコマンド、`bash` は `!` で打ったコマンド、`rejection` は `The user doesn't want to proceed with this tool use.` のように却下したツール呼び出し、`answer` は `AskUserQuestion` のダイアログへの回答、`plan` は `User has approved your plan.` のように承認した、または却下した計画 |
+| `--superseded` | `prompt` | `true` なら、代わりに別の依頼文を送り直された依頼文。`false` ならそれ以外で、送り直した依頼文は最後の 1 件に畳まれる |
 | `--final` | `reply` | `true` なら、各ターンの最後の返答。`false` ならそれより前の返答。`records` だけ |
 | `--subagents` | `reply`, `thinking`, `call`, `result` | サブエージェントの履歴も含める |
 

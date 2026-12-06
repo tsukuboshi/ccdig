@@ -271,8 +271,8 @@ Nine options apply to some kinds only:
 | `--status` | `result` | Results with this status: `error` or `ok` |
 | `--denial` | `result` | Results of calls that did not run for this reason, such as `user-rejected` |
 | `--skill` | `reply`, `thinking`, `call`, `result` | Records written while the skill ran |
-| `--kind` | `prompt` | Prompts typed this way: `text`, `slash`, `bash`, `rejection`, `answer`, or `plan` |
-| `--superseded` | `prompt` | With `true`, the prompts the user sent another in place of, and with `false`, the others |
+| `--kind` | `prompt` | Prompts typed this way: `text`, words the user typed; `slash`, a slash command such as `/review`; `bash`, a command typed with `!`; `rejection`, a tool call turned down, as in `The user doesn't want to proceed with this tool use.`; `answer`, the answers to an `AskUserQuestion` dialog; or `plan`, a plan approved, as in `User has approved your plan.`, or rejected |
+| `--superseded` | `prompt` | With `true`, the prompts the user sent another in place of, and with `false`, the others, which folds a prompt sent again into the last one sent |
 | `--final` | `reply` | With `true`, the last reply of each turn, and with `false`, the replies before it; `records` only |
 | `--subagents` | `reply`, `thinking`, `call`, `result` | Sub-agent transcripts too |
 
