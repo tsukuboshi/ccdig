@@ -74,9 +74,9 @@ pub struct Records {
     /// picked: the line ID and block of the last reply of each turn so far
     /// in the file, by the turn.
     last_replies: HashMap<usize, (String, usize)>,
-    /// When the calls carry their results: for each call picked so far in
-    /// the file, by its ID, what it came to, unmasked, once its result is
-    /// seen.
+    /// When the calls carry their results: for each call picked and each
+    /// result seen so far in the file, by the call's ID, what it came to,
+    /// unmasked, once its result is seen, which can be before the call.
     outcomes: Option<HashMap<String, Option<Outcome>>>,
     /// When the calls carry their results: the plans shown for approval so
     /// far in the file, by the call's ID, so a result does not repeat one.
@@ -289,9 +289,10 @@ impl Records {
             return;
         };
         for block in &entry.content.blocks {
-            if let Block::ToolResult(ref result) = *block
-                && let Some(slot) = outcomes.get_mut(&result.tool_use_id)
-            {
+            // Claude Code can write a result on a line before its call, so
+            // one is kept whether its call has been seen or not.
+            if let Block::ToolResult(ref result) = *block {
+                let slot = outcomes.entry(result.tool_use_id.clone()).or_insert(None);
                 let plan = self.plans.get(&result.tool_use_id).map(String::as_str);
                 let tool = self
                     .tools
@@ -393,7 +394,9 @@ impl Pick for Records {
                     let calls = Tools.pick(spot, entry);
                     if let Some(ref mut outcomes) = self.outcomes {
                         for pair in &calls {
-                            outcomes.insert(pair.1.record().tool_use_id.clone(), None);
+                            outcomes
+                                .entry(pair.1.record().tool_use_id.clone())
+                                .or_insert(None);
                         }
                     }
                     turns.extend(

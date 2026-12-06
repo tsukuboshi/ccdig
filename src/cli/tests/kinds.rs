@@ -31,6 +31,14 @@ const TIMED: [&str; 4] = [
     r#"{"type":"assistant","uuid":"w-4","sessionId":"wwww","timestamp":"2026-10-15T00:02:00Z","message":{"model":"claude-fable-5-2","content":[{"type":"tool_use","id":"t-w2","name":"Bash","input":{"command":"sleep 100"}}]}}"#,
 ];
 
+/// A session where Claude Code wrote a result on the line before its call,
+/// though 19 ms after it.
+const RESULT_FIRST: [&str; 3] = [
+    r#"{"type":"user","uuid":"r-1","sessionId":"rfrf","timestamp":"2026-10-15T00:00:00Z","message":{"role":"user","content":"read it"}}"#,
+    r#"{"type":"user","uuid":"r-3","sessionId":"rfrf","timestamp":"2026-10-15T00:00:02.429Z","message":{"role":"user","content":[{"type":"tool_result","tool_use_id":"t-r1","content":"the file"}]}}"#,
+    r#"{"type":"assistant","uuid":"r-2","sessionId":"rfrf","timestamp":"2026-10-15T00:00:02.410Z","message":{"model":"claude-fable-5-2","content":[{"type":"tool_use","id":"t-r1","name":"Read","input":{"file_path":"a.txt"}}]}}"#,
+];
+
 /// The JSON Lines `args` print, parsed.
 fn records(history: &History, args: &[&str]) -> Result<Vec<Value>, Box<dyn Error>> {
     json_lines(history.run(args))
@@ -1341,6 +1349,37 @@ fn a_call_carries_when_its_result_came_and_how_long_it_took() -> TestResult {
             }),
         ],
         "the answer took 90.5 s; the command has no result",
+    )?;
+    Ok(())
+}
+
+#[test]
+fn a_call_carries_a_result_written_on_a_line_before_it() -> TestResult {
+    let history = History::new("kinds/root")?;
+    history.write(
+        "-Users-alice-shop/rfrf.jsonl",
+        fixture_time()?,
+        &RESULT_FIRST,
+    )?;
+    let calls = records(
+        &history,
+        &[
+            "records",
+            "--session",
+            "rfrf",
+            "--type",
+            "call",
+            "--fields",
+            "result,duration_ms",
+        ],
+    )?;
+    check_eq(
+        &calls,
+        &vec![json!({
+            "result": {"is_error": false, "denial": "", "text": "the file"},
+            "duration_ms": 19_u64,
+        })],
+        "the result and the time it took",
     )?;
     Ok(())
 }
