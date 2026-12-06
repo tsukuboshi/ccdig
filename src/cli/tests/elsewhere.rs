@@ -14,6 +14,9 @@ const SESSION: &str = "eeee";
 /// The note for one call.
 const ONE: &str = "ccdig: 1 tool call also matches; list it with --type prompt,reply,call";
 
+/// The note that the one call listed carries its result.
+const CARRIED: &str = "ccdig: 1 tool call carries its result; leave it out with --fields '!result'";
+
 /// A prompt of session `SESSION`, typed at `at`.
 fn prompt(uuid: &str, at: &str, text: &str) -> String {
     json!({
@@ -130,7 +133,9 @@ fn a_search_says_how_many_calls_match_too_and_how_to_list_them() -> TestResult {
             "prompt,reply,call",
         ],
     );
-    check_note(&listed, "")?;
+    // That run says the call carries its result, which may be what the
+    // search did not want to show.
+    check_note(&listed, CARRIED)?;
     check_eq(
         &listed.out.matches("\"type\":\"call\"").count(),
         &1,
@@ -174,11 +179,21 @@ fn no_note_when_the_kinds_are_chosen_or_nothing_else_matches() -> TestResult {
                 "comparison",
                 "--type",
                 "prompt,reply,call",
+                "--fields",
+                "!result",
             ][..],
             "the calls are listed",
         ),
         (
-            &["records", "--igrep", "comparison", "--tool", "Write"][..],
+            &[
+                "records",
+                "--igrep",
+                "comparison",
+                "--tool",
+                "Write",
+                "--fields",
+                "!result",
+            ][..],
             "--tool picks the kinds",
         ),
         (

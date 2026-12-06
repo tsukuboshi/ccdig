@@ -89,6 +89,11 @@ ccdig records --branch feature/login --type prompt,reply,call --format html > pr
 ccdig records --session 1a2b --tool Bash --format html --mask-report text > commands.html
 ccdig records --session 1a2b --touched src/billing --type call --format html > billing.html
 
+# 顧客向けに、呼び出しを結果なしで出し、ファイルに並べた名前がページに残っていれば
+# 書き出す前に止める
+ccdig records --session 1a2b --type prompt,reply,call --fields '!result' \
+  --fail-on @do-not-share.txt --format html > session.html
+
 # 各ツールの入力と出力を 2000 字で切る
 ccdig records --session 1a2b --type prompt,reply,call --tool-chars 2000 --format html > session.html
 
@@ -203,7 +208,7 @@ ccdig stats --by project,month --since 2026-10-01 --until 2026-10-31 \
 
 | コマンド | 出すもの | 専用のオプション |
 | --- | --- | --- |
-| `records` | `--type` で選んだ種類の依頼文・返答・ツールの呼び出し・ツールの結果・要約・思考ブロック 1 件につき 1 レコード。書かれた順に並ぶ | `--type`, `--tool`, `--touched`, `--status`, `--denial`, `--skill`, `--kind`, `--superseded`, `--subagents`, `--around`, `--context`, `--format`, `--fields`, `--message-chars`, `--tool-chars` |
+| `records` | `--type` で選んだ種類の依頼文・返答・ツールの呼び出し・ツールの結果・要約・思考ブロック 1 件につき 1 レコード。書かれた順に並ぶ | `--type`, `--tool`, `--touched`, `--status`, `--denial`, `--skill`, `--kind`, `--superseded`, `--subagents`, `--turn`, `--around`, `--context`, `--format`, `--fields`, `--message-chars`, `--tool-chars` |
 | `sessions` | 選ばれた依頼文を含むセッション 1 つにつき 1 レコード | `--type`, `--subagents`, `--started-since`, `--started-until`, `--format`, `--fields`, `--sort` |
 | `stats` | `records` が出すレコードを `--by` のキーでまとめたグループ 1 つにつき 1 レコード | `--by`, `--min-count`, `--type`, `--tool`, `--touched`, `--status`, `--denial`, `--skill`, `--kind`, `--superseded`, `--subagents`, `--format`, `--fields`, `--sort` |
 | `digest` | サイズ上限付きの、依頼文の Markdown ダイジェスト | `--kind`, `--superseded`, `--max-prompt-chars`, `--max-session-chars` |
@@ -275,6 +280,9 @@ Claude Code は多くの思考ブロックで署名だけを残し、本文を�
 - 呼び出しは結果を持つので、`--type call` だけでも、質問への回答のような
   ツールの返したものが抜けません。`--type result` は結果を単独で並べます。
   中断したときのように、同じファイルに結果が無い呼び出しの結果は `null` です。
+  結果を持つ呼び出しを出力したときは、その数を stderr と Markdown・HTML の
+  件数の行に出します。出力を共有する前などに結果を外すには
+  `--fields '!result'` を付けます。
 - サブエージェントの履歴は、`--subagents` を付けない限り読みません。
   サブエージェントに渡された指示は人間が打った依頼文ではないので、出力
   されません。出力されるのは、その返答・呼び出し・結果のうち `--type` で
@@ -587,6 +595,7 @@ ccdig digest --kind text --since 2026-11-16 --session '!current'
 | `--mask-values` | ラベルから値の一覧への JSON オブジェクト（先頭が `@` ならそのファイル）にある値をマスクする。繰り返し指定できる |
 | `--mask-report` | 各ルールが何回マスクしたかを、`text` か `json` で stderr に書く。`values` は伏せた値ごとの件数も書く |
 | `--no-mask` | マスクをすべて切る。`--mask` や `--mask-values` とは一緒に使えない |
+| `--fail-on` | マスクした後の出力に、書き出す形のままか形式がエスケープする前の形でこの正規表現が一致すれば、何も書かずに終了コード 1 で止まり、パターンごとの一致数と最初の一致を stderr に書く。繰り返し指定でき、先頭が `@` ならファイルから 1 行 1 パターンで読む |
 
 ### 出力の指定
 
@@ -627,6 +636,7 @@ JSON と JSON Lines はレコードだけを書くので、`--lang` を付ける
 | `CCDIG_LANG` | `--lang` | `en` か `ja`。`--lang` を取らない形式では使わないが、それ以外の値はそこでもエラーになる |
 | `CCDIG_MASK` | `--mask` | カンマ区切りの一覧 |
 | `CCDIG_MASK_VALUES` | `--mask-values` | JSON オブジェクト 1 つ、または `@` とファイル |
+| `CCDIG_FAIL_ON` | `--fail-on` | 正規表現 1 つ、または `@` とファイル |
 
 - コマンドラインのフラグは、対応する変数を置き換えます。
 - `--no-mask` はマスクの変数を無視します。
@@ -676,11 +686,18 @@ Markdown と HTML の見出しは、最初の 4 つが `Prompt`、`answer` が `
   プラン本文を省き、`## Approved Plan:` の下に `(the plan in the call's input)`
   と書きます。`result` でも結果の `text` でも同じです。ユーザーが編集した
   プランは入力と違うので、そのまま残します。
+- サブエージェントをバックグラウンドで起動した `Agent` か `Task` の呼び出しの結果は、
+  `Async agent launched successfully.` だけにします。`result` でも結果の
+  `text` でも同じです。エージェントの ID、出力ファイルのパス、その後に続く注意書きは
+  Claude Code 向けのものだからです。
 - `turn` は、履歴ファイルでそのレコードまでにある打ち方が `text`・`slash`・`bash` の
   依頼文の数で、書かれた順に、打ち直された依頼文も含めて数えます。レコードは
   直前の依頼文と同じ番号になり、2 つ目の依頼文への返答なら `turn` は 2 です。
   ダイアログへの回答と、却下した呼び出しへのコメントは、その前の依頼文と同じ
   番号です。最初の依頼文より前と、サブエージェントの履歴では 0 です。
+  `records --turn 1-3,7` は、Markdown と HTML の見出しに出る番号どおり、
+  ファイルごとに数えたそのターンのレコードを残します。`0` は最初の依頼文より前と
+  サブエージェントのレコードを残し、先頭の `!` はそのターンを除きます。
 - ターンが返答を求めないときに Claude Code がモデル `<synthetic>` として書く
   `No response requested.` だけの返答は除きます。
 - `matched` は、`--around` が一致の前後に出したレコードでは `false`、
@@ -873,8 +890,8 @@ Markdown と HTML の見出しは、最初の 4 つが `Prompt`、`answer` が `
 ### Markdown
 
 `records --format md` は、出すレコードの件数を種類別に、`--around` が
-前後のレコードとして足した件数と合わせて最初に示します
-（例: `- Records: 7 (prompt 4, call 3) + 2 context`）。0 件なら
+前後のレコードとして足した件数、結果を出す呼び出しの件数と合わせて最初に示します
+（例: `- Records: 7 (prompt 4, call 3) + 2 context, 3 calls with their results`）。0 件なら
 `- Records: 0` です。`sessions` と `stats` は、出すセッションかグループの
 件数を最初に示し、`sessions` の検索では一致の件数も種類別に示します。
 セッションの表には、`records --session` と `--project` に渡せる
@@ -1094,6 +1111,10 @@ ID・パス・名前は折り返さず、ページより広い表はその中で
 - IPv4 のルールは `1.2.3.4` のような単独のバージョン番号とアドレスを区別
   できないため、それもマスクします。`v1.2.3.4` のように英字やドットの後に
   続くものは残ります。
+- ユーザー名と `git-name`・`git-email` は、英数字以外の文字の後に加え、
+  色（`ESC[31m`）などの端末の制御シーケンスとその表記（`\e[31m`、
+  `\033[31m`）、パーセントエンコード（`%2F`）、エスケープした改行（`\n`）の
+  後でもマスクします。`malice` のように別の英字のすぐ後に続くものは残ります。
 - 下の名前だけのような、ユーザー名の一部だけの形は残ります。伏せたいときは
   `--mask-values` に書いてください。
 - ID から離れて単独で出る AWS のアカウント名は残ります。伏せたいときは
@@ -1203,6 +1224,11 @@ ccdig records --session 1a2b --format md --mask '!credential-assignment'
   書いたものが入ります。
 
 マスクは安全網として扱い、出力を共有する前に自分で中身を確かめてください。
+`--fail-on` がその助けになります。
+顧客名やリポジトリ名など外に出せないものを 1 行 1 つの正規表現で並べておけば、マスクした後の出力にどれかが残っている限り、何も書かずに終了コード 1 で止まります。
+大文字と小文字を区別しないときはパターンに `(?i)` を付けます。
+書き出す形のままの出力に加えて、形式がエスケープや強調をする前のレコードの文字列も見るので、`Johnson & Johnson` は、ページに `Johnson &amp; Johnson` と書かれていても止めます。
+`--fields` で外したキーは見ません。
 
 ## 対象範囲
 

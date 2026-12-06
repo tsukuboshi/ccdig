@@ -9,6 +9,7 @@ mod around;
 mod context;
 mod denials;
 mod elsewhere;
+mod fail_on;
 mod fields;
 mod html;
 mod kinds;
@@ -37,6 +38,7 @@ use tempfile::TempDir;
 use super::environment::Environment;
 use super::resolve::user_name;
 use crate::pipeline::VERSION;
+use crate::record::{RECORD_KEYS, SESSION_KEYS, STATS_KEYS};
 use crate::testing::{TestResult, check_eq, snapshot, time, write_transcript};
 
 /// The home directory the runs see, whatever the test process has.
@@ -360,6 +362,37 @@ fn mask_hides_emails_the_user_name_and_ips_and_mask_values_hides_its_values() ->
         &true,
         "session project",
     )?;
+    Ok(())
+}
+
+#[test]
+fn mask_user_hides_the_user_name_in_colored_tool_output_in_every_format() -> TestResult {
+    let history = History::new("root")?;
+    history.write(
+        "-Users-alice-blog/cccc.jsonl",
+        fixture_time()?,
+        &[
+            r#"{"type":"user","uuid":"c-1","sessionId":"cccc","timestamp":"2026-10-15T00:00:00Z","message":{"role":"user","content":"run the tests"}}"#,
+            r#"{"type":"assistant","uuid":"c-2","sessionId":"cccc","timestamp":"2026-10-15T00:00:01Z","message":{"model":"claude-fable-5-2","content":[{"type":"tool_use","id":"t-c1","name":"Bash","input":{"command":"cargo test"}}]}}"#,
+            r#"{"type":"user","uuid":"c-3","sessionId":"cccc","timestamp":"2026-10-15T00:00:02Z","message":{"role":"user","content":[{"type":"tool_result","tool_use_id":"t-c1","content":"got '\u001b[31m\u001b[1m\u001b[31mtester\u001b[0m' in -rw-r--r-- tester staff"}]}}"#,
+        ],
+    )?;
+    for format in ["jsonl", "md", "html"] {
+        let ran = history.run_week(&[
+            "records",
+            "--session",
+            "cccc",
+            "--type",
+            "call,result",
+            "--mask",
+            "user",
+            "--format",
+            format,
+        ]);
+        check_eq(&ran.code, &0, format)?;
+        check_eq(&ran.out.contains("tester"), &false, &ran.out)?;
+        check_eq(&ran.out.contains("31m***REDACTED***"), &true, format)?;
+    }
     Ok(())
 }
 
@@ -957,6 +990,7 @@ fn help_shows_examples_and_where_the_record_flags_are() -> TestResult {
         "Markdown and HTML write none of those keys in each record; read replies with\n  ccdig records --session 1a2b --type reply --message-chars 1500 --format md\nor a session as its prompts and the last reply of each turn, with\n  ccdig records --session 1a2b --type prompt,reply --final true --format md\n",
         "Also read sub-agent transcripts, which are left out by default",
         "--type call shows each call with its result, so the answers to a\nquestion are not left out",
+        "Leave the results out, as before sharing the output, with\n  ccdig records --type prompt,reply,call --fields '!result' --format html\n",
         "  ccdig records --type prompt,reply,call --igrep deploy --around 2 --format md\n",
         "  ccdig records --type call --tool Bash --igrep error --context 3 --format md\n",
         "  ccdig records --type call --tool-chars 2001-4000\n",
@@ -1013,6 +1047,23 @@ fn help_shows_examples_and_where_the_record_flags_are() -> TestResult {
 fn in_order(text: &str, parts: &[&str]) -> bool {
     let positions: Vec<Option<usize>> = parts.iter().map(|part| text.find(part)).collect();
     positions.iter().all(Option::is_some) && positions.is_sorted()
+}
+
+#[test]
+fn the_help_of_each_command_lists_the_keys_fields_takes() -> TestResult {
+    let history = History::new("root")?;
+    for (command, keys) in [
+        ("records", &RECORD_KEYS[..]),
+        ("sessions", &SESSION_KEYS[..]),
+        ("stats", &STATS_KEYS[..]),
+    ] {
+        let help = history.run(&[command, "--help"]).out;
+        // The list is wrapped across lines.
+        let flat = help.split_whitespace().collect::<Vec<_>>().join(" ");
+        let want = format!("Keys for --fields: {}.", keys.join(", "));
+        check_eq(&flat.contains(&want), &true, &format!("{command}: {help}"))?;
+    }
+    Ok(())
 }
 
 #[test]

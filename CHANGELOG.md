@@ -29,6 +29,16 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   value masked, quoted, on stderr alone, to check on your own terminal
   whether a mask hides more than it should. The output, the top of an
   HTML page, and `text` and `json` still never write the values.
+- `--fail-on REGEX`, repeatable, or `@` and a file of one pattern a line,
+  or `CCDIG_FAIL_ON`, writes nothing and ends with status 1 when the
+  masked output still matches, as written or before its format escapes
+  it, and says on stderr how often each pattern matched and its first
+  match, so a list of names that must not go out can be checked before
+  sharing in one run. A pattern that matches an empty string is refused.
+- `records --turn 1-3,7` keeps the records of those turns, numbered in
+  each transcript file as the headings of Markdown and HTML show them, so
+  a few turns of a session can be shared without finding their times for
+  `--since` and `--until`. A leading `!` leaves turns out.
 
 ### Changed
 
@@ -38,6 +48,25 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - `--mask-report` and the HTML page count what `--mask git-user` masks
   under `git-email` and `git-name`, so the report says which of the two
   masked how much.
+- When `records` writes tool calls with their results, stderr says how
+  many and that `--fields '!result'` leaves the results out, and the
+  count line of Markdown and HTML adds them, as in
+  `2 calls with their results`, so the results do not go out unnoticed in
+  an output to share. `records --help` shows the same flag.
+- `records --help`, `sessions --help`, and `stats --help` end with the
+  keys `--fields` takes, so a key such as `started_at`, which Markdown
+  heads `Started`, can be found before a run fails on it.
+- The result of an `Agent` or `Task` call that started a sub-agent in the
+  background is only `Async agent launched successfully.`, in `result`
+  and in the result's `text`, without the agent's ID, the path of its
+  output file, and the notes Claude Code tells the model not to show.
+
+### Fixed
+
+- `--mask user`, `git-name`, and `git-email` mask the name right after a
+  terminal escape such as a color (`ESC[31m`), the same written out
+  (`\e[31m`), a percent code (`%2F`), or an escaped newline (`\n`), where
+  colored test output left it visible.
 
 ## [0.1.0] - 2026-12-03
 

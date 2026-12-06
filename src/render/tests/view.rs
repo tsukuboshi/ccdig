@@ -137,6 +137,7 @@ fn the_count_splits_the_matched_records_by_type_from_the_context() -> TestResult
                 context: 0,
                 matched: 0,
                 types: Vec::new(),
+                with_results: 0,
             },
         ),
         (
@@ -153,6 +154,7 @@ fn the_count_splits_the_matched_records_by_type_from_the_context() -> TestResult
                     ("result", 2),
                     ("summary", 1),
                 ],
+                with_results: 3,
             },
         ),
     ] {

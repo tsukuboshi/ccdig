@@ -26,6 +26,7 @@ fn record() -> Result<Facts<'static>, jiff::Error> {
         timestamp: "2026-10-13T01:00:00Z".parse::<Timestamp>()?,
         tool: Some("Bash"),
         touched: None,
+        turn: 0,
     })
 }
 

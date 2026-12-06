@@ -39,6 +39,7 @@ impl Record {
             timestamp: Timestamp::UNIX_EPOCH,
             tool: self.optional.1,
             touched: None,
+            turn: 0,
         }
     }
 }

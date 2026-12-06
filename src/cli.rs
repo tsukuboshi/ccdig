@@ -54,6 +54,18 @@ where
             for warning in &printed.warnings {
                 drop(writeln!(stderr, "{warning}"));
             }
+            if !printed.found.is_empty() {
+                if let Some(ref report) = printed.report {
+                    drop(writeln!(stderr, "{report}"));
+                }
+                for line in &printed.found {
+                    drop(writeln!(stderr, "{line}"));
+                }
+                return fail(
+                    stderr,
+                    "failing as --fail-on found what it looks for; nothing was written",
+                );
+            }
             let code = write_out(stdout, stderr, &printed.out);
             if let Some(ref report) = printed.report {
                 drop(writeln!(stderr, "{report}"));

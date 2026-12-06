@@ -315,6 +315,15 @@ const AWS_PROFILES: [&str; 6] = [
 /// and `std::fs` stay.
 const MIN_IPV6_GROUPS: usize = 3;
 
+/// What may come right before a name for it to be a name of its own,
+/// captured as `${1}`: the start, a character that is not a letter or a
+/// digit, or something that ends in a letter or a digit but is not part of
+/// the word after it. That is a terminal escape such as a color (`ESC[31m`), the same
+/// written out (`\e[31m`, `\033[`, `\x1b[`, `\u001b[`), a percent code
+/// (`%2F`), or an escaped newline or tab (`\n`).
+const NAME_START: &str =
+    r"(^|[^0-9A-Za-z]|(?:\x1b|\\(?:e|033|x1b|u001b))\[[0-9;?]*[A-Za-z]|%[0-9A-Fa-f]{2}|\\[nrt])";
+
 /// What a rule puts in place of its match.
 #[derive(Clone, Copy)]
 enum Replacement {
@@ -1002,17 +1011,15 @@ fn replace_unless_followed(
         .into_owned()
 }
 
-/// The pattern for `name`: in any case, after the start or a character
-/// that is not a letter or a digit, captured as `${1}`. `None` when there
-/// is no name or it is empty.
+/// The pattern for `name`: in any case, after [`NAME_START`]. `None` when
+/// there is no name or it is empty.
 fn name_pattern(name: Option<String>) -> Option<String> {
     name.filter(|given| !given.is_empty())
-        .map(|given| format!("(?i)(^|[^0-9A-Za-z])({})", regex::escape(&given)))
+        .map(|given| format!("(?i){NAME_START}({})", regex::escape(&given)))
 }
 
 /// The pattern for the user name `name`: case-insensitive, with any of `.`,
-/// `_`, and `-` where it has one, after the start or a character that is
-/// not a letter or a digit, captured as `${1}`.
+/// `_`, and `-` where it has one, after [`NAME_START`].
 fn user_pattern(name: &str) -> String {
     let body: String = name
         .chars()
@@ -1024,7 +1031,7 @@ fn user_pattern(name: &str) -> String {
             }
         })
         .collect();
-    format!("(?i)(^|[^0-9A-Za-z])({body})")
+    format!("(?i){NAME_START}({body})")
 }
 
 /// The value at the start of `rest`, read through at most `limit` bytes.

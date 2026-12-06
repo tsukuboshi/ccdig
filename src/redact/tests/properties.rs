@@ -338,6 +338,26 @@ fn the_user_name_is_masked_in_a_path_in_any_case_and_separator() -> TestResult {
 }
 
 #[test]
+fn the_user_name_is_masked_after_any_terminal_escape() -> TestResult {
+    let escapes = (
+        select(&["\u{1b}", r"\e", r"\033", r"\x1b", r"\u001b"][..]),
+        string_regex("\\[[0-9;?]{0,6}[A-Za-z]")?,
+    )
+        .prop_map(|(start, rest)| format!("{start}{rest}"));
+    let cases = ("[a-z]{2,8}", escapes, hostile_text());
+    for_all_cases(COMPILING_CASES, &cases, |(name, escape, before)| {
+        let redactor = Redactor::with(ExtraMasks {
+            user: Some(name.clone()),
+            ..ExtraMasks::default()
+        })?;
+        let shown = format!("{escape}{name}");
+        let masked = redactor.meta(&format!("{before} {shown}\u{1b}[0m"));
+        check_eq(&masked.contains(&shown), &false, &masked)?;
+        Ok(())
+    })
+}
+
+#[test]
 fn a_value_to_mask_is_left_nowhere() -> TestResult {
     let value_lists = vec("[A-Za-z0-9]{4,12}", 1..4).prop_map(|values| {
         values

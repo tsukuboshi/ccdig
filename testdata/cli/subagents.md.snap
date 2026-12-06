@@ -3,7 +3,7 @@ source: src/testing.rs
 ---
 # Records
 
-- Records: 6 (reply 4, call 2)
+- Records: 6 (reply 4, call 2), 2 calls with their results
 
 ## Cart total
 

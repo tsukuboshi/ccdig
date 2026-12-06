@@ -457,6 +457,7 @@ pub fn records(
             view.count.matched,
             &view.count.types,
             view.count.context,
+            view.count.with_results,
         )],
         lang,
         masking,

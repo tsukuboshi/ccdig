@@ -37,6 +37,8 @@ pub struct Facts<'record> {
     pub tool: Option<&'record str>,
     /// What a tool call changed.
     pub touched: Option<&'record Touch>,
+    /// The turn of the transcript file the record is in.
+    pub turn: usize,
 }
 
 /// The values of one filter flag. A record passes when it matches one of
@@ -111,6 +113,8 @@ pub struct Query {
     pub tools: Filter<String>,
     /// `--touched`: paths, matched part by part by `touches`.
     pub touched: Filter<String>,
+    /// `--turn`: the first and the last turn of each range.
+    pub turns: Filter<(usize, usize)>,
 }
 
 impl<T> Default for Filter<T> {
@@ -270,6 +274,9 @@ impl Query {
             && self.kinds.allows_name(facts.kind)
             && facts.touched.is_none_or(|touch| self.admits_touch(touch))
             && self
+                .turns
+                .allows(|&(first, last)| (first..=last).contains(&facts.turn))
+            && self
                 .is_error
                 .is_none_or(|want| facts.is_error.is_none_or(|failed| failed == want))
     }
@@ -367,6 +374,33 @@ fn path_parts(path: &str) -> Vec<&str> {
 /// `.`.
 pub fn names_a_path(value: &str) -> bool {
     !path_parts(value).is_empty()
+}
+
+/// The ranges of turns `--turn` keeps, from values such as `3` and
+/// `1-3`, or with a leading `!`, leaves out.
+///
+/// # Errors
+///
+/// When a value is not a turn or a range of them from low to high.
+pub fn turn_ranges(values: Vec<String>) -> Result<Filter<(usize, usize)>, Failure> {
+    let mut ranges = Filter::default();
+    for value in values {
+        let (side, spec) = match value.strip_prefix('!') {
+            Some(rest) => (&mut ranges.exclude, rest),
+            None => (&mut ranges.include, value.as_str()),
+        };
+        let number = |text: &str| text.parse::<usize>().ok();
+        let range = match spec.split_once('-') {
+            Some((low, high)) => number(low).zip(number(high)),
+            None => number(spec).map(|turn| (turn, turn)),
+        }
+        .filter(|&(low, high)| low <= high)
+        .ok_or_else(|| Failure::Turn {
+            value: value.clone(),
+        })?;
+        side.push(range);
+    }
+    Ok(ranges)
 }
 
 /// Whether `path` is or is under `want`, a `--touched` value: the parts of

@@ -15,7 +15,7 @@ use crate::collect::kinds::Types;
 use crate::collect::mask::Mask;
 use crate::config::{Config, Format, SessionSort, Shared};
 use crate::failure::Failure;
-use crate::filter::{Filter, GrepMode, Query, names_a_path, patterns};
+use crate::filter::{Filter, GrepMode, Query, names_a_path, patterns, turn_ranges};
 use crate::record::{Cuts, Kind, RECORD_KEYS, SESSION_KEYS, STATS_KEYS};
 use crate::redact::{ExtraMasks, rule_names};
 use crate::render::digest::Limits;
@@ -24,6 +24,7 @@ use crate::stats::{By, Grouping, Sort};
 use crate::text::{Lang, Span};
 use crate::when::DayRange;
 use jiff::tz::TimeZone;
+use regex::Regex;
 
 /// The keys renamed in the output, each by its old name, for `--fields`
 /// to point from the old name to the new one.
@@ -102,6 +103,8 @@ struct Narrowing {
     tools: Vec<String>,
     /// `--touched`.
     touched: Vec<String>,
+    /// `--turn`, as ranges of turns.
+    turns: Filter<(usize, usize)>,
     /// Whether to add up each session's tokens, for `sessions`.
     usage: bool,
 }
@@ -128,6 +131,8 @@ struct RecordsFlags {
     selection: Selection,
     /// `--tool-chars`.
     tool_chars: Option<String>,
+    /// `--turn`.
+    turns: Vec<String>,
 }
 
 /// What `ccdig sessions` was given, its shared flags merged.
@@ -249,6 +254,7 @@ impl Flags {
         let names = mask_names(&common.masks);
         Ok(Shared {
             current,
+            fail_on: fail_on(&common.fail_on, environment)?,
             lang,
             limit: common.limit,
             mask,
@@ -269,6 +275,7 @@ impl Flags {
                 superseded: narrowing.superseded,
                 tools: Filter::names(narrowing.tools),
                 touched: Filter::names(narrowing.touched),
+                turns: narrowing.turns,
             },
             reading: Reading {
                 around: narrowing.around,
@@ -818,6 +825,7 @@ pub fn resolve(
             prompted,
             selection,
             tool_chars,
+            turns,
         } => records_config(
             RecordsFlags {
                 activity,
@@ -830,6 +838,7 @@ pub fn resolve(
                 prompted,
                 selection,
                 tool_chars,
+                turns,
             },
             environment,
         ),
@@ -924,7 +933,9 @@ fn records_config(given: RecordsFlags, environment: &Environment) -> Result<Conf
         prompted,
         selection,
         tool_chars,
+        turns: turn_values,
     } = given;
+    let turns = turn_ranges(turn_values)?;
     if around.is_some_and(|records| records > 0) && prompted.superseded.is_some() {
         return Err(Failure::SupersededWithAround);
     }
@@ -957,6 +968,7 @@ fn records_config(given: RecordsFlags, environment: &Environment) -> Result<Conf
         }),
         final_reply,
         spawns: true,
+        turns,
         ..picks
     };
     let flags = Flags::with_env(common, environment)?;
@@ -1135,4 +1147,48 @@ pub fn user_name(home: &str) -> Option<String> {
         .file_name()?
         .to_str()
         .map(str::to_owned)
+}
+
+/// The patterns of `--fail-on`, or when it is not given, of
+/// `CCDIG_FAIL_ON`: each value, or with a leading `@`, each line of the
+/// file it names but the blank ones, compiled as typed. A pattern that
+/// matches an empty string is refused, as every output would stop.
+fn fail_on(given: &[String], environment: &Environment) -> Result<Vec<(String, Regex)>, Failure> {
+    let (flag, specs) = match environment.fail_on {
+        Some(ref value) if given.is_empty() => {
+            ("CCDIG_FAIL_ON", vec![value.to_string_lossy().into_owned()])
+        }
+        _ => ("--fail-on", given.to_vec()),
+    };
+    let mut patterns = Vec::new();
+    for spec in specs {
+        match spec.strip_prefix('@') {
+            Some(path) => {
+                let text = Environment::read_file(path).map_err(|source| Failure::FailOnFile {
+                    flag,
+                    path: path.to_owned(),
+                    source,
+                })?;
+                patterns.extend(
+                    text.trim_start_matches('\u{feff}')
+                        .lines()
+                        .filter(|line| !line.trim().is_empty())
+                        .map(str::to_owned),
+                );
+            }
+            None => patterns.push(spec),
+        }
+    }
+    patterns
+        .into_iter()
+        .map(|pattern| match Regex::new(&pattern) {
+            Ok(regex) if regex.is_match("") => Err(Failure::FailOnEmpty { flag, pattern }),
+            Ok(regex) => Ok((pattern, regex)),
+            Err(source) => Err(Failure::FailOn {
+                flag,
+                pattern,
+                source,
+            }),
+        })
+        .collect()
 }

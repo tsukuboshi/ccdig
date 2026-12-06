@@ -16,7 +16,7 @@ source: src/testing.rs
 <body>
 <header>
 <h1>記録</h1>
-<p class="count">記録: 14 (prompt 5, thinking 1, reply 2, call 3, result 2, summary 1) + 前後の記録 2</p>
+<p class="count">記録: 14 (prompt 5, thinking 1, reply 2, call 3, result 2, summary 1) + 前後の記録 2、結果付きの call 3</p>
 <p class="masking">マスクしていません (--no-mask)</p>
 </header>
 <section>

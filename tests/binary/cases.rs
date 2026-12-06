@@ -7,7 +7,8 @@ use std::path::Path;
 use std::process::{Command, Output};
 
 /// The variables ccdig reads its defaults from.
-const VARIABLES: [&str; 7] = [
+const VARIABLES: [&str; 8] = [
+    "CCDIG_FAIL_ON",
     "CCDIG_LANG",
     "CCDIG_MASK",
     "CCDIG_MASK_VALUES",
@@ -88,6 +89,26 @@ fn an_error_exits_1_with_one_line_on_stderr() -> Result<(), Box<dyn Error>> {
     if output.status.code() != Some(1_i32)
         || !stderr.starts_with("ccdig: invalid value 'xml' for '--format <FORMAT>'")
         || stderr.lines().count() != 1
+    {
+        return Err(format!("status {:?}, stderr {stderr:?}", output.status).into());
+    }
+    Ok(())
+}
+
+#[test]
+fn ccdig_fail_on_stops_the_run_with_status_1_and_nothing_on_stdout() -> Result<(), Box<dyn Error>> {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("testdata/root")
+        .to_string_lossy()
+        .into_owned();
+    let args = week(&root, &[]);
+    let refs: Vec<&str> = args.iter().map(String::as_str).collect();
+    let output = ccdig_with(&refs, "UTC", &[("CCDIG_FAIL_ON", ".")])?;
+    let stderr = String::from_utf8(output.stderr)?;
+    if output.status.code() != Some(1_i32)
+        || !output.stdout.is_empty()
+        || !stderr
+            .ends_with("ccdig: failing as --fail-on found what it looks for; nothing was written\n")
     {
         return Err(format!("status {:?}, stderr {stderr:?}", output.status).into());
     }

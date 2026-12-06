@@ -3,7 +3,7 @@ source: src/testing.rs
 ---
 # Records
 
-- Records: 3 (reply 1, call 1, result 1)
+- Records: 3 (reply 1, call 1, result 1), 1 call with its result
 
 ## (untitled)
 

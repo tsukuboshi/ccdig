@@ -484,6 +484,101 @@ fn a_call_carries_its_result_masked_without_type_result() -> TestResult {
 }
 
 #[test]
+fn calls_that_carry_their_results_are_said_on_stderr_and_in_the_count() -> TestResult {
+    let history = History::new("kinds/root")?;
+    history.write("-Users-alice-shop/nnnn.jsonl", fixture_time()?, &TURNS)?;
+    let both = "ccdig: 2 tool calls carry their results; leave them out with --fields '!result'\n";
+    let one = "ccdig: 1 tool call carries its result; leave it out with --fields '!result'\n";
+    for (args, err) in [
+        (vec!["--type", "call"], both),
+        (vec!["--type", "prompt,reply,call", "--format", "md"], both),
+        (vec!["--type", "call", "--format", "html"], both),
+        (vec!["--type", "call", "--tool", "Bash"], one),
+        (vec!["--type", "call", "--fields", "!result"], ""),
+        (vec!["--type", "call", "--fields", "tool,input"], ""),
+        (vec!["--type", "prompt,reply"], ""),
+        (vec!["--type", "result"], ""),
+    ] {
+        let mut full = vec!["records", "--session", "nnnn"];
+        full.extend_from_slice(&args);
+        let ran = history.run(&full);
+        let label = args.join(" ");
+        check_eq(&ran.code, &0, &label)?;
+        check_eq(ran.err.as_str(), err, &label)?;
+    }
+    for (args, line) in [
+        (
+            vec!["--format", "md"],
+            "- Records: 2 (call 2), 2 calls with their results\n",
+        ),
+        (
+            vec!["--format", "md", "--tool", "Bash"],
+            "- Records: 1 (call 1), 1 call with its result\n",
+        ),
+        (
+            vec!["--format", "md", "--lang", "ja"],
+            // "- 記録: 2 (call 2)、結果付きの call 2"
+            "- \u{8a18}\u{9332}: 2 (call 2)\u{3001}\u{7d50}\u{679c}\u{4ed8}\u{304d}\u{306e} call 2\n",
+        ),
+        (
+            vec!["--format", "md", "--fields", "!result"],
+            "- Records: 2 (call 2)\n",
+        ),
+        (
+            vec!["--format", "html"],
+            "<p class=\"count\">Records: 2 (call 2), 2 calls with their results</p>",
+        ),
+    ] {
+        let mut full = vec!["records", "--session", "nnnn", "--type", "call"];
+        full.extend_from_slice(&args);
+        let ran = history.run(&full);
+        check_eq(&ran.out.contains(line), &true, &ran.out)?;
+    }
+    Ok(())
+}
+
+#[test]
+fn a_launched_agent_shows_no_notes_meant_for_claude_code() -> TestResult {
+    let history = History::new("kinds/root")?;
+    history.write(
+        "-Users-alice-shop/llll.jsonl",
+        fixture_time()?,
+        &[
+            r#"{"type":"assistant","uuid":"l-1","sessionId":"llll","timestamp":"2026-10-15T00:00:00Z","message":{"content":[{"type":"tool_use","id":"t-l1","name":"Agent","input":{"description":"Look around","prompt":"Find the cart"}},{"type":"tool_use","id":"t-l2","name":"Bash","input":{"command":"cat notes.txt"}}]}}"#,
+            r#"{"type":"user","uuid":"l-2","sessionId":"llll","timestamp":"2026-10-15T00:00:01Z","message":{"role":"user","content":[{"type":"tool_result","tool_use_id":"t-l1","content":[{"type":"text","text":"Async agent launched successfully.\nagentId: a0 (internal ID - do not mention to user. Use SendMessage with to: 'a0' to continue this agent.)\noutput_file: /tmp/a0.output"}]},{"type":"tool_result","tool_use_id":"t-l2","content":"Async agent launched successfully.\nagentId: a0"}]}}"#,
+        ],
+    )?;
+    let base = ["records", "--session", "llll", "--type"];
+    let calls = records(&history, &[&base[..], &["call"]].concat())?;
+    let carried: Vec<Option<&str>> = calls
+        .iter()
+        .map(|call| {
+            call.get("result")
+                .and_then(|result| result.get("text"))
+                .and_then(Value::as_str)
+        })
+        .collect();
+    check_eq(
+        &carried,
+        &vec![
+            Some("Async agent launched successfully."),
+            Some("Async agent launched successfully.\nagentId: a0"),
+        ],
+        "carried by the calls",
+    )?;
+    let results = records(&history, &[&base[..], &["result"]].concat())?;
+    check_eq(
+        &strings(&results, "text"),
+        &vec![
+            "Async agent launched successfully.",
+            "Async agent launched successfully.\nagentId: a0",
+        ],
+        "the results alone",
+    )?;
+    Ok(())
+}
+
+#[test]
 fn a_call_without_a_result_in_its_file_has_a_null_result() -> TestResult {
     let history = History::new("kinds/root")?;
     history.write(
@@ -520,7 +615,8 @@ fn markdown_shows_a_result_under_its_call_and_not_again() -> TestResult {
     // Only the result whose call is not in the file stands alone.
     check_eq(&ran.out.matches(" - Tool result\n").count(), &1, &ran.out)?;
     check_eq(
-        &ran.out.contains("- Records: 3 (call 2, result 1)\n"),
+        &ran.out
+            .contains("- Records: 3 (call 2, result 1), 2 calls with their results\n"),
         &true,
         &ran.out,
     )?;
@@ -632,6 +728,44 @@ fn a_reply_the_harness_wrote_in_place_of_none_is_dropped() -> TestResult {
         &vec!["Partly written before the stop", "No response requested."],
         "replies",
     )?;
+    Ok(())
+}
+
+#[test]
+fn turn_keeps_the_records_of_the_turns_it_names() -> TestResult {
+    let history = History::new("root")?;
+    history.write("-Users-alice-shop/nnnn.jsonl", fixture_time()?, &TURNS)?;
+    let base = ["records", "--session", "nnnn", "--type", "reply"];
+    for (turn, want) in [
+        (vec!["--turn", "1"], vec![Some(1), Some(1)]),
+        (vec!["--turn", "0,2"], vec![Some(0), Some(2)]),
+        (vec!["--turn", "2", "--turn", "0"], vec![Some(0), Some(2)]),
+        (vec!["--turn", "1-2"], vec![Some(1), Some(1), Some(2)]),
+        (vec!["--turn", "0-0,2-2"], vec![Some(0), Some(2)]),
+        (vec!["--turn", "!1"], vec![Some(0), Some(2)]),
+        (
+            vec!["--turn", "0-2", "--turn", "!0"],
+            vec![Some(1), Some(1), Some(2)],
+        ),
+        (vec!["--turn", "5"], vec![]),
+    ] {
+        let replies = records(&history, &[&base[..], turn.as_slice()].concat())?;
+        check_eq(&turns(&replies), &want, &turn.join(" "))?;
+    }
+    let md = history.run(&[&base[..], &["--turn", "2", "--format", "md"]].concat());
+    check_eq(&md.out.contains(" - turn 2 - Reply"), &true, &md.out)?;
+    check_eq(&md.out.contains(" - turn 1 - "), &false, &md.out)?;
+    for value in ["2-1", "x", "1-", "1-2-3", ""] {
+        let ran = history.run(&[&base[..], &["--turn", value]].concat());
+        check_eq(&ran.code, &1, value)?;
+        check_eq(
+            &ran.err,
+            &format!(
+                "ccdig: --turn: {value:?} is not a turn or a range of turns from low to high, such as 3 or 1-3\n"
+            ),
+            value,
+        )?;
+    }
     Ok(())
 }
 

@@ -52,6 +52,8 @@ fn option() -> impl Strategy<Value = Vec<String>> {
         pair("--type", &["prompt", "reply,call", "result,summary"]),
         pair("--grep", &["report", "(?i)WEEK", "!draft"]),
         pair("--igrep", &["REPORT"]),
+        pair("--fail-on", &["report", "(?i)WEEK", "(", "@no-such-file"]),
+        pair("--turn", &["1", "0-2,!1", "2-1", "x"]),
         pair("--context", &["0", "2", "-1"]),
         pair("--around", &["0", "1", "-1"]),
         pair("--session", &["1", "!2", "current", "!current"]),

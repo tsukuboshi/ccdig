@@ -4,6 +4,7 @@
 use std::path::PathBuf;
 
 use jiff::tz::TimeZone;
+use regex::Regex;
 
 use crate::collect::Reading;
 use crate::collect::kinds::Types;
@@ -130,6 +131,9 @@ pub struct Shared {
     /// search found it; `None` outside Claude Code and when `--session`
     /// names `current`, which says what to do with it.
     pub current: Option<String>,
+    /// The patterns of `--fail-on`, each with the text it was given as:
+    /// when the output matches one, the run writes nothing and fails.
+    pub fail_on: Vec<(String, Regex)>,
     /// The language of the words around the records, in Markdown, HTML,
     /// and the digest.
     pub lang: Lang,

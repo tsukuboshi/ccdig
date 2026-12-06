@@ -98,6 +98,11 @@ ccdig records --branch feature/login --type prompt,reply,call --format html > pr
 ccdig records --session 1a2b --tool Bash --format html --mask-report text > commands.html
 ccdig records --session 1a2b --touched src/billing --type call --format html > billing.html
 
+# For a customer: the calls without their results, stopped before writing
+# if a name listed in a file is left in the page
+ccdig records --session 1a2b --type prompt,reply,call --fields '!result' \
+  --fail-on @do-not-share.txt --format html > session.html
+
 # Each tool's input and output cut to 2000 characters
 ccdig records --session 1a2b --type prompt,reply,call --tool-chars 2000 --format html > session.html
 
@@ -221,7 +226,7 @@ ccdig stats --by project,month --since 2026-10-01 --until 2026-10-31 \
 
 | Command | Lists | Own options |
 | --- | --- | --- |
-| `records` | One record per prompt, reply, tool call, tool result, summary, or thinking block, of the kinds `--type` picks, in the order they were written | `--type`, `--tool`, `--touched`, `--status`, `--denial`, `--skill`, `--kind`, `--superseded`, `--subagents`, `--around`, `--context`, `--format`, `--fields`, `--message-chars`, `--tool-chars` |
+| `records` | One record per prompt, reply, tool call, tool result, summary, or thinking block, of the kinds `--type` picks, in the order they were written | `--type`, `--tool`, `--touched`, `--status`, `--denial`, `--skill`, `--kind`, `--superseded`, `--subagents`, `--turn`, `--around`, `--context`, `--format`, `--fields`, `--message-chars`, `--tool-chars` |
 | `sessions` | One record per session with a selected prompt | `--type`, `--subagents`, `--started-since`, `--started-until`, `--format`, `--fields`, `--sort` |
 | `stats` | One record per group of the records `records` would list, by the keys `--by` names | `--by`, `--min-count`, `--type`, `--tool`, `--touched`, `--status`, `--denial`, `--skill`, `--kind`, `--superseded`, `--subagents`, `--format`, `--fields`, `--sort` |
 | `digest` | A size-capped Markdown digest of the prompts | `--kind`, `--superseded`, `--max-prompt-chars`, `--max-session-chars` |
@@ -297,7 +302,10 @@ Nine options apply to some kinds only:
 - A call carries its result, so `--type call` does not leave out what a
   tool returned, such as the answers to a question; `--type result` lists
   the results on their own. A call whose file has no result for it, as
-  when it was interrupted, has a `null` result.
+  when it was interrupted, has a `null` result. When the output holds
+  calls with their results, stderr says how many, and so does the count
+  line of Markdown and HTML; leave the results out with
+  `--fields '!result'`, as before sharing the output.
 - Sub-agent transcripts are left out unless `--subagents` is given. The
   instruction a sub-agent was given is not a prompt a person typed, so it
   is never listed; its replies, calls, and results are, of the types
@@ -618,6 +626,7 @@ masked; the Masking section lists the rules.
 | `--mask-values` | Masks the values in a JSON object of labels to lists of values, or with a leading `@`, in a file. Repeatable |
 | `--mask-report` | Writes on stderr how many times each rule masked something, as `text` or `json`, or with `values`, each value masked too |
 | `--no-mask` | Turns all masking off. Cannot be combined with `--mask` or `--mask-values` |
+| `--fail-on` | Writes nothing and ends with status 1 when the masked output still matches this regular expression, as written or before its format escapes it, and says on stderr how often each pattern matched and its first match; repeatable, or with a leading `@`, one pattern a line from a file |
 
 ### Output
 
@@ -658,6 +667,7 @@ Warnings, errors, the `--mask-report` line, and `--help` stay in English.
 | `CCDIG_LANG` | `--lang` | `en` or `ja`. Formats that take no `--lang` leave it unused, though another value is an error there too |
 | `CCDIG_MASK` | `--mask` | A comma-separated list |
 | `CCDIG_MASK_VALUES` | `--mask-values` | One JSON object, or `@` and a file |
+| `CCDIG_FAIL_ON` | `--fail-on` | One regular expression, or `@` and a file |
 
 - The flag on the command line replaces its variable.
 - `--no-mask` ignores the mask variables.
@@ -708,13 +718,21 @@ the first four `Prompt`, an `answer` `Answer`, and a `plan` `Plan`.
   `## Approved Plan:` in its place, in `result` and in the `text` of the
   result alike. A plan the user edited is not the one in the input, so it
   stays.
+- The result of an `Agent` or `Task` call that started a sub-agent in
+  the background is only `Async agent launched successfully.`, in
+  `result` and in the `text` of the result alike: the agent's ID, the
+  path of its output file, and the notes after it are for Claude Code
+  alone.
 - `turn` counts the prompts of kind `text`, `slash`, and `bash` in the transcript
   file up to the record, in the order written, a prompt sent again in
   place of another included, so a record has the number of the prompt it
   follows, as a reply to the second prompt has `turn` 2. An answer to a
   dialog and a comment on a call turned down have the number of the
   prompt before them. It is 0 before the first prompt and in a
-  sub-agent's transcript.
+  sub-agent's transcript. `records --turn 1-3,7` keeps the records of
+  those turns, numbered in each file on its own, as the headings of
+  Markdown and HTML show them; `0` keeps the records before the first
+  prompt and a sub-agent's, and a leading `!` leaves turns out.
 - A reply that is only `No response requested.`, which Claude Code writes
   with the model `<synthetic>` when a turn wants no reply, is left out.
 - `matched` is `false` for a record `--around` lists next to a match, and
@@ -913,9 +931,11 @@ A script can check `schema` and `filter` with
 
 ### Markdown
 
-`records --format md` starts with how many records it lists, by type, and
-how many `--around` added as context, as in
-`- Records: 7 (prompt 4, call 3) + 2 context`, so an empty list reads
+`records --format md` starts with how many records it lists, by type,
+how many `--around` added as context, and how many calls show their
+results, as in
+`- Records: 7 (prompt 4, call 3) + 2 context, 3 calls with their results`,
+so an empty list reads
 `- Records: 0`. `sessions` and `stats` start with how many sessions or
 groups they list, and a search of `sessions` with how many matches, by
 type. The sessions table has a `Session` and a `Cwd` column, which
@@ -1148,6 +1168,11 @@ secret used as a key, such as a token, is masked there.
 - The IPv4 rule cannot tell a bare version number such as `1.2.3.4` from
   an address, so it masks that too; one after a letter or a dot, as in
   `v1.2.3.4`, stays.
+- The user name, `git-name`, and `git-email` are masked after a character
+  that is not a letter or a digit, and also after a terminal escape such
+  as a color (`ESC[31m`), the same written out (`\e[31m`, `\033[31m`), a
+  percent code (`%2F`), or an escaped newline (`\n`); right after another
+  letter, as in `malice`, they stay.
 - A part of the user name alone, such as a first name, stays; add it to
   `--mask-values`.
 - An AWS account name on its own, away from an ID, stays; add it to
@@ -1257,7 +1282,14 @@ ccdig records --session 1a2b --format md --mask '!credential-assignment'
   such as the content of a `Write` call.
 
 Treat masking as a safety net and check the output yourself before you
-share it.
+share it. `--fail-on` helps: list what must not go out, such as client
+and repository names, one regular expression a line, and the run stops
+with status 1, writing nothing, while any of them is left in the masked
+output. Add `(?i)` to a pattern to ignore case. It looks in the output as
+written and in the records' text before the format escapes or marks it
+up, so `Johnson & Johnson` stops a page that writes it as
+`Johnson &amp; Johnson`. Keys that `--fields` leaves out are not looked
+in.
 
 ## Scope
 

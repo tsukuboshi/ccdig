@@ -23,6 +23,8 @@ pub struct Environment {
     /// `projects` is the root when neither `--root` nor `CCDIG_ROOT` is
     /// given.
     pub claude_config_dir: Option<OsString>,
+    /// `CCDIG_FAIL_ON`, for `--fail-on`.
+    pub fail_on: Option<OsString>,
     /// Looks up a git config value for `--mask git-user`; `None` runs
     /// `git config --get`.
     pub git_config: Option<fn(&str) -> Option<String>>,
@@ -67,6 +69,7 @@ impl Environment {
         let var = |name: &str| env::var_os(name).filter(|value| !value.is_empty());
         Self {
             claude_config_dir: var("CLAUDE_CONFIG_DIR"),
+            fail_on: var("CCDIG_FAIL_ON"),
             git_config: None,
             home: var("HOME"),
             lang: var("CCDIG_LANG"),
