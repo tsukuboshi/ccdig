@@ -228,6 +228,13 @@ pub enum Command {
                       Read on where --tool-chars or --message-chars cut a text off with the\n\
                       range the cut names, as in\n\
                       \x20 ccdig records --type call --tool-chars 2001-4000\n\
+                      Main keys by type: prompt: text, kind, options; reply: text, final, model;\n\
+                      call: tool, input, tool_use_id, result, result_timestamp, duration_ms;\n\
+                      result: tool, input, tool_use_id, is_error, denial, text. input holds the\n\
+                      tool's own keys, such as file_path for Edit and command for Bash, which jq\n\
+                      takes out, as in\n\
+                      \x20 ccdig records --type call --tool Edit | jq -r '.input.file_path'\n\
+                      \x20 ccdig records --type call --tool Bash | jq -r '.input.command'\n\
                       Keys for --fields: type, agent, agent_version, session_id, session_title,\n\
                       session_title_then, project, cwd, git_branch, timestamp, turn, tool, input,\n\
                       tool_use_id, result, result_timestamp, duration_ms, is_error, denial, text,\n\

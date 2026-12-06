@@ -735,6 +735,24 @@ have the same keys from `type` to `turn`, and end with `redacted`,
 | `result` | `tool`, `input`, `tool_use_id`, `is_error`, `denial`, `text`, `subagent`, `subagent_type`, `subagent_description`, `parent_tool_use_id` |
 | `summary` | `text` |
 
+`input` holds the arguments the tool was called with, under the tool's
+own keys. `--fields` picks the top-level keys alone, so take one of
+these out with jq:
+
+| Tool | Keys of `input` |
+| --- | --- |
+| `Edit`, `MultiEdit`, `Write`, `Read` | `file_path` |
+| `NotebookEdit` | `notebook_path` |
+| `Bash` | `command`, `description` |
+| `Grep`, `Glob` | `pattern`, `path` |
+| `AskUserQuestion` | `questions` |
+| `Agent`, `Task` | `subagent_type`, `description`, `prompt` |
+
+```sh
+ccdig records --type call --tool Edit | jq -r '.input.file_path'
+ccdig records --type call --tool Bash | jq -r '[.timestamp, .input.command] | @tsv'
+```
+
 Every key is always present unless `--fields` leaves it out. The `kind` of a prompt is how it was typed,
 `slash` or `text`, `bash` for a shell command typed with `!`, or
 `rejection` for what the user typed when they turned a tool call down,

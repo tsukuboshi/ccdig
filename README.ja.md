@@ -701,6 +701,23 @@ Markdown と HTML は人が読むための時刻を書くので、`--time-format
 | `result` | `tool`, `input`, `tool_use_id`, `is_error`, `denial`, `text`, `subagent`, `subagent_type`, `subagent_description`, `parent_tool_use_id` |
 | `summary` | `text` |
 
+`input` は、ツールを呼び出したときの引数を、ツールごとのキーで持ちます。
+`--fields` が選べるのは一番外側のキーだけなので、中のキーは jq で取り出します。
+
+| ツール | `input` のキー |
+| --- | --- |
+| `Edit`, `MultiEdit`, `Write`, `Read` | `file_path` |
+| `NotebookEdit` | `notebook_path` |
+| `Bash` | `command`, `description` |
+| `Grep`, `Glob` | `pattern`, `path` |
+| `AskUserQuestion` | `questions` |
+| `Agent`, `Task` | `subagent_type`, `description`, `prompt` |
+
+```sh
+ccdig records --type call --tool Edit | jq -r '.input.file_path'
+ccdig records --type call --tool Bash | jq -r '[.timestamp, .input.command] | @tsv'
+```
+
 `--fields` で除かない限り、どのキーも常に出力されます。依頼文の `kind` は打ち方（`slash` か `text`）で、
 `!` で打ったシェルコマンドなら `bash`、ツールの呼び出しを却下したときに
 打ったコメントなら `rejection`、質問への回答なら `answer`、プランへの

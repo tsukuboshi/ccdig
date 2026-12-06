@@ -10,6 +10,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- `records --help` lists the main keys of each type of record and shows
+  how jq takes out a key of `input`, such as `file_path` of `Edit`, and
+  the README lists the keys of `input` for the common tools.
 - `records --no-preview` leaves the previews of the options chosen out of
   the answers to a question, in their `text` and their `options`, keeping
   the labels and the notes, as `digest` does.
