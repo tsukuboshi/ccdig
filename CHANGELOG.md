@@ -84,6 +84,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   wrote. The help of `--kind` gives an example of each kind, and that of
   `--superseded` says that `false` folds a prompt sent again into the
   last one sent. The flags still parse before the command.
+- The examples of `ccdig --help`, after the recipes for reading, follow
+  the order of the README's use cases: searching past sessions, handing
+  context to an LLM with `digest`, which is new among them, sharing a
+  log, counting usage, then reviewing how you use Claude Code.
 - `sessions` folds a paste and its `<pasted_content>` tags in
   `first_prompt` into `[pasted N chars]`, as `digest` does, so the words
   typed after a paste show within its 200 characters. `--pastes keep`
