@@ -527,7 +527,10 @@ pub struct Common {
     )]
     pub tz: Option<String>,
     /// Keep projects whose directory name or cwd contains this, or with a
-    /// leading !, leave them out (repeatable).
+    /// leading =, is this, the directory name also as named after a path;
+    /// . is the current directory, matched whole; with a leading !, leave
+    /// them out (repeatable). A project of a parent directory that worked
+    /// under this one is not this one.
     #[arg(
         long = "project",
         value_name = "SUBSTRING",

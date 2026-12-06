@@ -232,6 +232,7 @@ impl Flags {
         let root = self.history_root(environment)?;
         let user = self.user(environment)?;
         let sessions = current_session(&self.common.sessions, environment)?;
+        let projects = current_project(&self.common.projects, environment)?;
         let current = unnamed_current(&self.common.sessions, environment);
         let Self {
             common,
@@ -274,7 +275,7 @@ impl Flags {
                 grep_mode: record_mode,
                 is_error: narrowing.is_error,
                 kinds: Filter::names(narrowing.kinds),
-                projects: Filter::names(common.projects),
+                projects: Filter::names(projects),
                 range,
                 sessions: Filter::names(sessions),
                 skills: Filter::names(narrowing.skills),
@@ -644,6 +645,28 @@ fn skipped_rules(masks: &[MaskValue], flag: &'static str) -> Result<Vec<String>,
         }
     }
     Ok(skipped)
+}
+
+/// The `--project` values with `.`, alone or after `!`, replaced by `=`
+/// and the current directory, which matches that project alone.
+///
+/// # Errors
+///
+/// When `.` is given and the current directory cannot be read.
+fn current_project(projects: &[String], environment: &Environment) -> Result<Vec<String>, Failure> {
+    projects
+        .iter()
+        .map(|value| {
+            let (bang, name) = value
+                .strip_prefix('!')
+                .map_or(("", value.as_str()), |name| ("!", name));
+            if name != "." {
+                return Ok(value.clone());
+            }
+            let cwd = environment.cwd.as_deref().ok_or(Failure::NoCurrentDir)?;
+            Ok(format!("{bang}={}", cwd.to_string_lossy()))
+        })
+        .collect()
 }
 
 /// The `--session` values with `current`, alone or after `!`, replaced by

@@ -10,6 +10,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- `--project '=VALUE'` keeps the projects whose directory name or cwd is
+  the value, the directory name also as Claude Code names it after a
+  path, and `--project .` those of the current directory, so a session
+  started in a parent directory that worked under it is left out.
 - `--time-format unix` and `unix-ms` write every time of JSON and JSON
   Lines as the seconds or milliseconds since the Unix epoch, numbers jq
   can subtract, as its `strptime` reads neither a fraction of a second
@@ -58,6 +62,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- `--project .` and a `--project` value that starts with `=` no longer
+  match the projects that contain them; `\=` starts a value with `=`.
 - `sessions` writes the session's title as `session_title`, the key
   `records` and `stats --by session` write it with, in place of `title`.
   `--fields title` fails and names the new key. The schema is now 17.

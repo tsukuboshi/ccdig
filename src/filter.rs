@@ -308,12 +308,23 @@ impl Query {
         }
     }
 
-    /// Whether the project directory's name or the cwd contains a
-    /// `--project` value. The directory name is how Claude Code encodes
-    /// the cwd (`/` and `.` become `-`), so both spellings work.
+    /// Whether the project directory's name or the cwd matches a
+    /// `--project` value: contains it, or with a leading `=`, is it, the
+    /// directory name also as Claude Code names it after a path. The
+    /// directory name is how Claude Code encodes the cwd (`/` and `.`
+    /// become `-`), so both spellings work. A leading `\=` stands for a
+    /// `=` that is part of the value.
     pub fn matches_project(&self, project: &str, cwd: &str) -> bool {
-        self.projects
-            .allows(|filter| project.contains(filter.as_str()) || cwd.contains(filter.as_str()))
+        self.projects.allows(|filter| {
+            if let Some(whole) = filter.strip_prefix('=') {
+                return project == whole || project == project_dir(whole) || cwd == whole;
+            }
+            let part = filter
+                .strip_prefix('\\')
+                .filter(|rest| rest.starts_with('='))
+                .unwrap_or(filter);
+            project.contains(part) || cwd.contains(part)
+        })
     }
 
     /// Whether a transcript of the session `id` can hold a record
@@ -384,6 +395,20 @@ fn path_parts(path: &str) -> Vec<&str> {
 /// `.`.
 pub fn names_a_path(value: &str) -> bool {
     !path_parts(value).is_empty()
+}
+
+/// The name Claude Code gives the project directory of `path`: each
+/// character other than an ASCII letter or digit becomes `-`.
+fn project_dir(path: &str) -> String {
+    path.chars()
+        .map(|character| {
+            if character.is_ascii_alphanumeric() {
+                character
+            } else {
+                '-'
+            }
+        })
+        .collect()
 }
 
 /// The ranges of turns `--turn` keeps, from values such as `3` and

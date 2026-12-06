@@ -796,6 +796,97 @@ fn project_matches_the_directory_name_or_the_cwd() -> TestResult {
     Ok(())
 }
 
+/// A history with a session started in `/Users/tester/blog` that works in
+/// `speakerdeck/sub` under it, and one started in
+/// `/Users/tester/blog/speakerdeck`.
+fn nested_projects() -> Result<History, Box<dyn Error>> {
+    let history = History::new("root")?;
+    for (project, session, cwd) in [
+        (
+            "-Users-tester-blog",
+            "pa01",
+            "/Users/tester/blog/speakerdeck/sub",
+        ),
+        (
+            "-Users-tester-blog-speakerdeck",
+            "pb02",
+            "/Users/tester/blog/speakerdeck",
+        ),
+    ] {
+        history.write(
+            &format!("{project}/{session}.jsonl"),
+            fixture_time()?,
+            &[&format!(
+                r#"{{"type":"user","uuid":"{session}-1","sessionId":"{session}","cwd":"{cwd}","timestamp":"2026-10-15T00:00:00Z","message":{{"role":"user","content":"slides"}}}}"#
+            )],
+        )?;
+    }
+    Ok(history)
+}
+
+#[test]
+fn project_with_a_leading_equals_sign_or_a_dot_matches_one_project_whole() -> TestResult {
+    let history = nested_projects()?;
+    let here = Environment {
+        cwd: Some("/Users/tester/blog/speakerdeck".into()),
+        ..environment()
+    };
+    for (project, want) in [
+        // Started at the same time, they list in the order of their paths.
+        ("speakerdeck", vec!["pb02", "pa01"]),
+        ("=/Users/tester/blog/speakerdeck", vec!["pb02"]),
+        ("=-Users-tester-blog-speakerdeck", vec!["pb02"]),
+        ("=/Users/tester/blog", vec!["pa01"]),
+        (".", vec!["pb02"]),
+        ("!.", vec!["pa01"]),
+    ] {
+        let ran = history.run_in(
+            &here,
+            &[
+                "sessions",
+                "--session",
+                "p",
+                "--project",
+                project,
+                "--fields",
+                "session_id",
+            ],
+        );
+        check_eq(&session_ids(&ran.out)?, &strings_of(&want), project)?;
+    }
+    let none = Environment {
+        cwd: None,
+        ..environment()
+    };
+    check_eq(
+        &history
+            .run_in(&none, &["sessions", "--project", "."])
+            .err
+            .as_str(),
+        &"ccdig: --project . needs the current directory, which cannot be read\n",
+        "no current directory",
+    )?;
+    Ok(())
+}
+
+#[test]
+fn project_with_a_backslash_before_the_equals_sign_matches_a_part() -> TestResult {
+    let history = History::new("root")?;
+    history.write(
+        "-Users-tester-a-b/pc03.jsonl",
+        fixture_time()?,
+        &[r#"{"type":"user","uuid":"pc03-1","sessionId":"pc03","cwd":"/Users/tester/a=b","timestamp":"2026-10-15T00:00:00Z","message":{"role":"user","content":"x"}}"#],
+    )?;
+    let ran = history.run(&["sessions", "--project", "\\=b", "--fields", "session_id"]);
+    check_eq(&session_ids(&ran.out)?, &strings_of(&["pc03"]), "a=b")?;
+    Ok(())
+}
+
+/// `values` as owned strings.
+fn strings_of(values: &[&str]) -> Vec<String> {
+    values.iter().map(|value| (*value).to_owned()).collect()
+}
+
 #[test]
 fn shared_flags_go_before_or_after_the_subcommand_and_add_up() -> TestResult {
     let ran = History::new("root")?.run_week(&[
