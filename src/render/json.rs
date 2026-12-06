@@ -124,6 +124,47 @@ where
     Ok(out)
 }
 
+/// The keys and the string values of `items`, of the keys `fields` keeps,
+/// as JSON holds them before any format escapes or marks them up, one a
+/// line, for `--fail-on` to look in.
+///
+/// # Errors
+///
+/// When a record cannot be encoded.
+pub fn texts<T>(items: &[T], fields: &Fields) -> Result<String, Failure>
+where
+    T: Serialize,
+{
+    let mut out = String::new();
+    for item in items {
+        push_texts(&fields.pick(item)?, &mut out);
+    }
+    Ok(out)
+}
+
+/// Adds the keys and the string values in `value` to `out`, each on a line.
+fn push_texts(value: &Value, out: &mut String) {
+    match *value {
+        Value::String(ref text) => {
+            out.push_str(text);
+            out.push('\n');
+        }
+        Value::Array(ref values) => {
+            for each in values {
+                push_texts(each, out);
+            }
+        }
+        Value::Object(ref keys) => {
+            for (key, each) in keys {
+                out.push_str(key);
+                out.push('\n');
+                push_texts(each, out);
+            }
+        }
+        Value::Bool(_) | Value::Null | Value::Number(_) => {}
+    }
+}
+
 /// `version`, with the schema version and `filter`, as one compact JSON
 /// object on a line.
 ///

@@ -89,6 +89,11 @@ ccdig records --branch feature/login --type prompt,reply,call --format html > pr
 ccdig records --session 1a2b --tool Bash --format html --mask-report text > commands.html
 ccdig records --session 1a2b --touched src/billing --type call --format html > billing.html
 
+# 顧客向けに、呼び出しを結果なしで出し、ファイルに並べた名前がページに残っていれば
+# 書き出す前に止める
+ccdig records --session 1a2b --type prompt,reply,call --fields '!result' \
+  --fail-on @do-not-share.txt --format html > session.html
+
 # 各ツールの入力と出力を 2000 字で切る
 ccdig records --session 1a2b --type prompt,reply,call --tool-chars 2000 --format html > session.html
 
@@ -590,6 +595,7 @@ ccdig digest --kind text --since 2026-11-16 --session '!current'
 | `--mask-values` | ラベルから値の一覧への JSON オブジェクト（先頭が `@` ならそのファイル）にある値をマスクする。繰り返し指定できる |
 | `--mask-report` | 各ルールが何回マスクしたかを、`text` か `json` で stderr に書く。`values` は伏せた値ごとの件数も書く |
 | `--no-mask` | マスクをすべて切る。`--mask` や `--mask-values` とは一緒に使えない |
+| `--fail-on` | マスクした後の出力に、書き出す形のままか形式がエスケープする前の形でこの正規表現が一致すれば、何も書かずに終了コード 1 で止まり、パターンごとの一致数と最初の一致を stderr に書く。繰り返し指定でき、先頭が `@` ならファイルから 1 行 1 パターンで読む |
 
 ### 出力の指定
 
@@ -630,6 +636,7 @@ JSON と JSON Lines はレコードだけを書くので、`--lang` を付ける
 | `CCDIG_LANG` | `--lang` | `en` か `ja`。`--lang` を取らない形式では使わないが、それ以外の値はそこでもエラーになる |
 | `CCDIG_MASK` | `--mask` | カンマ区切りの一覧 |
 | `CCDIG_MASK_VALUES` | `--mask-values` | JSON オブジェクト 1 つ、または `@` とファイル |
+| `CCDIG_FAIL_ON` | `--fail-on` | 正規表現 1 つ、または `@` とファイル |
 
 - コマンドラインのフラグは、対応する変数を置き換えます。
 - `--no-mask` はマスクの変数を無視します。
@@ -1210,6 +1217,11 @@ ccdig records --session 1a2b --format md --mask '!credential-assignment'
   書いたものが入ります。
 
 マスクは安全網として扱い、出力を共有する前に自分で中身を確かめてください。
+`--fail-on` がその助けになります。
+顧客名やリポジトリ名など外に出せないものを 1 行 1 つの正規表現で並べておけば、マスクした後の出力にどれかが残っている限り、何も書かずに終了コード 1 で止まります。
+大文字と小文字を区別しないときはパターンに `(?i)` を付けます。
+書き出す形のままの出力に加えて、形式がエスケープや強調をする前のレコードの文字列も見るので、`Johnson & Johnson` は、ページに `Johnson &amp; Johnson` と書かれていても止めます。
+`--fields` で外したキーは見ません。
 
 ## 対象範囲
 

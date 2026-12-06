@@ -24,6 +24,7 @@ use crate::stats::{By, Grouping, Sort};
 use crate::text::{Lang, Span};
 use crate::when::DayRange;
 use jiff::tz::TimeZone;
+use regex::Regex;
 
 /// The keys renamed in the output, each by its old name, for `--fields`
 /// to point from the old name to the new one.
@@ -221,6 +222,7 @@ impl Flags {
         )?;
         let root = self.history_root(environment)?;
         let user = self.user(environment)?;
+        let fail_on = fail_on(&self.common.fail_on, environment)?;
         let sessions = current_session(&self.common.sessions, environment)?;
         let current = unnamed_current(&self.common.sessions, environment);
         let Self {
@@ -249,6 +251,7 @@ impl Flags {
         let names = mask_names(&common.masks);
         Ok(Shared {
             current,
+            fail_on,
             lang,
             limit: common.limit,
             mask,
@@ -1135,4 +1138,48 @@ pub fn user_name(home: &str) -> Option<String> {
         .file_name()?
         .to_str()
         .map(str::to_owned)
+}
+
+/// The patterns of `--fail-on`, or when it is not given, of
+/// `CCDIG_FAIL_ON`: each value, or with a leading `@`, each line of the
+/// file it names but the blank ones, compiled as typed. A pattern that
+/// matches an empty string is refused, as every output would stop.
+fn fail_on(given: &[String], environment: &Environment) -> Result<Vec<(String, Regex)>, Failure> {
+    let (flag, specs) = match environment.fail_on {
+        Some(ref value) if given.is_empty() => {
+            ("CCDIG_FAIL_ON", vec![value.to_string_lossy().into_owned()])
+        }
+        _ => ("--fail-on", given.to_vec()),
+    };
+    let mut patterns = Vec::new();
+    for spec in specs {
+        match spec.strip_prefix('@') {
+            Some(path) => {
+                let text = Environment::read_file(path).map_err(|source| Failure::FailOnFile {
+                    flag,
+                    path: path.to_owned(),
+                    source,
+                })?;
+                patterns.extend(
+                    text.trim_start_matches('\u{feff}')
+                        .lines()
+                        .filter(|line| !line.trim().is_empty())
+                        .map(str::to_owned),
+                );
+            }
+            None => patterns.push(spec),
+        }
+    }
+    patterns
+        .into_iter()
+        .map(|pattern| match Regex::new(&pattern) {
+            Ok(regex) if regex.is_match("") => Err(Failure::FailOnEmpty { flag, pattern }),
+            Ok(regex) => Ok((pattern, regex)),
+            Err(source) => Err(Failure::FailOn {
+                flag,
+                pattern,
+                source,
+            }),
+        })
+        .collect()
 }

@@ -29,6 +29,12 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   value masked, quoted, on stderr alone, to check on your own terminal
   whether a mask hides more than it should. The output, the top of an
   HTML page, and `text` and `json` still never write the values.
+- `--fail-on REGEX`, repeatable, or `@` and a file of one pattern a line,
+  or `CCDIG_FAIL_ON`, writes nothing and ends with status 1 when the
+  masked output still matches, as written or before its format escapes
+  it, and says on stderr how often each pattern matched and its first
+  match, so a list of names that must not go out can be checked before
+  sharing in one run. A pattern that matches an empty string is refused.
 
 ### Changed
 

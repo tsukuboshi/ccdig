@@ -9,6 +9,7 @@ mod around;
 mod context;
 mod denials;
 mod elsewhere;
+mod fail_on;
 mod fields;
 mod html;
 mod kinds;

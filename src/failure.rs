@@ -67,6 +67,39 @@ pub enum Failure {
         /// The variable.
         variable: &'static str,
     },
+    /// A pattern of `--fail-on`, or of `CCDIG_FAIL_ON` as `flag` says, is
+    /// not a valid regular expression.
+    #[error("{flag}: parse {pattern:?}: {source}")]
+    FailOn {
+        /// The flag or variable that gave it.
+        flag: &'static str,
+        /// The pattern.
+        pattern: String,
+        /// Why it is not valid.
+        #[source]
+        source: regex::Error,
+    },
+    /// A pattern of `--fail-on`, or of `CCDIG_FAIL_ON` as `flag` says,
+    /// matches an empty string, which every output holds.
+    #[error("{flag}: {pattern:?} matches an empty string, so it would stop every run")]
+    FailOnEmpty {
+        /// The flag or variable that gave it.
+        flag: &'static str,
+        /// The pattern.
+        pattern: String,
+    },
+    /// The file after `@` in `--fail-on`, or in `CCDIG_FAIL_ON` as `flag`
+    /// says, cannot be read.
+    #[error("{flag}: read {path}: {source}")]
+    FailOnFile {
+        /// The flag or variable that gave it.
+        flag: &'static str,
+        /// The file.
+        path: String,
+        /// Why it could not be read.
+        #[source]
+        source: io::Error,
+    },
     /// `--final` is given with `--around`, which keeps the records next
     /// to a reply before its file tells whether it is the last of its turn.
     #[error("--final cannot be used with --around")]

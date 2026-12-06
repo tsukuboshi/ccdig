@@ -588,6 +588,17 @@ pub struct Common {
         display_order = 53
     )]
     pub mask_report: Option<MaskReport>,
+    /// Write nothing and end with status 1 when the masked output still
+    /// matches this regular expression, as written or before its format
+    /// escapes it, saying on stderr what matched; with a leading @, one
+    /// per line from this file (repeatable) [env: `CCDIG_FAIL_ON`].
+    #[arg(
+        long,
+        value_name = "REGEX",
+        help_heading = "Masking",
+        display_order = 54
+    )]
+    pub fail_on: Vec<String>,
     /// Print at most this many records, or with stats, groups.
     #[arg(long, value_name = "N", help_heading = "Output", display_order = 61)]
     pub limit: Option<usize>,
@@ -870,6 +881,7 @@ impl Common {
     /// given after it.
     pub fn merged(mut self, later: Self) -> Self {
         self.branches.extend(later.branches);
+        self.fail_on.extend(later.fail_on);
         self.projects.extend(later.projects);
         self.sessions.extend(later.sessions);
         self.masks.extend(later.masks);
@@ -878,6 +890,7 @@ impl Common {
         self.igrep.extend(later.igrep);
         Self {
             branches: self.branches,
+            fail_on: self.fail_on,
             grep: self.grep,
             grep_mode: later.grep_mode.or(self.grep_mode),
             igrep: self.igrep,

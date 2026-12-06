@@ -15,15 +15,22 @@ use crate::record::{Cuts, Group, Record, Session};
 use crate::redact::Counts;
 use crate::render::digest::digest;
 use crate::render::html::{self, Masking};
-use crate::render::json::{Fields, Run, document, lines, version};
+use crate::render::json::{self, Fields, Run, document, lines, version};
 use crate::render::markdown;
 use crate::stats::{Grouping, columns, tally};
+use regex::Regex;
 
 /// The version of this build.
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 
+/// The most characters of a match `--fail-on` quotes on stderr.
+const MAX_FOUND_CHARS: usize = 80;
+
 /// What a subcommand produced.
 pub struct Printed {
+    /// The lines for stderr that say what `--fail-on` found in the output,
+    /// which is then not written; empty when it found nothing.
+    pub found: Vec<String>,
     /// The lines for stderr after the output that tell the user something
     /// about the run, such as where else a search matched. Unlike the
     /// warnings, they do not fail a run under `--on-skip fail`.
@@ -58,6 +65,7 @@ pub fn execute(config: Config) -> Result<Printed, Failure> {
             printed(
                 &shared,
                 digest(&corpus.records, &shared.zone, limits, shared.lang)?,
+                &texts(&shared, &corpus.records, &Fields::default())?,
                 corpus.warnings,
                 corpus.records.iter().map(Record::masked),
             )
@@ -83,6 +91,7 @@ pub fn execute(config: Config) -> Result<Printed, Failure> {
             shared,
         } => stats(&fields, format, &grouping, kinds, &shared),
         Config::Version { format } => Ok(Printed {
+            found: Vec::new(),
             notes: Vec::new(),
             on_skip: OnSkip::default(),
             out: match format {
@@ -135,6 +144,7 @@ fn sessions(
     let mut done = printed(
         shared,
         out,
+        &texts(shared, &corpus.sessions, fields)?,
         corpus.warnings,
         corpus.sessions.iter().map(|session| session.masked.clone()),
     )?;
@@ -185,6 +195,7 @@ fn stats(
     printed(
         shared,
         out,
+        &texts(shared, &groups, fields)?,
         corpus.warnings,
         corpus.records.iter().map(Record::masked),
     )
@@ -230,6 +241,7 @@ fn records(
     let mut done = printed(
         shared,
         out,
+        &texts(shared, &corpus.records, fields)?,
         corpus.warnings,
         corpus.records.iter().map(Record::masked),
     )?;
@@ -417,6 +429,7 @@ fn total(masked: impl Iterator<Item = Counts>) -> Counts {
 fn printed(
     shared: &Shared,
     out: String,
+    texts: &str,
     warnings: Vec<String>,
     masked: impl Iterator<Item = Counts>,
 ) -> Result<Printed, Failure> {
@@ -440,13 +453,62 @@ fn printed(
             skipped.join(", ")
         )]
     };
+    let found = shared
+        .fail_on
+        .iter()
+        .filter_map(|given| found(given, &out, texts))
+        .collect();
     Ok(Printed {
+        found,
         notes,
         on_skip: shared.on_skip,
         out,
         report,
         warnings,
     })
+}
+/// The keys and the string values of `items` for `--fail-on` to look in,
+/// or nothing when it is not given, which saves encoding them.
+fn texts<T>(shared: &Shared, items: &[T], fields: &Fields) -> Result<String, Failure>
+where
+    T: Serialize,
+{
+    if shared.fail_on.is_empty() {
+        Ok(String::new())
+    } else {
+        json::texts(items, fields)
+    }
+}
+
+/// The stderr line that says what a `--fail-on` pattern, with the text it
+/// was given as, found in `out`, or else in `texts`, the records' text
+/// before a format escapes or marks it up, as `&` in HTML: how many times,
+/// and the first match, with its line in `out`, quoted so no control
+/// character reaches the terminal. `None` when it found nothing.
+fn found(given: &(String, Regex), out: &str, texts: &str) -> Option<String> {
+    let (ref pattern, ref regex) = *given;
+    let in_out = regex.is_match(out);
+    let haystack = if in_out { out } else { texts };
+    let first = regex.find(haystack)?;
+    let place = if in_out {
+        let line = out
+            .get(..first.start())
+            .unwrap_or_default()
+            .matches('\n')
+            .count()
+            .saturating_add(1);
+        format!(", first on line {line}")
+    } else {
+        " in the text before it is formatted".to_owned()
+    };
+    let times = match regex.find_iter(haystack).count() {
+        1 => "1 time".to_owned(),
+        count => format!("{count} times"),
+    };
+    let text: String = first.as_str().chars().take(MAX_FOUND_CHARS).collect();
+    Some(format!(
+        "ccdig: --fail-on {pattern:?} matches {times}{place}: {text:?}"
+    ))
 }
 
 /// Writes `records` in `format`, with the keys `fields` keeps, using
