@@ -718,6 +718,11 @@ the first four `Prompt`, an `answer` `Answer`, and a `plan` `Plan`.
   `## Approved Plan:` in its place, in `result` and in the `text` of the
   result alike. A plan the user edited is not the one in the input, so it
   stays.
+- The result of an `Agent` or `Task` call that started a sub-agent in
+  the background is only `Async agent launched successfully.`, in
+  `result` and in the `text` of the result alike: the agent's ID, the
+  path of its output file, and the notes after it are for Claude Code
+  alone.
 - `turn` counts the prompts of kind `text`, `slash`, and `bash` in the transcript
   file up to the record, in the order written, a prompt sent again in
   place of another included, so a record has the number of the prompt it

@@ -686,6 +686,10 @@ Markdown と HTML の見出しは、最初の 4 つが `Prompt`、`answer` が `
   プラン本文を省き、`## Approved Plan:` の下に `(the plan in the call's input)`
   と書きます。`result` でも結果の `text` でも同じです。ユーザーが編集した
   プランは入力と違うので、そのまま残します。
+- サブエージェントをバックグラウンドで起動した `Agent` か `Task` の呼び出しの結果は、
+  `Async agent launched successfully.` だけにします。`result` でも結果の
+  `text` でも同じです。エージェントの ID、出力ファイルのパス、その後に続く注意書きは
+  Claude Code 向けのものだからです。
 - `turn` は、履歴ファイルでそのレコードまでにある打ち方が `text`・`slash`・`bash` の
   依頼文の数で、書かれた順に、打ち直された依頼文も含めて数えます。レコードは
   直前の依頼文と同じ番号になり、2 つ目の依頼文への返答なら `turn` は 2 です。

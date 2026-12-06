@@ -538,6 +538,47 @@ fn calls_that_carry_their_results_are_said_on_stderr_and_in_the_count() -> TestR
 }
 
 #[test]
+fn a_launched_agent_shows_no_notes_meant_for_claude_code() -> TestResult {
+    let history = History::new("kinds/root")?;
+    history.write(
+        "-Users-alice-shop/llll.jsonl",
+        fixture_time()?,
+        &[
+            r#"{"type":"assistant","uuid":"l-1","sessionId":"llll","timestamp":"2026-10-15T00:00:00Z","message":{"content":[{"type":"tool_use","id":"t-l1","name":"Agent","input":{"description":"Look around","prompt":"Find the cart"}},{"type":"tool_use","id":"t-l2","name":"Bash","input":{"command":"cat notes.txt"}}]}}"#,
+            r#"{"type":"user","uuid":"l-2","sessionId":"llll","timestamp":"2026-10-15T00:00:01Z","message":{"role":"user","content":[{"type":"tool_result","tool_use_id":"t-l1","content":[{"type":"text","text":"Async agent launched successfully.\nagentId: a0 (internal ID - do not mention to user. Use SendMessage with to: 'a0' to continue this agent.)\noutput_file: /tmp/a0.output"}]},{"type":"tool_result","tool_use_id":"t-l2","content":"Async agent launched successfully.\nagentId: a0"}]}}"#,
+        ],
+    )?;
+    let base = ["records", "--session", "llll", "--type"];
+    let calls = records(&history, &[&base[..], &["call"]].concat())?;
+    let carried: Vec<Option<&str>> = calls
+        .iter()
+        .map(|call| {
+            call.get("result")
+                .and_then(|result| result.get("text"))
+                .and_then(Value::as_str)
+        })
+        .collect();
+    check_eq(
+        &carried,
+        &vec![
+            Some("Async agent launched successfully."),
+            Some("Async agent launched successfully.\nagentId: a0"),
+        ],
+        "carried by the calls",
+    )?;
+    let results = records(&history, &[&base[..], &["result"]].concat())?;
+    check_eq(
+        &strings(&results, "text"),
+        &vec![
+            "Async agent launched successfully.",
+            "Async agent launched successfully.\nagentId: a0",
+        ],
+        "the results alone",
+    )?;
+    Ok(())
+}
+
+#[test]
 fn a_call_without_a_result_in_its_file_has_a_null_result() -> TestResult {
     let history = History::new("kinds/root")?;
     history.write(

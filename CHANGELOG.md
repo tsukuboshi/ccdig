@@ -56,6 +56,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - `records --help`, `sessions --help`, and `stats --help` end with the
   keys `--fields` takes, so a key such as `started_at`, which Markdown
   heads `Started`, can be found before a run fails on it.
+- The result of an `Agent` or `Task` call that started a sub-agent in the
+  background is only `Async agent launched successfully.`, in `result`
+  and in the result's `text`, without the agent's ID, the path of its
+  output file, and the notes Claude Code tells the model not to show.
 
 ### Fixed
 

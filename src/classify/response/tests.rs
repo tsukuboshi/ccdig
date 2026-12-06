@@ -2,7 +2,7 @@
 
 mod properties;
 
-use super::picked;
+use super::{picked, without_launch_notes};
 use crate::testing::{TestResult, check_eq};
 
 /// A case of `picked`: its name, the answer Claude Code recorded, the
@@ -85,6 +85,35 @@ fn picked_says_which_options_the_answer_names_and_what_was_typed() -> TestResult
             &(want.to_vec(), typed.to_owned()),
             name,
         )?;
+    }
+    Ok(())
+}
+
+#[test]
+fn a_launched_agent_keeps_the_first_sentence_of_its_result() -> TestResult {
+    let launched = "Async agent launched successfully.";
+    let id = "agentId: a0 (internal ID - do not mention to user. Use SendMessage with to: 'a0' to continue this agent.)";
+    let full = format!(
+        "{launched} (This tool result is internal metadata \u{2014} never quote or paste any part of it, including the agentId below, into a user-facing reply.)\n\
+         {id}\n\
+         The agent is working in the background. You will be notified automatically when it completes.\n\
+         output_file: /tmp/a0.output"
+    );
+    let plain = format!("{launched}\n{id}");
+    for (name, tool, text, want) in [
+        ("Agent, every note", "Agent", full.as_str(), Some(launched)),
+        ("Task, the ID alone", "Task", plain.as_str(), Some(launched)),
+        ("nothing after it", "Agent", launched, Some(launched)),
+        ("another tool", "Bash", full.as_str(), None),
+        ("a finished agent", "Agent", "In src/cart.rs.", None),
+        (
+            "the sentence not at the start",
+            "Agent",
+            "It said: Async agent launched successfully.",
+            None,
+        ),
+    ] {
+        check_eq(&without_launch_notes(tool, text).as_deref(), &want, name)?;
     }
     Ok(())
 }

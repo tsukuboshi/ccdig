@@ -11,7 +11,8 @@ use super::{Extra, Pick, Select, Spot};
 use crate::classify::denial::{Answer, comment_in, denial};
 use crate::classify::human::{Reason, classify, is_no_response};
 use crate::classify::response::{
-    ASK, DIALOGS, PLAN, Response, approved_plan, picked, response, without_repeated_plan,
+    ASK, DIALOGS, PLAN, Response, approved_plan, picked, response, without_launch_notes,
+    without_repeated_plan,
 };
 use crate::classify::shell;
 use crate::classify::slash::fold;
@@ -80,6 +81,9 @@ pub struct Records {
     prompts: Prompts,
     /// Pairs the results with their calls.
     results: Results,
+    /// When the calls carry their results: the tool of each call so far in
+    /// the file, by its ID, so a result shows what it does on its own.
+    tools: HashMap<String, String>,
     /// The prompts typed so far in the file, which numbers the records.
     turn: usize,
     /// Whether the records are numbered with their turn, which reads the
@@ -213,9 +217,25 @@ impl Records {
             plans: HashMap::new(),
             prompts: Prompts::default(),
             results: Results::default(),
+            tools: HashMap::new(),
             turn: 0,
             turns: false,
             types,
+        }
+    }
+
+    /// Notes the tool of each call on `entry`, and the plans those calls
+    /// show for approval.
+    fn note_calls(&mut self, entry: &Entry) {
+        for block in &entry.content.blocks {
+            if let Block::ToolUse(ref call) = *block {
+                self.tools.insert(call.id.clone(), call.name.clone());
+                if call.name == PLAN
+                    && let Some(plan) = plan_of(&call.input)
+                {
+                    self.plans.insert(call.id.clone(), plan.to_owned());
+                }
+            }
         }
     }
 
@@ -247,25 +267,18 @@ impl Records {
                 && let Some(slot) = outcomes.get_mut(&result.tool_use_id)
             {
                 let plan = self.plans.get(&result.tool_use_id).map(String::as_str);
+                let tool = self
+                    .tools
+                    .get(&result.tool_use_id)
+                    .map_or("", String::as_str);
                 *slot = Some(Outcome {
                     is_error: result.is_error,
                     // As for the result itself, in `Results::pick`.
                     denial: denial(Answer::of(entry, result)).kind,
                     text: without_repeated_plan(PLAN, plan, &result.text)
+                        .or_else(|| without_launch_notes(tool, &result.text))
                         .unwrap_or_else(|| result.text.clone()),
                 });
-            }
-        }
-    }
-
-    /// Notes the plans the calls on `entry` show for approval.
-    fn note_plans(&mut self, entry: &Entry) {
-        for block in &entry.content.blocks {
-            if let Block::ToolUse(ref call) = *block
-                && call.name == PLAN
-                && let Some(plan) = plan_of(&call.input)
-            {
-                self.plans.insert(call.id.clone(), plan.to_owned());
             }
         }
     }
@@ -411,7 +424,7 @@ impl Pick for Records {
             }
             Role::Assistant => {
                 if self.outcomes.is_some() {
-                    self.note_plans(entry);
+                    self.note_calls(entry);
                 }
                 if self.turns && self.types.replies {
                     self.note_last_reply(entry);
@@ -814,6 +827,7 @@ impl Pick for Results {
                 let input_redacted = spot.mask.json(&mut input, &mut masked);
                 let shown = call.and_then(|found| {
                     without_repeated_plan(&found.name, plan_of(&found.input), &result.text)
+                        .or_else(|| without_launch_notes(&found.name, &result.text))
                 });
                 let (text, text_redacted) = spot
                     .mask

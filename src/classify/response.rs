@@ -36,6 +36,15 @@ const EDITED_PLAN: &str = "\n## Approved Plan (edited by user):\n";
 /// call's input.
 const PLAN_IN_INPUT: &str = "(the plan in the call's input)";
 
+/// The tools that start a sub-agent: `Agent`, and `Task` as Claude Code
+/// named it before.
+const AGENTS: [&str; 2] = ["Agent", "Task"];
+
+/// How the result of a call that starts a sub-agent in the background
+/// begins. What follows is for Claude Code alone: the agent's ID, where
+/// its transcript goes, and how to wait for it.
+const LAUNCHED: &str = "Async agent launched successfully.";
+
 /// Where Claude Code's words after the answers start, in the texts it has
 /// written.
 const AFTER_ANSWERS: [&str; 2] = [
@@ -92,6 +101,14 @@ pub fn without_repeated_plan(tool: &str, plan: Option<&str>, text: &str) -> Opti
     let (before, approved) = text.split_once(APPROVED_PLAN)?;
     (!asked.is_empty() && approved.trim_end() == asked)
         .then(|| [before, APPROVED_PLAN, PLAN_IN_INPUT].concat())
+}
+
+/// The result `text` of a call to `tool` that started a sub-agent in the
+/// background, as its first sentence alone, without the notes after it
+/// that Claude Code tells the model not to show; `None` for another tool
+/// or another result, such as that of a sub-agent that ran to the end.
+pub fn without_launch_notes(tool: &str, text: &str) -> Option<String> {
+    (AGENTS.contains(&tool) && text.starts_with(LAUNCHED)).then(|| LAUNCHED.to_owned())
 }
 
 /// The plan the user approved, from `text`, the result of the call that
