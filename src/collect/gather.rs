@@ -1,6 +1,7 @@
 //! Joining the files' records: titles for sub-agents, each record once
 //! across resumed copies, and one session record per file.
 
+use alloc::borrow::Cow;
 use core::cmp::Ordering;
 use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
@@ -9,12 +10,12 @@ use super::mask::Mask;
 use regex::Regex;
 
 use super::read::{Mention, Opening, Spent, Touches};
-use super::{Corpus, Select};
+use super::{Corpus, Reading, Select};
 use crate::classify::human::HARNESS_MODEL;
 use crate::filter::Filter;
 use crate::record::{AGENT, FIRST_MATCH_CHARS, Record, Session};
 use crate::redact::Counts;
-use crate::text::{Lang, cut_text, one_line, shell_quote};
+use crate::text::{Lang, cut_text, fold_pastes, one_line, shell_quote};
 use crate::transcript::entry::Usage;
 use crate::transcript::walk::{self, SessionFile, is_dir};
 use crate::when::{DayRange, Stamp};
@@ -49,16 +50,15 @@ pub struct FileRecords<'file, T> {
 /// the session records. A resumed or forked session starts with a copy of
 /// earlier entries, IDs included; the first session in order wins. A
 /// record `--around` kept as context goes too when no match it is within
-/// `around` records of is left in its file. The note of a cut first match
-/// is in `lang`.
+/// `reading.around` records of is left in its file. The note of a cut
+/// first match is in `reading.lang`, and `first_prompt` folds each paste
+/// unless `reading.keep_pastes`.
 pub fn gather<T>(
     sessions: Vec<FileRecords<'_, T>>,
     warnings: Vec<String>,
     mask: &Mask,
-    around: usize,
     grep: &Filter<Regex>,
-    all: bool,
-    lang: Lang,
+    reading: &Reading,
 ) -> Corpus<T>
 where
     T: Select,
@@ -91,7 +91,7 @@ where
                 key.0.is_empty() || (!seen.contains(&key) && here.insert(key))
             })
             .collect();
-        let near = near_a_match(&session.records, &fresh, around);
+        let near = near_a_match(&session.records, &fresh, reading.around.unwrap_or_default());
         let kept: Vec<T> = session
             .records
             .into_iter()
@@ -112,7 +112,7 @@ where
         let mut matched_types = Vec::new();
         let (match_count, first_match) = match session.mentions {
             Some(found) => {
-                let patterns = all.then_some(grep.include.len());
+                let patterns = reading.mentions_all.then_some(grep.include.len());
                 let Some(counted) = fresh_mentions(found, &mut mentioned, patterns) else {
                     continue;
                 };
@@ -162,9 +162,9 @@ where
                     }
                 }),
                 prompt_count: kept.len(),
-                first_prompt: cut_text(&one_line(&first.grep_text()), FIRST_MATCH_CHARS, lang),
+                first_prompt: first_prompt(&first.grep_text(), reading.keep_pastes, reading.lang),
                 match_count,
-                first_match: first_match.map(|earliest| earliest.first_match(grep, lang)),
+                first_match: first_match.map(|earliest| earliest.first_match(grep, reading.lang)),
                 usage,
                 models,
                 resume,
@@ -444,4 +444,17 @@ fn unpriced(
         }
     }
     (usage, models)
+}
+
+/// The `first_prompt` of a session whose first selected prompt is `text`:
+/// on one line, each paste folded into a count of what was pasted unless
+/// `keep_pastes`, and cut to `FIRST_MATCH_CHARS` characters, so the words
+/// typed after a paste show.
+fn first_prompt(text: &str, keep_pastes: bool, lang: Lang) -> String {
+    let folded = if keep_pastes {
+        Cow::Borrowed(text)
+    } else {
+        fold_pastes(text, lang)
+    };
+    cut_text(&one_line(&folded), FIRST_MATCH_CHARS, lang)
 }

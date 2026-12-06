@@ -385,6 +385,17 @@ pub enum Command {
             display_order = 65
         )]
         sort: SessionSort,
+        /// What `first_prompt` does with a paste: fold it and its
+        /// `<pasted_content>` tags into `[pasted N chars]`, so the words
+        /// typed after it show, or keep them as Claude Code wrote them.
+        #[arg(
+            long,
+            value_name = "PASTES",
+            default_value = "fold",
+            help_heading = "Output",
+            display_order = 65
+        )]
+        pastes: Pastes,
         /// Keep the sessions that started on or after this day or time,
         /// YYYY-MM-DD or YYYY-MM-DDTHH:MM[:SS] (in --tz): those whose first
         /// prompt, whatever --since and the other filters select, is then.
@@ -860,6 +871,15 @@ pub enum Format {
     /// Markdown for reading.
     #[value(name = "md")]
     Markdown,
+}
+
+/// What `sessions --pastes` does with a paste in `first_prompt`.
+#[derive(Clone, Copy, Eq, PartialEq, ValueEnum)]
+pub enum Pastes {
+    /// Fold each paste and its tags into a count of what was pasted.
+    Fold,
+    /// Keep each paste and its tags as Claude Code wrote them.
+    Keep,
 }
 
 /// The orders of `sessions --sort`.

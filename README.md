@@ -227,7 +227,7 @@ ccdig stats --by project,month --since 2026-10-01 --until 2026-10-31 \
 | Command | Lists | Own options |
 | --- | --- | --- |
 | `records` | One record per prompt, reply, tool call, tool result, summary, or thinking block, of the kinds `--type` picks, in the order they were written | `--type`, `--tool`, `--touched`, `--status`, `--denial`, `--skill`, `--kind`, `--superseded`, `--subagents`, `--turn`, `--around`, `--context`, `--format`, `--fields`, `--message-chars`, `--tool-chars`, `--no-preview` |
-| `sessions` | One record per session with a selected prompt | `--type`, `--subagents`, `--touched`, `--tool`, `--started-since`, `--started-until`, `--format`, `--fields`, `--sort` |
+| `sessions` | One record per session with a selected prompt | `--type`, `--subagents`, `--touched`, `--tool`, `--started-since`, `--started-until`, `--format`, `--fields`, `--sort`, `--pastes` |
 | `stats` | One record per group of the records `records` would list, by the keys `--by` names | `--by`, `--min-count`, `--type`, `--tool`, `--touched`, `--status`, `--denial`, `--skill`, `--kind`, `--superseded`, `--subagents`, `--format`, `--fields`, `--sort` |
 | `digest` | A size-capped Markdown digest of the prompts | `--kind`, `--superseded`, `--max-prompt-chars`, `--max-session-chars` |
 | `version` | The installed version | `--format` |
@@ -385,7 +385,10 @@ the prompts. `--format` takes `jsonl` (default), `json`, `md`, or `html`.
   commands typed with `!`.
 - `first_prompt` is the first selected prompt, masked, on one line and
   cut to 200 characters, as the `text` of `first_match` is, so a session
-  without a title can be told apart.
+  without a title can be told apart. A paste and its `<pasted_content>`
+  tags become `[pasted N chars]`, as in `digest`, so the words typed
+  after a paste show; `--pastes keep` keeps them as Claude Code wrote
+  them.
 - As they come from the selected prompts, `--since` and the other
   filters move `started_at`, `prompt_count`, and `first_prompt`: a
   session resumed in the range is listed from the prompt it resumed with.
@@ -595,7 +598,7 @@ prints the version together with `schema` and `filter`, described under
 JSON envelope:
 
 ```json
-{"version":"0.1.0","schema":18,"filter":"strict-v6"}
+{"version":"0.1.0","schema":19,"filter":"strict-v6"}
 ```
 
 ## Shared options
@@ -907,7 +910,8 @@ the first four `Prompt`, an `answer` `Answer`, and a `plan` `Plan`.
   `user-rejected` is read, from the result's text. `is_error` is `true` for
   each of them too.
 - A prompt keeps pasted text where Claude Code put it, between
-  `<pasted_content id="...">` tags; only `digest` folds it. To read the
+  `<pasted_content id="...">` tags; only `digest` and the `first_prompt`
+  of `sessions` fold it. To read the
   typed words alone, drop the tags with jq:
 
   ```sh
@@ -979,7 +983,7 @@ the first four `Prompt`, an `answer` `Answer`, and a `plan` `Plan`.
 run:
 
 ```json
-{"schema":18,"filter":"strict-v6","ccdig":"0.1.0",
+{"schema":19,"filter":"strict-v6","ccdig":"0.1.0",
  "run":{"since":"2026-10-05","until":"2026-10-11","tz":"Asia/Tokyo",
         "mask":["email","user"],"mask_values":["repo","person"],
         "no_mask":false},

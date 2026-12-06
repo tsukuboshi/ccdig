@@ -7,18 +7,11 @@ use jiff::tz::TimeZone;
 use super::words;
 use crate::failure::Failure;
 use crate::record::{Head, Kind, Prompt, without_previews};
-use crate::text::{Lang, code_span, cut_short, escape_inline, one_line};
-
-/// Where Claude Code starts the tag it puts around pasted text, up to the
-/// paste's id.
-const PASTE_OPEN: &str = "<pasted_content id=\"";
+use crate::text::{Lang, code_span, cut_short, escape_inline, fold_pastes, one_line};
 
 /// How many characters of its first prompt the heading of a session
 /// without a title shows.
 const TITLE_START_CHARS: usize = 60;
-
-/// Where the tag that ends a paste starts, up to the paste's id.
-const PASTE_CLOSE: &str = "</pasted_content id=\"";
 
 /// The size limits of a digest. Lengths count characters, not bytes, so
 /// multibyte text is cut on character boundaries.
@@ -88,38 +81,6 @@ fn project_label(head: &Head) -> String {
         }
     }
     head.cwd.clone()
-}
-
-/// `text` with each paste and its tags in place of a count of what was
-/// pasted, in `lang`, so that the words the user typed fit in the digest. A
-/// paste without a closing tag of its id stays as it is.
-fn fold_pastes(text: &str, lang: Lang) -> Cow<'_, str> {
-    if !text.contains(PASTE_OPEN) {
-        return Cow::Borrowed(text);
-    }
-    let mut out = String::new();
-    let mut rest = text;
-    while let Some((before, tag)) = rest.split_once(PASTE_OPEN) {
-        out.push_str(before);
-        let paste = tag.split_once("\">").and_then(|(id, body)| {
-            body.match_indices(PASTE_CLOSE).find_map(|(at, _)| {
-                let after = body
-                    .get(at.saturating_add(PASTE_CLOSE.len())..)?
-                    .strip_prefix(id)?
-                    .strip_prefix("\">")?;
-                Some((body.get(..at)?, after))
-            })
-        });
-        if let Some((pasted, after)) = paste {
-            out.push_str(&words::pasted(lang, pasted.trim().chars().count()));
-            rest = after;
-        } else {
-            out.push_str(PASTE_OPEN);
-            rest = tag;
-        }
-    }
-    out.push_str(rest);
-    Cow::Owned(out)
 }
 
 /// The title of the session of `first`, its first prompt listed, for its

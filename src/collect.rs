@@ -65,6 +65,9 @@ pub struct Reading {
     /// including patterns matched it, testing every one rather than
     /// stopping at the first.
     pub hits: bool,
+    /// For `sessions --pastes keep`: whether `first_prompt` keeps each
+    /// paste and its tags, in place of a count of what was pasted.
+    pub keep_pastes: bool,
     /// The language of the note that marks a cut, as in `first_match`:
     /// English for JSON, whose values do not change with `--lang`.
     pub lang: Lang,
@@ -534,15 +537,7 @@ where
         .iter()
         .map(|warning| mask.meta(warning, &mut Counts::default()))
         .collect();
-    let mut corpus = gather(
-        sessions,
-        shown,
-        mask,
-        reading.around.unwrap_or_default(),
-        &query.grep,
-        reading.mentions_all,
-        reading.lang,
-    );
+    let mut corpus = gather(sessions, shown, mask, &query.grep, &reading);
     corpus.elsewhere = elsewhere.count();
     Ok(corpus)
 }

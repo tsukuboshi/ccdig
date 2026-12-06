@@ -209,7 +209,7 @@ ccdig stats --by project,month --since 2026-10-01 --until 2026-10-31 \
 | コマンド | 出すもの | 専用のオプション |
 | --- | --- | --- |
 | `records` | `--type` で選んだ種類の依頼文・返答・ツールの呼び出し・ツールの結果・要約・思考ブロック 1 件につき 1 レコード。書かれた順に並ぶ | `--type`, `--tool`, `--touched`, `--status`, `--denial`, `--skill`, `--kind`, `--superseded`, `--subagents`, `--turn`, `--around`, `--context`, `--format`, `--fields`, `--message-chars`, `--tool-chars`, `--no-preview` |
-| `sessions` | 選ばれた依頼文を含むセッション 1 つにつき 1 レコード | `--type`, `--subagents`, `--touched`, `--tool`, `--started-since`, `--started-until`, `--format`, `--fields`, `--sort` |
+| `sessions` | 選ばれた依頼文を含むセッション 1 つにつき 1 レコード | `--type`, `--subagents`, `--touched`, `--tool`, `--started-since`, `--started-until`, `--format`, `--fields`, `--sort`, `--pastes` |
 | `stats` | `records` が出すレコードを `--by` のキーでまとめたグループ 1 つにつき 1 レコード | `--by`, `--min-count`, `--type`, `--tool`, `--touched`, `--status`, `--denial`, `--skill`, `--kind`, `--superseded`, `--subagents`, `--format`, `--fields`, `--sort` |
 | `digest` | サイズ上限付きの、依頼文の Markdown ダイジェスト | `--kind`, `--superseded`, `--max-prompt-chars`, `--max-session-chars` |
 | `version` | インストールされているバージョン | `--format` |
@@ -357,7 +357,10 @@ Claude Code は多くの思考ブロックで署名だけを残し、本文を�
   質問への回答、プランへの応答、`!` で打ったシェルコマンドも同じです。
 - `first_prompt` は、選ばれた最初の依頼文です。`first_match` の `text` と
   同じく、マスク後、1 行にまとめて 200 文字で切ります。タイトルの無い
-  セッションも見分けられます。
+  セッションも見分けられます。貼り付けは `digest` と同じく
+  `<pasted_content>` タグごと `[pasted N chars]` に縮め、貼り付けの後に
+  打った文が見えるようにします。`--pastes keep` を付けると、Claude Code が
+  書いたまま残します。
 - `started_at`、`prompt_count`、`first_prompt` は選ばれた依頼文から作るので、
   `--since` などのフィルタで変わります。範囲内で再開したセッションは、
   再開したときの依頼文から並びます。
@@ -559,7 +562,7 @@ ccdig digest --kind text --since 2026-11-16 --session '!current'
 この 2 つの意味は「JSON の包み」の節にあります。
 
 ```json
-{"version":"0.1.0","schema":18,"filter":"strict-v6"}
+{"version":"0.1.0","schema":19,"filter":"strict-v6"}
 ```
 
 ## 共通オプション
@@ -861,7 +864,7 @@ Markdown と HTML の見出しは、最初の 4 つが `Prompt`、`answer` が `
   どの理由でも `is_error` は `true` です。
 - 依頼文は、貼り付けたテキストを Claude Code が書いた位置に
   `<pasted_content id="...">` タグで囲んだまま持ちます。縮めるのは
-  `digest` だけです。打った文だけを読むときは、jq でタグごと除きます。
+  `digest` と、`sessions` の `first_prompt` だけです。打った文だけを読むときは、jq でタグごと除きます。
 
   ```sh
   ccdig records --type prompt | jq '.text |= gsub(
@@ -932,7 +935,7 @@ Markdown と HTML の見出しは、最初の 4 つが `Prompt`、`answer` が `
 `--format json` は、レコードをバージョンと実行時のフラグで包みます。
 
 ```json
-{"schema":18,"filter":"strict-v6","ccdig":"0.1.0",
+{"schema":19,"filter":"strict-v6","ccdig":"0.1.0",
  "run":{"since":"2026-10-05","until":"2026-10-11","tz":"Asia/Tokyo",
         "mask":["email","user"],"mask_values":["repo","person"],
         "no_mask":false},
