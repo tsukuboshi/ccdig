@@ -217,6 +217,13 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   `first_prompt` of `sessions` does, in place of the count alone; the line
   counts toward `--max-session-chars`.
 
+### Removed
+
+- The old names `--max-input-chars`, `--max-tool-chars`, and
+  `--max-message-chars` no longer point at `--tool-chars` and
+  `--message-chars`; they are unknown flags, as the other old names are.
+  `--kinds` still points at `--kind` and `--type`.
+
 ## [0.1.1] - 2026-12-06
 
 ### Added

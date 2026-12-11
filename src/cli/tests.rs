@@ -2491,27 +2491,18 @@ fn chars_cut_the_tool_side_and_the_conversation_apart_in_json_lines() -> TestRes
 }
 
 #[test]
-fn the_old_names_of_the_char_flags_point_at_the_new_ones() -> TestResult {
+fn the_old_names_of_the_char_flags_are_unknown_flags_with_no_hint() -> TestResult {
     let history = History::new("root")?;
-    for (old, hint) in [
-        (
-            "--max-input-chars",
-            "it is --tool-chars now, which cuts the tool inputs and outputs in every format",
-        ),
-        (
-            "--max-tool-chars",
-            "it is --tool-chars now, which also takes a range such as 2001-4000",
-        ),
-        (
-            "--max-message-chars",
-            "it is --message-chars now, which also takes a range such as 2001-4000",
-        ),
+    for old in [
+        "--max-input-chars",
+        "--max-tool-chars",
+        "--max-message-chars",
     ] {
         let ran = history.run(&["records", old, "10"]);
         check_eq(&ran.code, &2, &ran.err)?;
         check_eq(
             ran.err.as_str(),
-            format!("ccdig: unexpected argument '{old}' found; {hint}\n").as_str(),
+            format!("ccdig: unexpected argument '{old}' found\n").as_str(),
             old,
         )?;
     }

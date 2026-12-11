@@ -1315,28 +1315,14 @@ where
     })
 }
 
-/// What to say after an error about an unknown flag that names a flag
-/// ccdig has under another name, kept on the error's one line.
+/// What to say after an error about an unknown flag a user may type for
+/// `--type`, kept on the error's one line. A renamed flag gets no hint:
+/// its old name is unknown, as any other.
 fn hint(error: &clap::Error) -> Option<String> {
     if error.kind() != ErrorKind::UnknownArgument {
         return None;
     }
     let arg = error.get(ContextKind::InvalidArg)?.to_string();
-    let renamed = match arg.as_str() {
-        "--max-input-chars" => {
-            Some("it is --tool-chars now, which cuts the tool inputs and outputs in every format")
-        }
-        "--max-tool-chars" => {
-            Some("it is --tool-chars now, which also takes a range such as 2001-4000")
-        }
-        "--max-message-chars" => {
-            Some("it is --message-chars now, which also takes a range such as 2001-4000")
-        }
-        _ => None,
-    };
-    if let Some(said) = renamed {
-        return Some(said.to_owned());
-    }
     KIND_FLAGS.contains(&arg.as_str()).then(|| {
         format!(
             "records, stats, and digest pick prompts by how they were typed with --kind; pick the record types with --type: {}",
