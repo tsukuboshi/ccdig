@@ -18,7 +18,7 @@ use crate::classify::human::{Reason, classify};
 use crate::filter::{Facts, Filter, Query, Verdict};
 use crate::record::{FIRST_MATCH_CHARS, FirstMatch, Record as _, Turn};
 use crate::redact::Counts;
-use crate::text::{Lang, cut_text, one_line, one_line_head, one_line_spans};
+use crate::text::{Lang, cut_text, one_line, one_line_head, one_line_spans, shell_quote};
 use crate::transcript::entry::{Block, Entry, Role, Usage};
 use crate::transcript::reader::{self, MAX_LINE_BYTES, Roles};
 use crate::transcript::walk::SessionFile;
@@ -137,8 +137,12 @@ pub struct Mention {
     kind: &'static str,
     /// What masking its text counted.
     masked: Counts,
+    /// Whether it is in a sub-agent's transcript.
+    subagent: bool,
     /// When it was written.
     timestamp: Stamp,
+    /// The turn of its transcript file it is in.
+    turn: usize,
 }
 
 impl Mention {
@@ -178,6 +182,7 @@ impl Mention {
         FirstMatch {
             kind: self.kind,
             timestamp: self.timestamp,
+            turn: self.turn,
             line,
             text: cut_text(&one_line(&text), FIRST_MATCH_CHARS, lang),
             spans,
@@ -226,8 +231,27 @@ impl Mention {
             key: (record.source().uuid.clone(), block),
             kind: record.kind(),
             masked: record.masked(),
+            subagent: !record.subagent().is_empty(),
             timestamp: record.head().timestamp,
+            turn: record.head().turn,
         }
+    }
+
+    /// The command that lists the records of its turn, of session `id`:
+    /// with `--subagents --turn 0` in a sub-agent's transcript, whose
+    /// records are all of turn 0, and with `--type` naming its type when
+    /// `records` does not list it by default.
+    pub fn read_match(&self, id: &str) -> String {
+        let mut command = format!("ccdig records --session {}", shell_quote(id));
+        if self.subagent {
+            command.push_str(" --subagents --turn 0");
+        } else {
+            command.extend([" --turn ", &self.turn.to_string()]);
+        }
+        if !matches!(self.kind, "prompt" | "reply") {
+            command.extend([" --type prompt,reply,", self.kind]);
+        }
+        command
     }
 }
 
@@ -821,7 +845,7 @@ where
     let mut titles = Titles::default();
     let mut kept = Kept::new();
     let mut keeper = Keeper::new(reading);
-    let mut counter = reading.mentions.map(Records::new);
+    let mut counter = reading.mentions.map(Records::numbering);
     let mut touching = reading.touches.then(|| Touches::new(query));
     let mut elsewhere = Vec::new();
     let mut untimed = 0_usize;

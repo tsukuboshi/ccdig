@@ -519,7 +519,9 @@ the prompts. `--format` takes `jsonl` (default), `json`, `md`, or `html`.
   every title when `--fields` names `session_titles`.
 - `first_match` holds the first record a search matched in the
   session, so it can be judged without reading its records: its `type`,
-  `timestamp`, the `line` a pattern matched in its text, and that line,
+  `timestamp`, the `turn` of its file it is in, as `records --turn` takes
+  it, 0 in a sub-agent's transcript, the `line` a pattern matched in its
+  text, and that line,
   masked, on one line and cut to 200 characters, as `text`. When the
   match spans lines, `line` is `null` and `text` starts the whole text.
   `spans` lists where the patterns that do not start with `!` matched in
@@ -531,7 +533,14 @@ the prompts. `--format` takes `jsonl` (default), `json`, `md`, or `html`.
   `null`. Markdown adds a `First match` column next to `Matches`, with
   what matched in bold, or in a code span where the characters around it
   would keep CommonMark from reading the bold, as in `foo(bar)baz` with
-  `(bar)` matched; HTML marks it.
+  `(bar)` matched, after its turn, as in `turn 12: `; HTML marks it.
+- `read_match` is the command that reads on from the first match: the
+  records of its turn, as `ccdig records --session <id> --turn 12`, with
+  `--type prompt,reply,call` for a match in a tool call, and with
+  `--subagents --turn 0` in place of the turn for a match in a
+  sub-agent's transcript; `null` without a search. Markdown and HTML show
+  it as a column only when `--fields` names it, as in
+  `sessions --igrep deploy --fields session_id,first_match,read_match --format md`.
 - `--sort prompt-matches` lists the sessions with the most prompts
   matched first, `--sort reply-matches` those with the most replies, and
   `--sort total-matches` those with the most matches of every type; as
@@ -562,7 +571,7 @@ A record has these keys, in this order:
 | `cwd`, `git_branch` | Those of the first selected prompt |
 | `file` | The transcript file |
 | `mtime` | When the file was last written to |
-| `started_at`, `ended_at`, `prompt_count`, `first_prompt`, `match_counts`, `first_match` | As above |
+| `started_at`, `ended_at`, `prompt_count`, `first_prompt`, `match_counts`, `first_match`, `read_match` | As above |
 | `usage` | The tokens; see Tokens |
 | `models` | As above |
 | `resume`, `resume_unavailable` | As above |
@@ -699,7 +708,7 @@ prints the version together with `schema` and `filter`, described under
 JSON envelope:
 
 ```json
-{"version":"0.1.1","schema":22,"filter":"strict-v6"}
+{"version":"0.1.1","schema":23,"filter":"strict-v6"}
 ```
 
 ## Shared options
@@ -1106,7 +1115,7 @@ the first four `Prompt`, an `answer` `Answer`, and a `plan` `Plan`.
 run:
 
 ```json
-{"schema":22,"filter":"strict-v6","ccdig":"0.1.1",
+{"schema":23,"filter":"strict-v6","ccdig":"0.1.1",
  "run":{"since":"2026-10-05","until":"2026-10-11","tz":"Asia/Tokyo",
         "mask":["email","user"],"mask_values":["repo","person"],
         "no_mask":false},

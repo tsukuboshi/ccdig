@@ -509,6 +509,7 @@ fn a_search_gives_each_session_the_first_line_it_matched() -> TestResult {
                 {
                     "type": "prompt",
                     "timestamp": "2026-10-15T09:00:00+09:00",
+                    "turn": 1_u64,
                     "line": 1_u64,
                     "text": "move the blog to the cloud",
                     "spans": [[21_u64, 26_u64]]
@@ -519,6 +520,7 @@ fn a_search_gives_each_session_the_first_line_it_matched() -> TestResult {
                 {
                     "type": "reply",
                     "timestamp": "2026-10-16T09:00:10+09:00",
+                    "turn": 1_u64,
                     "line": 1_u64,
                     "text": "The cloud says yes.",
                     "spans": [[4_u64, 9_u64]]
@@ -604,7 +606,7 @@ fn sessions_in_markdown_show_the_first_match_with_a_search() -> TestResult {
     )?;
     check_eq(
         &ran.out
-            .contains(" | 2 | 2 (prompt 1, reply 1) | move the blog to the **cloud** | "),
+            .contains(" | 2 | 2 (prompt 1, reply 1) | turn 1: move the blog to the **cloud** | "),
         &true,
         &ran.out,
     )?;
@@ -1070,10 +1072,97 @@ fn match_counts_counts_the_matches_of_each_type_searched_zero_included() -> Test
     args.extend(["--format", "md"]);
     let md = history.run_week(&args).out;
     for row in [
-        " | 2 | 2 (prompt 1, reply 1) | move the blog to the **cloud** | ",
-        " | 1 | 1 | The **cloud** says yes. | ",
+        " | 2 | 2 (prompt 1, reply 1) | turn 1: move the blog to the **cloud** | ",
+        " | 1 | 1 | turn 1: The **cloud** says yes. | ",
     ] {
         check_eq(&md.contains(row), &true, &format!("{row}\n{md}"))?;
     }
+    Ok(())
+}
+
+/// The `read_match` of each session `args` list, in the week of the
+/// history.
+fn read_matches(history: &History, args: &[&str]) -> Result<Vec<Value>, Box<dyn Error>> {
+    let ran = history.run_week(args);
+    check_eq(&ran.code, &0, &ran.err)?;
+    ran.out
+        .lines()
+        .map(|line| {
+            let session: Value = serde_json::from_str(line)?;
+            Ok(session
+                .get("read_match")
+                .cloned()
+                .ok_or("no read_match key")?)
+        })
+        .collect()
+}
+
+#[test]
+fn read_match_reads_on_from_the_turn_of_the_first_match() -> TestResult {
+    let history = history_with_mentions()?;
+    let mut args = SESSIONS.to_vec();
+    args.extend(["--igrep", "cloud"]);
+    check_eq(
+        &read_matches(&history, &args)?,
+        &vec![
+            json!("ccdig records --session kkkk --turn 1"),
+            json!("ccdig records --session llll --turn 1"),
+        ],
+        "a prompt and a reply",
+    )?;
+    check_eq(
+        &read_matches(&history, &SESSIONS)?,
+        &vec![Value::Null, Value::Null, Value::Null],
+        "without a search",
+    )?;
+    // The command lists the record that matched.
+    let ran = history.run_week(&["records", "--session", "llll", "--turn", "1"]);
+    check_eq(&ran.out.contains("The cloud says yes."), &true, &ran.out)?;
+    Ok(())
+}
+
+#[test]
+fn read_match_adds_the_type_of_a_tool_match_and_the_subagents() -> TestResult {
+    let history = history_with_tool_mentions()?;
+    for (extra, want) in [
+        (
+            &["--type", "call,result"][..],
+            "ccdig records --session tttt --turn 1 --type prompt,reply,call",
+        ),
+        (
+            &["--type", "reply", "--subagents"][..],
+            "ccdig records --session tttt --subagents --turn 0",
+        ),
+    ] {
+        let mut args = vec!["sessions", "--session", "tttt", "--igrep", "cloud"];
+        args.extend_from_slice(extra);
+        check_eq(
+            &read_matches(&history, &args)?,
+            &vec![json!(want)],
+            &args.join(" "),
+        )?;
+        let mut run: Vec<&str> = want.split(' ').skip(1).collect();
+        run.extend(["--igrep", "cloud"]);
+        let found = history.run_week(&run);
+        check_eq(&found.code, &0, &found.err)?;
+        check_eq(&found.out.is_empty(), &false, &run.join(" "))?;
+    }
+    Ok(())
+}
+
+#[test]
+fn the_read_match_column_shows_only_when_fields_names_it() -> TestResult {
+    let history = history_with_mentions()?;
+    let mut args = SESSIONS.to_vec();
+    args.extend(["--igrep", "cloud", "--format", "md"]);
+    let all = history.run_week(&args).out;
+    check_eq(&all.contains("Read match"), &false, &all)?;
+    args.extend(["--fields", "session_id,read_match"]);
+    let named = history.run_week(&args).out;
+    check_eq(
+        &named.contains("| Session | Read match |\n| --- | --- |\n| `kkkk` | `ccdig records --session kkkk --turn 1` |"),
+        &true,
+        &named,
+    )?;
     Ok(())
 }

@@ -319,6 +319,15 @@ impl Records {
         }
     }
 
+    /// Picks the kinds in `types` as `new` does, each record numbered with
+    /// its turn, for the matches `sessions` counts.
+    pub fn numbering(types: Types) -> Self {
+        Self {
+            turns: true,
+            ..Self::new(types)
+        }
+    }
+
     /// Picks the kinds in `types`, each call with its result and each
     /// record numbered with its turn, for printing them.
     pub fn with_results(types: Types) -> Self {

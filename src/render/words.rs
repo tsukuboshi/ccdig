@@ -16,7 +16,7 @@ use crate::record::Kind;
 use crate::text::{Lang, escape_inline, one_line};
 
 /// The columns of the `sessions` table, in the order they are shown.
-pub const SESSION_COLUMNS: [Column; 12] = [
+pub const SESSION_COLUMNS: [Column; 13] = [
     Column::text("started_at", "Started", "開始"),
     Column::text("ended_at", "Ended", "終了"),
     Column::text("session_id", "Session", "セッション"),
@@ -26,6 +26,7 @@ pub const SESSION_COLUMNS: [Column; 12] = [
     Column::number("prompt_count", "Prompts", "プロンプト数"),
     Column::number("match_counts", "Matches", "一致数"),
     Column::text("first_match", "First match", "最初の一致"),
+    Column::named("read_match", "Read match", "続きを読むコマンド"),
     Column::text("models", "Models", "モデル"),
     Column::text("first_prompt", "First prompt", "最初のプロンプト"),
     Column::text("session_titles", "Title", "タイトル"),
@@ -81,6 +82,8 @@ pub struct Column {
     pub ja: &'static str,
     /// The key `--fields` names it by.
     pub key: &'static str,
+    /// Whether the column is shown only when `--fields` names it.
+    pub named: bool,
     /// Whether the column holds a number, aligned right.
     pub number: bool,
 }
@@ -120,12 +123,21 @@ impl Column {
         }
     }
 
+    /// A column of text shown only when `--fields` names it.
+    const fn named(key: &'static str, en: &'static str, ja: &'static str) -> Self {
+        Self {
+            named: true,
+            ..Self::text(key, en, ja)
+        }
+    }
+
     /// A column of numbers.
     const fn number(key: &'static str, en: &'static str, ja: &'static str) -> Self {
         Self {
             en,
             ja,
             key,
+            named: false,
             number: true,
         }
     }
@@ -136,6 +148,7 @@ impl Column {
             en,
             ja,
             key,
+            named: false,
             number: false,
         }
     }

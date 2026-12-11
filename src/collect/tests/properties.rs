@@ -380,6 +380,7 @@ fn a_search_of_sessions_keeps_their_rows_and_counts_what_mentions_it() -> TestRe
                 &Session {
                     match_counts: None,
                     first_match: None,
+                    read_match: None,
                     ..session.clone()
                 },
                 same,

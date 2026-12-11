@@ -24,6 +24,13 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   budget knows the output fits before reading it.
 - The top help has a recipe to pick up another session, with
   `--type prompt,reply --final true --superseded false`.
+- `sessions` gives `first_match` the `turn` it is in, and writes
+  `read_match`, the `ccdig records` command that lists the records of
+  that turn, with `--type` for a match in a tool call and `--subagents`
+  for one in a sub-agent, so a session found reads on in one step.
+  Markdown and HTML put the turn before the first match, and show
+  `read_match` as a column when `--fields` names it. The schema is now
+  23.
 
 ### Changed
 

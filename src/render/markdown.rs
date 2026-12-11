@@ -359,9 +359,14 @@ fn cell(value: Cell<'_>, zone: &TimeZone, lang: Lang) -> Result<String, Failure>
         }
         // The first match is on one line already, but a record is text
         // from outside, so a line break in it must not end the row.
-        Cell::Marked(text, spans) => {
+        Cell::Marked(turn, text, spans) => {
             let (line, moved) = one_line_spans(text, spans);
-            marked(&line, &moved)
+            let shown = marked(&line, &moved);
+            if turn > 0 {
+                format!("{}: {shown}", words::turn(lang, turn))
+            } else {
+                shown
+            }
         }
         Cell::Text(text) => escape_inline(&one_line(text)),
         Cell::Time(stamp) => stamp.minute_label(zone)?,

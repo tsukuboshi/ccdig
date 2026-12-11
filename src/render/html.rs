@@ -663,7 +663,10 @@ fn cell(page: &mut Page, value: Cell<'_>, zone: &TimeZone, lang: Lang) -> Result
         )),
         // The first match is on one line already, but it is collapsed again
         // as `Cell::Text` is, and its spans with it.
-        Cell::Marked(text, spans) => {
+        Cell::Marked(turn, text, spans) => {
+            if turn > 0 {
+                page.text(&format!("{}: ", words::turn(lang, turn)));
+            }
             let (line, moved) = one_line_spans(text, spans);
             marked(page, &line, &moved);
         }

@@ -159,6 +159,7 @@ fn sample_session() -> Result<Session, String> {
         first_prompt: "Draft the weekly report from these notes".to_owned(),
         match_counts: None,
         first_match: None,
+        read_match: None,
         models: vec!["claude-fable-5-2".to_owned(), "claude-haiku-5-5".to_owned()],
         resume: Some("cd /Users/alice/blog && claude --resume aaaa".to_owned()),
         resume_unavailable: None,
@@ -1407,6 +1408,7 @@ fn the_first_match_marks_the_matched_text_in_bold_outside_its_spaces() -> TestRe
             first_match: Some(FirstMatch {
                 kind: "prompt",
                 timestamp: at("2026-10-13T01:24:00Z")?,
+                turn: 0,
                 line: Some(1),
                 text: text.to_owned(),
                 spans,
@@ -1489,6 +1491,7 @@ fn a_match_bold_would_not_hold_is_a_code_span_as_commonmark_reads_it() -> TestRe
             first_match: Some(FirstMatch {
                 kind: "prompt",
                 timestamp: at("2026-10-13T01:24:00Z")?,
+                turn: 0,
                 line: Some(1),
                 text: text.to_owned(),
                 spans,

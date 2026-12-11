@@ -160,16 +160,16 @@ where
                 file: shown_file,
                 mtime: session.modified,
                 started_at: head.timestamp,
-                ended_at: session.last.map_or(last_kept, |read| {
-                    if read.instant() > last_kept.instant() {
-                        read
-                    } else {
-                        last_kept
-                    }
-                }),
+                ended_at: session
+                    .last
+                    .filter(|read| read.instant() > last_kept.instant())
+                    .unwrap_or(last_kept),
                 prompt_count: kept.len(),
                 first_prompt: first_prompt(&first.grep_text(), reading.keep_pastes, reading.lang),
                 match_counts,
+                read_match: first_match
+                    .as_ref()
+                    .map(|earliest| earliest.read_match(&head.session_id)),
                 first_match: first_match.map(|earliest| earliest.first_match(grep, reading.lang)),
                 usage,
                 models,

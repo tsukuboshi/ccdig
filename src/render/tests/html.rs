@@ -754,6 +754,7 @@ fn searched_session() -> Result<Session, Box<dyn Error>> {
         first_match: Some(FirstMatch {
             kind: "reply",
             timestamp: first.started_at,
+            turn: 0,
             line: Some(3),
             text: "use <b>bold</b>\nsecond line".to_owned(),
             spans: vec![[4, 15]],

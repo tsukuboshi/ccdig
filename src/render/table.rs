@@ -43,7 +43,8 @@ pub enum Cell<'records> {
     Empty,
     /// Text from a transcript with the parts a search matched, as
     /// `[start, end]` code points with the end left out.
-    Marked(&'records str, &'records [[usize; 2]]),
+    /// The turn it is in comes first unless it is 0.
+    Marked(usize, &'records str, &'records [[usize; 2]]),
     /// How many matches a session has, with how many are of each type
     /// after it when more than one type has some.
     Matches(&'records MatchCounts),
@@ -110,7 +111,8 @@ pub fn sessions<'records>(
         .into_iter()
         .filter(|column| {
             fields.keeps(column.key)
-                && (matches || !matches!(column.key, "match_counts" | "first_match"))
+                && (!column.named || fields.names(column.key))
+                && (matches || !matches!(column.key, "match_counts" | "first_match" | "read_match"))
         })
         .collect();
     let rows = records
@@ -130,10 +132,13 @@ pub fn sessions<'records>(
                         .match_counts
                         .as_ref()
                         .map_or(Cell::Count(0), Cell::Matches),
-                    "first_match" => session
-                        .first_match
-                        .as_ref()
-                        .map_or(Cell::Empty, |found| Cell::Marked(&found.text, &found.spans)),
+                    "first_match" => session.first_match.as_ref().map_or(Cell::Empty, |found| {
+                        Cell::Marked(found.turn, &found.text, &found.spans)
+                    }),
+                    "read_match" => session
+                        .read_match
+                        .as_deref()
+                        .map_or(Cell::Empty, Cell::Code),
                     "models" if session.models.is_empty() => Cell::Empty,
                     "models" => Cell::Codes(&session.models),
                     "first_prompt" => Cell::Text(&session.first_prompt),

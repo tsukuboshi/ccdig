@@ -452,6 +452,7 @@ fn every_session_row_has_ten_cells_or_twelve_with_matches() -> TestResult {
                         first_match: Some(FirstMatch {
                             kind: "reply",
                             timestamp: session.started_at,
+                            turn: 0,
                             line: Some(1),
                             text: row.2.clone(),
                             spans: Vec::new(),

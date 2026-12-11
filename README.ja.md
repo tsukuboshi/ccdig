@@ -477,7 +477,8 @@ Claude Code は多くの思考ブロックで署名だけを残し、本文を�
   すべてのタイトルを出します。
 - `first_match` は、そのセッションで検索が最初に一致したレコードです。
   レコードを読まずにセッションを見極められます。中身は `type`・`timestamp`・
-  本文でパターンが一致した行番号 `line`・その行（マスク後、1 行にまとめて
+  そのファイルでのターン `turn`（`records --turn` が取る番号。サブエージェントの
+  履歴では 0）・本文でパターンが一致した行番号 `line`・その行（マスク後、1 行にまとめて
   200 文字で切ったもの）の `text` です。一致が行をまたぐときは、`line` が
   `null` で、`text` は本文全体の先頭です。
   `spans` は、`!` で始まらないパターンがその `text` のどこに一致したかを
@@ -488,8 +489,15 @@ Claude Code は多くの思考ブロックで署名だけを残し、本文を�
   `!` で始まらないパターンが無ければ、`first_match` は
   `null` です。Markdown には `Matches` の隣に `First match` 列が加わり、
   一致した部分を太字にします。`foo(bar)baz` の `(bar)` のように、前後の文字の
-  せいで CommonMark が太字と読まない一致はコードスパンにします。HTML は
-  一致した部分に印を付けます。
+  せいで CommonMark が太字と読まない一致はコードスパンにします。`turn 12: `
+  のようにターンを前に添えます。HTML は一致した部分に印を付けます。
+- `read_match` は、最初の一致から続きを読むコマンドです。
+  `ccdig records --session <id> --turn 12` のように、そのターンのレコードを
+  出します。ツールの呼び出しでの一致には `--type prompt,reply,call` を付け、
+  サブエージェントの履歴での一致にはターンの代わりに `--subagents --turn 0` を
+  付けます。検索が無ければ `null` です。Markdown と HTML は、`--fields` で
+  名指ししたときだけ列にします
+  （例: `sessions --igrep deploy --fields session_id,first_match,read_match --format md`）。
 - `--sort prompt-matches` は依頼文の一致が多いセッションから、
   `--sort reply-matches` は返答の一致が多いセッションから、
   `--sort total-matches` はすべての種類の一致が多いセッションから並べます。
@@ -520,7 +528,7 @@ Claude Code は多くの思考ブロックで署名だけを残し、本文を�
 | `cwd`, `git_branch` | 選ばれた最初の依頼文のもの |
 | `file` | transcript のファイル |
 | `mtime` | ファイルの最終書き込み時刻 |
-| `started_at`, `ended_at`, `prompt_count`, `first_prompt`, `match_counts`, `first_match` | 上のとおり |
+| `started_at`, `ended_at`, `prompt_count`, `first_prompt`, `match_counts`, `first_match`, `read_match` | 上のとおり |
 | `usage` | トークン数。「トークン数」の節を参照 |
 | `models` | 上のとおり |
 | `resume`, `resume_unavailable` | 上のとおり |
@@ -652,7 +660,7 @@ ccdig digest --kind text --since 2026-11-16 --session '!current'
 この 2 つの意味は「JSON の包み」の節にあります。
 
 ```json
-{"version":"0.1.1","schema":22,"filter":"strict-v6"}
+{"version":"0.1.1","schema":23,"filter":"strict-v6"}
 ```
 
 ## 共通オプション
@@ -1045,7 +1053,7 @@ Markdown と HTML の見出しは、最初の 4 つが `Prompt`、`answer` が `
 `--format json` は、レコードをバージョンと実行時のフラグで包みます。
 
 ```json
-{"schema":22,"filter":"strict-v6","ccdig":"0.1.1",
+{"schema":23,"filter":"strict-v6","ccdig":"0.1.1",
  "run":{"since":"2026-10-05","until":"2026-10-11","tz":"Asia/Tokyo",
         "mask":["email","user"],"mask_values":["repo","person"],
         "no_mask":false},

@@ -82,7 +82,7 @@ pub const RECORD_KEYS: [&str; 41] = [
 ];
 
 /// The keys of a line of `sessions`, in order, for `--fields`.
-pub const SESSION_KEYS: [&str; 18] = [
+pub const SESSION_KEYS: [&str; 19] = [
     "agent",
     "session_id",
     "session_titles",
@@ -97,6 +97,7 @@ pub const SESSION_KEYS: [&str; 18] = [
     "first_prompt",
     "match_counts",
     "first_match",
+    "read_match",
     "usage",
     "models",
     "resume",
@@ -494,6 +495,9 @@ pub struct Session {
     /// With `--grep` or `--igrep`, the first of those records in the
     /// session; `null` otherwise.
     pub first_match: Option<FirstMatch>,
+    /// With `--grep` or `--igrep`, the `ccdig records` command that lists
+    /// the records of the turn of `first_match`; `null` otherwise.
+    pub read_match: Option<String>,
     /// The tokens of the session's responses in the range, each response
     /// once.
     pub usage: Usage,
@@ -589,6 +593,9 @@ pub struct FirstMatch {
     pub kind: &'static str,
     /// When it was written.
     pub timestamp: Stamp,
+    /// The turn of its transcript file it is in, as `records --turn`
+    /// takes it: 0 in a sub-agent's transcript.
+    pub turn: usize,
     /// The 1-based number of the line a pattern matched in its text, or
     /// `null` when the match spans lines.
     pub line: Option<usize>,
