@@ -97,6 +97,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   comma-separated list too, as in `--kind text,slash` or
   `--branch main,develop`, each value with its own leading `!`, as `--type`
   and `--status` do. A name with a comma in it is no longer taken whole.
+- The help names the values of `--denial` `<REASON>`, of `--mask`
+  `<NAME>`, and of `--project` `<NAME>`, keeping `<KIND>` for `--kind`.
 
 ## [0.1.1] - 2026-12-06
 

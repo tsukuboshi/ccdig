@@ -1239,7 +1239,7 @@ fn help_shows_examples_and_where_the_record_flags_are() -> TestResult {
     }
     // The help wraps its lines where the terminal ends, so read it as words.
     let prompt = "- prompt: The prompts a person typed: text, slash commands, ! commands, answers to a dialog, and plans approved or rejected; --kind narrows them in records, stats, and digest";
-    let mask = "--mask <KIND> Also mask these, or with a leading !, leave out the built-in rule of this name as --mask-report counts it, such as '!credential-assignment'; the masks listed here are not built-in rules";
+    let mask = "--mask <NAME> Also mask these, or with a leading !, leave out the built-in rule of this name as --mask-report counts it, such as '!credential-assignment'; the masks listed here are not built-in rules";
     for help in [&records, &sessions] {
         let words = as_words(help);
         check_eq(&words.contains(prompt), &true, help)?;
@@ -1305,7 +1305,7 @@ fn the_top_help_leads_with_recipes_and_names_the_flags_to_read_prompts() -> Test
             )?;
         }
         // The shared flags are told in the help of each command.
-        for flag in ["--since <WHEN>", "--project <SUBSTRING>", "--mask <KIND>"] {
+        for flag in ["--since <WHEN>", "--project <NAME>", "--mask <NAME>"] {
             check_eq(&out.contains(flag), &false, &format!("{args:?}: {flag}"))?;
         }
         for part in ["-h, --help", "-V, --version", "ccdig records --help"] {
@@ -1543,14 +1543,14 @@ fn help_lists_the_commands_and_the_flags_by_use() -> TestResult {
                 "--since <WHEN>",
                 "--until <WHEN>",
                 "--tz <ZONE>",
-                "--project <SUBSTRING>",
+                "--project <NAME>",
                 "--session <PREFIX>",
                 "--branch <NAME>",
                 "--grep <REGEX>",
                 "--igrep <REGEX>",
                 "--tool <NAME>",
                 "--status <STATUS>",
-                "--denial <KIND>",
+                "--denial <REASON>",
                 "--skill <NAME>",
                 "--kind <KIND>",
                 "--superseded <BOOL>",
@@ -1559,7 +1559,7 @@ fn help_lists_the_commands_and_the_flags_by_use() -> TestResult {
                 "--root <DIR>",
                 "--subagents",
                 "Masking:\n",
-                "--mask <KIND>",
+                "--mask <NAME>",
                 "--mask-values <JSON>",
                 "--no-mask",
                 "Output:\n",

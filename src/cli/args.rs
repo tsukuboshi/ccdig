@@ -222,7 +222,7 @@ pub struct Selection {
     /// them out (comma-separated, repeatable).
     #[arg(
         long = "denial",
-        value_name = "KIND",
+        value_name = "REASON",
         value_delimiter = ',',
         help_heading = "Filters",
         display_order = 30
@@ -652,7 +652,7 @@ pub struct Common {
     /// under this one is not of this one.
     #[arg(
         long = "project",
-        value_name = "SUBSTRING",
+        value_name = "NAME",
         help_heading = "Filters",
         display_order = 23
     )]
@@ -732,7 +732,7 @@ pub struct Common {
     /// rules (comma-separated, repeatable) [env: `CCDIG_MASK`].
     #[arg(
         long = "mask",
-        value_name = "KIND",
+        value_name = "NAME",
         value_delimiter = ',',
         value_parser = MaskValueParser,
         help_heading = "Masking",
