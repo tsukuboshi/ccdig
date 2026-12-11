@@ -1081,7 +1081,7 @@ fn help_shows_examples_and_where_the_record_flags_are() -> TestResult {
         "  ccdig stats --by project,month --since 2026-11-01\n",
         "  # Review how you use Claude Code\n",
         "  ccdig records --type result --tool Bash --status error --subagents --format md\n",
-        "ccdig records --help lists --type, --tool, --status, --skill, --subagents, --around-records, and --context,\nand the flags the commands share: the filters, --mask, --limit, and --format, which digest does not take.",
+        "ccdig records --help lists --type, --tool, --status, --skill, --subagents, --around-records, and --around-lines,\nand the flags the commands share: the filters, --mask, --limit, and --format, which digest does not take.",
     ];
     for args in [&[][..], &["--help"][..], &["-h"][..]] {
         let out = history.run(args).out;
@@ -1098,7 +1098,7 @@ fn help_shows_examples_and_where_the_record_flags_are() -> TestResult {
         "--type call shows each call with its result, so the answers to a\nquestion are not left out",
         "Leave the results out, as before sharing the output, with\n  ccdig records --type prompt,reply,call --fields '!result' --format html\n",
         "  ccdig records --type prompt,reply,call --igrep deploy --around-records 2 --format md\n",
-        "  ccdig records --type call --tool Bash --igrep error --context 3 --format md\n",
+        "  ccdig records --type call --tool Bash --igrep error --around-lines 3 --format md\n",
         "  ccdig records --type call --tool-chars 2001-4000\n",
     ] {
         check_eq(&records.contains(part), &true, &records)?;
@@ -1143,7 +1143,7 @@ fn help_shows_examples_and_where_the_record_flags_are() -> TestResult {
     let long = history.run(&["records", "--help"]).out;
     for part in [
         "JSON Lines by default, on a terminal and in a pipe alike; md to read",
-        "--around-records lists the records and --context the lines around a match",
+        "--around-records lists the records and --around-lines the lines around a match",
     ] {
         check_eq(&long.contains(part), &true, &long)?;
     }

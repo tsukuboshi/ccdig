@@ -12,6 +12,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 - `records --around` is now `--around-records`, which names what it
   counts. The old name is an unknown flag.
+- `records --context` is now `--around-lines`, and `records --help` lists
+  it under Records next to `--around-records`. The old name is an unknown
+  flag.
 
 ## [0.1.1] - 2026-12-06
 

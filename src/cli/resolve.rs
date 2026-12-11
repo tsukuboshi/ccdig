@@ -70,10 +70,10 @@ struct CallFlags {
 struct Narrowing {
     /// `--around-records`: how many records around each match to keep.
     around: Option<usize>,
-    /// `--context`: how many lines around each matched line to list.
+    /// `--around-lines`: how many lines around each matched line to list.
     context: Option<usize>,
     /// How many lines around each matched line a search lists without
-    /// `--context`: none, but the lines themselves, in JSON and JSON Lines.
+    /// `--around-lines`: none, but the lines themselves, in JSON and JSON Lines.
     /// Markdown prints those lines in place of the whole text, so it lists
     /// them only when asked.
     context_by_default: Option<usize>,
@@ -118,7 +118,7 @@ struct RecordsFlags {
     around: Option<usize>,
     /// The shared flags, given before and after the subcommand.
     common: Common,
-    /// `--context`.
+    /// `--around-lines`.
     context: Option<usize>,
     /// `--final`.
     final_reply: Option<bool>,
@@ -223,10 +223,14 @@ impl Flags {
         let finds = !grep.include.is_empty();
         let (record_mode, sessions_all) = grep_modes(self.common.grep_mode, &narrowing, finds)?;
         if narrowing.around.is_some() && !finds {
-            return Err(Failure::AroundNeedsGrep);
+            return Err(Failure::AroundNeedsGrep {
+                flag: "--around-records",
+            });
         }
         if narrowing.context.is_some() && !finds {
-            return Err(Failure::ContextNeedsGrep);
+            return Err(Failure::AroundNeedsGrep {
+                flag: "--around-lines",
+            });
         }
         let range = DayRange::parse(
             self.common.since.as_deref().unwrap_or_default(),

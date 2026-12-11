@@ -504,8 +504,8 @@ fn stats_rejects_what_would_change_what_it_counts() -> TestResult {
             "ccdig: unexpected argument '--around-records'",
         ),
         (
-            &["--context", "1"][..],
-            "ccdig: unexpected argument '--context'",
+            &["--around-lines", "1"][..],
+            "ccdig: unexpected argument '--around-lines'",
         ),
         (
             &["--message-chars", "1"][..],

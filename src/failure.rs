@@ -5,9 +5,13 @@ use std::io;
 /// An error that stops a command. The message is printed after `ccdig: `.
 #[derive(Debug, thiserror::Error)]
 pub enum Failure {
-    /// `--around-records` is given without a pattern for it to find.
-    #[error("--around-records needs --grep or --igrep with a pattern that does not start with !")]
-    AroundNeedsGrep,
+    /// `--around-records` or `--around-lines` is given without a pattern
+    /// for it to find.
+    #[error("{flag} needs --grep or --igrep with a pattern that does not start with !")]
+    AroundNeedsGrep {
+        /// The flag.
+        flag: &'static str,
+    },
     /// `stats --by grep` is given without a pattern to group by.
     #[error("--by grep needs --grep or --igrep with a pattern that does not start with !")]
     ByGrepNeedsGrep,
@@ -38,9 +42,6 @@ pub enum Failure {
         /// What it was given.
         given: String,
     },
-    /// `--context` is given without a pattern for it to find.
-    #[error("--context needs --grep or --igrep with a pattern that does not start with !")]
-    ContextNeedsGrep,
     /// The digest limits are not both positive.
     #[error("--max-prompt-chars and --max-session-chars must be positive")]
     DigestLimitNotPositive,

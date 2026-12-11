@@ -305,7 +305,7 @@ fn markdown_leaves_out_a_table_with_no_column_and_shows_matches_on_their_own() -
         "prompt",
         "--igrep",
         "weekly",
-        "--context",
+        "--around-lines",
         "0",
         "--format",
         "md",

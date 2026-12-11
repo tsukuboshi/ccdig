@@ -114,7 +114,7 @@ ccdig sessions --project . --started-since 2026-10-05 --started-until 2026-10-11
 ccdig records --session b799 --igrep deploy --around-records 2 --format md
 
 # Of a long reply, only the lines that matched and 1 line around each
-ccdig records --type reply --igrep deploy --context 1 --format md
+ccdig records --type reply --igrep deploy --around-lines 1 --format md
 
 # The other sessions' prompts, replies, and tool calls on deploying,
 # but not those that mention WIP in capitals, 20 at most
@@ -293,7 +293,7 @@ ccdig records --kind plan --fields session_title,approved,text | jq 'select(.app
 
 | Command | Lists | Own options |
 | --- | --- | --- |
-| `records` | One record per prompt, reply, tool call, tool result, summary, or thinking block, of the kinds `--type` picks, in the order they were written | `--type`, `--tool`, `--touched`, `--status`, `--denial`, `--skill`, `--kind`, `--superseded`, `--subagents`, `--turn`, `--around-records`, `--context`, `--format`, `--fields`, `--message-chars`, `--tool-chars`, `--no-preview` |
+| `records` | One record per prompt, reply, tool call, tool result, summary, or thinking block, of the kinds `--type` picks, in the order they were written | `--type`, `--tool`, `--touched`, `--status`, `--denial`, `--skill`, `--kind`, `--superseded`, `--subagents`, `--turn`, `--around-records`, `--around-lines`, `--format`, `--fields`, `--message-chars`, `--tool-chars`, `--no-preview` |
 | `sessions` | One record per session with a selected prompt | `--type`, `--subagents`, `--touched`, `--tool`, `--started-since`, `--started-until`, `--format`, `--fields`, `--sort`, `--pastes` |
 | `stats` | One record per group of the records `records` would list, by the keys `--by` names | `--by`, `--min-count`, `--type`, `--tool`, `--touched`, `--status`, `--denial`, `--skill`, `--kind`, `--superseded`, `--subagents`, `--format`, `--fields`, `--sort` |
 | `digest` | A size-capped Markdown digest of the prompts | `--kind`, `--superseded`, `--max-prompt-chars`, `--max-session-chars` |
@@ -410,7 +410,7 @@ Four options shape the output:
 
 | Flag | Does |
 | --- | --- |
-| `--context N` | Lists the lines `--grep` or `--igrep` matched in each record, with N lines before and after each, in `matches`. Markdown and HTML print those lines in place of the whole text: Markdown names what matched after the line numbers, and HTML marks it. Without it, JSON and JSON Lines list the matched lines alone |
+| `--around-lines N` | Lists the lines `--grep` or `--igrep` matched in each record, with N lines before and after each, in `matches`. Markdown and HTML print those lines in place of the whole text: Markdown names what matched after the line numbers, and HTML marks it. Without it, JSON and JSON Lines list the matched lines alone |
 | `--format` | `jsonl` (default) writes one JSON object per line, `json` one document, `md` Markdown to read, and `html` one page to pass on |
 | `--message-chars N` | Keeps the first N characters of the text of each prompt, reply, and summary, followed by `… (M more characters, next: N+1-2N)`. `--message-chars FROM-TO` keeps the characters from FROM to TO, counted from 1 as `cut -c` counts, after `(K characters before) …`, so the range a cut names reads on where it left off |
 | `--tool-chars N` | Does the same to each string in a tool's input, and to each tool result's output, the one a call carries too, so a `Write` of a whole file does not fill the output. It also takes `FROM-TO`, which leaves whole a string of an input no longer than TO - FROM + 1 characters, one the cut of that many left whole, such as a file's path |
@@ -607,7 +607,7 @@ ccdig stats --type prompt --kind text --igrep 'commit' --igrep '^continue' --by 
   out the columns of `usage` and `duration_ms` when they are `null` on
   every line, as `usage` is with `--by tool`. JSON and JSON Lines write
   them all the same.
-- `--around-records`, `--context`, `--message-chars`, and `--tool-chars`
+- `--around-records`, `--around-lines`, `--message-chars`, and `--tool-chars`
   are errors, as they would change what is counted. So are `--by subagent`
   and `--by subagent_type` without `--subagents`, which leaves out every
   sub-agent's record.
@@ -875,7 +875,7 @@ the first four `Prompt`, an `answer` `Answer`, and a `plan` `Plan`.
   with the model `<synthetic>` when a turn wants no reply, is left out.
 - `matched` is `false` for a record `--around-records` lists next to a match, and
   `true` for every other record.
-- `matches` lists, with `--context`, the lines `--grep` or `--igrep`
+- `matches` lists, with `--around-lines`, the lines `--grep` or `--igrep`
   matched and those around them, in order: `field` is the text the line is
   in, `text` for every kind but a call, and for a call where the string is
   in its input, such as `input.command` or `input.edits[0].new_string`,
@@ -891,7 +891,7 @@ the first four `Prompt`, an `answer` `Answer`, and a `plan` `Plan`.
   and end of each line, and a match that spans
   lines, is in a call's key names, or needs the escapes of the call's
   compact JSON, such as `\\`, lists no line, and the record is printed
-  whole. Without `--context`, JSON and JSON Lines list the matched lines
+  whole. Without `--around-lines`, JSON and JSON Lines list the matched lines
   alone, and Markdown lists none, so it prints each record whole.
   `matches` is empty without a pattern that does not start with `!`.
 - `session_title_then` is the title the session had when the line was
@@ -1111,7 +1111,7 @@ shows its `old_string` and `new_string` as one `diff` block, each line
 it takes out marked `-` and each it puts in marked `+`; nothing is
 compared, as an `Edit` holds only the text it replaces. A call shows
 its result under its input, and the
-result is not shown again on its own unless `--context` lists its matched
+result is not shown again on its own unless `--around-lines` lists its matched
 lines, or a search matched it and not its call, which then shows as
 context. `--limit` counts a result shown under its call, as JSON lists
 it, so Markdown and HTML can show fewer records than the limit. A tool's output that is a JSON object or array is indented, with
@@ -1122,7 +1122,7 @@ end of its own heading too, as in ``### 2026-10-13 10:25:01 JST - Tool call -
 heading of a sub-agent's transcript also says its type and, on one line,
 its description, as in ``- Subagent type: `Explore` ``.
 
-With `--context`, a record shows its matched lines in place of its text:
+With `--around-lines`, a record shows its matched lines in place of its text:
 each run of adjacent lines is a list item that says which lines it holds,
 and which of them matched, followed by the lines in a text block. The
 numbers stay out of the block, apart from any numbers in the text, such
@@ -1170,7 +1170,7 @@ keep. A record whose line has no ID gets its place on the page, such as
   put in colored, and their `-` and `+` kept for copying.
 - Replies, thinking, and summaries are Markdown and are rendered, with
   tables and struck-through text. Prompts, inputs, and outputs show as
-  written. A record `--around-records` added is faded, and the lines `--context`
+  written. A record `--around-records` added is faded, and the lines `--around-lines`
   lists have the matched ones marked.
 - A long output is not cut but scrolls in its box; `--tool-chars` cuts it.
 - The page follows the system's dark mode. Printing it, or saving it as a

@@ -108,7 +108,7 @@ ccdig sessions --project . --started-since 2026-10-05 --started-until 2026-10-11
 ccdig records --session b799 --igrep deploy --around-records 2 --format md
 
 # 長い返答は、一致した行と前後 1 行だけを読む
-ccdig records --type reply --igrep deploy --context 1 --format md
+ccdig records --type reply --igrep deploy --around-lines 1 --format md
 
 # ほかのセッションの依頼文・返答・ツールの呼び出しから deploy に触れたものを、
 # 大文字の WIP を含むものを除いて 20 件まで検索する
@@ -265,7 +265,7 @@ ccdig records --kind plan --fields session_title,approved,text | jq 'select(.app
 
 | コマンド | 出すもの | 専用のオプション |
 | --- | --- | --- |
-| `records` | `--type` で選んだ種類の依頼文・返答・ツールの呼び出し・ツールの結果・要約・思考ブロック 1 件につき 1 レコード。書かれた順に並ぶ | `--type`, `--tool`, `--touched`, `--status`, `--denial`, `--skill`, `--kind`, `--superseded`, `--subagents`, `--turn`, `--around-records`, `--context`, `--format`, `--fields`, `--message-chars`, `--tool-chars`, `--no-preview` |
+| `records` | `--type` で選んだ種類の依頼文・返答・ツールの呼び出し・ツールの結果・要約・思考ブロック 1 件につき 1 レコード。書かれた順に並ぶ | `--type`, `--tool`, `--touched`, `--status`, `--denial`, `--skill`, `--kind`, `--superseded`, `--subagents`, `--turn`, `--around-records`, `--around-lines`, `--format`, `--fields`, `--message-chars`, `--tool-chars`, `--no-preview` |
 | `sessions` | 選ばれた依頼文を含むセッション 1 つにつき 1 レコード | `--type`, `--subagents`, `--touched`, `--tool`, `--started-since`, `--started-until`, `--format`, `--fields`, `--sort`, `--pastes` |
 | `stats` | `records` が出すレコードを `--by` のキーでまとめたグループ 1 つにつき 1 レコード | `--by`, `--min-count`, `--type`, `--tool`, `--touched`, `--status`, `--denial`, `--skill`, `--kind`, `--superseded`, `--subagents`, `--format`, `--fields`, `--sort` |
 | `digest` | サイズ上限付きの、依頼文の Markdown ダイジェスト | `--kind`, `--superseded`, `--max-prompt-chars`, `--max-session-chars` |
@@ -375,7 +375,7 @@ Claude Code は多くの思考ブロックで署名だけを残し、本文を�
 
 | フラグ | 働き |
 | --- | --- |
-| `--context N` | 各レコードで `--grep` か `--igrep` に一致した行を、前後 N 行と一緒に `matches` に並べる。Markdown と HTML では、全文の代わりにその行を出す。Markdown は行番号の後に一致した文字列を添え、HTML は一致した部分に印を付ける。付けなければ、JSON と JSON Lines は一致した行だけを並べる |
+| `--around-lines N` | 各レコードで `--grep` か `--igrep` に一致した行を、前後 N 行と一緒に `matches` に並べる。Markdown と HTML では、全文の代わりにその行を出す。Markdown は行番号の後に一致した文字列を添え、HTML は一致した部分に印を付ける。付けなければ、JSON と JSON Lines は一致した行だけを並べる |
 | `--format` | `jsonl`（既定）は 1 行に 1 つの JSON オブジェクト、`json` は 1 つの文書、`md` は読むための Markdown、`html` は人に渡す 1 枚のページを書く |
 | `--message-chars N` | 依頼文・返答・要約の本文の先頭 N 文字を残し、`… (M more characters, next: N+1-2N)` を付ける。`--message-chars FROM-TO` は、`cut -c` と同じく 1 から数えて FROM から TO までの文字を `(K characters before) …` の後に残すので、切ったときに示された範囲で続きを読める |
 | `--tool-chars N` | ツールの入力にある文字列と、ツールの結果の出力（呼び出しが持つ結果も含む）に同じことをする。ファイル全体を書く `Write` で出力が埋まらずに済む。`FROM-TO` も取る。その場合、入力の文字列のうち TO - FROM + 1 文字以下のもの（ファイルのパスのように、その文字数で切ったときに切られなかったもの）はそのまま残す |
@@ -564,7 +564,7 @@ ccdig stats --type prompt --kind text --igrep 'commit' --igrep '^continue' --by 
 - Markdown と HTML は、`Chars` が何を数えたかを表の上に書き、`usage` と
   `duration_ms` が全行 `null` のとき（`--by tool` の `usage` など）は、その列を
   省きます。JSON と JSON Lines は省かずに書きます。
-- `--around-records`・`--context`・`--message-chars`・`--tool-chars` は、
+- `--around-records`・`--around-lines`・`--message-chars`・`--tool-chars` は、
   数える対象が変わってしまうのでエラーです。`--subagents` の無い
   `--by subagent` と `--by subagent_type` も、サブエージェントのレコードが
   すべて外れるのでエラーです。
@@ -825,7 +825,7 @@ Markdown と HTML の見出しは、最初の 4 つが `Prompt`、`answer` が `
   `No response requested.` だけの返答は除きます。
 - `matched` は、`--around-records` が一致の前後に出したレコードでは `false`、
   それ以外のレコードでは `true` です。
-- `matches` は、`--context` を付けたとき、`--grep` か `--igrep` に一致した
+- `matches` は、`--around-lines` を付けたとき、`--grep` か `--igrep` に一致した
   行とその前後の行を順に並べます。`field` はその行がある文字列で、呼び出し
   以外は `text`、呼び出しでは入力の中の場所（`input.command` や
   `input.edits[0].new_string` など）です。英数字・`_`・`-` 以外を含むキーは
@@ -838,7 +838,7 @@ Markdown と HTML の見出しは、最初の 4 つが `Prompt`、`answer` が `
   切った先の組を除き、一致した行の前後の行では `[]` です。パターンは 1 行ずつ試すので、`^` と
   `$` は各行の先頭と末尾に一致します。また、行をまたぐ一致、呼び出しの
   キー名への一致、`\\` のように呼び出しを詰めた JSON のエスケープが要る
-  一致では行が並ばず、レコードを全文で出します。`--context` が無ければ、
+  一致では行が並ばず、レコードを全文で出します。`--around-lines` が無ければ、
   JSON と JSON Lines は一致した行だけを並べ、Markdown は行を並べずに
   レコードを全文で出します。`!` で始まらないパターンが無ければ
   `matches` は空です。
@@ -1049,7 +1049,7 @@ Claude Code のバージョンを、初めて出た順に 1 回ずつ記しま�
 取り除く行に `-`、入れる行に `+` を付けます。
 `Edit` は置き換える部分のテキストしか持たないため、比較はしません。
 呼び出しは入力の下に結果を出し、その結果は、
-`--context` が一致した行を並べるときと、検索がその結果に一致して呼び出しには
+`--around-lines` が一致した行を並べるときと、検索がその結果に一致して呼び出しには
 一致しなかったとき（呼び出しは前後のレコードとして出ます）を除いて、単独では
 出しません。`--limit` は JSON と同じく呼び出しの下に出した結果も数えるので、
 Markdown と HTML には上限より少ないレコードが出ることがあります。
@@ -1060,7 +1060,7 @@ Markdown と HTML には上限より少ないレコードが出ることがあ�
 サブエージェントの transcript の見出しには、種別と、1 行にまとめた目的も
 出します（例: ``- Subagent type: `Explore` ``）。
 
-`--context` を付けると、レコードは全文の代わりに一致した行を出します。
+`--around-lines` を付けると、レコードは全文の代わりに一致した行を出します。
 隣り合う行のかたまりごとに、どの行か、そのうちどれが一致したかを箇条書きで
 示し、その後に行をテキストブロックで置きます。行番号はブロックの外に置くので、
 ツールが読んだファイルの行番号など、本文の中の数字とは混ざりません。
@@ -1102,7 +1102,7 @@ transcript ファイルごとの区切りには、プロジェクト、セッシ
   コピーしても読めるよう、`-` と `+` は残します。
 - 返答・思考・要約は Markdown として描画します（表と取り消し線を含む）。
   依頼文・入力・出力は書かれたままに出します。`--around-records` が足したレコードは
-  薄く出し、`--context` が並べる行のうち一致した行を強調します。
+  薄く出し、`--around-lines` が並べる行のうち一致した行を強調します。
 - 長い出力は切らず、枠の中でスクロールします。切るときは `--tool-chars` を使います。
 - ページはシステムのダークモードに従います。印刷や PDF への保存では、
   Chrome と Edge 131、Firefox 143、Safari 18.4 以降なら折りたたみがすべて

@@ -254,7 +254,7 @@ pub struct Choice {
 }
 
 /// A line of a record that `--grep` matched, or one around it, for
-/// `--context`.
+/// `--around-lines`.
 #[derive(Clone, Debug, Eq, PartialEq, Serialize)]
 #[expect(
     clippy::arbitrary_source_item_ordering,
@@ -288,9 +288,9 @@ pub struct Search {
     /// Whether `--grep` matched the record: `false` for one `--around-records`
     /// adds next to a match, `true` otherwise.
     pub matched: bool,
-    /// The lines `--grep` matched and, with `--context`, those around
+    /// The lines `--grep` matched and, with `--around-lines`, those around
     /// them, in order: in JSON and JSON Lines whenever a pattern without a
-    /// leading `!` is given, in Markdown only with `--context`. Empty
+    /// leading `!` is given, in Markdown only with `--around-lines`. Empty
     /// otherwise, or when no single line matched.
     pub matches: Vec<MatchLine>,
 }

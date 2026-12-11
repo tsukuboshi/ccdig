@@ -1,6 +1,6 @@
 //! Tests for collecting records from transcripts: the order of masking and
 //! filtering, titles for sub-agents, resumed copies, tokens, and the lines
-//! `--context` lists.
+//! `--around-lines` lists.
 
 mod properties;
 

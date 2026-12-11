@@ -61,7 +61,7 @@ const KIND_FLAGS: [&str; 2] = ["--kind", "--kinds"];
                   \x20 # Review how you use Claude Code\n\
                   \x20 ccdig records --type result --tool Bash --status error --subagents --format md\n\
                   \n\
-                  ccdig records --help lists --type, --tool, --status, --skill, --subagents, --around-records, and --context,\n\
+                  ccdig records --help lists --type, --tool, --status, --skill, --subagents, --around-records, and --around-lines,\n\
                   and the flags the commands share: the filters, --mask, --limit, and --format, which digest does not take.",
     disable_help_subcommand = true,
     version = concat!("v", env!("CARGO_PKG_VERSION"))
@@ -244,8 +244,8 @@ pub enum Command {
                       \x20 ccdig records --type prompt,reply,call --fields '!result' --format html\n\
                       List the records around each match with --around-records, as in\n\
                       \x20 ccdig records --type prompt,reply,call --igrep deploy --around-records 2 --format md\n\
-                      or the lines around it in each record with --context, as in\n\
-                      \x20 ccdig records --type call --tool Bash --igrep error --context 3 --format md\n\
+                      or the lines around it in each record with --around-lines, as in\n\
+                      \x20 ccdig records --type call --tool Bash --igrep error --around-lines 3 --format md\n\
                       Read on where --tool-chars or --message-chars cut a text off with the\n\
                       range the cut names, as in\n\
                       \x20 ccdig records --type call --tool-chars 2001-4000\n\
@@ -292,7 +292,12 @@ pub enum Command {
         /// this many lines before and after each, in `matches`; Markdown
         /// and HTML print those lines in place of the whole text [default:
         /// 0 in JSON and JSON Lines, none in Markdown and HTML].
-        #[arg(long, value_name = "N", help_heading = "Output", display_order = 61)]
+        #[arg(
+            long = "around-lines",
+            value_name = "N",
+            help_heading = "Records",
+            display_order = 12
+        )]
         context: Option<usize>,
         /// Keep only the last reply of each turn, what the turn came to
         /// (true), or only the replies before it (false); the other types
@@ -621,7 +626,7 @@ pub struct Common {
     /// masking, or with a leading !, leave them out (repeatable): given
     /// more than once, a record matches one of those without a !, or with
     /// --grep-mode all, every one; in records, --around-records lists the
-    /// records and --context the lines around a match, and in sessions, they
+    /// records and --around-lines the lines around a match, and in sessions, they
     /// search the records of the types --type picks.
     #[arg(
         long = "grep",

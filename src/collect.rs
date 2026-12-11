@@ -58,7 +58,7 @@ pub struct Reading {
     /// including patterns to count, for the note that says a search would
     /// find more with `--type`; `None` not to count any.
     pub elsewhere: Option<Types>,
-    /// With `--context`, how many lines around each line `--grep` matched
+    /// With `--around-lines`, how many lines around each line `--grep` matched
     /// to list in a record's `matches`.
     pub excerpt: Option<usize>,
     /// For `stats --by grep`: whether to note in each record which of the
@@ -170,7 +170,7 @@ pub trait Select: Record {
         None
     }
 
-    /// The texts `--context` lists lines of, each named for `field`:
+    /// The texts `--around-lines` lists lines of, each named for `field`:
     /// `text` by default.
     fn grep_fields(&self) -> Vec<(String, Cow<'_, str>)> {
         vec![("text".to_owned(), self.grep_text())]
@@ -207,7 +207,7 @@ pub trait Select: Record {
     }
 
     /// What the search made of the record, which `--around-records` and
-    /// `--context` fill in.
+    /// `--around-lines` fill in.
     fn search_mut(&mut self) -> &mut Search;
 
     /// Where the record's line is, whose block `gather` fills in.

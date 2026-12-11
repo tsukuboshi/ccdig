@@ -1,5 +1,5 @@
 //! The lines of a record that `--grep` matched, with the lines around
-//! them, for `--context`.
+//! them, for `--around-lines`.
 
 use alloc::borrow::Cow;
 
