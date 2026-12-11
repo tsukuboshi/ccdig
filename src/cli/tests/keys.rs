@@ -5,7 +5,7 @@ use core::error::Error;
 
 use serde_json::{Value, json};
 
-use super::{History, json_lines};
+use super::{History, fixture_time, json_lines};
 use crate::testing::{TestResult, check_eq};
 
 /// The records `args` print from the `kinds` fixture, parsed.
@@ -231,6 +231,45 @@ fn only_a_call_of_exit_plan_mode_says_whether_its_plan_is_missing() -> TestResul
             json!({"tool": "Read", "plan_missing": null}),
         ],
         "calls of other tools",
+    )?;
+    Ok(())
+}
+
+#[test]
+fn a_line_that_does_not_say_its_head_writes_null() -> TestResult {
+    let history = History::new("root")?;
+    history.write(
+        "-Users-alice-blog/nnnn.jsonl",
+        fixture_time()?,
+        &[
+            r#"{"type":"user","sessionId":"nnnn","timestamp":"2026-10-15T00:00:00Z","message":{"role":"user","content":"hello"}}"#,
+        ],
+    )?;
+    let prompts = json_lines(history.run(&[
+        "records",
+        "--session",
+        "nnnn",
+        "--fields",
+        "agent_version,session_title,session_title_then,cwd,branch,source",
+    ]))?;
+    check_eq(
+        &prompts,
+        &vec![json!({
+            "agent_version": null,
+            "session_title": null,
+            "session_title_then": null,
+            "cwd": null,
+            "branch": null,
+            "source": {"file": "$ROOT/-Users-alice-blog/nnnn.jsonl", "line": 1_u8, "uuid": null},
+        })],
+        "a bare line",
+    )?;
+    let sessions =
+        json_lines(history.run(&["sessions", "--session", "nnnn", "--fields", "cwd,branch"]))?;
+    check_eq(
+        &sessions,
+        &vec![json!({"cwd": null, "branch": null})],
+        "its session",
     )?;
     Ok(())
 }

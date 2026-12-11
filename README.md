@@ -596,7 +596,7 @@ A record has these keys, in this order:
 | `session` | The session ID |
 | `session_titles` | Every title the session had, each once each time it changed, in order, so the topics of a long session show; `[]` without one. A resumed or forked copy leaves out the titles that came with the records it copied, keeping the last of them when it has none of its own. `records` and `stats --by session` write the last one as `session_title` |
 | `project` | The project directory's name |
-| `cwd`, `branch` | Those of the first selected prompt |
+| `cwd`, `branch` | Those of the first selected prompt, `null` when its line does not say them |
 | `file` | The transcript file |
 | `modified_at` | When the file was last written to |
 | `started_at`, `ended_at`, `prompt_count`, `first_prompt`, `match_counts`, `first_match`, `read_match_command` | As above |
@@ -970,7 +970,7 @@ the first four `Prompt`, an `answer` `Answer`, and a `plan` `Plan`.
   alone, and Markdown lists none, so it prints each record whole.
   `matches` is empty without a pattern that does not start with `!`.
 - `session_title_then` is the title the session had when the line was
-  written, empty before Claude Code wrote the first. Claude Code writes a
+  written, `null` before Claude Code wrote the first. Claude Code writes a
   title after the prompt it comes from, so the prompt that changed the
   title carries the one before. `session_title` is the last title, on
   every record of the session.
@@ -1062,13 +1062,13 @@ the first four `Prompt`, an `answer` `Answer`, and a `plan` `Plan`.
   ```
 
 - `agent_version` is the version of Claude Code that wrote the line, such
-  as `2.1.326`, and empty in transcripts older than the field.
+  as `2.1.326`, and `null` in transcripts older than the field.
 - `permission_mode` is the mode Claude Code recorded on the prompt's line,
   such as `default`, `plan`, or `auto`. It is `null` when the line does not
   say: Claude Code writes none for a slash command or in older sessions.
 - `subagent` is `null` for the session itself and the file name, such as
   `agent-1a2b`, for a sub-agent. A sub-agent's record carries the
-  `session` and `session_title` of its session; the title is empty when
+  `session` and `session_title` of its session; the title is `null` when
   the session's own transcript was last written before `--since`.
 - `subagent_type`, `subagent_description`, and `parent_tool_use_id` say
   how a sub-agent was started: its kind, such as `Explore`, what the

@@ -1877,7 +1877,7 @@ fn a_subagent_takes_the_title_even_when_its_session_has_no_selected_record() -> 
 }
 
 #[test]
-fn a_subagent_of_a_session_without_a_title_has_an_empty_title() -> TestResult {
+fn a_subagent_of_a_session_without_a_title_has_no_title() -> TestResult {
     let history = History::new("root")?;
     history.write(
         "-Users-alice-blog/jjjj.jsonl",
@@ -1906,9 +1906,9 @@ fn a_subagent_of_a_session_without_a_title_has_an_empty_title() -> TestResult {
     check_eq(&out.lines().count(), &2, "records")?;
     check_eq(
         &out.lines()
-            .all(|line| line.contains(r#""session_title":"""#)),
+            .all(|line| line.contains(r#""session_title":null"#)),
         &true,
-        "empty titles",
+        "no titles",
     )?;
     Ok(())
 }

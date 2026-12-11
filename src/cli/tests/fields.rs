@@ -347,7 +347,7 @@ fn records_carry_the_claude_code_version_unless_fields_leaves_it_out() -> TestRe
     let records = json_lines(history.run_week(&["records", "--session", "vvvv"]))?;
     check_eq(
         &strings(&records, "agent_version"),
-        &vec!["2.1.326", ""],
+        &vec!["2.1.326", "<missing>"],
         "versions",
     )?;
     let left_out = keys(

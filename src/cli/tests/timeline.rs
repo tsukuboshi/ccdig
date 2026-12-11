@@ -103,7 +103,7 @@ fn a_record_carries_the_title_the_session_had_when_it_was_written() -> TestResul
     check_eq(
         &titles("session_title_then"),
         &vec![
-            Some(""),
+            None,
             Some("Fix the build"),
             Some("Update docs for ***REDACTED***"),
         ],

@@ -165,26 +165,30 @@ pub struct Head {
     pub agent: &'static str,
     /// The version of Claude Code that wrote the line, or empty when the
     /// line does not say, as in transcripts older than the field.
+    #[serde(serialize_with = "null_if_empty")]
     pub agent_version: String,
     /// The session ID, written as `session`, the name `--session` and
     /// `--by session` use; a sub-agent's records carry the parent's.
     #[serde(rename = "session")]
     pub session_id: String,
     /// The session's last title, or empty.
+    #[serde(serialize_with = "null_if_empty")]
     pub session_title: String,
     /// The title the session had when the line was written: the last one
     /// Claude Code wrote before it, or empty before the first. Claude Code
     /// writes a title after the prompt it comes from, so the prompt that
     /// changes the title carries the one before. A sub-agent's records
     /// carry the session's last title.
+    #[serde(serialize_with = "null_if_empty")]
     pub session_title_then: String,
     /// The project directory's name.
     pub project: String,
     /// The working directory.
+    #[serde(serialize_with = "null_if_empty")]
     pub cwd: String,
     /// The git branch checked out at the time, written as `branch`, the
     /// name `--branch` and `--by branch` use.
-    #[serde(rename = "branch")]
+    #[serde(rename = "branch", serialize_with = "null_if_empty")]
     pub git_branch: String,
     /// When the line was written.
     pub timestamp: Stamp,
@@ -483,11 +487,13 @@ pub struct Session {
     pub titles: Vec<String>,
     /// The project directory's name.
     pub project: String,
-    /// The working directory of the first prompt.
+    /// The working directory of the first prompt, or empty, written as
+    /// `null`.
+    #[serde(serialize_with = "null_if_empty")]
     pub cwd: String,
     /// The git branch of the first prompt, written as `branch`, the name
-    /// `--branch` uses.
-    #[serde(rename = "branch")]
+    /// `--branch` uses, or empty, written as `null`.
+    #[serde(rename = "branch", serialize_with = "null_if_empty")]
     pub git_branch: String,
     /// The transcript file.
     pub file: String,
@@ -780,7 +786,8 @@ pub struct Source {
     pub file: String,
     /// The 1-based line number.
     pub line: usize,
-    /// The line's ID, or empty.
+    /// The line's ID, or empty, written as `null`.
+    #[serde(serialize_with = "null_if_empty")]
     pub uuid: String,
 }
 

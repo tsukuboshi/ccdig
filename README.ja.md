@@ -551,7 +551,7 @@ Claude Code は多くの思考ブロックで署名だけを残し、本文を�
 | `session` | セッション ID |
 | `session_titles` | セッションに付いたすべてのタイトル。変わるたびに 1 つずつ順に並べるので、長いセッションの話題の移り変わりが分かる。無ければ `[]`。再開や分岐で作られたコピーは、コピーしたレコードと一緒に引き継いだタイトルを除き、自分のタイトルが無ければ引き継いだうちの最後の 1 つを残す。`records` と `stats --by session` は最後のタイトルを `session_title` として書く |
 | `project` | プロジェクトのディレクトリ名 |
-| `cwd`, `branch` | 選ばれた最初の依頼文のもの |
+| `cwd`, `branch` | 選ばれた最初の依頼文のもの。その行に記録が無ければ `null` |
 | `file` | transcript のファイル |
 | `modified_at` | ファイルの最終書き込み時刻 |
 | `started_at`, `ended_at`, `prompt_count`, `first_prompt`, `match_counts`, `first_match`, `read_match_command` | 上のとおり |
@@ -913,7 +913,7 @@ Markdown と HTML の見出しは、最初の 4 つが `Prompt`、`answer` が `
   レコードを全文で出します。`!` で始まらないパターンが無ければ
   `matches` は空です。
 - `session_title_then` は、その行が書かれた時点のセッションのタイトルで、
-  Claude Code が最初のタイトルを書く前は空です。Claude Code はタイトルを
+  Claude Code が最初のタイトルを書く前は `null` です。Claude Code はタイトルを
   元になった依頼文の後に書くので、タイトルを変えた依頼文には変わる前の
   タイトルが付きます。`session_title` は最後のタイトルで、セッションの
   すべてのレコードに付きます。
@@ -999,14 +999,14 @@ Markdown と HTML の見出しは、最初の 4 つが `Prompt`、`answer` が `
   ```
 
 - `agent_version` は、その行を書いた Claude Code のバージョン（`2.1.326` など）です。
-  このキーより古い履歴では空です。
+  このキーより古い履歴では `null` です。
 - `permission_mode` は、Claude Code が依頼文の行に記録したモード
   （`default`・`plan`・`auto` など）です。行に記録が無ければ `null` で、
   スラッシュコマンドや古いセッションでは Claude Code が書きません。
 - `subagent` は、セッション本体では `null` で、サブエージェントでは
   `agent-1a2b` のようなファイル名です。サブエージェントのレコードは、
   そのセッションの `session` と `session_title` を持ちます。セッション
-  本体の transcript の最終書き込みが `--since` より前なら、タイトルは空です。
+  本体の transcript の最終書き込みが `--since` より前なら、タイトルは `null` です。
 - `subagent_type`・`subagent_description`・`parent_tool_use_id` は、
   サブエージェントがどう起動されたかを表します。順に、`Explore` のような種別、
   呼び出し側が書いた目的（本文と同じくマスクします）、起動した呼び出しの

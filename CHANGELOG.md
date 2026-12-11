@@ -167,6 +167,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - A call writes `plan_missing` always: `true` or `false` for a call of
   `ExitPlanMode`, and `null` for the other tools, in place of leaving it
   out unless it was `true`.
+- Every record writes `agent_version`, `session_title`,
+  `session_title_then`, `cwd`, `branch`, and the `uuid` of `source` as
+  `null` when the line does not say them, in place of an empty string, and
+  so does `sessions` its `cwd` and `branch`.
 
 ## [0.1.1] - 2026-12-06
 
