@@ -369,9 +369,12 @@ Nine options apply to some kinds only:
 | `--subagents` | `reply`, `thinking`, `call`, `result` | Sub-agent transcripts too |
 
 - `--tool`, `--touched`, `--denial`, `--skill`, and `--kind` are
-  repeatable and take a leading `!`, as the shared filters do. `--status`
-  takes a comma-separated list like `--type`, and `--superseded` and
-  `--final` take `true` or `false`.
+  repeatable and take a leading `!`, as the shared filters do, and
+  `--tool`, `--denial`, `--skill`, and `--kind` take a comma-separated
+  list too, as in `--kind text,slash`, as `--status`, `--type`, and
+  `--branch` do.
+  `--touched` takes a path, which can hold a comma, so it is only
+  repeated. `--superseded` and `--final` take `true` or `false`.
 - `--tool`, `--touched`, `--status`, `--denial`, `--skill`, `--kind`,
   `--superseded`, and `--final` narrow only the kinds that have what
   they test and let the other kinds through, so
@@ -745,7 +748,7 @@ of a repeatable flag on both sides add up.
 | `--tz` | Day boundaries and the times in the output, Markdown and JSON alike, in this IANA zone. Defaults to the system time zone (`TZ`, else `/etc/localtime`) |
 | `--project` | Projects whose directory name or cwd contains the value; with a leading `=`, those whose directory name is the value, or the name Claude Code gives the directory of a session started in that path, and `.` for `=` and the current directory, so a session started in a parent directory that moved under it is not one of them. `\=` starts a value that contains `=` |
 | `--session` | Sessions whose ID starts with the value, or with `current`, the session ccdig runs in |
-| `--branch` | Records on this git branch |
+| `--branch` | Records on this git branch; comma-separated or repeated, as `--branch main,develop` |
 | `--grep` | Records whose text matches the regular expression; `sessions` searches the prompts and the replies unless `--type` names other types, such as `--type prompt,reply,call,result` |
 | `--igrep` | The same, ignoring case |
 | `--grep-mode` | With `all`, records that match every `--grep` and `--igrep` pattern, not one of them (`any`, the default) |

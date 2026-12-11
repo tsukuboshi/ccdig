@@ -82,10 +82,12 @@ pub struct Cli {
 #[derive(Args)]
 pub struct Activity {
     /// Keep replies, tool calls, and tool results written while this skill
-    /// ran, or with a leading !, leave them out (repeatable).
+    /// ran, or with a leading !, leave them out (comma-separated,
+    /// repeatable).
     #[arg(
         long = "skill",
         value_name = "NAME",
+        value_delimiter = ',',
         help_heading = "Filters",
         display_order = 31
     )]
@@ -170,7 +172,7 @@ pub struct Turned {
 #[derive(Args)]
 pub struct Prompted {
     /// Keep prompts of this kind, or with a leading !, leave them out
-    /// (repeatable): text, words the user typed; slash, a slash command
+    /// (comma-separated, repeatable): text, words the user typed; slash, a slash command
     /// such as /review; bash, a command typed with !; rejection, a tool
     /// call turned down, as in "The user doesn't want to proceed with this
     /// tool use."; answer, the answers to an `AskUserQuestion` dialog; plan,
@@ -178,6 +180,7 @@ pub struct Prompted {
     #[arg(
         long = "kind",
         value_name = "KIND",
+        value_delimiter = ',',
         help_heading = "Filters",
         display_order = 32
     )]
@@ -216,10 +219,11 @@ pub struct Selection {
     pub types: Vec<RecordType>,
     /// Keep tool results whose call did not run for this reason, such
     /// as user-rejected or permission-rule, or with a leading !, leave
-    /// them out (repeatable).
+    /// them out (comma-separated, repeatable).
     #[arg(
         long = "denial",
         value_name = "KIND",
+        value_delimiter = ',',
         help_heading = "Filters",
         display_order = 30
     )]
@@ -235,10 +239,11 @@ pub struct Selection {
     )]
     pub statuses: Vec<Status>,
     /// Keep tool calls and results of this tool, or with a leading !,
-    /// leave them out (repeatable).
+    /// leave them out (comma-separated, repeatable).
     #[arg(
         long = "tool",
         value_name = "NAME",
+        value_delimiter = ',',
         help_heading = "Filters",
         display_order = 28
     )]
@@ -481,10 +486,11 @@ pub enum Command {
         #[arg(long, help_heading = "Input", display_order = 41)]
         subagents: bool,
         /// With --touched, count only the calls of this tool, or with a
-        /// leading !, leave its calls out (repeatable).
+        /// leading !, leave its calls out (comma-separated, repeatable).
         #[arg(
             long = "tool",
             value_name = "NAME",
+            value_delimiter = ',',
             help_heading = "Filters",
             display_order = 28
         )]
@@ -662,10 +668,11 @@ pub struct Common {
     )]
     pub sessions: Vec<String>,
     /// Keep records on this git branch, or with a leading !, leave them
-    /// out (repeatable).
+    /// out (comma-separated, repeatable).
     #[arg(
         long = "branch",
         value_name = "NAME",
+        value_delimiter = ',',
         help_heading = "Filters",
         display_order = 25
     )]

@@ -337,8 +337,10 @@ Claude Code は多くの思考ブロックで署名だけを残し、本文を�
 | `--subagents` | `reply`, `thinking`, `call`, `result` | サブエージェントの履歴も含める |
 
 - `--tool`・`--touched`・`--denial`・`--skill`・`--kind` は、共通の絞り込みと同じく
-  繰り返し指定でき、先頭の `!` も使えます。`--status` は `--type` と同じく
-  カンマ区切りで並べられ、`--superseded` と `--final` は `true` か `false` を
+  繰り返し指定でき、先頭の `!` も使えます。`--tool`・`--denial`・`--skill`・
+  `--kind` は、`--status`・`--type`・`--branch` と同じく `--kind text,slash` のように
+  カンマ区切りでも並べられます。`--touched` はカンマを含みうるパスを取るので、
+  繰り返しだけで指定します。`--superseded` と `--final` は `true` か `false` を
   取ります。
 - `--tool`・`--touched`・`--status`・`--denial`・`--skill`・`--kind`・
   `--superseded`・`--final` は、調べる値を持つ種類だけを絞り、持たない
@@ -696,7 +698,7 @@ ccdig digest --kind text --since 2026-11-16 --session '!current'
 | `--tz` | 日の境界と出力の時刻（Markdown も JSON も）をこの IANA タイムゾーンで扱う。既定はシステムのタイムゾーン（`TZ`、なければ `/etc/localtime`） |
 | `--project` | ディレクトリ名か cwd にこの値を含むプロジェクト。先頭に `=` を付けると、ディレクトリ名がこの値か、このパスで起動したセッションに Claude Code が付ける名前に一致するものに絞る。`.` は `=` と今の作業ディレクトリを渡すのと同じで、親ディレクトリで起動してその下へ移ったセッションは含まない。`\=` で始めると `=` を含む値の部分一致になる |
 | `--session` | ID がこの値で始まるセッション。`current` なら ccdig を実行しているセッション |
-| `--branch` | この git ブランチ上のレコード |
+| `--branch` | この git ブランチ上のレコード。`--branch main,develop` のようにカンマ区切りでも繰り返しでも指定できる |
 | `--grep` | テキストが正規表現に一致するレコード。`sessions` は、`--type` でほかの種類（例: `--type prompt,reply,call,result`）を指定しない限り、依頼文と返答を探す |
 | `--igrep` | 同じく、大文字小文字を区別せずに一致するレコード |
 | `--grep-mode` | `all` なら、`--grep` と `--igrep` のいずれか（既定の `any`）ではなく、すべてのパターンに一致するレコード |

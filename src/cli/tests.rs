@@ -1020,6 +1020,30 @@ fn a_flag_named_after_the_kind_key_points_at_type() -> TestResult {
 }
 
 #[test]
+fn the_flags_that_take_names_take_them_comma_separated_too() -> TestResult {
+    let history = History::new("root")?;
+    for (flag, first, second) in [
+        ("--kind", "text", "!slash"),
+        ("--tool", "Bash", "Edit"),
+        ("--tool", "!Bash", "!Edit"),
+        ("--denial", "user-rejected", "permission-rule"),
+        ("--skill", "review", "!deploy"),
+        ("--branch", "main", "feat/reader"),
+        ("--branch", "!main", "!feat/reader"),
+    ] {
+        let separate = history.run_week(&["records", flag, first, flag, second]);
+        let joined = format!("{first},{second}");
+        let together = history.run_week(&["records", flag, &joined]);
+        let label = format!("{flag} {joined}");
+        check_eq(&together.code, &0, &format!("{label}: {}", together.err))?;
+        check_eq(&together.out, &separate.out, &label)?;
+    }
+    let sessions = history.run_week(&["sessions", "--touched", "/tmp", "--tool", "Bash,Edit"]);
+    check_eq(&sessions.code, &0, &sessions.err)?;
+    Ok(())
+}
+
+#[test]
 fn the_old_names_of_renamed_flags_are_unknown_flags() -> TestResult {
     let history = History::new("root")?;
     for args in [

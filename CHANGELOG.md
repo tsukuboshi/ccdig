@@ -93,6 +93,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   The old names are an unknown flag and a variable ccdig does not read.
 - `sessions --pastes fold|keep` is now the switch `--keep-pastes`, in the
   form of `--no-preview` and `--no-mask`. The old flag is unknown.
+- `--kind`, `--tool`, `--denial`, `--skill`, and `--branch` take a
+  comma-separated list too, as in `--kind text,slash` or
+  `--branch main,develop`, each value with its own leading `!`, as `--type`
+  and `--status` do. A name with a comma in it is no longer taken whole.
 
 ## [0.1.1] - 2026-12-06
 
