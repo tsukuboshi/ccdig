@@ -739,7 +739,7 @@ of a repeatable flag on both sides add up.
 | `--project` | Projects whose directory name or cwd contains the value; with a leading `=`, those whose directory name is the value, or the name Claude Code gives the directory of a session started in that path, and `.` for `=` and the current directory, so a session started in a parent directory that moved under it is not one of them. `\=` starts a value that contains `=` |
 | `--session` | Sessions whose ID starts with the value, or with `current`, the session ccdig runs in |
 | `--branch` | Records on this git branch |
-| `--grep` | Records whose text matches the regular expression |
+| `--grep` | Records whose text matches the regular expression; `sessions` searches the prompts and the replies unless `--type` names other types, such as `--type prompt,reply,call,result` |
 | `--igrep` | The same, ignoring case |
 | `--grep-mode` | With `all`, records that match every `--grep` and `--igrep` pattern, not one of them (`any`, the default) |
 

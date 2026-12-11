@@ -39,6 +39,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - `sessions --help` shows how to pick the columns of the table with
   `--fields`, so a table to compare sessions can leave out the columns
   each repeats.
+- The help of `--grep` says that `sessions` searches the prompts and the
+  replies by default, and the other types with `--type`.
 
 ### Changed
 

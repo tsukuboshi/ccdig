@@ -1110,7 +1110,7 @@ fn help_shows_examples_and_where_the_record_flags_are() -> TestResult {
     for part in [
         "--grep and --igrep search the prompts and replies, and count the matches\nof each session",
         "  ccdig sessions --igrep deploy --type prompt,reply,call,result --subagents --format md\n",
-        "in sessions, they search the records of the types --type picks",
+        "in sessions, they search the prompts and the replies by default, and with --type the records of the types it picks, such as --type prompt,reply,call,result",
         "Given more than once, they keep the sessions that match one of them; keep\nthose that match every one, each in any of their records, as in\n  ccdig sessions --igrep deploy --igrep rollback --grep-mode all --format md\n",
         "Run from inside Claude Code, a search finds the prompt that asked for it,\nand says so on stderr; leave out the session it runs in with\n--session '!current', as in\n  ccdig sessions --session '!current' --igrep deploy --format md\n",
         "started_at and first_prompt are those of the first prompt selected, so for a\nsession resumed in the range, --since lists it from the prompt it resumed with;\nkeep the sessions that started in a week, from their first prompt, with\n  ccdig sessions --started-since 2026-11-16 --started-until 2026-11-22\n",

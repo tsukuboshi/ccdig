@@ -673,8 +673,10 @@ pub struct Common {
     /// masking, or with a leading !, leave them out (repeatable): given
     /// more than once, a record matches one of those without a !, or with
     /// --grep-mode all, every one; in records, --around-records lists the
-    /// records and --around-lines the lines around a match, and in sessions, they
-    /// search the records of the types --type picks.
+    /// records and --around-lines the lines around a match, and in sessions,
+    /// they search the prompts and the replies by default, and with --type
+    /// the records of the types it picks, such as --type
+    /// prompt,reply,call,result.
     #[arg(
         long = "grep",
         value_name = "REGEX",
