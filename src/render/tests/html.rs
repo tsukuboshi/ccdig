@@ -758,7 +758,7 @@ fn searched_session() -> Result<Session, Box<dyn Error>> {
             text: "use <b>bold</b>\nsecond line".to_owned(),
             spans: vec![[4, 15]],
         }),
-        title: "<script>x</script>".to_owned(),
+        titles: vec!["<script>x</script>".to_owned()],
         ..first
     })
 }

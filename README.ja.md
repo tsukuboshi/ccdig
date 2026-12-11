@@ -227,8 +227,8 @@ ccdig stats --by skill --type reply,call --since 2026-10-01 --sort output
 
 # 1 か月分のセッションの所要時間（分）を、秒で出した時刻から計算する
 ccdig sessions --since 2026-10-01 --until 2026-10-31 --time-format unix \
-  --fields session_title,started_at,ended_at |
-  jq '{session_title, minutes: ((.ended_at - .started_at) / 60 | floor)}'
+  --fields session_titles,started_at,ended_at |
+  jq '{title: .session_titles[-1], minutes: ((.ended_at - .started_at) / 60 | floor)}'
 
 # 写したトランスクリプトの 1 か月分を、スクリプト向けに JSON で集計する
 ccdig stats --by project,month --since 2026-10-01 --until 2026-10-31 \
@@ -469,9 +469,12 @@ Claude Code は多くの思考ブロックで署名だけを残し、本文を�
   `[]` です。
 - Markdown と HTML は、`started_at`・`ended_at`・`session_id`・
   `project`・`cwd`・`git_branch`・`prompt_count`・`models`・
-  `first_prompt`・`session_title` をこの順に表にします。一致があれば
+  `first_prompt`・`session_titles` をこの順に表にします。一致があれば
   `match_counts` と `first_match` を `prompt_count` の後に加えます。
   `--fields` で除いたキーの列は出しません。
+  Title 列は `Plan the move → Move the blog` のように最初と最後のタイトルを
+  出し、同じなら 1 つだけ出します。`--fields` で `session_titles` を指定すると
+  すべてのタイトルを出します。
 - `first_match` は、そのセッションで検索が最初に一致したレコードです。
   レコードを読まずにセッションを見極められます。中身は `type`・`timestamp`・
   本文でパターンが一致した行番号 `line`・その行（マスク後、1 行にまとめて
@@ -512,7 +515,7 @@ Claude Code は多くの思考ブロックで署名だけを残し、本文を�
 | --- | --- |
 | `agent` | `claude-code` |
 | `session_id` | セッション ID |
-| `session_title` | セッションの最後のタイトル。無ければ空。`records` と `stats --by session` と同じキー名 |
+| `session_titles` | セッションに付いたすべてのタイトル。変わるたびに 1 つずつ順に並べるので、長いセッションの話題の移り変わりが分かる。無ければ `[]`。再開や分岐で作られたコピーは、コピーしたレコードと一緒に引き継いだタイトルを除き、自分のタイトルが無ければ引き継いだうちの最後の 1 つを残す。`records` と `stats --by session` は最後のタイトルを `session_title` として書く |
 | `project` | プロジェクトのディレクトリ名 |
 | `cwd`, `git_branch` | 選ばれた最初の依頼文のもの |
 | `file` | transcript のファイル |
@@ -649,7 +652,7 @@ ccdig digest --kind text --since 2026-11-16 --session '!current'
 この 2 つの意味は「JSON の包み」の節にあります。
 
 ```json
-{"version":"0.1.1","schema":21,"filter":"strict-v6"}
+{"version":"0.1.1","schema":22,"filter":"strict-v6"}
 ```
 
 ## 共通オプション
@@ -1042,7 +1045,7 @@ Markdown と HTML の見出しは、最初の 4 つが `Prompt`、`answer` が `
 `--format json` は、レコードをバージョンと実行時のフラグで包みます。
 
 ```json
-{"schema":21,"filter":"strict-v6","ccdig":"0.1.1",
+{"schema":22,"filter":"strict-v6","ccdig":"0.1.1",
  "run":{"since":"2026-10-05","until":"2026-10-11","tz":"Asia/Tokyo",
         "mask":["email","user"],"mask_values":["repo","person"],
         "no_mask":false},

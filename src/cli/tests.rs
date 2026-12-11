@@ -1049,7 +1049,7 @@ fn version_and_help() -> TestResult {
     check_eq(&json.code, &0, &json.err)?;
     check_eq(
         &json.out,
-        &format!("{{\"version\":\"{VERSION}\",\"schema\":21,\"filter\":\"strict-v6\"}}\n"),
+        &format!("{{\"version\":\"{VERSION}\",\"schema\":22,\"filter\":\"strict-v6\"}}\n"),
         "version --format json",
     )?;
     for flag in ["--version", "-V"] {
@@ -1306,7 +1306,7 @@ fn sessions_help_shows_how_to_keep_the_output_small() -> TestResult {
     let history = History::new("root")?;
     let help = history.run(&["sessions", "--help"]).out;
     for example in [
-        "ccdig sessions --fields session_id,started_at,session_title --limit 20",
+        "ccdig sessions --fields session_id,started_at,session_titles --limit 20",
         "ccdig sessions --started-since 2026-11-16 --format md",
     ] {
         check_eq(&help.contains(example), &true, example)?;
@@ -1314,7 +1314,7 @@ fn sessions_help_shows_how_to_keep_the_output_small() -> TestResult {
     let small = json_lines(history.run(&[
         "sessions",
         "--fields",
-        "session_id,started_at,session_title",
+        "session_id,started_at,session_titles",
         "--limit",
         "20",
     ]))?;
@@ -1328,7 +1328,7 @@ fn sessions_help_shows_how_to_keep_the_output_small() -> TestResult {
         .collect();
     check_eq(
         &keys.first(),
-        &Some(&strings_of(&["session_id", "session_title", "started_at"])),
+        &Some(&strings_of(&["session_id", "session_titles", "started_at"])),
         "the example names keys sessions writes",
     )?;
     Ok(())
@@ -2825,7 +2825,7 @@ fn the_json_envelope_records_how_the_output_was_made() -> TestResult {
     )?;
     check_eq(
         &document.get("schema"),
-        &Some(&serde_json::json!(21_i32)),
+        &Some(&serde_json::json!(22_i32)),
         "schema",
     )?;
     check_eq(

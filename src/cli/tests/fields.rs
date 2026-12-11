@@ -158,14 +158,14 @@ fn fields_names_an_unknown_key() -> TestResult {
     for (args, want) in [
         (
             &["sessions", "--fields", "txt"][..],
-            "ccdig: --fields: unknown key \"txt\": use agent, session_id, session_title, project, cwd, git_branch, file, mtime, started_at, ended_at, prompt_count, first_prompt, match_counts, first_match, usage, models, resume, or resume_unavailable\n",
+            "ccdig: --fields: unknown key \"txt\": use agent, session_id, session_titles, project, cwd, git_branch, file, mtime, started_at, ended_at, prompt_count, first_prompt, match_counts, first_match, usage, models, resume, or resume_unavailable\n",
         ),
         (
-            &["sessions", "--fields", "!session_title,!txt"][..],
-            "ccdig: --fields: unknown key \"txt\": use agent, session_id, session_title, project, cwd, git_branch, file, mtime, started_at, ended_at, prompt_count, first_prompt, match_counts, first_match, usage, models, resume, or resume_unavailable\n",
+            &["sessions", "--fields", "!session_titles,!txt"][..],
+            "ccdig: --fields: unknown key \"txt\": use agent, session_id, session_titles, project, cwd, git_branch, file, mtime, started_at, ended_at, prompt_count, first_prompt, match_counts, first_match, usage, models, resume, or resume_unavailable\n",
         ),
         (
-            &["sessions", "--fields", "first_prompt,title"][..],
+            &["records", "--fields", "text,title"][..],
             "ccdig: --fields: \"title\" is now \"session_title\"\n",
         ),
         (
@@ -252,7 +252,7 @@ fn fields_picks_what_markdown_shows_by_the_same_keys() -> TestResult {
         "--format",
         "md",
         "--fields",
-        "session_id,session_title",
+        "session_id,session_titles",
     ]);
     check_eq(&sessions.code, &0, &sessions.err)?;
     check_eq(

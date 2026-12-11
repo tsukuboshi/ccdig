@@ -251,8 +251,8 @@ ccdig stats --by skill --type reply,call --since 2026-10-01 --sort output
 
 # How many minutes each session of a month ran, from the times as seconds
 ccdig sessions --since 2026-10-01 --until 2026-10-31 --time-format unix \
-  --fields session_title,started_at,ended_at |
-  jq '{session_title, minutes: ((.ended_at - .started_at) / 60 | floor)}'
+  --fields session_titles,started_at,ended_at |
+  jq '{title: .session_titles[-1], minutes: ((.ended_at - .started_at) / 60 | floor)}'
 
 # A month's counts from a copy of the transcripts, as JSON for a script
 ccdig stats --by project,month --since 2026-10-01 --until 2026-10-31 \
@@ -511,9 +511,12 @@ the prompts. `--format` takes `jsonl` (default), `json`, `md`, or `html`.
   `[]`.
 - Markdown and HTML show `started_at`, `ended_at`, `session_id`,
   `project`, `cwd`, `git_branch`, `prompt_count`, `models`,
-  `first_prompt`, and `session_title` as a table in this order, with
+  `first_prompt`, and `session_titles` as a table in this order, with
   `match_counts` and `first_match` after `prompt_count` when there are
   matches. `--fields` leaves out the columns of the keys it leaves out.
+  The Title column shows the first title and the last, as
+  `Plan the move → Move the blog`, or one when they are the same, and
+  every title when `--fields` names `session_titles`.
 - `first_match` holds the first record a search matched in the
   session, so it can be judged without reading its records: its `type`,
   `timestamp`, the `line` a pattern matched in its text, and that line,
@@ -554,7 +557,7 @@ A record has these keys, in this order:
 | --- | --- |
 | `agent` | `claude-code` |
 | `session_id` | The session ID |
-| `session_title` | The session's last title, or empty, under the name `records` and `stats --by session` give it |
+| `session_titles` | Every title the session had, each once each time it changed, in order, so the topics of a long session show; `[]` without one. A resumed or forked copy leaves out the titles that came with the records it copied, keeping the last of them when it has none of its own. `records` and `stats --by session` write the last one as `session_title` |
 | `project` | The project directory's name |
 | `cwd`, `git_branch` | Those of the first selected prompt |
 | `file` | The transcript file |
@@ -696,7 +699,7 @@ prints the version together with `schema` and `filter`, described under
 JSON envelope:
 
 ```json
-{"version":"0.1.1","schema":21,"filter":"strict-v6"}
+{"version":"0.1.1","schema":22,"filter":"strict-v6"}
 ```
 
 ## Shared options
@@ -1103,7 +1106,7 @@ the first four `Prompt`, an `answer` `Answer`, and a `plan` `Plan`.
 run:
 
 ```json
-{"schema":21,"filter":"strict-v6","ccdig":"0.1.1",
+{"schema":22,"filter":"strict-v6","ccdig":"0.1.1",
  "run":{"since":"2026-10-05","until":"2026-10-11","tz":"Asia/Tokyo",
         "mask":["email","user"],"mask_values":["repo","person"],
         "no_mask":false},

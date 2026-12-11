@@ -676,6 +676,7 @@ fn cell(page: &mut Page, value: Cell<'_>, zone: &TimeZone, lang: Lang) -> Result
             page.tag("</time>");
         }
         Cell::Title(title) => page.text(&words::plain_title(lang, title)),
+        Cell::Titles(titles, all) => page.text(&words::plain_titles(lang, titles, all)),
         Cell::Tokens(count) => page.text(&count.to_string()),
     }
     Ok(())

@@ -37,6 +37,13 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   replies matched first, so one that only quoted a word in a reply comes
   later, and `--sort total-matches` counts every type, as `matches` did;
   as many are ordered by the matches of every type, then by time.
+- `sessions` writes `session_titles`, every title a session had, each
+  once each time it changed, in place of `session_title`, the last one,
+  so a long session shows each of its topics. The Title column of
+  Markdown and HTML shows the first title and the last, as
+  `Plan the move → Move the blog`, and every title when `--fields` names
+  `session_titles`. `records` and `stats --by session` still write
+  `session_title`. The schema is now 22.
 - `sessions` folds a paste in `first_prompt` into
   `[pasted N chars: line…]`, adding the first line of the paste that is
   not blank, cut to 40 characters, so what was pasted can be told. The

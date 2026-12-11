@@ -52,6 +52,10 @@ pub struct Read<T> {
     pub title: String,
     /// What masking the title counted.
     pub title_masked: Counts,
+    /// In a session's own transcript, every title it had, masked, each
+    /// once each time it changed, with what masking it counted and its
+    /// line.
+    pub titles: Vec<(String, Counts, usize)>,
     /// With `Reading::touches`, the calls that touched a `--touched` path.
     pub touches: Option<Touches>,
     /// The tokens of each response in the range, by response ID.
@@ -321,6 +325,9 @@ impl Skipped {
 struct Titles {
     /// The last title seen, as written.
     last: String,
+    /// In the session's own transcript, each title as `then` held it,
+    /// with what masking it counted and its line, in the order seen.
+    seen: Vec<(String, Counts, usize)>,
     /// `last` masked, or empty in a sub-agent's transcript, whose records
     /// take their session's title.
     then: String,
@@ -332,8 +339,8 @@ impl Titles {
     /// Notes the title of an `ai-title` line. The title is regenerated as a
     /// session goes on and the last wins; Claude Code writes the same title
     /// again and again, so it is masked only when it changes, and only in
-    /// the session's `own` transcript.
-    fn see(&mut self, title: String, own: bool, mask: &Mask) {
+    /// the session's `own` transcript, where it is noted with its `line`.
+    fn see(&mut self, title: String, (own, line): (bool, usize), mask: &Mask) {
         if title.is_empty() || title == self.last {
             return;
         }
@@ -341,6 +348,8 @@ impl Titles {
         if own {
             self.then_masked = Counts::default();
             self.then = mask.text(&self.last, &mut self.then_masked).0;
+            self.seen
+                .push((self.then.clone(), self.then_masked.clone(), line));
         }
     }
 
@@ -825,7 +834,7 @@ where
     for item in &mut lines {
         let (line, entry) = item.map_err(|error| format!("read transcript: {error}"))?;
         if entry.role == Role::AiTitle {
-            titles.see(entry.title, file.parent.is_none(), mask);
+            titles.see(entry.title, (file.parent.is_none(), line), mask);
             continue;
         }
         if cwd.is_empty() {
@@ -903,6 +912,7 @@ where
         },
         title: masked_title,
         title_masked,
+        titles: mem::take(&mut titles.seen),
         touches: touching,
         usage: used,
     })

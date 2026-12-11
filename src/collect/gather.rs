@@ -40,6 +40,9 @@ pub struct FileRecords<'file, T> {
     pub opened: bool,
     /// The records, each with its block's index in the line.
     pub records: Vec<(usize, T)>,
+    /// Every title of a session's own transcript, masked, each once each
+    /// time it changed, with what masking it counted and its line.
+    pub titles: Vec<(String, Counts, usize)>,
     /// With `Reading::touches`, the calls that touched a `--touched` path,
     /// its sub-agents' too.
     pub touches: Option<Touches>,
@@ -94,6 +97,7 @@ where
             })
             .collect();
         let near = near_a_match(&session.records, &fresh, reading.around);
+        let copied = copied_until(&session.records, &fresh);
         let kept: Vec<T> = session
             .records
             .into_iter()
@@ -108,6 +112,7 @@ where
                 record
             })
             .collect();
+        let titles = own_titles(session.titles, copied);
         let (Some(first), Some(last)) = (kept.first(), kept.last()) else {
             continue;
         };
@@ -137,7 +142,7 @@ where
         let (usage, models) = unpriced(session.usage, &mut priced, mask, &mut models_masked);
         let head = first.head();
         let last_kept = last.head().timestamp;
-        let mut masked = printed(first, first_match.as_ref());
+        let mut masked = printed(first, first_match.as_ref(), &titles);
         masked.merge(&models_masked);
         // `printed` counted the path with the first record.
         let shown_file = mask.meta(&session.file.path.to_string_lossy(), &mut Counts::default());
@@ -148,7 +153,7 @@ where
             corpus.sessions.push(Session {
                 agent: AGENT,
                 id: head.session_id.clone(),
-                title: head.session_title.clone(),
+                titles: titles.into_iter().map(|(title, _, _)| title).collect(),
                 project: head.project.clone(),
                 cwd: head.cwd.clone(),
                 git_branch: head.git_branch.clone(),
@@ -377,21 +382,55 @@ pub fn inherit_title<T>(
     }
 }
 
-/// What masking counted in what a session's record prints: the shared
-/// keys and the text of `first`, its first record, and `earliest`, its
-/// first match. The own counts of `first` hold those of its file's path
-/// too, and a session's records all come from its file, so they count the
-/// session's `file`.
-fn printed<T>(first: &T, earliest: Option<&Mention>) -> Counts
+/// What masking counted in what a session's record prints: the metadata
+/// and the text of `first`, its first record, `earliest`, its first match,
+/// and each of its `titles` once, without the titles `first` counted for
+/// `records`.
+/// The own counts of `first` hold those of its file's path too, and a
+/// session's records all come from its file, so they count the session's
+/// `file`.
+fn printed<T>(first: &T, earliest: Option<&Mention>, titles: &[(String, Counts, usize)]) -> Counts
 where
     T: Select,
 {
-    let mut masked = first.head().masked.clone();
+    let mut masked = first.head().meta_masked.clone();
+    for title in titles {
+        masked.merge(&title.1);
+    }
     if let Some(found) = earliest {
         masked.merge(found.masked());
     }
     masked.merge(first.own_masked());
     masked
+}
+
+/// The line of the first of `records` that is `fresh` when one before it
+/// is not, as in a resumed or forked copy, which starts with the records of
+/// the session it copied; `None` otherwise.
+fn copied_until<T>(records: &[(usize, T)], fresh: &[bool]) -> Option<usize>
+where
+    T: Record,
+{
+    let first = fresh.iter().position(|&is_fresh| is_fresh)?;
+    (first > 0).then(|| records.get(first).map(|pair| pair.1.source().line))?
+}
+
+/// The titles of a session that are its own: in a copy, those after
+/// `copied_until`, as those before it came with the records it copied; or
+/// when it has none of its own, the last it took, so it keeps a title.
+fn own_titles(
+    titles: Vec<(String, Counts, usize)>,
+    copied_until: Option<usize>,
+) -> Vec<(String, Counts, usize)> {
+    let Some(start) = copied_until else {
+        return titles;
+    };
+    let (taken, own): (Vec<_>, Vec<_>) = titles.into_iter().partition(|title| title.2 < start);
+    if own.is_empty() {
+        taken.into_iter().last().into_iter().collect()
+    } else {
+        own
+    }
 }
 
 /// The command that resumes session `id` in `cwd`, the unmasked

@@ -212,3 +212,198 @@ fn models_are_masked_as_the_model_of_a_record_is_and_counted() -> TestResult {
     )?;
     Ok(())
 }
+
+/// Adds session `tttt` to `history`, with a prompt, a title line of each
+/// of `titles` in order, and a prompt after them.
+fn with_titles(history: &History, titles: &[&str]) -> Result<(), Box<dyn Error>> {
+    let mut lines = vec![
+        r#"{"type":"user","uuid":"t-1","sessionId":"tttt","timestamp":"2026-10-15T00:00:00Z","message":{"role":"user","content":"start"}}"#.to_owned(),
+    ];
+    lines.extend(titles.iter().map(|title| {
+        serde_json::json!({"type": "ai-title", "sessionId": "tttt", "aiTitle": title}).to_string()
+    }));
+    lines.push(
+        r#"{"type":"user","uuid":"t-2","sessionId":"tttt","timestamp":"2026-10-15T00:01:00Z","message":{"role":"user","content":"go on"}}"#.to_owned(),
+    );
+    let refs: Vec<&str> = lines.iter().map(String::as_str).collect();
+    history.write("-Users-alice-blog/tttt.jsonl", fixture_time()?, &refs)?;
+    Ok(())
+}
+
+#[test]
+fn session_titles_lists_every_title_once_each_time_it_changes() -> TestResult {
+    let history = History::new("root")?;
+    with_titles(
+        &history,
+        &[
+            "Plan the move",
+            "Plan the move",
+            "Move the blog",
+            "Plan the move",
+        ],
+    )?;
+    let session = the_session(&history, "tttt", &[])?;
+    check_eq(
+        &session.get("session_titles"),
+        &Some(&serde_json::json!([
+            "Plan the move",
+            "Move the blog",
+            "Plan the move"
+        ])),
+        &session.to_string(),
+    )?;
+    check_eq(&session.get("session_title"), &None, &session.to_string())?;
+    Ok(())
+}
+
+#[test]
+fn the_title_column_shows_the_first_and_the_last_title_or_every_one_when_named() -> TestResult {
+    let history = History::new("root")?;
+    with_titles(
+        &history,
+        &["Plan the move", "Fix the links", "Move the blog"],
+    )?;
+    let table = |fields: &[&str]| {
+        let mut args = vec!["sessions", "--session", "tttt", "--format", "md"];
+        args.extend_from_slice(fields);
+        history.run_week(&args).out
+    };
+    let default = table(&[]);
+    check_eq(
+        &default.contains(" | Plan the move \u{2192} Move the blog |"),
+        &true,
+        &default,
+    )?;
+    let named = table(&["--fields", "session_id,session_titles"]);
+    check_eq(
+        &named.contains(" | Plan the move \u{2192} Fix the links \u{2192} Move the blog |"),
+        &true,
+        &named,
+    )?;
+    let one = History::new("root")?;
+    with_titles(&one, &["Plan the move", "Plan the move"])?;
+    let same = one
+        .run_week(&["sessions", "--session", "tttt", "--format", "md"])
+        .out;
+    check_eq(&same.contains(" | Plan the move |"), &true, &same)?;
+    check_eq(&same.contains('\u{2192}'), &false, &same)?;
+    Ok(())
+}
+
+#[test]
+fn the_mask_report_counts_each_title_of_a_session_once() -> TestResult {
+    let history = History::new("root")?;
+    let key = format!("AKIA{}", "Q".repeat(16));
+    let lines = [
+        r#"{"type":"user","uuid":"k-1","sessionId":"kkkk","timestamp":"2026-10-13T00:00:00Z","message":{"role":"user","content":"rotate it"}}"#.to_owned(),
+        serde_json::json!({"type": "ai-title", "sessionId": "kkkk", "aiTitle": format!("Rotate {key} key")}).to_string(),
+        r#"{"type":"user","uuid":"k-2","sessionId":"kkkk","timestamp":"2026-10-13T12:00:00Z","message":{"role":"user","content":"go on"}}"#.to_owned(),
+        serde_json::json!({"type": "ai-title", "sessionId": "kkkk", "aiTitle": "Plain title"}).to_string(),
+    ];
+    let refs: Vec<&str> = lines.iter().map(String::as_str).collect();
+    history.write("-Users-alice-blog/kkkk.jsonl", fixture_time()?, &refs)?;
+    for since in ["2026-10-13", "2026-10-13T06:00"] {
+        let ran = history.run(&[
+            "sessions",
+            "--session",
+            "kkkk",
+            "--since",
+            since,
+            "--until",
+            "2026-10-19",
+            "--tz",
+            "UTC",
+            "--mask-report",
+            "json",
+        ]);
+        check_eq(&ran.code, &0, &ran.err)?;
+        check_eq(ran.err.as_str(), "{\"masked\":{\"aws-key-id\":1}}\n", since)?;
+    }
+    Ok(())
+}
+
+#[test]
+fn session_titles_is_empty_without_a_title() -> TestResult {
+    let history = History::new("root")?;
+    with_titles(&history, &[])?;
+    let session = the_session(&history, "tttt", &[])?;
+    check_eq(
+        &session.get("session_titles"),
+        &Some(&serde_json::json!([])),
+        &session.to_string(),
+    )?;
+    Ok(())
+}
+
+#[test]
+fn a_copy_lists_its_own_titles_and_not_those_it_inherits() -> TestResult {
+    let history = History::new("root")?;
+    let prompt = |uuid: &str, session: &str, at: &str| {
+        serde_json::json!({"type": "user", "uuid": uuid, "sessionId": session, "timestamp": at, "message": {"role": "user", "content": format!("prompt {uuid}")}}).to_string()
+    };
+    let title = |session: &str, text: &str| {
+        serde_json::json!({"type": "ai-title", "sessionId": session, "aiTitle": text}).to_string()
+    };
+    let original = vec![
+        prompt("o-1", "kkkk", "2026-10-13T01:00:00Z"),
+        title("kkkk", "A"),
+        prompt("o-2", "kkkk", "2026-10-13T02:00:00Z"),
+        title("kkkk", "B"),
+    ];
+    let mut titled = original.clone();
+    titled.extend([
+        prompt("c-1", "mmmm", "2026-10-13T03:00:00Z"),
+        title("mmmm", "C"),
+    ]);
+    let mut untitled = original.clone();
+    untitled.push(prompt("d-1", "nnnn", "2026-10-13T04:00:00Z"));
+    for (file, lines) in [("kkkk", &original), ("mmmm", &titled), ("nnnn", &untitled)] {
+        let refs: Vec<&str> = lines.iter().map(String::as_str).collect();
+        history.write(
+            &format!("-Users-alice-blog/{file}.jsonl"),
+            fixture_time()?,
+            &refs,
+        )?;
+    }
+    let ran = history.run_week(&[
+        "sessions",
+        "--project",
+        "blog",
+        "--fields",
+        "session_id,session_titles",
+    ]);
+    check_eq(&ran.code, &0, &ran.err)?;
+    let rows: Vec<Value> = ran
+        .out
+        .lines()
+        .map(serde_json::from_str::<Value>)
+        .collect::<Result<_, _>>()?;
+    let listed: Vec<(Option<&Value>, Option<&Value>)> = rows
+        .iter()
+        .filter(|row| {
+            row.get("session_id")
+                .and_then(Value::as_str)
+                .is_some_and(|id| id.len() == 4 && id != "aaaa")
+        })
+        .map(|row| (row.get("session_id"), row.get("session_titles")))
+        .collect();
+    check_eq(
+        &listed,
+        &vec![
+            (
+                Some(&serde_json::json!("kkkk")),
+                Some(&serde_json::json!(["A", "B"])),
+            ),
+            (
+                Some(&serde_json::json!("mmmm")),
+                Some(&serde_json::json!(["C"])),
+            ),
+            (
+                Some(&serde_json::json!("nnnn")),
+                Some(&serde_json::json!(["B"])),
+            ),
+        ],
+        &ran.out,
+    )?;
+    Ok(())
+}

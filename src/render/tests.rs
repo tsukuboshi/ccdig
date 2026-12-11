@@ -59,6 +59,7 @@ fn blog_head(time: &str) -> Result<Head, String> {
         git_branch: "main".to_owned(),
         timestamp: at(time)?,
         turn: 0,
+        meta_masked: Counts::default(),
     })
 }
 
@@ -146,7 +147,7 @@ fn sample_session() -> Result<Session, String> {
         masked: Counts::default(),
         agent: AGENT,
         id: BLOG_SESSION.to_owned(),
-        title: "Weekly report | draft".to_owned(),
+        titles: vec!["Weekly report | draft".to_owned()],
         project: "-Users-alice-blog".to_owned(),
         cwd: "/Users/alice/blog".to_owned(),
         git_branch: "main".to_owned(),

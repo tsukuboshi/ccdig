@@ -329,6 +329,7 @@ impl Spot<'_> {
             timestamp: self.timestamp,
             turn: 0,
             masked: self.title_masked.clone(),
+            meta_masked: Counts::default(),
         }
     }
 
@@ -550,6 +551,7 @@ where
                         mentions: read.mentions,
                         opened: true,
                         records: read.records,
+                        titles: read.titles,
                         touches: read.touches,
                         usage: read.usage,
                     });

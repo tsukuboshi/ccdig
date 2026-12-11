@@ -28,7 +28,7 @@ pub const SESSION_COLUMNS: [Column; 12] = [
     Column::text("first_match", "First match", "最初の一致"),
     Column::text("models", "Models", "モデル"),
     Column::text("first_prompt", "First prompt", "最初のプロンプト"),
-    Column::text("session_title", "Title", "タイトル"),
+    Column::text("session_titles", "Title", "タイトル"),
 ];
 
 /// The Japanese headings of the `stats` columns, by key. In English a
@@ -146,6 +146,34 @@ impl Column {
 /// session without one, so it is never empty.
 pub fn title(lang: Lang, title: &str) -> String {
     escape_inline(&plain_title(lang, title))
+}
+
+/// `titles` made safe for a table cell, as `title` makes one.
+pub fn titles(lang: Lang, titles: &[String], all: bool) -> String {
+    escape_inline(&plain_titles(lang, titles, all))
+}
+
+/// `titles` as the Title column of `sessions` shows them, each as
+/// `plain_title` writes it: the first and the last, the one when they are
+/// the same, or with `all`, every one, joined by arrows.
+pub fn plain_titles(lang: Lang, titles: &[String], all: bool) -> String {
+    let shown: Vec<&String> = if all {
+        titles.iter().collect()
+    } else {
+        match (titles.first(), titles.last()) {
+            (Some(first), Some(last)) if first != last => vec![first, last],
+            (Some(first), _) => vec![first],
+            (None, _) => Vec::new(),
+        }
+    };
+    if shown.is_empty() {
+        return plain_title(lang, "");
+    }
+    shown
+        .iter()
+        .map(|title| plain_title(lang, title))
+        .collect::<Vec<_>>()
+        .join(" \u{2192} ")
 }
 
 /// `title` on one line, or the words for a session without one, so it is

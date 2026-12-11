@@ -157,6 +157,7 @@ fn prompts(groups: &[Group]) -> Result<Vec<Prompt>, String> {
             git_branch: String::new(),
             timestamp: at("2026-10-13T01:00:00Z")?,
             turn: 0,
+            meta_masked: Counts::default(),
         };
         let file = format!("/sessions/{index}.jsonl");
         let mut before = "";
@@ -441,7 +442,7 @@ fn every_session_row_has_ten_cells_or_twelve_with_matches() -> TestResult {
                 .iter()
                 .map(|row| {
                     sample_session().map(|session| Session {
-                        title: row.0.clone(),
+                        titles: vec![row.0.clone()],
                         project: row.1.clone(),
                         id: row.3.clone(),
                         cwd: row.4.clone(),
@@ -523,7 +524,7 @@ fn japanese_markdown_and_digest_are_built_as_the_english_ones_are() -> TestResul
             .iter()
             .map(|group| {
                 sample_session().map(|session| Session {
-                    title: group.0.clone(),
+                    titles: vec![group.0.clone()],
                     project: group.1.clone(),
                     id: group.2.clone(),
                     ..session

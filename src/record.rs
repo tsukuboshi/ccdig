@@ -85,7 +85,7 @@ pub const RECORD_KEYS: [&str; 41] = [
 pub const SESSION_KEYS: [&str; 18] = [
     "agent",
     "session_id",
-    "session_title",
+    "session_titles",
     "project",
     "cwd",
     "git_branch",
@@ -193,6 +193,11 @@ pub struct Head {
     /// What masking these keys counted, for `--mask-report`; not written.
     #[serde(skip)]
     pub masked: Counts,
+    /// What masking `project`, `cwd`, and `git_branch` counted, without
+    /// the titles, for `sessions`, which writes every title of a session
+    /// once; not written.
+    #[serde(skip)]
+    pub meta_masked: Counts,
 }
 
 /// How a prompt was typed.
@@ -455,10 +460,10 @@ pub struct Session {
     /// The session ID.
     #[serde(rename = "session_id")]
     pub id: String,
-    /// The session's last title, or empty, under the key `records` and
-    /// `stats --by session` write it with.
-    #[serde(rename = "session_title")]
-    pub title: String,
+    /// Every title the session had, masked, each once each time it
+    /// changed, in order; empty when it had none.
+    #[serde(rename = "session_titles")]
+    pub titles: Vec<String>,
     /// The project directory's name.
     pub project: String,
     /// The working directory of the first prompt.
