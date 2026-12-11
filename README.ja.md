@@ -367,7 +367,7 @@ Claude Code は多くの思考ブロックで署名だけを残し、本文を�
   キーを省くこともできます。
 - 質問への回答には、選んだ選択肢のプレビュー（ASCII の図や表）が
   `selected preview:` の後に入り、依頼文の半分近くを占めることがあります。
-  `--no-preview` を付けると、回答の `text` と `options`、`AskUserQuestion` の
+  `--no-preview` を付けると、回答の `text` と `questions`、`AskUserQuestion` の
   呼び出しの `input` と結果からプレビューを省き、ラベルとメモだけを残します。
   `digest` は常にこの形です。
 - 呼び出しは結果を持つので、`--type call` だけでも、質問への回答のような
@@ -825,7 +825,7 @@ Markdown と HTML は人が読むための時刻を書くので、`--time-format
  "project":"-Users-alice-blog","cwd":"/Users/alice/blog","branch":"main",
  "timestamp":"2026-10-13T10:00:01+09:00","turn":1,
  "text":"/weekly-report last week","kind":"slash","slash_command":"/weekly-report",
- "options":[],"plan":"","approved":false,"output":"","permission_mode":"","superseded":false,"redacted":false,
+ "questions":[],"plan":"","approved":false,"output":"","permission_mode":"","superseded":false,"redacted":false,
  "source":{"file":"/Users/alice/.claude/projects/-Users-alice-blog/<uuid>.jsonl",
            "line":3,"uuid":"<entry uuid>"},
  "matched":true,"matches":[]}
@@ -931,19 +931,19 @@ Markdown と HTML の見出しは、最初の 4 つが `Prompt`、`answer` が `
   Claude Code の定型文の最初の 1 文、コメントを付けて差し戻したときは
   そのコメントです。`answer` と `plan` も `rejection` と同じく、呼び出しの
   結果と同じ行にあります。
-- 打ち方が `answer` の依頼文の `options` は、Claude Code が
+- 打ち方が `answer` の依頼文の `questions` は、Claude Code が
   した質問の一覧です。質問ごとに `question`、提示した選択肢を順に並べた
-  `choices`、ユーザーが書いたものを持ちます。書いたものは、選択肢の代わりや
+  `options`、ユーザーが書いたものを持ちます。書いたものは、選択肢の代わりや
   選んだものの後に自分の言葉で打った `typed` と、付けたメモの `notes` で、
   無ければ空です。選択肢は `label`、`description` と `preview`（どちらも
   無ければ空）、ユーザーが選んだかを表す `picked` です。
   Claude Code が本文とは別に記録する回答から読むので、それを記録しない
-  バージョンの回答では `options` は空です。選択肢も本文と同じくマスクしますが、
+  バージョンの回答では `questions` は空です。選択肢も本文と同じくマスクしますが、
   `--grep` の検索対象には入らないので、パターンは本文にだけ一致します。
-  Markdown と HTML では、`--fields` で `options` を除かない限り、回答を本文の
+  Markdown と HTML では、`--fields` で `questions` を除かない限り、回答を本文の
   代わりにこの一覧で示し、選んだものに印を付けます。HTML ではプレビューを
   折りたたみます。質問を却下したときのコメントは、最後の質問に自分で
-  打った回答として示します。ほかの打ち方では `options` は空です。
+  打った回答として示します。ほかの打ち方では `questions` は空です。
 - 打ち方が `plan` の依頼文の `approved` は、ユーザーがプランを承認したなら
   `true`、差し戻したなら `false` です。ほかの打ち方では `false` です。
   Markdown と HTML では、`--fields` で `approved` を除かない限り、`plan` を本文の

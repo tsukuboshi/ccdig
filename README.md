@@ -401,7 +401,7 @@ Nine options apply to some kinds only:
 - An answer to a question holds the preview of each option chosen, as an
   ASCII drawing or a table, after `selected preview:`, which can make up
   half of the prompts. `--no-preview` leaves the previews out of the
-  `text` of the answers and of their `options`, and out of the `input`
+  `text` of the answers and of their `questions`, and out of the `input`
   and the result of the `AskUserQuestion` calls, keeping the labels and
   the notes, as `digest` always does.
 - A call carries its result, so `--type call` does not leave out what a
@@ -874,7 +874,7 @@ is an error.
  "project":"-Users-alice-blog","cwd":"/Users/alice/blog","branch":"main",
  "timestamp":"2026-10-13T10:00:01+09:00","turn":1,
  "text":"/weekly-report last week","kind":"slash","slash_command":"/weekly-report",
- "options":[],"plan":"","approved":false,"output":"","permission_mode":"","superseded":false,"redacted":false,
+ "questions":[],"plan":"","approved":false,"output":"","permission_mode":"","superseded":false,"redacted":false,
  "source":{"file":"/Users/alice/.claude/projects/-Users-alice-blog/<uuid>.jsonl",
            "line":3,"uuid":"<entry uuid>"},
  "matched":true,"matches":[]}
@@ -989,21 +989,21 @@ the first four `Prompt`, an `answer` `Answer`, and a `plan` `Plan`.
   first sentence of Claude Code's text, or turned down with one, the
   comment. Like a `rejection`, an `answer` and a `plan` are on the line of
   the call's result.
-- `options` of an `answer` lists the questions Claude
-  Code asked, each with its `question`, its `choices`, the options it
+- `questions` of an `answer` lists the questions Claude
+  Code asked, each with its `question`, its `options`, the options it
   offered in order, and what the user wrote: `typed`, the words they typed
   in place of an option or after the ones picked, and `notes`, the notes
-  they added, each empty when there is none. A choice has its `label`, its
+  they added, each empty when there is none. An option has its `label`, its
   `description` and its `preview`, each empty when Claude Code gave none,
   and `picked`, whether the user picked it. They
   are read from the answers Claude Code records apart from the text, so
-  `options` is empty for an answer of a version that records none. They
+  `questions` is empty for an answer of a version that records none. They
   are masked as text is, but `--grep` does not search them, so a pattern
   matches only the text. Markdown and HTML show an answer by its options,
   the picked ones marked, in place of its text, unless `--fields` leaves
-  `options` out; HTML folds each preview. The comment the questions were
+  `questions` out; HTML folds each preview. The comment the questions were
   turned down with shows as what the user typed for the last of them.
-  `options` is empty for the other kinds.
+  `questions` is empty for the other kinds.
 - `approved` of a `plan` is `true` when the user approved the plan, and
   `false` when they turned it down; it is `false` for the other kinds.
   Markdown and HTML show a `plan` in place of its text as a question with

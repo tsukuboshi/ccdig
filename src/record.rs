@@ -61,7 +61,7 @@ pub const RECORD_KEYS: [&str; 41] = [
     "text",
     "kind",
     "slash_command",
-    "options",
+    "questions",
     "plan",
     "approved",
     "output",
@@ -236,7 +236,9 @@ pub enum Kind {
 pub struct Asked {
     /// The question.
     pub question: String,
-    /// The options, in the order offered.
+    /// The options, in the order offered, written as `options`, as
+    /// `AskUserQuestion` names them.
+    #[serde(rename = "options")]
     pub choices: Vec<Choice>,
     /// What the user typed in their own words in place of an option, or
     /// after the options picked; empty when they typed nothing.
@@ -335,7 +337,9 @@ pub struct Prompt {
     /// For an answer, the questions Claude Code asked and the options it
     /// offered for each, masked, saying which the user picked and what
     /// else they wrote; empty for the other kinds, and for an answer whose
-    /// line does not record the answers apart from its text.
+    /// line does not record the answers apart from its text. Written as
+    /// `questions`, as `AskUserQuestion` names them.
+    #[serde(rename = "questions")]
     pub options: Vec<Asked>,
     /// For a plan approved or turned down, the plan, masked: the one the
     /// user approved, as edited when they edited it, or the one they

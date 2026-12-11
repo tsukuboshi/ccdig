@@ -715,7 +715,7 @@ fn said_of<'records>(prompt: &'records Prompt, fields: &Fields) -> Said<'records
         ..Said::default()
     };
     match prompt.kind {
-        Kind::Answer if fields.keeps("options") && !prompt.options.is_empty() => Said {
+        Kind::Answer if fields.keeps("questions") && !prompt.options.is_empty() => Said {
             comment,
             options: &prompt.options,
             ..said

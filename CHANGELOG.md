@@ -135,6 +135,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - A prompt writes the slash command it ran as `slash_command`, in place
   of `command`, which `stats --by command` and the `input.command` of a
   Bash call use for a shell command.
+- An answer to a question writes the questions as `questions`, in place
+  of `options`, and the options of each as `options`, in place of
+  `choices`, the names of the `input` of `AskUserQuestion`.
 
 ## [0.1.1] - 2026-12-06
 

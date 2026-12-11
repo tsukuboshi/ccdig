@@ -29,7 +29,7 @@ source: src/testing.rs
       "text": "/weekly-report last week",
       "kind": "slash",
       "slash_command": "/weekly-report",
-      "options": [],
+      "questions": [],
       "plan": "",
       "approved": false,
       "output": "",

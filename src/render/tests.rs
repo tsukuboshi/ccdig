@@ -1175,7 +1175,7 @@ fn record_markdown_shows_each_part_fields_keeps() -> TestResult {
         ),
         ("parts-no-text", fields(&[], &["text"])),
         ("parts-no-matches", fields(&[], &["matches"])),
-        ("parts-no-options", fields(&[], &["options"])),
+        ("parts-no-options", fields(&[], &["questions"])),
         (
             "parts-no-heading-facts",
             fields(
