@@ -148,6 +148,10 @@ ccdig records --session b799 --type prompt,reply --final true --max-chars 20000
 
 # src/main.rs を変えた呼び出しを、セッションと時刻とツールだけで出す
 ccdig records --touched src/main.rs --fields session_id,timestamp,tool
+
+# src/cli を編集・書き込みしたセッションを、名指ししただけの Bash コマンドを
+# 除いて出す
+ccdig sessions --touched src/cli --touched-tool Edit,Write --format md
 ```
 
 ### LLM に文脈を渡す
@@ -291,7 +295,7 @@ ccdig records --kind plan --fields session_title,approved,text | jq 'select(.app
 | コマンド | 出すもの | 専用のオプション |
 | --- | --- | --- |
 | `records` | `--type` で選んだ種類の依頼文・返答・ツールの呼び出し・ツールの結果・要約・思考ブロック 1 件につき 1 レコード。書かれた順に並ぶ | `--type`, `--tool`, `--touched`, `--status`, `--denial`, `--skill`, `--kind`, `--superseded`, `--subagents`, `--turn`, `--around-records`, `--around-turns`, `--around-lines`, `--format`, `--fields`, `--max-chars`, `--message-chars`, `--tool-chars`, `--no-preview` |
-| `sessions` | 選ばれた依頼文を含むセッション 1 つにつき 1 レコード | `--type`, `--subagents`, `--touched`, `--tool`, `--started-since`, `--started-until`, `--format`, `--fields`, `--sort`, `--keep-pastes` |
+| `sessions` | 選ばれた依頼文を含むセッション 1 つにつき 1 レコード | `--type`, `--subagents`, `--touched`, `--touched-tool`, `--started-since`, `--started-until`, `--format`, `--fields`, `--sort`, `--keep-pastes` |
 | `stats` | `records` が出すレコードを `--by` のキーでまとめたグループ 1 つにつき 1 レコード | `--by`, `--min-count`, `--type`, `--tool`, `--touched`, `--status`, `--denial`, `--skill`, `--kind`, `--superseded`, `--final`, `--turn`, `--subagents`, `--format`, `--fields`, `--sort` |
 | `digest` | サイズ上限付きの、依頼文の Markdown ダイジェスト | `--kind`, `--superseded`, `--message-chars`, `--max-session-chars` |
 | `version` | インストールされているバージョン | `--format` |
@@ -469,10 +473,10 @@ Claude Code は多くの思考ブロックで署名だけを残し、本文を�
   編集・書き込みした呼び出しか、そのパスを名指しした Bash コマンドがある
   セッションを残します。対象は `records --touched` と同じです。先頭に `!`
   を付けると、そうした呼び出しが一度も無いセッションを残します。
-  `ccdig sessions --touched '!lint/rules' --tool Edit --tool Write`
+  `ccdig sessions --touched '!lint/rules' --touched-tool Edit,Write`
   は、`lint/rules` を一度も編集していないセッションを並べます。
   `records` の `!` はレコードを外しますが、ここではセッションを外します。
-  `--tool` は数える呼び出しをそのツールに絞り、`--touched` と一緒に使います。
+  `--touched-tool` は数える呼び出しをそのツールに絞り、`--touched` と一緒に使います。
   再開で作られたコピーが繰り返す呼び出しはコピー元の分として数えるので、
   `records --touched` が出す呼び出しのセッションと一致します。
   `--subagents` を付けると、サブエージェントの呼び出しも親のセッションに数えます。

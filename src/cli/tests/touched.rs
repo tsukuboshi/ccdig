@@ -295,9 +295,9 @@ fn sessions_keeps_those_that_touched_a_path_or_never_did() -> TestResult {
             &[
                 "--touched",
                 "lint/rules",
-                "--tool",
+                "--touched-tool",
                 "Edit",
-                "--tool",
+                "--touched-tool",
                 "Write",
             ][..],
             vec!["sa01"],
@@ -308,9 +308,9 @@ fn sessions_keeps_those_that_touched_a_path_or_never_did() -> TestResult {
             &[
                 "--touched",
                 "!lint/rules",
-                "--tool",
+                "--touched-tool",
                 "Edit",
-                "--tool",
+                "--touched-tool",
                 "Write",
             ][..],
             vec!["sd04", "sb02", "sc03"],
@@ -334,16 +334,30 @@ fn sessions_keeps_those_that_touched_a_path_or_never_did() -> TestResult {
 fn sessions_touched_lists_the_sessions_records_touched_lists_calls_of() -> TestResult {
     let history = sessions_history()?;
     for touched in ["lint/rules", "src/main.rs", "lint"] {
-        let args = ["--touched", touched, "--tool", "Edit", "--tool", "Write"];
-        let mut full = vec!["records", "--project", "tester-lint"];
-        full.extend_from_slice(&args);
+        let full = [
+            "records",
+            "--project",
+            "tester-lint",
+            "--touched",
+            touched,
+            "--tool",
+            "Edit,Write",
+        ];
         let calls = json_lines(history.run(&full))?;
+        let session_args = [
+            "--touched",
+            touched,
+            "--touched-tool",
+            "Edit",
+            "--touched-tool",
+            "Write",
+        ];
         let mut from_records: Vec<String> = strings(&calls, "session_id")
             .into_iter()
             .map(str::to_owned)
             .collect();
         from_records.dedup();
-        check_eq(&listed(&history, &args)?, &from_records, touched)?;
+        check_eq(&listed(&history, &session_args)?, &from_records, touched)?;
     }
     Ok(())
 }
@@ -353,8 +367,8 @@ fn sessions_tool_without_touched_is_an_error() -> TestResult {
     let history = sessions_history()?;
     for (args, want) in [
         (
-            &["sessions", "--tool", "Edit"][..],
-            "ccdig: --tool needs --touched for sessions\n",
+            &["sessions", "--touched-tool", "Edit"][..],
+            "ccdig: --touched-tool needs --touched\n",
         ),
         (
             &["sessions", "--touched", "."][..],
@@ -382,7 +396,7 @@ fn sessions_touched_and_tool_leave_the_matches_a_search_counts_alone() -> TestRe
                 "call",
                 "--touched",
                 "src",
-                "--tool",
+                "--touched-tool",
                 "Edit",
             ][..],
             vec![("sb02", 2_u64)],

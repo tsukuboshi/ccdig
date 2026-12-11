@@ -1038,7 +1038,13 @@ fn the_flags_that_take_names_take_them_comma_separated_too() -> TestResult {
         check_eq(&together.code, &0, &format!("{label}: {}", together.err))?;
         check_eq(&together.out, &separate.out, &label)?;
     }
-    let sessions = history.run_week(&["sessions", "--touched", "/tmp", "--tool", "Bash,Edit"]);
+    let sessions = history.run_week(&[
+        "sessions",
+        "--touched",
+        "/tmp",
+        "--touched-tool",
+        "Bash,Edit",
+    ]);
     check_eq(&sessions.code, &0, &sessions.err)?;
     Ok(())
 }
@@ -1050,6 +1056,7 @@ fn the_old_names_of_renamed_flags_are_unknown_flags() -> TestResult {
         &["digest", "--max-prompt-chars", "10"][..],
         &["records", "--fail-on", "x"][..],
         &["sessions", "--pastes", "keep"][..],
+        &["sessions", "--tool", "Edit", "--touched", "src"][..],
     ] {
         let ran = history.run(args);
         let label = args.join(" ");

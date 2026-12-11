@@ -103,6 +103,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   `--sort cache_read` is now `--sort cache-read-tokens`, values in kebab
   case as the other flags take, which name the tokens they count and not
   the `output` of a prompt. The old values are errors.
+- `sessions --tool` is now `--touched-tool`, since it only narrows the
+  calls `--touched` counts, unlike `records --tool`, which keeps the
+  records of a tool. The old flag is unknown to `sessions`.
 
 ## [0.1.1] - 2026-12-06
 

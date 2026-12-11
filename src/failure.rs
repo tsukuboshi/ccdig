@@ -239,9 +239,9 @@ pub enum Failure {
     /// the times for people.
     #[error("--time-format needs --format jsonl or json")]
     TimeFormatNeedsJson,
-    /// `sessions --tool` is given without `--touched`, the calls it
-    /// narrows.
-    #[error("--tool needs --touched for sessions")]
+    /// `sessions --touched-tool` is given without `--touched`, the calls
+    /// it narrows.
+    #[error("--touched-tool needs --touched")]
     ToolNeedsTouched,
     /// A `--touched` value has no part to match, as `.` or `/`.
     #[error("--touched needs a path with a part other than / and ., not {value:?}")]

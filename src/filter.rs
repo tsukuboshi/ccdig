@@ -102,7 +102,7 @@ pub struct Query {
     pub projects: Filter<String>,
     /// `--since` and `--until`.
     pub range: DayRange,
-    /// `sessions --tool`: exact tool names, for the calls `sessions
+    /// `sessions --touched-tool`: exact tool names, for the calls `sessions
     /// --touched` counts alone.
     pub session_tools: Filter<String>,
     /// `sessions --touched`: paths, matched part by part by `touches`, for
@@ -353,7 +353,7 @@ impl Query {
 
     /// Whether a call of `tool` that `touch` tells of counts for `sessions
     /// --touched`: whether it matches a value given without a leading `!`,
-    /// and one given with it, of the calls `sessions --tool` lets through.
+    /// and one given with it, of the calls `sessions --touched-tool` lets through.
     pub fn touch_sides(&self, tool: &str, touch: &Touch) -> (bool, bool) {
         if !self.session_tools.allows_name(Some(tool)) {
             return (false, false);

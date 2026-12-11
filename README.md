@@ -154,6 +154,10 @@ ccdig records --session b799 --type prompt,reply --final true --max-chars 20000
 
 # The calls that changed src/main.rs, with the session, time, and tool
 ccdig records --touched src/main.rs --fields session_id,timestamp,tool
+
+# The sessions that edited or wrote src/cli, leaving out the Bash commands
+# that only name it
+ccdig sessions --touched src/cli --touched-tool Edit,Write --format md
 ```
 
 ### Hand context to an LLM
@@ -319,7 +323,7 @@ ccdig records --kind plan --fields session_title,approved,text | jq 'select(.app
 | Command | Lists | Own options |
 | --- | --- | --- |
 | `records` | One record per prompt, reply, tool call, tool result, summary, or thinking block, of the kinds `--type` picks, in the order they were written | `--type`, `--tool`, `--touched`, `--status`, `--denial`, `--skill`, `--kind`, `--superseded`, `--subagents`, `--turn`, `--around-records`, `--around-turns`, `--around-lines`, `--format`, `--fields`, `--max-chars`, `--message-chars`, `--tool-chars`, `--no-preview` |
-| `sessions` | One record per session with a selected prompt | `--type`, `--subagents`, `--touched`, `--tool`, `--started-since`, `--started-until`, `--format`, `--fields`, `--sort`, `--keep-pastes` |
+| `sessions` | One record per session with a selected prompt | `--type`, `--subagents`, `--touched`, `--touched-tool`, `--started-since`, `--started-until`, `--format`, `--fields`, `--sort`, `--keep-pastes` |
 | `stats` | One record per group of the records `records` would list, by the keys `--by` names | `--by`, `--min-count`, `--type`, `--tool`, `--touched`, `--status`, `--denial`, `--skill`, `--kind`, `--superseded`, `--final`, `--turn`, `--subagents`, `--format`, `--fields`, `--sort` |
 | `digest` | A size-capped Markdown digest of the prompts | `--kind`, `--superseded`, `--message-chars`, `--max-session-chars` |
 | `version` | The installed version | `--format` |
@@ -511,10 +515,10 @@ the prompts. `--format` takes `jsonl` (default), `json`, `md`, or `html`.
   that file, or a file under that directory, or a Bash command that names
   it, as `records --touched` picks them; with a leading `!`, it keeps the
   sessions with no such call, so
-  `ccdig sessions --touched '!lint/rules' --tool Edit --tool Write`
+  `ccdig sessions --touched '!lint/rules' --touched-tool Edit,Write`
   lists the sessions that never edited `lint/rules`. In `records`, `!`
-  leaves records out; here it leaves out the sessions. `--tool` counts
-  only the calls of that tool, and needs `--touched`. A resumed copy
+  leaves records out; here it leaves out the sessions. `--touched-tool`
+  counts only the calls of that tool, and needs `--touched`. A resumed copy
   repeats the calls of the session it copied, which count for that
   session alone, so the sessions match those of the calls
   `records --touched` lists. `--subagents` counts the calls of each

@@ -488,7 +488,7 @@ pub enum Command {
         /// With --touched, count only the calls of this tool, or with a
         /// leading !, leave its calls out (comma-separated, repeatable).
         #[arg(
-            long = "tool",
+            long = "touched-tool",
             value_name = "NAME",
             value_delimiter = ',',
             help_heading = "Filters",
