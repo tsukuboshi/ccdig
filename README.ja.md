@@ -405,7 +405,8 @@ Claude Code は多くの思考ブロックで署名だけを残し、本文を�
 依頼文に適用されます。`--format` は `jsonl`（既定）・`json`・`md`・`html` を取ります。
 
 - `--grep` と `--igrep` は、依頼文か返答が一致したセッションを選び、
-  `match_count` にそれぞれで一致した件数を入れます。ある語に最も多く触れた
+  `match_counts` に、探した種類ごとの一致した件数を 0 も含めて
+  `{"prompt": 4, "reply": 8}` のように入れます。ある語に最も多く触れた
   セッションから読めます。`--type` を付けると、`records --type` と同じく
   ほかの種類のレコードも検索します（例: `--type prompt,reply,call,result`）。
   `--subagents` を付けると、各セッションのサブエージェントの履歴にある
@@ -414,12 +415,13 @@ Claude Code は多くの思考ブロックで署名だけを残し、本文を�
   パターンが必要です。パターンを重ねると、いずれかに一致したセッションを
   選びます。`--grep-mode all` を付けると、すべてのパターンに一致したセッション
   を選びます。1 つのレコードで一致しても、別々のレコードで一致してもかまいま
-  せん。`match_count` は、このときもいずれかに一致したレコードの件数です。
+  せん。`match_counts` は、このときもいずれかに一致したレコードの件数です。
   ほかのキーは、`--grep` が無いときと同じく、
   ほかの絞り込みで残ったすべての依頼文から作ります。ただし、`!` 付きの
   パターンで除いた依頼文は数えません。Markdown には
-  `Matches` 列が加わります。`!` で始まらないパターンが無ければ、
-  `match_count` は `null` です。
+  `12 (prompt 4, reply 8)` のような `Matches` 列が加わります。一致の無い
+  種類は省き、一致した種類が 1 つなら内訳も省きます。`!` で始まらない
+  パターンが無ければ、`match_counts` は `null` です。
 - Claude Code の中から検索すると、検索を頼んだ依頼文自身が一致します。
   そのため、ccdig を実行しているセッションが一覧に入ったときは、出力の後に
   標準エラーへ除き方を 1 行書きます:
@@ -467,7 +469,7 @@ Claude Code は多くの思考ブロックで署名だけを残し、本文を�
 - Markdown と HTML は、`started_at`・`ended_at`・`session_id`・
   `project`・`cwd`・`git_branch`・`prompt_count`・`models`・
   `first_prompt`・`session_title` をこの順に表にします。一致があれば
-  `match_count` と `first_match` を `prompt_count` の後に加えます。
+  `match_counts` と `first_match` を `prompt_count` の後に加えます。
   `--fields` で除いたキーの列は出しません。
 - `first_match` は、そのセッションで検索が最初に一致したレコードです。
   レコードを読まずにセッションを見極められます。中身は `type`・`timestamp`・
@@ -510,7 +512,7 @@ Claude Code は多くの思考ブロックで署名だけを残し、本文を�
 | `cwd`, `git_branch` | 選ばれた最初の依頼文のもの |
 | `file` | transcript のファイル |
 | `mtime` | ファイルの最終書き込み時刻 |
-| `started_at`, `ended_at`, `prompt_count`, `first_prompt`, `match_count`, `first_match` | 上のとおり |
+| `started_at`, `ended_at`, `prompt_count`, `first_prompt`, `match_counts`, `first_match` | 上のとおり |
 | `usage` | トークン数。「トークン数」の節を参照 |
 | `models` | 上のとおり |
 | `resume`, `resume_unavailable` | 上のとおり |
@@ -642,7 +644,7 @@ ccdig digest --kind text --since 2026-11-16 --session '!current'
 この 2 つの意味は「JSON の包み」の節にあります。
 
 ```json
-{"version":"0.1.1","schema":20,"filter":"strict-v6"}
+{"version":"0.1.1","schema":21,"filter":"strict-v6"}
 ```
 
 ## 共通オプション
@@ -1035,7 +1037,7 @@ Markdown と HTML の見出しは、最初の 4 つが `Prompt`、`answer` が `
 `--format json` は、レコードをバージョンと実行時のフラグで包みます。
 
 ```json
-{"schema":20,"filter":"strict-v6","ccdig":"0.1.1",
+{"schema":21,"filter":"strict-v6","ccdig":"0.1.1",
  "run":{"since":"2026-10-05","until":"2026-10-11","tz":"Asia/Tokyo",
         "mask":["email","user"],"mask_values":["repo","person"],
         "no_mask":false},

@@ -417,7 +417,7 @@ pub enum Command {
                       \x20 ccdig sessions --fields session_id,started_at,session_title --limit 20\n\
                       \x20 ccdig sessions --started-since 2026-11-16 --format md\n\
                       Keys for --fields: agent, session_id, session_title, project, cwd, git_branch,\n\
-                      file, mtime, started_at, ended_at, prompt_count, first_prompt, match_count,\n\
+                      file, mtime, started_at, ended_at, prompt_count, first_prompt, match_counts,\n\
                       first_match, usage, models, resume, resume_unavailable."
     )]
     Sessions {

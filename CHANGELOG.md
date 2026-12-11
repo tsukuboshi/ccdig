@@ -27,6 +27,11 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- `sessions` writes `match_counts`, how many records of each type the
+  search read it matched, 0 included, as in `{"prompt": 4, "reply": 8}`,
+  in place of `match_count`, and the `Matches` column of Markdown and
+  HTML breaks the count down by type, as in `12 (prompt 4, reply 8)`.
+  The schema is now 21.
 - `sessions` folds a paste in `first_prompt` into
   `[pasted N chars: line…]`, adding the first line of the paste that is
   not blank, cut to 40 characters, so what was pasted can be told. The

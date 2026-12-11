@@ -19,9 +19,9 @@ use super::markdown;
 use super::view::Fact;
 use super::words;
 use crate::record::{
-    AGENT, Asked, Choice, FirstMatch, Group, GroupDurations, GroupUsage, Head, Kind, MatchLine,
-    Outcome, Prompt, RECORD_KEYS, Reply, SESSION_KEYS, STATS_KEYS, Search, Session, Source,
-    Spawned, Summary, ToolCall, ToolResult, Touch, Turn,
+    AGENT, Asked, Choice, FirstMatch, Group, GroupDurations, GroupUsage, Head, Kind, MatchCounts,
+    MatchLine, Outcome, Prompt, RECORD_KEYS, Reply, SESSION_KEYS, STATS_KEYS, Search, Session,
+    Source, Spawned, Summary, ToolCall, ToolResult, Touch, Turn,
 };
 use crate::redact::Counts;
 use crate::stats::{By, Grouping, columns, tally};
@@ -156,12 +156,11 @@ fn sample_session() -> Result<Session, String> {
         ended_at: at("2026-10-13T01:30:00Z")?,
         prompt_count: 2,
         first_prompt: "Draft the weekly report from these notes".to_owned(),
-        match_count: None,
+        match_counts: None,
         first_match: None,
         models: vec!["claude-fable-5-2".to_owned(), "claude-haiku-5-5".to_owned()],
         resume: Some("cd /Users/alice/blog && claude --resume aaaa".to_owned()),
         resume_unavailable: None,
-        matched_types: Vec::new(),
     })
 }
 
@@ -1403,7 +1402,7 @@ fn the_first_match_marks_the_matched_text_in_bold_outside_its_spaces() -> TestRe
         ("no span", "plain", vec![], "plain"),
     ] {
         let session = Session {
-            match_count: Some(1),
+            match_counts: Some(MatchCounts(vec![("prompt", 1)])),
             first_match: Some(FirstMatch {
                 kind: "prompt",
                 timestamp: at("2026-10-13T01:24:00Z")?,
@@ -1485,7 +1484,7 @@ fn a_match_bold_would_not_hold_is_a_code_span_as_commonmark_reads_it() -> TestRe
         ),
     ] {
         let session = Session {
-            match_count: Some(1),
+            match_counts: Some(MatchCounts(vec![("prompt", 1)])),
             first_match: Some(FirstMatch {
                 kind: "prompt",
                 timestamp: at("2026-10-13T01:24:00Z")?,
@@ -1588,7 +1587,7 @@ fn the_heading_of_matched_lines_lists_a_few_short_strings() -> TestResult {
 fn markdown_counts_the_sessions_the_matches_and_the_groups() -> TestResult {
     let zone = tokyo()?;
     let session = Session {
-        match_count: Some(3),
+        match_counts: Some(MatchCounts(vec![("prompt", 3)])),
         ..sample_session()?
     };
     let plain = markdown::sessions(
@@ -1611,7 +1610,8 @@ fn markdown_counts_the_sessions_the_matches_and_the_groups() -> TestResult {
         Lang::En,
     )?;
     check_eq(
-        &searched.starts_with("# Sessions\n\n- Sessions: 2\n- Matches: 6\n\n| Started |"),
+        &searched
+            .starts_with("# Sessions\n\n- Sessions: 2\n- Matches: 6 (prompt 6)\n\n| Started |"),
         &true,
         &searched,
     )?;

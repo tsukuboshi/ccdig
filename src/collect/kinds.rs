@@ -194,6 +194,22 @@ impl Types {
         thinking: false,
     };
 
+    /// The names `--type` gives the kinds, in the order the count of
+    /// `records` lists them.
+    pub fn names(self) -> Vec<&'static str> {
+        [
+            (self.prompts, "prompt"),
+            (self.thinking, "thinking"),
+            (self.replies, "reply"),
+            (self.calls, "call"),
+            (self.results, "result"),
+            (self.summaries, "summary"),
+        ]
+        .into_iter()
+        .filter_map(|(picked, name)| picked.then_some(name))
+        .collect()
+    }
+
     /// Whether any of the kinds is on an assistant line, or needs one, as
     /// a result needs its call.
     pub const fn reads_assistant(self) -> bool {

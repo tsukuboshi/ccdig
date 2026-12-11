@@ -5,7 +5,8 @@
 use alloc::borrow::Cow;
 use std::io;
 
-use serde::Serialize;
+use serde::ser::SerializeMap as _;
+use serde::{Serialize, Serializer};
 use serde_json::{Map, Value};
 
 use crate::classify::human::HARNESS_MODEL;
@@ -94,7 +95,7 @@ pub const SESSION_KEYS: [&str; 18] = [
     "ended_at",
     "prompt_count",
     "first_prompt",
-    "match_count",
+    "match_counts",
     "first_match",
     "usage",
     "models",
@@ -482,8 +483,9 @@ pub struct Session {
     /// told apart.
     pub first_prompt: String,
     /// With `--grep` or `--igrep`, how many of the session's records of
-    /// the types `--type` picks they matched; `null` otherwise.
-    pub match_count: Option<usize>,
+    /// each type `--type` picks they matched, 0 included; `null`
+    /// otherwise.
+    pub match_counts: Option<MatchCounts>,
     /// With `--grep` or `--igrep`, the first of those records in the
     /// session; `null` otherwise.
     pub first_match: Option<FirstMatch>,
@@ -503,10 +505,62 @@ pub struct Session {
     /// What masking these keys counted, for `--mask-report`; not written.
     #[serde(skip)]
     pub masked: Counts,
-    /// The type of each record `match_count` counts, for Markdown to break
-    /// the count down; not written.
-    #[serde(skip)]
-    pub matched_types: Vec<&'static str>,
+}
+
+/// How many records of each type a search matched in a session, each type
+/// it read in the order the count of `records` lists them, as a JSON
+/// object such as `{"prompt": 4, "reply": 8}`.
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
+pub struct MatchCounts(pub Vec<(&'static str, usize)>);
+
+impl MatchCounts {
+    /// How many there are of each type that has some, when more than one
+    /// does; empty otherwise, as the total says it all.
+    pub fn breakdown(&self) -> Vec<(&'static str, usize)> {
+        let some: Vec<(&'static str, usize)> = self
+            .0
+            .iter()
+            .copied()
+            .filter(|&(_, count)| count > 0)
+            .collect();
+        if some.len() > 1 { some } else { Vec::new() }
+    }
+
+    /// The count of each of `types`, 0 when none of `kinds` is of it, in
+    /// their order, then of each type in `kinds` that `types` does not
+    /// name.
+    pub fn of<I>(types: &[&'static str], kinds: I) -> Self
+    where
+        I: IntoIterator<Item = &'static str>,
+    {
+        let mut counts: Vec<(&'static str, usize)> = types.iter().map(|&kind| (kind, 0)).collect();
+        for kind in kinds {
+            if let Some(slot) = counts.iter_mut().find(|slot| slot.0 == kind) {
+                slot.1 = slot.1.saturating_add(1);
+            } else {
+                counts.push((kind, 1));
+            }
+        }
+        Self(counts)
+    }
+
+    /// How many matches there are, of every type.
+    pub fn total(&self) -> usize {
+        self.0.iter().map(|&(_, count)| count).sum()
+    }
+}
+
+impl Serialize for MatchCounts {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: Serializer,
+    {
+        let mut map = serializer.serialize_map(Some(self.0.len()))?;
+        for &(kind, count) in &self.0 {
+            map.serialize_entry(kind, &count)?;
+        }
+        map.end()
+    }
 }
 
 /// The first record a search matched in a session, so a session can be

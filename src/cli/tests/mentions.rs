@@ -74,6 +74,19 @@ fn history_with_mentions() -> Result<History, Box<dyn Error>> {
     Ok(history)
 }
 
+/// How many matches `match_counts` of `session` adds up to, `null`
+/// without a search.
+fn total(session: &Value) -> Result<Value, Box<dyn Error>> {
+    let counts = session.get("match_counts").ok_or("no match_counts key")?;
+    if counts.is_null() {
+        return Ok(Value::Null);
+    }
+    let object = counts.as_object().ok_or("match_counts is no object")?;
+    Ok(json!(
+        object.values().filter_map(Value::as_u64).sum::<u64>()
+    ))
+}
+
 /// The sessions `args` list as JSON lines, in the week of the history,
 /// each as its ID, prompt count, match count, start, and end.
 fn rows(history: &History, args: &[&str]) -> Result<Vec<Value>, Box<dyn Error>> {
@@ -88,7 +101,7 @@ fn rows(history: &History, args: &[&str]) -> Result<Vec<Value>, Box<dyn Error>> 
             Ok(json!([
                 session.get("session_id"),
                 session.get("prompt_count"),
-                session.get("match_count").ok_or("no match_count key")?,
+                total(&session)?,
                 session.get("started_at"),
                 session.get("ended_at"),
             ]))
@@ -231,7 +244,7 @@ fn grep_mode_all_finds_a_resumed_copy_whose_original_matches_one_pattern() -> Te
                     .get("file")
                     .and_then(Value::as_str)
                     .is_some_and(|file| file.ends_with("pppp.jsonl")),
-                session.get("match_count"),
+                total(&session)?,
                 session.pointer("/usage/input"),
             ]))
         })
@@ -410,7 +423,11 @@ fn sessions_in_markdown_have_a_matches_column_only_with_grep() -> TestResult {
         &true,
         &with,
     )?;
-    check_eq(&with.contains(" | 2 | 2 | "), &true, &with)?;
+    check_eq(
+        &with.contains(" | 2 | 2 (prompt 1, reply 1) | "),
+        &true,
+        &with,
+    )?;
     Ok(())
 }
 
@@ -587,7 +604,7 @@ fn sessions_in_markdown_show_the_first_match_with_a_search() -> TestResult {
     )?;
     check_eq(
         &ran.out
-            .contains(" | 2 | 2 | move the blog to the **cloud** | "),
+            .contains(" | 2 | 2 (prompt 1, reply 1) | move the blog to the **cloud** | "),
         &true,
         &ran.out,
     )?;
@@ -854,8 +871,8 @@ fn sessions_type_and_subagents_pick_what_grep_counts() -> TestResult {
             .map(|line| {
                 let session: Value = serde_json::from_str(line)?;
                 Ok(json!([
-                    session.get("match_count"),
-                    session.pointer("/first_match/type"),
+                    total(&session)?,
+                    session.pointer("/first_match/type")
                 ]))
             })
             .collect()
@@ -917,6 +934,48 @@ fn sessions_type_and_subagents_need_a_pattern_to_count() -> TestResult {
             .as_str(),
             flag,
         )?;
+    }
+    Ok(())
+}
+
+#[test]
+fn match_counts_counts_the_matches_of_each_type_searched_zero_included() -> TestResult {
+    let history = history_with_mentions()?;
+    let mut args = SESSIONS.to_vec();
+    args.extend(["--igrep", "cloud"]);
+    let ran = history.run_week(&args);
+    check_eq(&ran.code, &0, &ran.err)?;
+    check_eq(
+        &ran.out
+            .lines()
+            .map(|line| line.contains(r#""match_counts":{"prompt":"#))
+            .collect::<Vec<_>>(),
+        &vec![true, true],
+        &ran.out,
+    )?;
+    let counts = ran
+        .out
+        .lines()
+        .map(|line| {
+            let session: Value = serde_json::from_str(line)?;
+            Ok(session.get("match_counts").cloned().unwrap_or_default())
+        })
+        .collect::<Result<Vec<_>, Box<dyn Error>>>()?;
+    check_eq(
+        &counts,
+        &vec![
+            json!({"prompt": 1_u64, "reply": 1_u64}),
+            json!({"prompt": 0_u64, "reply": 1_u64}),
+        ],
+        "counts",
+    )?;
+    args.extend(["--format", "md"]);
+    let md = history.run_week(&args).out;
+    for row in [
+        " | 2 | 2 (prompt 1, reply 1) | move the blog to the **cloud** | ",
+        " | 1 | 1 | The **cloud** says yes. | ",
+    ] {
+        check_eq(&md.contains(row), &true, &format!("{row}\n{md}"))?;
     }
     Ok(())
 }

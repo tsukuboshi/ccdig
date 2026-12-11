@@ -24,7 +24,7 @@ pub const SESSION_COLUMNS: [Column; 12] = [
     Column::text("cwd", "Cwd", "作業ディレクトリ"),
     Column::text("git_branch", "Branch", "ブランチ"),
     Column::number("prompt_count", "Prompts", "プロンプト数"),
-    Column::number("match_count", "Matches", "一致数"),
+    Column::number("match_counts", "Matches", "一致数"),
     Column::text("first_match", "First match", "最初の一致"),
     Column::text("models", "Models", "モデル"),
     Column::text("first_prompt", "First prompt", "最初のプロンプト"),

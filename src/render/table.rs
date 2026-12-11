@@ -2,12 +2,14 @@
 //! words and escapes it: which columns `--fields` keeps, in which order,
 //! which of them hold numbers, and what each cell holds.
 
+use core::iter;
+
 use serde_json::Value;
 
 use super::json::Fields;
 use super::view::count_types;
 use super::words::{self, SESSION_COLUMNS};
-use crate::record::{Group, Session};
+use crate::record::{Group, MatchCounts, Session};
 use crate::text::Lang;
 use crate::when::Stamp;
 
@@ -42,6 +44,9 @@ pub enum Cell<'records> {
     /// Text from a transcript with the parts a search matched, as
     /// `[start, end]` code points with the end left out.
     Marked(&'records str, &'records [[usize; 2]]),
+    /// How many matches a session has, with how many are of each type
+    /// after it when more than one type has some.
+    Matches(&'records MatchCounts),
     /// Text from a transcript, such as the first prompt.
     Text(&'records str),
     /// A time.
@@ -87,11 +92,14 @@ pub fn sessions<'records>(
     let counted = matches.then(|| {
         let total: usize = records
             .iter()
-            .filter_map(|session| session.match_count)
+            .filter_map(|session| session.match_counts.as_ref())
+            .map(MatchCounts::total)
             .sum();
         let types: Vec<&str> = records
             .iter()
-            .flat_map(|session| session.matched_types.iter().copied())
+            .filter_map(|session| session.match_counts.as_ref())
+            .flat_map(|counts| counts.0.iter())
+            .flat_map(|&(kind, count)| iter::repeat_n(kind, count))
             .collect();
         (total, count_types(&types))
     });
@@ -99,7 +107,7 @@ pub fn sessions<'records>(
         .into_iter()
         .filter(|column| {
             fields.keeps(column.key)
-                && (matches || !matches!(column.key, "match_count" | "first_match"))
+                && (matches || !matches!(column.key, "match_counts" | "first_match"))
         })
         .collect();
     let rows = records
@@ -115,7 +123,10 @@ pub fn sessions<'records>(
                     "cwd" => Cell::Code(&session.cwd),
                     "git_branch" => Cell::Code(&session.git_branch),
                     "prompt_count" => Cell::Count(session.prompt_count),
-                    "match_count" => Cell::Count(session.match_count.unwrap_or_default()),
+                    "match_counts" => session
+                        .match_counts
+                        .as_ref()
+                        .map_or(Cell::Count(0), Cell::Matches),
                     "first_match" => session
                         .first_match
                         .as_ref()

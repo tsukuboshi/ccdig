@@ -11,7 +11,7 @@ use crate::collect::kinds::{Prompts, Records, Types};
 use crate::collect::{Around, Corpus, Pick, Select as _, collect};
 use crate::config::{Config, Format, MaskReport, OnSkip, SessionSort, Shared, VersionFormat};
 use crate::failure::Failure;
-use crate::record::{Cuts, Group, Record, Session, Turn};
+use crate::record::{Cuts, Group, MatchCounts, Record, Session, Turn};
 use crate::redact::Counts;
 use crate::render::digest::digest;
 use crate::render::html::{self, Masking};
@@ -352,7 +352,7 @@ where
         // A stable sort keeps sessions with as many matches in time order.
         corpus
             .sessions
-            .sort_by_key(|session| Reverse(session.match_count));
+            .sort_by_key(|session| Reverse(session.match_counts.as_ref().map(MatchCounts::total)));
     }
     if let Some(limit) = shared.limit {
         corpus

@@ -354,6 +354,9 @@ fn cell(value: Cell<'_>, zone: &TimeZone, lang: Lang) -> Result<String, Failure>
         Cell::Code(text) => escape_pipes(&code_span(text)),
         Cell::Codes(names) => escape_pipes(&code_list(names)),
         Cell::Count(count) => count.to_string(),
+        Cell::Matches(counts) => {
+            format!("{}{}", counts.total(), words::by_type(&counts.breakdown()))
+        }
         // The first match is on one line already, but a record is text
         // from outside, so a line break in it must not end the row.
         Cell::Marked(text, spans) => {

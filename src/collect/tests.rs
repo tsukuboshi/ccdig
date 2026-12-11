@@ -16,7 +16,7 @@ use super::kinds::{Prompts, Records, Types};
 use super::mask::Mask;
 use super::{Reading, TurnsNear, collect};
 use crate::filter::{Filter, Query, patterns};
-use crate::record::{FirstMatch, Record as _, Turn};
+use crate::record::{FirstMatch, MatchCounts, Record as _, Turn};
 use crate::redact::ExtraMasks;
 use crate::testing::{TestResult, check_eq, time, write_transcript};
 use crate::text::Lang;
@@ -564,7 +564,7 @@ fn a_resumed_copy_s_first_match_is_one_of_its_own() -> TestResult {
         .map(|session| {
             (
                 session.id.clone(),
-                session.match_count,
+                session.match_counts.as_ref().map(MatchCounts::total),
                 session.first_match.as_ref().map(|found| found.text.clone()),
             )
         })

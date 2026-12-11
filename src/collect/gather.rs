@@ -6,6 +6,7 @@ use core::cmp::Ordering;
 use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 
+use super::kinds::Types;
 use super::mask::Mask;
 use regex::Regex;
 
@@ -13,7 +14,7 @@ use super::read::{Mention, Opening, Spent, Touches};
 use super::{Around, Corpus, Reading, Select, TurnsNear};
 use crate::classify::human::HARNESS_MODEL;
 use crate::filter::Filter;
-use crate::record::{AGENT, FIRST_MATCH_CHARS, Record, Session};
+use crate::record::{AGENT, FIRST_MATCH_CHARS, MatchCounts, Record, Session};
 use crate::redact::Counts;
 use crate::text::{Lang, cut_text, fold_pastes, one_line, shell_quote};
 use crate::transcript::entry::Usage;
@@ -110,15 +111,14 @@ where
         let (Some(first), Some(last)) = (kept.first(), kept.last()) else {
             continue;
         };
-        let mut matched_types = Vec::new();
-        let (match_count, first_match) = match session.mentions {
+        let (match_counts, first_match) = match session.mentions {
             Some(found) => {
                 let patterns = reading.mentions_all.then_some(grep.include.len());
                 let Some(counted) = fresh_mentions(found, &mut mentioned, patterns) else {
                     continue;
                 };
-                matched_types = counted.iter().map(Mention::kind).collect();
-                let count = counted.len();
+                let searched = reading.mentions.map_or_else(Vec::new, Types::names);
+                let counts = MatchCounts::of(&searched, counted.iter().map(Mention::kind));
                 let Some(earliest) = counted.into_iter().next() else {
                     // A resumed copy repeats these responses, and must not
                     // count them as its own.
@@ -129,7 +129,7 @@ where
                     }
                     continue;
                 };
-                (Some(count), Some(earliest))
+                (Some(counts), Some(earliest))
             }
             None => (None, None),
         };
@@ -164,14 +164,13 @@ where
                 }),
                 prompt_count: kept.len(),
                 first_prompt: first_prompt(&first.grep_text(), reading.keep_pastes, reading.lang),
-                match_count,
+                match_counts,
                 first_match: first_match.map(|earliest| earliest.first_match(grep, reading.lang)),
                 usage,
                 models,
                 resume,
                 resume_unavailable,
                 masked,
-                matched_types,
             });
             corpus.records.extend(kept);
         }

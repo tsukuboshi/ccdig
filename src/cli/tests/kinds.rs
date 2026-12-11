@@ -1313,7 +1313,11 @@ fn sessions_count_the_thinking_a_search_matches() -> TestResult {
     let [ref session] = found[..] else {
         return Err(format!("want one session, got {found:?}").into());
     };
-    check_eq(&session.get("match_count"), &Some(&json!(1_i32)), "matches")?;
+    check_eq(
+        &session.get("match_counts"),
+        &Some(&json!({"thinking": 1_i32})),
+        "matches",
+    )?;
     check_eq(
         &session.pointer("/first_match/type"),
         &Some(&json!("thinking")),

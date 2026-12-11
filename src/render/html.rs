@@ -656,6 +656,11 @@ fn cell(page: &mut Page, value: Cell<'_>, zone: &TimeZone, lang: Lang) -> Result
         Cell::Code(text) => code(page, text),
         Cell::Codes(names) => code_list(page, names),
         Cell::Count(count) => page.text(&count.to_string()),
+        Cell::Matches(counts) => page.text(&format!(
+            "{}{}",
+            counts.total(),
+            words::by_type(&counts.breakdown())
+        )),
         // The first match is on one line already, but it is collapsed again
         // as `Cell::Text` is, and its spans with it.
         Cell::Marked(text, spans) => {

@@ -13,7 +13,7 @@ use crate::collect::kinds::{Prompts, Records, Types};
 use crate::collect::mask::Mask;
 use crate::collect::{Around, Corpus, Reading, collect};
 use crate::filter::{Query, patterns};
-use crate::record::{Record as _, Session, Turn};
+use crate::record::{MatchCounts, Record as _, Session, Turn};
 use crate::render::html::{self, Masking};
 use crate::render::json::Fields;
 use crate::testing::{TestResult, check_eq, for_all_cases, hostile_text};
@@ -366,7 +366,11 @@ fn a_search_of_sessions_keeps_their_rows_and_counts_what_mentions_it() -> TestRe
             let want = sessions.get(index).map_or(0, |turns| {
                 turns.iter().filter(|said| said.1.contains("cloud")).count()
             });
-            check_eq(&session.match_count, &Some(want), &session.id)?;
+            check_eq(
+                &session.match_counts.as_ref().map(MatchCounts::total),
+                &Some(want),
+                &session.id,
+            )?;
             let same = plain
                 .sessions
                 .iter()
@@ -374,9 +378,8 @@ fn a_search_of_sessions_keeps_their_rows_and_counts_what_mentions_it() -> TestRe
                 .ok_or("a row the plain list lacks")?;
             check_eq(
                 &Session {
-                    match_count: None,
+                    match_counts: None,
                     first_match: None,
-                    matched_types: Vec::new(),
                     ..session.clone()
                 },
                 same,

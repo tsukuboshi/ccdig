@@ -440,8 +440,9 @@ One record per session that has a selected prompt: the filters apply to
 the prompts. `--format` takes `jsonl` (default), `json`, `md`, or `html`.
 
 - `--grep` and `--igrep` pick the sessions whose prompts or replies they
-  match, and `match_count` says how many of them matched in each, so the
-  session that mentions a word most can be read first. `--type` picks
+  match, and `match_counts` says how many records of each type searched
+  matched in each, 0 included, as in `{"prompt": 4, "reply": 8}`, so
+  the session that mentions a word most can be read first. `--type` picks
   other types of record to search, as `records --type` does, such as
   `--type prompt,reply,call,result`, and `--subagents` adds the matches in
   the replies, calls, and results of each session's sub-agent
@@ -449,12 +450,14 @@ the prompts. `--format` takes `jsonl` (default), `json`, `md`, or `html`.
   not a prompt, so it is not searched. Both need a pattern that does not
   start with `!`. Given more than once, the patterns pick the sessions
   that match one of them; with `--grep-mode all`, those that match every
-  one, each in one of their records or several, and `match_count` still
+  one, each in one of their records or several, and `match_counts` still
   counts the records that match one. The other keys
   come from every prompt the other filters keep, as without `--grep`,
   less those a pattern with a leading `!` leaves out, and Markdown adds a
-  `Matches` column. Without a pattern that does not start
-  with `!`, `match_count` is `null`.
+  `Matches` column, such as `12 (prompt 4, reply 8)`, which leaves out
+  the types without a match, and the types when only one has some.
+  Without a pattern that does not start with `!`, `match_counts` is
+  `null`.
 - Run from inside Claude Code, a search finds the prompt that asked for
   it, so when the session ccdig runs in is listed, a line on stderr after
   the output says how to leave it out:
@@ -508,7 +511,7 @@ the prompts. `--format` takes `jsonl` (default), `json`, `md`, or `html`.
 - Markdown and HTML show `started_at`, `ended_at`, `session_id`,
   `project`, `cwd`, `git_branch`, `prompt_count`, `models`,
   `first_prompt`, and `session_title` as a table in this order, with
-  `match_count` and `first_match` after `prompt_count` when there are
+  `match_counts` and `first_match` after `prompt_count` when there are
   matches. `--fields` leaves out the columns of the keys it leaves out.
 - `first_match` holds the first record a search matched in the
   session, so it can be judged without reading its records: its `type`,
@@ -552,7 +555,7 @@ A record has these keys, in this order:
 | `cwd`, `git_branch` | Those of the first selected prompt |
 | `file` | The transcript file |
 | `mtime` | When the file was last written to |
-| `started_at`, `ended_at`, `prompt_count`, `first_prompt`, `match_count`, `first_match` | As above |
+| `started_at`, `ended_at`, `prompt_count`, `first_prompt`, `match_counts`, `first_match` | As above |
 | `usage` | The tokens; see Tokens |
 | `models` | As above |
 | `resume`, `resume_unavailable` | As above |
@@ -689,7 +692,7 @@ prints the version together with `schema` and `filter`, described under
 JSON envelope:
 
 ```json
-{"version":"0.1.1","schema":20,"filter":"strict-v6"}
+{"version":"0.1.1","schema":21,"filter":"strict-v6"}
 ```
 
 ## Shared options
@@ -1096,7 +1099,7 @@ the first four `Prompt`, an `answer` `Answer`, and a `plan` `Plan`.
 run:
 
 ```json
-{"schema":20,"filter":"strict-v6","ccdig":"0.1.1",
+{"schema":21,"filter":"strict-v6","ccdig":"0.1.1",
  "run":{"since":"2026-10-05","until":"2026-10-11","tz":"Asia/Tokyo",
         "mask":["email","user"],"mask_values":["repo","person"],
         "no_mask":false},

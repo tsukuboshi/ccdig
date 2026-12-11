@@ -9,8 +9,8 @@ use super::{
     found, outcome, reply_at, result_at, sample_groups, sample_session, tokyo,
 };
 use crate::record::{
-    FirstMatch, Group, Head, Prompt, Reply, Search, Session, Spawned, Summary, ToolCall,
-    ToolResult, Turn,
+    FirstMatch, Group, Head, MatchCounts, Prompt, Reply, Search, Session, Spawned, Summary,
+    ToolCall, ToolResult, Turn,
 };
 use crate::redact::Counts;
 use crate::render::html::{Masking, records, sessions, stats};
@@ -750,8 +750,7 @@ fn stats_by_a_key_without_a_value_leave_its_cell_empty() -> TestResult {
 fn searched_session() -> Result<Session, Box<dyn Error>> {
     let first = sample_session()?;
     Ok(Session {
-        match_count: Some(2),
-        matched_types: vec!["reply", "reply"],
+        match_counts: Some(MatchCounts(vec![("reply", 2)])),
         first_match: Some(FirstMatch {
             kind: "reply",
             timestamp: first.started_at,
@@ -806,7 +805,7 @@ fn fields_keep_only_the_columns_they_name() -> TestResult {
         &[searched_session()?],
         &zone,
         true,
-        &fields(&["session_id", "match_count"], &[]),
+        &fields(&["session_id", "match_counts"], &[]),
         Lang::En,
         &Masking::Off,
     )?;
@@ -832,7 +831,7 @@ fn fields_keep_only_the_columns_they_name() -> TestResult {
         &[sample_session()?],
         &zone,
         false,
-        &fields(&["match_count"], &[]),
+        &fields(&["match_counts"], &[]),
         Lang::En,
         &Masking::Off,
     )?;
