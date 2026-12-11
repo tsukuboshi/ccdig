@@ -156,6 +156,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - A thinking block writes `final` as `null`, in place of `false`, since
   it is never the last reply of a turn; `--final true` and
   `--final false` still keep the thinking blocks.
+- Replies, thinking blocks, calls, and results write `skill`,
+  `subagent`, `subagent_type`, `subagent_description`, and
+  `parent_tool_use_id` as `null` when they have none, in place of an
+  empty string.
 
 ## [0.1.1] - 2026-12-06
 

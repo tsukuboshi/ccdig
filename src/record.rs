@@ -438,9 +438,12 @@ pub struct Reply {
     pub is_final: Option<bool>,
     /// The model that wrote it.
     pub model: String,
-    /// The skill running at the time, or empty.
+    /// The skill running at the time, or empty, written as `null`.
+    #[serde(serialize_with = "null_if_empty")]
     pub skill: String,
-    /// The sub-agent file name, or empty for the session itself.
+    /// The sub-agent file name, or empty, written as `null`, for the
+    /// session itself.
+    #[serde(serialize_with = "null_if_empty")]
     pub subagent: String,
     /// How the sub-agent was started.
     #[serde(flatten)]
@@ -791,11 +794,14 @@ pub struct Source {
 )]
 pub struct Spawned {
     /// The kind of sub-agent, such as `Explore`.
+    #[serde(serialize_with = "null_if_empty")]
     pub subagent_type: String,
     /// What the caller wrote the sub-agent was for, masked.
+    #[serde(serialize_with = "null_if_empty")]
     pub subagent_description: String,
     /// The `tool_use_id` of the call that started the sub-agent, in its
     /// session's transcript or in another sub-agent's.
+    #[serde(serialize_with = "null_if_empty")]
     pub parent_tool_use_id: String,
 }
 
@@ -832,9 +838,12 @@ pub struct ToolCall {
     /// question, how long the user took to answer; `null` without one, or
     /// when its time is before the call's.
     pub duration_ms: Option<u64>,
-    /// The skill running at the time, or empty.
+    /// The skill running at the time, or empty, written as `null`.
+    #[serde(serialize_with = "null_if_empty")]
     pub skill: String,
-    /// The sub-agent file name, or empty for the session itself.
+    /// The sub-agent file name, or empty, written as `null`, for the
+    /// session itself.
+    #[serde(serialize_with = "null_if_empty")]
     pub subagent: String,
     /// How the sub-agent was started.
     #[serde(flatten)]
@@ -919,7 +928,9 @@ pub struct ToolResult {
     pub denial: String,
     /// The output text, masked.
     pub text: String,
-    /// The sub-agent file name, or empty for the session itself.
+    /// The sub-agent file name, or empty, written as `null`, for the
+    /// session itself.
+    #[serde(serialize_with = "null_if_empty")]
     pub subagent: String,
     /// How the sub-agent was started.
     #[serde(flatten)]

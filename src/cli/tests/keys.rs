@@ -175,3 +175,28 @@ fn a_thinking_block_has_no_final() -> TestResult {
     )?;
     Ok(())
 }
+
+#[test]
+fn a_record_of_the_session_itself_has_no_skill_or_subagent() -> TestResult {
+    let fields = "skill,subagent,subagent_type,subagent_description,parent_tool_use_id";
+    let none = json!({
+        "subagent": null,
+        "subagent_type": null,
+        "subagent_description": null,
+        "parent_tool_use_id": null,
+    });
+    let results = records(&["--type", "result", "--fields", fields])?;
+    check_eq(&results.first(), &Some(&none), "a result")?;
+    let replies = records(&["--type", "reply", "--fields", fields])?;
+    let mut last = none;
+    if let Some(keys) = last.as_object_mut() {
+        keys.insert("skill".to_owned(), Value::Null);
+    }
+    check_eq(&replies.last(), &Some(&last), "a reply without a skill")?;
+    check_eq(
+        &at(&replies, "/skill").first(),
+        &Some(&json!("tdd")),
+        "a reply in a skill",
+    )?;
+    Ok(())
+}

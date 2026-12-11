@@ -288,8 +288,9 @@ fn a_subagent_record_names_the_call_that_started_it_with_its_masked_type_and_des
             .collect::<Result<Vec<_>, _>>()?,
         &vec![
             ("prompt ".to_owned(), None),
-            // Its input names the masked type.
-            ("call  (redacted)".to_owned(), started("", "", "")),
+            // Its input names the masked type; it was started by no
+            // call, so its keys are null.
+            ("call  (redacted)".to_owned(), None),
             ("thinking agent-9 (redacted)".to_owned(), by_agent_9()),
             ("reply agent-9 (redacted)".to_owned(), by_agent_9()),
             ("call agent-9 (redacted)".to_owned(), by_agent_9()),

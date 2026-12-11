@@ -1003,7 +1003,7 @@ Markdown と HTML の見出しは、最初の 4 つが `Prompt`、`answer` が `
 - `permission_mode` は、Claude Code が依頼文の行に記録したモード
   （`default`・`plan`・`auto` など）です。行に記録が無ければ `null` で、
   スラッシュコマンドや古いセッションでは Claude Code が書きません。
-- `subagent` は、セッション本体では空で、サブエージェントでは
+- `subagent` は、セッション本体では `null` で、サブエージェントでは
   `agent-1a2b` のようなファイル名です。サブエージェントのレコードは、
   そのセッションの `session` と `session_title` を持ちます。セッション
   本体の transcript の最終書き込みが `--since` より前なら、タイトルは空です。
@@ -1016,7 +1016,7 @@ Markdown と HTML の見出しは、最初の 4 つが `Prompt`、`answer` が `
   `tool_use_id` を持つレコードが親です。値はサブエージェントの transcript の隣の
   `.meta.json` から取ります（Claude Code が書く形式を観測したもの）。
   セッション本体、そのファイルが無いとき、書かれていないとき（呼び出しから
-  起動されない、フォークしたサブエージェントで動くスキルなど）は空です。
+  起動されない、フォークしたサブエージェントで動くスキルなど）は `null` です。
 - `input` は `tool_use` ブロックの入力に、Claude Code が行の
   `wireToolInputs` に保存した切り詰められていない値を重ねたものです。
   そのため、`ExitPlanMode` の `plan` のようにモデルが送らなかったキーも

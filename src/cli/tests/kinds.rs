@@ -61,7 +61,11 @@ fn replies_are_the_assistant_text_blocks() -> TestResult {
         &vec!["I will run the tests.", "Done."],
         "texts",
     )?;
-    check_eq(&strings(&main, "skill"), &vec!["tdd", ""], "skills")?;
+    check_eq(
+        &strings(&main, "skill"),
+        &vec!["tdd", "<missing>"],
+        "skills",
+    )?;
     check_eq(
         &strings(&main, "session_title"),
         &vec!["Shopping cart", "Shopping cart"],
@@ -70,7 +74,7 @@ fn replies_are_the_assistant_text_blocks() -> TestResult {
     let all = records(&history, &["records", "--type", "reply", "--subagents"])?;
     check_eq(
         &strings(&all, "subagent"),
-        &vec!["", "", "agent-7"],
+        &vec!["<missing>", "<missing>", "agent-7"],
         "with sub-agents",
     )?;
     Ok(())

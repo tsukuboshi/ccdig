@@ -1066,7 +1066,7 @@ the first four `Prompt`, an `answer` `Answer`, and a `plan` `Plan`.
 - `permission_mode` is the mode Claude Code recorded on the prompt's line,
   such as `default`, `plan`, or `auto`. It is `null` when the line does not
   say: Claude Code writes none for a slash command or in older sessions.
-- `subagent` is empty for the session itself and the file name, such as
+- `subagent` is `null` for the session itself and the file name, such as
   `agent-1a2b`, for a sub-agent. A sub-agent's record carries the
   `session` and `session_title` of its session; the title is empty when
   the session's own transcript was last written before `--since`.
@@ -1077,7 +1077,7 @@ the first four `Prompt`, an `answer` `Answer`, and a `plan` `Plan`.
   sub-agent another one started, in that sub-agent's, so the record with
   that `tool_use_id` outside the sub-agent's own file is its parent. They
   come from the `.meta.json` next to the sub-agent's transcript, as
-  Claude Code has been observed to write it, and are empty for the session
+  Claude Code has been observed to write it, and are `null` for the session
   itself, when that file is missing, and when it does not say, as for a
   skill run in a forked sub-agent, which no call starts.
 - `input` is the `tool_use` block's input with the untruncated values
