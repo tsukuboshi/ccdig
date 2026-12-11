@@ -165,8 +165,9 @@ ccdig sessions --touched src/cli --touched-tool Edit,Write --format md
 `digest` writes the prompts of the sessions selected as Markdown capped
 in size, so an LLM can be given what past sessions asked for without
 their whole logs: to start a new session where another left off, or to
-draft a weekly report from the week's prompts, leaving out with
-`--superseded false` the prompts the user sent another in place of. For
+draft a weekly report from the week's prompts, leaving out the prompts
+the user sent another in place of, as `--superseded false` does by
+default for `digest`. For
 what the sessions came to, give the last reply of each turn, cut short.
 
 ```sh
@@ -176,7 +177,7 @@ ccdig digest --session 1a2b --max-session-chars 4000
 
 # A week's prompts for a weekly report, keeping only the last of a prompt
 # sent again, 300 characters a prompt, 2000 a session
-ccdig digest --since 2026-10-05 --until 2026-10-11 --superseded false \
+ccdig digest --since 2026-10-05 --until 2026-10-11 \
   --message-chars 300 --max-session-chars 2000
 
 # What the other sessions of the current directory came to, 800 characters
@@ -368,7 +369,7 @@ Nine options apply to some kinds only:
 | `--denial` | `result` | Results of calls that did not run for this reason, such as `user-rejected` |
 | `--skill` | `reply`, `thinking`, `call`, `result` | Records written while the skill ran |
 | `--kind` | `prompt` | Prompts typed this way: `text`, words the user typed; `slash`, a slash command such as `/review`; `bash`, a command typed with `!`; `rejection`, a tool call turned down, as in `The user doesn't want to proceed with this tool use.`; `answer`, the answers to an `AskUserQuestion` dialog; or `plan`, a plan approved, as in `User has approved your plan.`, or rejected |
-| `--superseded` | `prompt` | With `true`, the prompts the user sent another in place of, and with `false`, the others, which folds a prompt sent again into the last one sent |
+| `--superseded` | `prompt` | With `true`, the prompts the user sent another in place of, with `false`, the others, which folds a prompt sent again into the last one sent, and with `any`, the default, both |
 | `--final` | `reply` | With `true`, the last reply of each turn, and with `false`, the replies before it; `records` only |
 | `--subagents` | `reply`, `thinking`, `call`, `result` | Sub-agent transcripts too |
 
@@ -378,7 +379,8 @@ Nine options apply to some kinds only:
   list too, as in `--kind text,slash`, as `--status`, `--type`, and
   `--branch` do.
   `--touched` takes a path, which can hold a comma, so it is only
-  repeated. `--superseded` and `--final` take `true` or `false`.
+  repeated. `--final` takes `true` or `false`, and `--superseded` `any`
+  too.
 - `--tool`, `--touched`, `--status`, `--denial`, `--skill`, `--kind`,
   `--superseded`, and `--final` narrow only the kinds that have what
   they test and let the other kinds through, so
@@ -702,8 +704,9 @@ A record has these keys, in this order:
 ### digest
 
 A Markdown digest of the prompts, capped in size. The filters apply to
-the prompts, and so do `--kind` and `--superseded`, as for `records`:
-`--superseded false` leaves out the prompts the user typed again. A comment the user typed when they turned a tool call down is
+the prompts, and so do `--kind` and `--superseded`, as for `records`,
+but `--superseded` is `false` by default, which leaves out the prompts
+the user typed again; `--superseded any` keeps them. A comment the user typed when they turned a tool call down is
 listed with `(rejection)` before it, an answer to a question with
 `(answer)`, and an answer to a plan with `(plan)`; a shell command typed
 with `!` shows by its `!`. A paste and its

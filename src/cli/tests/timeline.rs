@@ -183,6 +183,15 @@ fn superseded_picks_the_prompts_sent_again_or_the_others() -> TestResult {
         ),
         // Without --type, --superseded picks prompts alone.
         (&["--superseded", "true"][..], vec!["draft one", "go"]),
+        // any keeps both, as records does without it.
+        (
+            &["--type", "prompt", "--superseded", "any"][..],
+            vec!["start", "draft one", "draft two", "go", "go, but carefully"],
+        ),
+        (
+            &["--type", "prompt"][..],
+            vec!["start", "draft one", "draft two", "go", "go, but carefully"],
+        ),
     ] {
         let mut full = vec!["records"];
         full.extend_from_slice(args);
@@ -194,21 +203,25 @@ fn superseded_picks_the_prompts_sent_again_or_the_others() -> TestResult {
 #[test]
 fn the_digest_and_stats_leave_out_the_prompts_sent_again() -> TestResult {
     let history = history_with_prompts_sent_again()?;
-    let digest = history.run(&[
-        "digest",
-        "--session",
-        "eeee",
-        "--since",
-        "2026-10-13",
-        "--superseded",
-        "false",
-    ]);
-    check_eq(&digest.code, &0, &digest.err)?;
-    check_eq(
-        &(digest.out.contains("`draft two`") && !digest.out.contains("`draft one`")),
-        &true,
-        &digest.out,
-    )?;
+    // (the flags, whether the prompt sent again is listed)
+    for (args, again) in [
+        (&[][..], false),
+        (&["--superseded", "false"][..], false),
+        (&["--superseded", "any"][..], true),
+    ] {
+        let mut full = vec!["digest", "--session", "eeee", "--since", "2026-10-13"];
+        full.extend_from_slice(args);
+        let digest = history.run(&full);
+        check_eq(&digest.code, &0, &digest.err)?;
+        check_eq(
+            &(
+                digest.out.contains("`draft two`"),
+                digest.out.contains("`draft one`"),
+            ),
+            &(true, again),
+            &format!("{}: {}", args.join(" "), digest.out),
+        )?;
+    }
     let groups = records(&history, &["stats", "--superseded", "true"])?;
     check_eq(
         &groups
@@ -263,6 +276,23 @@ fn superseded_needs_prompts_and_no_around() -> TestResult {
         &texts(&none_around),
         &vec!["go, but carefully"],
         "--around 0",
+    )?;
+    Ok(())
+}
+
+#[test]
+fn superseded_any_narrows_nothing_so_it_picks_no_type() -> TestResult {
+    let history = history_with_prompts_sent_again()?;
+    let replies = history.run(&["records", "--type", "reply", "--superseded", "any"]);
+    check_eq(&replies.code, &0, &replies.err)?;
+    let plain = history.run(&["records"]);
+    let any = history.run(&["records", "--superseded", "any"]);
+    check_eq(&any.out, &plain.out, "the default types")?;
+    let help = history.run(&["records", "--help"]).out;
+    check_eq(
+        &help.contains("--superseded <true|false|any>"),
+        &true,
+        &help,
     )?;
     Ok(())
 }

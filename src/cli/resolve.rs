@@ -6,8 +6,8 @@ use std::path::{Path, PathBuf};
 
 use super::args::{
     Activity, Command, Common, GrepMode as ArgGrepMode, MaskKind, MaskValue, Output, Prompted,
-    RecordType, Selection, Status, Surroundings, TimeFormat as TimeFormatArg, Turned, env_value,
-    listed, mask_kinds, value_names,
+    RecordType, Selection, Status, Superseded, Surroundings, TimeFormat as TimeFormatArg, Turned,
+    env_value, listed, mask_kinds, value_names,
 };
 use super::environment::Environment;
 use super::values::{self, Values};
@@ -434,7 +434,7 @@ fn check_kinds(
             "prompt",
         ),
         (
-            prompted.superseded.is_some(),
+            prompted.superseded.and_then(Superseded::keeps).is_some(),
             kinds.prompts,
             "--superseded",
             "prompt",
@@ -524,7 +524,8 @@ fn picked(
     };
     // No other kind-specific flag applies to prompts, so one given with
     // --kind or --superseded is reported as needing its own --type.
-    let kinds = if types.is_empty() && (!prompted.kinds.is_empty() || prompted.superseded.is_some())
+    let kinds = if types.is_empty()
+        && (!prompted.kinds.is_empty() || prompted.superseded.and_then(Superseded::keeps).is_some())
     {
         Types::PROMPTS
     } else {
@@ -554,7 +555,7 @@ fn picked(
         is_error: status_filter(&statuses),
         denials,
         kinds: prompted.kinds,
-        superseded: prompted.superseded,
+        superseded: prompted.superseded.and_then(Superseded::keeps),
         tools,
         touched,
         ..activity.into()
@@ -959,7 +960,8 @@ fn digest_config(
     check_prompt_kinds(&prompted.kinds)?;
     let narrowing = Narrowing {
         kinds: prompted.kinds,
-        superseded: prompted.superseded,
+        // The digest leaves out a prompt sent again unless asked to keep it.
+        superseded: prompted.superseded.map_or(Some(false), Superseded::keeps),
         ..Narrowing::default()
     };
     let flags = Flags::with_env(common, environment)?;
@@ -1024,7 +1026,7 @@ fn records_config(given: RecordsFlags, environment: &Environment) -> Result<Conf
         Some(Around::Records(records)) => records,
         Some(Around::Turns(_)) | None => 0,
     };
-    if around_records > 0 && prompted.superseded.is_some() {
+    if around_records > 0 && prompted.superseded.and_then(Superseded::keeps).is_some() {
         return Err(Failure::SupersededWithAround);
     }
     if around_records > 0 && turned.final_reply.is_some() {

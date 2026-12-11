@@ -157,7 +157,7 @@ ccdig sessions --touched src/cli --touched-tool Edit,Write --format md
 ### LLM に文脈を渡す
 
 `digest` は、選んだセッションの依頼文を、大きさの上限付きの Markdown にまとめます。
-ログ全体を渡さずに、過去のセッションで何を頼んだかを LLM に渡せるので、前のセッションの続きを新しいセッションで始めるときや、1 週間の依頼文から週報の下書きを作らせるときに使えます（`--superseded false` で、送り直す前の依頼文を除けます）。
+ログ全体を渡さずに、過去のセッションで何を頼んだかを LLM に渡せるので、前のセッションの続きを新しいセッションで始めるときや、1 週間の依頼文から週報の下書きを作らせるときに使えます（`digest` は既定の `--superseded false` で、送り直す前の依頼文を除きます）。
 セッションがどういう結論になったかを渡すときは、各ターンの最後の返答を切り詰めて渡します。
 
 ```sh
@@ -167,7 +167,7 @@ ccdig digest --session 1a2b --max-session-chars 4000
 
 # 1 週間分の依頼文を、送り直す前のものを除き、
 # 1 件 300 字・1 セッション 2000 字までの週報の材料にまとめる
-ccdig digest --since 2026-10-05 --until 2026-10-11 --superseded false \
+ccdig digest --since 2026-10-05 --until 2026-10-11 \
   --message-chars 300 --max-session-chars 2000
 
 # 今のディレクトリのほかのセッションの結論を、1 件 800 字で
@@ -336,7 +336,7 @@ Claude Code は多くの思考ブロックで署名だけを残し、本文を�
 | `--denial` | `result` | この理由で実行されなかった呼び出しの結果。`user-rejected` など |
 | `--skill` | `reply`, `thinking`, `call`, `result` | そのスキルの実行中に書かれたレコード |
 | `--kind` | `prompt` | この打ち方の依頼文。`text` はユーザーが打った文、`slash` は `/review` などのスラッシュコマンド、`bash` は `!` で打ったコマンド、`rejection` は `The user doesn't want to proceed with this tool use.` のように却下したツール呼び出し、`answer` は `AskUserQuestion` のダイアログへの回答、`plan` は `User has approved your plan.` のように承認した、または却下した計画 |
-| `--superseded` | `prompt` | `true` なら、代わりに別の依頼文を送り直された依頼文。`false` ならそれ以外で、送り直した依頼文は最後の 1 件に畳まれる |
+| `--superseded` | `prompt` | `true` なら、代わりに別の依頼文を送り直された依頼文。`false` ならそれ以外で、送り直した依頼文は最後の 1 件に畳まれる。既定の `any` なら両方 |
 | `--final` | `reply` | `true` なら、各ターンの最後の返答。`false` ならそれより前の返答。`records` だけ |
 | `--subagents` | `reply`, `thinking`, `call`, `result` | サブエージェントの履歴も含める |
 
@@ -344,7 +344,7 @@ Claude Code は多くの思考ブロックで署名だけを残し、本文を�
   繰り返し指定でき、先頭の `!` も使えます。`--tool`・`--denial`・`--skill`・
   `--kind` は、`--status`・`--type`・`--branch` と同じく `--kind text,slash` のように
   カンマ区切りでも並べられます。`--touched` はカンマを含みうるパスを取るので、
-  繰り返しだけで指定します。`--superseded` と `--final` は `true` か `false` を
+  繰り返しだけで指定します。`--final` は `true` か `false` を、`--superseded` はそれに `any` を加えて
   取ります。
 - `--tool`・`--touched`・`--status`・`--denial`・`--skill`・`--kind`・
   `--superseded`・`--final` は、調べる値を持つ種類だけを絞り、持たない
@@ -655,7 +655,8 @@ ccdig stats --type prompt --kind text --igrep 'commit' --igrep '^continue' --by 
 
 依頼文の Markdown ダイジェストを、サイズの上限付きで出します。絞り込みは
 依頼文に適用され、`records` と同じく `--kind` と `--superseded` も効きます。
-`--superseded false` は、打ち直された依頼文を除きます。ツールの呼び出しを却下したときに打ったコメントは、
+ただし `--superseded` の既定は `false` で、打ち直された依頼文を除きます。
+`--superseded any` で残せます。ツールの呼び出しを却下したときに打ったコメントは、
 前に `(rejection)` を付けて並べます。質問への回答には `(answer)`、
 プランへの応答には `(plan)` を付けます。`!` で打ったシェルコマンドは `!` で分かります。貼り付けは `<pasted_content>` タグごと
 `[pasted N chars]` に縮め、打った文が見えるようにします。回答からは、選んだ

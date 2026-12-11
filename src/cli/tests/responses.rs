@@ -590,7 +590,8 @@ fn the_reply_a_prompt_follows_is_the_one_on_its_branch_and_not_a_sub_agent_s() -
             r#"{"type":"user","uuid":"q-7","parentUuid":"q-2","sessionId":"qqqq","timestamp":"2026-10-15T00:00:06Z","message":{"role":"user","content":"second, again"}}"#,
         ],
     )?;
-    let digest = history.run(&["digest", "--session", "qqqq"]);
+    // The prompt sent again is kept, to show the reply each follows.
+    let digest = history.run(&["digest", "--session", "qqqq", "--superseded", "any"]);
     check_eq(&digest.code, &0, &digest.err)?;
     let lines: Vec<&str> = digest.out.lines().skip(1).collect();
     check_eq(

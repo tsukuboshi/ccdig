@@ -196,6 +196,11 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   left, with `first_at`, `last_at`, and the keys of what records carry
   `null`, in place of nothing, so `jq .count` reads 0. With `--by`, no
   record still writes nothing.
+- `digest` leaves out the prompts the user sent another in place of by
+  default, as `--superseded false` does, since the same words sent again
+  use up its size. `--superseded` takes `any`, which keeps both, the
+  default of `records` and `stats`, and narrows nothing, so it neither
+  needs `--type prompt` nor picks the prompts alone.
 
 ## [0.1.1] - 2026-12-06
 

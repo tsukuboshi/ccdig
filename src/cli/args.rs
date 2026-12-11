@@ -194,14 +194,15 @@ pub struct Prompted {
     pub kinds: Vec<String>,
     /// Keep only the prompts the user sent another in place of (true), or
     /// only the others (false), which folds a prompt sent again into the
-    /// last one sent.
+    /// last one sent, or both (any) [default: any, and false for digest].
     #[arg(
         long,
-        value_name = "BOOL",
+        value_name = "true|false|any",
+        hide_possible_values = true,
         help_heading = "Filters",
         display_order = 33
     )]
-    pub superseded: Option<bool>,
+    pub superseded: Option<Superseded>,
 }
 
 /// The flags of `records` and `stats` that pick the records: their types,
@@ -930,6 +931,17 @@ pub enum RecordType {
     Thinking,
 }
 
+/// What `--superseded` keeps of the prompts.
+#[derive(Clone, Copy, Eq, PartialEq, ValueEnum)]
+pub enum Superseded {
+    /// The prompts sent again and the others.
+    Any,
+    /// The prompts no other was sent in place of.
+    False,
+    /// The prompts another was sent in place of.
+    True,
+}
+
 /// What `--status` can keep.
 #[derive(Clone, Copy, Eq, PartialEq, ValueEnum)]
 pub enum Status {
@@ -1122,6 +1134,18 @@ impl Common {
             since: later.since.or(self.since),
             tz: later.tz.or(self.tz),
             until: later.until.or(self.until),
+        }
+    }
+}
+
+impl Superseded {
+    /// Whether the prompts kept are those sent again (`true`) or the others
+    /// (`false`), or `None` for both.
+    pub const fn keeps(self) -> Option<bool> {
+        match self {
+            Self::Any => None,
+            Self::False => Some(false),
+            Self::True => Some(true),
         }
     }
 }

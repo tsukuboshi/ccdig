@@ -1581,7 +1581,7 @@ fn help_lists_the_commands_and_the_flags_by_use() -> TestResult {
                 "--denial <REASON>",
                 "--skill <NAME>",
                 "--kind <KIND>",
-                "--superseded <BOOL>",
+                "--superseded <true|false|any>",
                 "--touched <PATH>",
                 "Input:\n",
                 "--root <DIR>",
