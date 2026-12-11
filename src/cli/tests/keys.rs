@@ -317,3 +317,27 @@ fn a_table_by_session_or_week_shows_its_counts_of_1_only_when_named() -> TestRes
     }
     Ok(())
 }
+
+#[test]
+fn stats_writes_null_for_what_the_types_picked_do_not_carry() -> TestResult {
+    let history = History::new("kinds/root")?;
+    let ran = history.run(&[
+        "stats",
+        "--type",
+        "prompt",
+        "--fields",
+        "count,empty_thinking_count,usage,call_durations_ms",
+    ]);
+    check_eq(&ran.err, &String::new(), "no error")?;
+    check_eq(
+        &json_lines(ran)?,
+        &vec![json!({
+            "count": 1_u8,
+            "empty_thinking_count": null,
+            "usage": null,
+            "call_durations_ms": null,
+        })],
+        "prompts",
+    )?;
+    Ok(())
+}

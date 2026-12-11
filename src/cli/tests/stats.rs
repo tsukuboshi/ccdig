@@ -112,6 +112,7 @@ fn by_session_finds_the_sessions_with_two_plans_or_more() -> TestResult {
             "week_count": 1_u64,
             "first_at": "2026-10-15T09:00:10+09:00",
             "last_at": "2026-10-15T09:02:00+09:00",
+            "empty_thinking_count": null,
             "usage": {"input": 11_u64, "output": 150_u64, "cache_read": 1500_u64, "cache_creation": 0_u64},
             "call_durations_ms": {"count": 2_u64, "median": 50_000_u64, "p90": 60_000_u64, "p95": 60_000_u64, "max": 60_000_u64},
         })],
@@ -212,6 +213,9 @@ fn by_grep_counts_each_pattern_in_one_read() -> TestResult {
                 "week_count": 1_u64,
                 "first_at": "2026-10-15T09:00:00+09:00",
                 "last_at": "2026-10-16T09:00:00+09:00",
+                "empty_thinking_count": null,
+                "usage": null,
+                "call_durations_ms": null,
             }),
             json!({
                 "grep": "PLAN",
@@ -221,6 +225,9 @@ fn by_grep_counts_each_pattern_in_one_read() -> TestResult {
                 "week_count": 1_u64,
                 "first_at": "2026-10-15T09:00:00+09:00",
                 "last_at": "2026-10-15T09:00:00+09:00",
+                "empty_thinking_count": null,
+                "usage": null,
+                "call_durations_ms": null,
             }),
         ],
         "a prompt both patterns match is in both lines, and prompts carry no usage",
@@ -286,11 +293,14 @@ fn by_week_writes_its_monday_and_sunday() -> TestResult {
                 "week_start",
                 "week_end",
                 "count",
+                "empty_thinking_count",
                 "chars",
                 "session_count",
                 "week_count",
                 "first_at",
                 "last_at",
+                "usage",
+                "call_durations_ms",
             ]
             .map(str::to_owned)
             .to_vec(),
@@ -489,14 +499,6 @@ fn stats_rejects_what_would_change_what_it_counts() -> TestResult {
             "ccdig: --final needs --type reply",
         ),
         (
-            &["--type", "prompt", "--fields", "count,usage"][..],
-            "ccdig: --fields usage needs --type reply, call, or thinking",
-        ),
-        (
-            &["--type", "prompt", "--fields", "count,call_durations_ms"][..],
-            "ccdig: --fields call_durations_ms needs --type call",
-        ),
-        (
             &["--type", "prompt,result", "--sort", "output-tokens"][..],
             "ccdig: --sort output-tokens needs --type reply, call, or thinking",
         ),
@@ -677,8 +679,8 @@ fn by_tool_spreads_the_time_each_call_took_to_its_result() -> TestResult {
     check_eq(
         &prompts
             .iter()
-            .any(|line| line.get("call_durations_ms").is_some()),
-        &false,
+            .all(|line| line.get("call_durations_ms") == Some(&Value::Null)),
+        &true,
         "no duration without calls",
     )?;
     Ok(())

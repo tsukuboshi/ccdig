@@ -665,11 +665,8 @@ pub struct Group {
     /// text alone.
     pub count: usize,
     /// With `--type thinking`, how many thinking blocks kept no text, which
-    /// neither `count` nor `chars` counts; not written otherwise.
-    #[serde(
-        rename = "empty_thinking_count",
-        skip_serializing_if = "Option::is_none"
-    )]
+    /// neither `count` nor `chars` counts; `null` otherwise.
+    #[serde(rename = "empty_thinking_count")]
     pub empty: Option<usize>,
     /// How many characters of text the records have, masked: a tool call's
     /// input as compact JSON, and the text of the other kinds.
@@ -690,13 +687,11 @@ pub struct Group {
     pub last: Stamp,
     /// The tokens of the responses the records carry, each response once;
     /// `null` when none carries any, and with a `--by` key that splits a
-    /// response, such as `tool`; not written when no type picked carries
-    /// tokens: none of reply, call, and thinking.
-    #[serde(skip_serializing_if = "GroupUsage::is_omitted")]
+    /// response, such as `tool`, and when no type picked carries tokens:
+    /// none of reply, call, and thinking.
     pub usage: GroupUsage,
     /// How long the calls took to their results, in milliseconds; `null`
-    /// when no call got one, and not written when calls are not picked.
-    #[serde(skip_serializing_if = "GroupDurations::is_omitted")]
+    /// when no call got one, and when calls are not picked.
     #[serde(rename = "call_durations_ms")]
     pub duration_ms: GroupDurations,
 }
@@ -727,7 +722,7 @@ pub struct Durations {
 pub enum GroupDurations {
     /// `null`: no call of the group got a result.
     Null,
-    /// Not written: calls are not picked.
+    /// `null` too: calls are not picked.
     #[default]
     Omitted,
     /// How long the calls took.
@@ -741,7 +736,7 @@ pub enum GroupUsage {
     /// `null`: no record carries tokens, or a `--by` key splits a
     /// response.
     Null,
-    /// Not written: no type picked carries tokens.
+    /// `null` too: no type picked carries tokens.
     #[default]
     Omitted,
     /// The tokens, each response once.
@@ -1007,11 +1002,6 @@ impl Group {
 }
 
 impl GroupDurations {
-    /// Whether the line leaves `call_durations_ms` out.
-    pub const fn is_omitted(&self) -> bool {
-        matches!(*self, Self::Omitted)
-    }
-
     /// How long the calls took, `None` unless the line writes it.
     pub const fn spread(self) -> Option<Durations> {
         match self {
@@ -1022,11 +1012,6 @@ impl GroupDurations {
 }
 
 impl GroupUsage {
-    /// Whether the line leaves `usage` out.
-    pub const fn is_omitted(&self) -> bool {
-        matches!(*self, Self::Omitted)
-    }
-
     /// The tokens, `None` unless the line writes some.
     pub const fn tokens(self) -> Option<Usage> {
         match self {

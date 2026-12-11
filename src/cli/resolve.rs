@@ -1220,30 +1220,11 @@ fn stats_config(given: StatsFlags, environment: &Environment) -> Result<Config, 
     }
     // A sub-agent's kind is in its meta file, read only when asked for.
     narrowing.spawns = keys.contains(&By::SubagentType);
-    // Only a call carries the time it took to its result.
-    if !kinds.calls
-        && picked_fields
-            .include
-            .iter()
-            .any(|name| name == "call_durations_ms")
-    {
-        return Err(Failure::TypeForFlag {
-            flag: "--fields call_durations_ms",
-            kinds: "call",
-        });
-    }
-    // Only a reply, a call, or a thinking block carries tokens.
+    // Only a reply, a call, or a thinking block carries tokens, so the
+    // lines of the others write `usage` as null, which no order sorts by.
     let usage = kinds.replies || kinds.calls || kinds.thinking;
-    if !usage {
-        if picked_fields.include.iter().any(|name| name == "usage") {
-            return Err(Failure::TypeForFlag {
-                flag: "--fields usage",
-                kinds: "reply, call, or thinking",
-            });
-        }
-        if let Some(sort) = given.sort.tokens() {
-            return Err(Failure::SortWithoutTokens { sort });
-        }
+    if !usage && let Some(sort) = given.sort.tokens() {
+        return Err(Failure::SortWithoutTokens { sort });
     }
     if keys.contains(&By::Grep) {
         // `--by grep` names a group by its pattern's text, so the same

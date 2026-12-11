@@ -535,9 +535,9 @@ pub enum Command {
                       week_count counts the ISO weeks the records are in; --by week adds the\n\
                       week's Monday and Sunday as week_start and week_end.\n\
                       usage adds up each response once; it is null with --by tool, command, type,\n\
-                      kind, denial, status, or grep, which split a response's records, and left out\n\
-                      when --type picks none of reply, call, and thinking, where\n\
-                      --fields usage and --sort output-tokens or cache-read-tokens are errors.\n\
+                      kind, denial, status, or grep, which split a response's records, and when\n\
+                      --type picks none of reply, call, and thinking, where --sort output-tokens\n\
+                      or cache-read-tokens is an error.\n\
                       call_durations_ms spreads how long the calls took to their results, in\n\
                       milliseconds, with nearest-rank percentiles, as in\n\
                       \x20 ccdig stats --type call --tool AskUserQuestion --by tool\n\

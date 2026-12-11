@@ -175,6 +175,12 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   with `--by week` or `--by day`, as 1, in place of leaving them out, so
   every line has the same keys; Markdown and HTML show those columns then
   only when `--fields` names them.
+- `stats` writes `empty_thinking_count`, `usage`, and
+  `call_durations_ms` on every line, `null` when the types picked do not
+  carry them, in place of leaving them out, and `--fields usage` and
+  `--fields call_durations_ms` are no longer errors without the types
+  that carry them. `--sort output-tokens` and `--sort cache-read-tokens`
+  still are.
 
 ## [0.1.1] - 2026-12-06
 

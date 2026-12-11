@@ -1307,9 +1307,9 @@ fn stats_count_the_thinking_blocks_without_text_apart() -> TestResult {
     check_eq(
         &replies
             .iter()
-            .any(|line| line.get("empty_thinking_count").is_some()),
-        &false,
-        "no empty key without thinking",
+            .all(|line| line.get("empty_thinking_count") == Some(&Value::Null)),
+        &true,
+        "no empty count without thinking",
     )?;
     Ok(())
 }

@@ -643,13 +643,13 @@ ccdig stats --type prompt --kind text --igrep 'commit' --igrep '^continue' --by 
 | `--by` のキー | その値。`--by` で指定した順に並ぶ。値が無ければ `null` |
 | `session_title`, `project`, `file` | `--by session` のときだけ、セッションの最後のタイトル・プロジェクト・transcript のファイル。空なら `null`。`records --session` にそのまま渡せる |
 | `count` | レコードの件数。`--type thinking` のときは、本文が残っている思考ブロックだけを数える |
-| `empty_thinking_count` | `--type thinking` のときだけ、本文が残っていない思考ブロックの件数。`count` と `chars` には入らない。ほかのときは書かない |
+| `empty_thinking_count` | `--type thinking` のときだけ、本文が残っていない思考ブロックの件数。`count` と `chars` には入らない。ほかのときは `null` |
 | `chars` | マスク後の本文の文字数。ツールの呼び出しは入力の compact JSON、ほかの種類は本文を数える。トークン数はモデルに依存するので、`usage` が持つ。`--tool-chars` は入力の文字列を 1 つずつ切るので、測るものが違う |
 | `session_count` | レコードを含むセッションの数。`--by session` のときは 1 で、Markdown と HTML は `--fields` で名指ししない限りその列を省く |
 | `week_count` | レコードを含む ISO 8601 週の数。`--tz` のタイムゾーンで決める。`--by week` と `--by day` のときは 1 で、Markdown と HTML は `--fields` で名指ししない限りその列を省く |
 | `first_at`, `last_at` | 最初と最後のレコードの時刻。`timestamp` と同じ形で書く |
-| `usage` | トークン数。「トークン数」の節を参照。`--type` が `reply`・`call`・`thinking` のどれも選ばないときは書かない |
-| `call_durations_ms` | 呼び出しから結果までのミリ秒数の分布。`count`・`median`・`p90`・`p95`・`max` を持ち、分位数は nearest-rank 方式で求める。結果を得た呼び出しが無ければ `null`、`--type` が `call` を選ばないときは書かず、`--fields call_durations_ms` はエラーになる。Markdown と HTML では後ろの 4 つを `Median ms`・`P90 ms`・`P95 ms`・`Max ms` の列で示す |
+| `usage` | トークン数。「トークン数」の節を参照。`--type` が `reply`・`call`・`thinking` のどれも選ばないときは `null` |
+| `call_durations_ms` | 呼び出しから結果までのミリ秒数の分布。`count`・`median`・`p90`・`p95`・`max` を持ち、分位数は nearest-rank 方式で求める。結果を得た呼び出しが無いときと、`--type` が `call` を選ばないときは `null`。Markdown と HTML では後ろの 4 つを `Median ms`・`P90 ms`・`P95 ms`・`Max ms` の列で示す |
 
 ### digest
 
@@ -1072,8 +1072,8 @@ Markdown と HTML の見出しは、最初の 4 つが `Prompt`、`answer` が `
   `denial`・`status`・`grep` では 1 回の
   応答の記録が別々のグループに入るので `usage` は `null` で、
   `--sort output-tokens` と `--sort cache-read-tokens` はエラーです。トークン数を運ぶ記録が
-  無いときも `null` で、`--type prompt` のように `--type` がトークン数を運ぶ
-  種類をどれも選ばないときは書きません。このとき `--fields usage`・
+  無いときと、`--type prompt` のように `--type` がトークン数を運ぶ
+  種類をどれも選ばないときも `null` です。このとき
   `--sort output-tokens`・`--sort cache-read-tokens` はエラーです。
 
 ### JSON の包み

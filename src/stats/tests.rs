@@ -224,6 +224,8 @@ fn by_grep_counts_a_record_in_each_group_a_pattern_of_which_matched_it() -> Test
                 "week_count": 1_u64,
                 "first_at": "2026-11-24T01:00:00Z",
                 "last_at": "2026-11-25T01:00:00Z",
+                "empty_thinking_count": null,
+                "call_durations_ms": null,
                 "usage": null,
             },
             {
@@ -234,6 +236,8 @@ fn by_grep_counts_a_record_in_each_group_a_pattern_of_which_matched_it() -> Test
                 "week_count": 1_u64,
                 "first_at": "2026-11-24T01:00:00Z",
                 "last_at": "2026-11-25T02:00:00Z",
+                "empty_thinking_count": null,
+                "call_durations_ms": null,
                 "usage": null,
             },
         ]),
@@ -403,7 +407,7 @@ fn by_week_writes_its_monday_and_sunday_after_it() -> TestResult {
 }
 
 #[test]
-fn usage_is_not_written_when_no_record_type_picked_carries_it() -> TestResult {
+fn usage_is_null_when_no_record_type_picked_carries_it() -> TestResult {
     let records = [prompt("s1", "2026-11-24T01:00:00Z", "hi")?];
     let grouping = Grouping {
         usage: false,
@@ -415,9 +419,9 @@ fn usage_is_not_written_when_no_record_type_picked_carries_it() -> TestResult {
         &line
             .get(0)
             .and_then(Value::as_object)
-            .map(|keys| keys.contains_key("usage")),
-        &Some(false),
-        "no usage key",
+            .and_then(|keys| keys.get("usage")),
+        &Some(&Value::Null),
+        "a null usage",
     )?;
     check_eq(
         &as_json(&tally(&records, &by(&[]), &TimeZone::UTC)?)?
@@ -464,6 +468,8 @@ fn without_by_every_record_is_one_group() -> TestResult {
             "week_count": 1_u64,
             "first_at": "2026-11-24T01:00:00Z",
             "last_at": "2026-11-25T02:00:00Z",
+            "empty_thinking_count": null,
+            "call_durations_ms": null,
             "usage": {"input": 2_u64, "output": 30_u64, "cache_read": 300_u64, "cache_creation": 0_u64},
         }]),
         "one total line",
@@ -541,6 +547,8 @@ fn by_session_adds_what_records_session_needs_and_drops_sessions() -> TestResult
             "week_count": 1_u64,
             "first_at": "2026-11-24T01:00:00Z",
             "last_at": "2026-11-24T01:00:01Z",
+            "empty_thinking_count": null,
+            "call_durations_ms": null,
             "usage": null,
         }]),
         "the session's own file, not the sub-agent's",
@@ -772,6 +780,7 @@ fn thinking_without_text_counts_as_empty_but_still_places_the_group() -> TestRes
                 "week_count": 1_i32,
                 "first_at": "2026-10-13T01:00:00Z",
                 "last_at": "2026-10-13T01:01:00Z",
+                "call_durations_ms": null,
                 "usage": null,
             },
             {
@@ -783,6 +792,7 @@ fn thinking_without_text_counts_as_empty_but_still_places_the_group() -> TestRes
                 "week_count": 1_i32,
                 "first_at": "2026-10-13T01:05:00Z",
                 "last_at": "2026-10-13T01:05:00Z",
+                "call_durations_ms": null,
                 "usage": null,
             },
         ]),

@@ -1305,6 +1305,7 @@ fn the_keys_fields_takes_are_the_keys_stats_writes() -> TestResult {
             false,
             vec![
                 "count",
+                "empty_thinking_count",
                 "chars",
                 "session_count",
                 "week_count",
