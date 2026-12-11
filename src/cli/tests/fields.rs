@@ -359,3 +359,40 @@ fn records_carry_the_claude_code_version_unless_fields_leaves_it_out() -> TestRe
     )?;
     Ok(())
 }
+
+#[test]
+fn markdown_and_html_leave_out_the_session_heading_with_its_key() -> TestResult {
+    let history = History::new("root")?;
+    history.write(
+        "-Users-alice-blog/wwww.jsonl",
+        fixture_time()?,
+        &[
+            r#"{"type":"user","uuid":"w-1","sessionId":"wwww","timestamp":"2026-10-16T00:00:00Z","message":{"role":"user","content":"a second session"}}"#,
+        ],
+    )?;
+    // The history holds two sessions of its own in the week, and this one.
+    for (fields, headings, rules) in [
+        ("", 3_usize, 0_usize),
+        ("!session_title", 0, 2),
+        ("text", 0, 2),
+    ] {
+        let mut args = vec!["records", "--format", "md"];
+        if !fields.is_empty() {
+            args.extend(["--fields", fields]);
+        }
+        let ran = history.run_week(&args);
+        check_eq(&ran.code, &0, &ran.err)?;
+        check_eq(
+            &(
+                ran.out.matches("\n## ").count(),
+                ran.out.matches("\n---\n").count(),
+            ),
+            &(headings, rules),
+            &ran.out,
+        )?;
+    }
+    let page = history.run_week(&["records", "--format", "html", "--fields", "!session_title"]);
+    check_eq(&page.code, &0, &page.err)?;
+    check_eq(&page.out.contains("<h2>"), &false, &page.out)?;
+    Ok(())
+}

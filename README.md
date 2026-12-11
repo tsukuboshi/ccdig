@@ -765,8 +765,11 @@ with the filters, so
 every record of a session repeats in JSON and JSON Lines, and
 `sessions --fields '!usage'` drops the tokens. Markdown and HTML write
 none of those keys in each record, so reading them needs no `--fields`. A key the command does not write is an error. In Markdown and
-HTML, the type in each heading and the session title always show, and a key it does
-not show, such as `usage` of `records`, changes nothing.
+HTML, the type in each heading always shows, and a key it does
+not show, such as `usage` of `records`, changes nothing. A `--fields`
+without `session_title`, as `--fields '!session_title'` or
+`--fields text`, leaves out the heading of each session too, and
+Markdown parts the sessions with `---`.
 
 `--lang ja` writes in Japanese the words Markdown, HTML, and `digest` put
 around the records: the headings, the labels, the column names, and the notes of

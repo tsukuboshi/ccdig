@@ -720,9 +720,11 @@ ccdig digest --kind text --since 2026-11-16 --session '!current'
 JSON Lines で、同じセッションのどのレコードにも繰り返し入るキーを省き、
 `sessions --fields '!usage'` はトークン数を省きます。Markdown と HTML は
 これらのキーをレコードごとには書かないので、読むときに `--fields` は要りません。コマンドが書かない
-キーを指定するとエラーです。Markdown と HTML でも、各見出しの種類とセッションの
-タイトルは常に出し、`records` の `usage` のように Markdown に出ないキーは
-指定しても何も変わりません。
+キーを指定するとエラーです。Markdown と HTML でも、各見出しの種類は常に出し、
+`records` の `usage` のように Markdown に出ないキーは
+指定しても何も変わりません。`--fields '!session_title'` や
+`--fields text` のように `session_title` を残さない `--fields` は、
+セッションごとの見出しも消し、Markdown はセッションの間を `---` で区切ります。
 
 `--lang ja` を付けると、Markdown・HTML・`digest` がレコードの周りに書く文言を
 日本語にします。見出し、ラベル、列名と、

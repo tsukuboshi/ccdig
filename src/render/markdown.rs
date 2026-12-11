@@ -22,7 +22,8 @@ use crate::text::{
 /// under its call, and not again on its own unless it lists matched lines
 /// or a search matched it and not its call; it then shows under its own
 /// heading, and the call says only how it ended. Only the parts `fields`
-/// keeps are shown; the type in each heading and the session's title stay.
+/// keeps are shown; the type in each heading stays, and the session's
+/// title, when `fields` keeps it.
 /// The words around the records are in `lang`. When `omitted` is not 0,
 /// a line at the end says how many more did not fit in `--max-chars`.
 ///
@@ -45,15 +46,20 @@ pub fn records(
 
 /// `view` under one heading per transcript file, after the count line,
 /// with times shown in `zone`. Two files that share a session ID, such as
-/// a resumed copy, get two headings.
+/// a resumed copy, get two headings. Without the headings, a rule parts
+/// each file from the one before it.
 fn write_view(view: &View<'_>, zone: &TimeZone, lang: Lang) -> Result<String, Failure> {
     let mut out = format!(
         "# {}\n\n{}",
         words::records_title(lang),
         record_count(&view.count, lang)
     );
-    for section in &view.sections {
-        out.extend(["\n## ", &words::title(lang, section.title), "\n"]);
+    for (at, section) in view.sections.iter().enumerate() {
+        match section.title {
+            Some(title) => out.extend(["\n## ", &words::title(lang, title), "\n"]),
+            None if at > 0 => out.push_str("\n---\n"),
+            None => {}
+        }
         if !section.facts.is_empty() {
             out.push('\n');
             out.extend(section.facts.iter().map(|fact| fact_line(fact, lang)));

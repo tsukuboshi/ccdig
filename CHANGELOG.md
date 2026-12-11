@@ -30,6 +30,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - `records --context` is now `--around-lines`, and `records --help` lists
   it under Records next to `--around-records`. The old name is an unknown
   flag.
+- `records` in Markdown and HTML leaves out the heading of each session
+  when `--fields` leaves out `session_title`, as with
+  `--fields '!session_title'` or `--fields text`, as it does the other
+  lines about a session, and Markdown parts the sessions with `---`.
 
 ## [0.1.1] - 2026-12-06
 

@@ -41,7 +41,7 @@ type Origins = (
 );
 
 /// A section's title and facts.
-type Top<'records> = (&'records str, Vec<Fact<'records>>);
+type Top<'records> = (Option<&'records str>, Vec<Fact<'records>>);
 
 /// The label of each item the view shows, with what each call came to.
 fn shown(turns: &[Turn]) -> Result<Vec<Shown<'_>>, Box<dyn Error>> {
@@ -202,7 +202,7 @@ fn each_heading_names_the_facts_fields_keeps() -> TestResult {
         }))
     };
     let (stamp, later) = (at(first)?, at(then)?);
-    let title = "Weekly report draft";
+    let title = Some("Weekly report draft");
     let project = Fact::Project("-Users-alice-blog");
     let session = Fact::Session(BLOG_SESSION);
     let heading_facts = [
@@ -304,7 +304,7 @@ fn a_heading_lists_the_models_modes_and_versions_its_records_show() -> TestResul
         reply("claude-opus-5-5", "2.1.326")?,
         reply("<synthetic>", "2.1.326")?,
     ];
-    let title = "Weekly report draft";
+    let title = Some("Weekly report draft");
     let project = Fact::Project("-Users-alice-blog");
     let session = Fact::Session(BLOG_SESSION);
     for (name, kept, want) in [

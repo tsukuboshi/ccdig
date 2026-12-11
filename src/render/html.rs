@@ -400,18 +400,22 @@ impl Writer<'_> {
     }
 
     /// The records of section `at`, one transcript file, under a heading
-    /// that names the session and says what `fields` keeps of it.
+    /// that names the session, unless `--fields` leaves its title out, and
+    /// says what `fields` keeps of it.
     fn section(&self, page: &mut Page, at: usize) -> Result<(), Failure> {
         let Some(section) = self.view.sections.get(at) else {
             return Ok(());
         };
         page.tag(if section.parent.is_some() {
-            "<section class=\"subagent\">\n<h2>"
+            "<section class=\"subagent\">\n"
         } else {
-            "<section>\n<h2>"
+            "<section>\n"
         });
-        page.text(&words::plain_title(self.lang, section.title));
-        page.tag("</h2>\n");
+        if let Some(title) = section.title {
+            page.tag("<h2>");
+            page.text(&words::plain_title(self.lang, title));
+            page.tag("</h2>\n");
+        }
         self.facts(page, section)?;
         for item_at in 0..section.items.len() {
             self.item(page, (at, item_at))?;
