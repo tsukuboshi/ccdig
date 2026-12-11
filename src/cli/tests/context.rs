@@ -144,7 +144,7 @@ fn a_search_that_only_leaves_records_out_lists_no_lines() -> TestResult {
 fn context_is_no_flag_any_more() -> TestResult {
     let history = history_with_long_records()?;
     let ran = history.run_week(&["records", "--igrep", "cloud", "--context", "1"]);
-    check_eq(&ran.code, &1, "exit")?;
+    check_eq(&ran.code, &2, "exit")?;
     check_eq(
         ran.err.as_str(),
         "ccdig: unexpected argument '--context' found\n",
@@ -183,7 +183,7 @@ fn context_without_a_pattern_to_find_is_an_error() -> TestResult {
         args.extend_from_slice(extra);
         let ran = history.run_week(&args);
         let name = args.join(" ");
-        check_eq(&ran.code, &1, &name)?;
+        check_eq(&ran.code, &2, &name)?;
         check_eq(ran.out.as_str(), "", &name)?;
         check_eq(
             ran.err.as_str(),

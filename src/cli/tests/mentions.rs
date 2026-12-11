@@ -268,7 +268,7 @@ fn grep_mode_without_a_pattern_is_an_error() -> TestResult {
         ),
     ] {
         let ran = history.run_week(args);
-        check_eq(&ran.code, &1, &ran.err)?;
+        check_eq(&ran.code, &2, &ran.err)?;
         check_eq(
             ran.err.as_str(),
             "ccdig: --grep-mode needs --grep or --igrep with a pattern that does not start with !\n",
@@ -748,11 +748,11 @@ fn sort_by_a_type_the_search_does_not_read_is_an_error() -> TestResult {
         let mut full = vec!["sessions"];
         full.extend_from_slice(args);
         let ran = history.run_week(&full);
-        check_eq(&ran.code, &1, &full.join(" "))?;
+        check_eq(&ran.code, &2, &full.join(" "))?;
         check_eq(ran.err.as_str(), want, &full.join(" "))?;
     }
     let gone = history.run_week(&["sessions", "--igrep", "cloud", "--sort", "matches"]);
-    check_eq(&gone.code, &1, &gone.err)?;
+    check_eq(&gone.code, &2, &gone.err)?;
     check_eq(
         &gone
             .err
@@ -771,7 +771,7 @@ fn sort_matches_without_a_pattern_to_find_is_an_error() -> TestResult {
         args.extend_from_slice(extra);
         let ran = history.run_week(&args);
         let name = args.join(" ");
-        check_eq(&ran.code, &1, &name)?;
+        check_eq(&ran.code, &2, &name)?;
         check_eq(
             ran.err.as_str(),
             "ccdig: --sort total-matches needs --grep or --igrep with a pattern that does not start with !\n",
@@ -1025,7 +1025,7 @@ fn sessions_type_and_subagents_need_a_pattern_to_count() -> TestResult {
         ),
     ] {
         let ran = history.run(args);
-        check_eq(&ran.code, &1, flag)?;
+        check_eq(&ran.code, &2, flag)?;
         check_eq(
             ran.err.as_str(),
             format!(

@@ -297,3 +297,88 @@ pub enum Failure {
     #[error("parse until: {0}")]
     Until(String),
 }
+
+impl Failure {
+    /// Whether the command line asked for something ccdig does not take:
+    /// a flag or a variable with a value it does not take, or flags that
+    /// do not go together. The other failures are of the run, such as a
+    /// file that cannot be read.
+    #[expect(
+        clippy::unneeded_field_pattern,
+        reason = "naming each field keeps a field added to a variant from going unseen here, where `..` is denied"
+    )]
+    pub const fn is_usage(&self) -> bool {
+        match *self {
+            Self::AroundNeedsGrep { flag: _ }
+            | Self::AroundRecordsWithTurns
+            | Self::ByGrepNeedsGrep
+            | Self::ByGrepTwice { pattern: _ }
+            | Self::ByNeedsSubagents { by: _ }
+            | Self::CharRange { flag: _, given: _ }
+            | Self::DigestLimitNotPositive
+            | Self::DigestPromptLimitTooLarge
+            | Self::EnvMask { known: _, name: _ }
+            | Self::EnvValue {
+                known: _,
+                name: _,
+                variable: _,
+            }
+            | Self::FinalWithAround
+            | Self::Forbid {
+                flag: _,
+                pattern: _,
+                source: _,
+            }
+            | Self::ForbidEmpty {
+                flag: _,
+                pattern: _,
+            }
+            | Self::Grep(_)
+            | Self::GrepModeNeedsGrep
+            | Self::KindValue { kinds: _, types: _ }
+            | Self::LangNeedsWords
+            | Self::MaskValues {
+                given: _,
+                reason: _,
+            }
+            | Self::MaskWithNoMask
+            | Self::RenamedField { now: _, name: _ }
+            | Self::SessionFlagNeedsGrep { flag: _ }
+            | Self::Since(_)
+            | Self::SinceAfterUntil
+            | Self::SortNeedsGrep { sort: _ }
+            | Self::SortWithoutTokens { sort: _ }
+            | Self::SortWithoutUsage { by: _, sort: _ }
+            | Self::Started(_)
+            | Self::SupersededWithAround
+            | Self::TimeFormatNeedsJson
+            | Self::ToolNeedsTouched
+            | Self::TouchedPath { value: _ }
+            | Self::Turn { value: _ }
+            | Self::TypeForFlag { flag: _, kinds: _ }
+            | Self::UnknownField { known: _, name: _ }
+            | Self::UnknownRule {
+                flag: _,
+                known: _,
+                name: _,
+            }
+            | Self::UnknownZone { name: _, source: _ }
+            | Self::Until(_) => true,
+            Self::ForbidFile {
+                flag: _,
+                path: _,
+                source: _,
+            }
+            | Self::Home
+            | Self::Json(_)
+            | Self::ListProjects(_)
+            | Self::MaskFile { path: _, source: _ }
+            | Self::MaskGitUser { key: _, kind: _ }
+            | Self::MaskUser
+            | Self::NoCurrentDir
+            | Self::NoCurrentSession
+            | Self::Rules(_)
+            | Self::TimeFormat(_) => false,
+        }
+    }
+}

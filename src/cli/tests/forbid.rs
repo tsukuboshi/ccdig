@@ -42,7 +42,7 @@ fn a_match_left_in_the_output_stops_the_run_before_it_writes_anything() -> TestR
         (vec!["--forbid", "nobody"], 0, String::new()),
         (
             vec!["--forbid", "(?i)acme"],
-            1,
+            3,
             format!(
                 "ccdig: --forbid \"(?i)acme\" matches 2 times, first on line 1: \"Acme\"\n{STOPPED}"
             ),
@@ -56,7 +56,7 @@ fn a_match_left_in_the_output_stops_the_run_before_it_writes_anything() -> TestR
                 "--forbid",
                 "bob",
             ],
-            1,
+            3,
             format!(
                 "ccdig: --forbid \"acme-[a-z]+\" matches 1 time, first on line 1: \"acme-billing\"\n\
                  ccdig: --forbid \"bob\" matches 1 time, first on line 2: \"bob\"\n{STOPPED}"
@@ -64,7 +64,7 @@ fn a_match_left_in_the_output_stops_the_run_before_it_writes_anything() -> TestR
         ),
         (
             vec!["--forbid", "bob", "--format", "md"],
-            1,
+            3,
             format!("ccdig: --forbid \"bob\" matches 1 time, first on line 19: \"bob\"\n{STOPPED}"),
         ),
         // Masking runs first, so a value it hides is not found.
@@ -76,7 +76,7 @@ fn a_match_left_in_the_output_stops_the_run_before_it_writes_anything() -> TestR
         // The mask report still says what was masked.
         (
             vec!["--forbid", "Acme", "--mask-report", "text"],
-            1,
+            3,
             format!(
                 "ccdig: masked nothing\nccdig: --forbid \"Acme\" matches 1 time, first on line 1: \"Acme\"\n{STOPPED}"
             ),
@@ -86,7 +86,7 @@ fn a_match_left_in_the_output_stops_the_run_before_it_writes_anything() -> TestR
         let label = args.join(" ");
         check_eq(&ran.code, &code, &format!("{label}: {}", ran.err))?;
         check_eq(&ran.err, &err, &label)?;
-        check_eq(&ran.out.is_empty(), &(code == 1), &label)?;
+        check_eq(&ran.out.is_empty(), &(code == 3), &label)?;
     }
     Ok(())
 }
@@ -130,7 +130,7 @@ fn a_value_the_format_escapes_or_marks_up_still_stops_the_run() -> TestResult {
         full.extend_from_slice(&args);
         let ran = history.run(&full);
         let label = args.join(" ");
-        check_eq(&ran.code, &1, &format!("{label}: {}", ran.err))?;
+        check_eq(&ran.code, &3, &format!("{label}: {}", ran.err))?;
         check_eq(&ran.out.is_empty(), &true, &label)?;
         check_eq(
             &ran.err,
@@ -163,7 +163,7 @@ fn forbid_reads_patterns_from_a_file_and_from_ccdig_forbid() -> TestResult {
     fs::write(&file, "nobody\n\n(?i)ACME-billing\r\nbob\n")?;
     let from_file = format!("@{}", file.to_string_lossy());
     let ran = run(&history, &environment(), &["--forbid", &from_file]);
-    check_eq(&ran.code, &1, &ran.err)?;
+    check_eq(&ran.code, &3, &ran.err)?;
     check_eq(
         &ran.err,
         &format!(
@@ -177,7 +177,7 @@ fn forbid_reads_patterns_from_a_file_and_from_ccdig_forbid() -> TestResult {
         ..environment()
     };
     let from_variable = run(&history, &variable, &[]);
-    check_eq(&from_variable.code, &1, &from_variable.err)?;
+    check_eq(&from_variable.code, &3, &from_variable.err)?;
     check_eq(&from_variable.out.is_empty(), &true, "from CCDIG_FORBID")?;
     let replaced = run(&history, &variable, &["--forbid", "nobody"]);
     check_eq(&replaced.code, &0, &replaced.err)?;
@@ -187,7 +187,7 @@ fn forbid_reads_patterns_from_a_file_and_from_ccdig_forbid() -> TestResult {
     };
     check_eq(
         &run(&history, &with_file, &[]).code,
-        &1,
+        &3,
         "a file in CCDIG_FORBID",
     )?;
     Ok(())
@@ -200,26 +200,31 @@ fn a_bad_pattern_or_an_unreadable_file_is_an_error() -> TestResult {
         "@{}",
         history.root.with_file_name("missing.txt").to_string_lossy()
     );
-    for (args, environment, starts) in [
+    // (the flags, the variables, the status, how stderr starts)
+    for (args, environment, code, starts) in [
         (
             vec!["--forbid", "("],
             environment(),
+            2,
             "ccdig: --forbid: parse \"(\": ",
         ),
         // A pattern that an empty string matches would stop every run.
         (
             vec!["--forbid", "bob", "--forbid", "a*"],
             environment(),
+            2,
             "ccdig: --forbid: \"a*\" matches an empty string, so it would stop every run",
         ),
         (
             vec!["--forbid", ""],
             environment(),
+            2,
             "ccdig: --forbid: \"\" matches an empty string, so it would stop every run",
         ),
         (
             vec!["--forbid", missing.as_str()],
             environment(),
+            1,
             "ccdig: --forbid: read ",
         ),
         (
@@ -228,11 +233,12 @@ fn a_bad_pattern_or_an_unreadable_file_is_an_error() -> TestResult {
                 forbid: Some("(".into()),
                 ..environment()
             },
+            2,
             "ccdig: CCDIG_FORBID: parse \"(\": ",
         ),
     ] {
         let ran = run(&history, &environment, &args);
-        check_eq(&ran.code, &1, &ran.err)?;
+        check_eq(&ran.code, &code, &ran.err)?;
         check_eq(&ran.err.starts_with(starts), &true, &ran.err)?;
         check_eq(&ran.err.lines().count(), &1, &ran.err)?;
         check_eq(&ran.out.is_empty(), &true, "no output")?;

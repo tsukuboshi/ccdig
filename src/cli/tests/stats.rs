@@ -534,7 +534,7 @@ fn stats_rejects_what_would_change_what_it_counts() -> TestResult {
         let mut full = vec!["stats"];
         full.extend_from_slice(args);
         let ran = history.run_week(&full);
-        check_eq(&ran.code, &1, &format!("{args:?}"))?;
+        check_eq(&ran.code, &2, &format!("{args:?}"))?;
         check_eq(
             &ran.err.starts_with(message),
             &true,
@@ -648,7 +648,7 @@ fn by_subagent_type_counts_each_kind_of_sub_agent() -> TestResult {
         "a sub-agent of no known kind and the session's own calls apart",
     )?;
     let without = history.run_week(&["stats", "--by", "subagent_type"]);
-    check_eq(&without.code, &1, "without --subagents")?;
+    check_eq(&without.code, &2, "without --subagents")?;
     check_eq(
         without.err.as_str(),
         "ccdig: --by subagent_type needs --subagents\n",

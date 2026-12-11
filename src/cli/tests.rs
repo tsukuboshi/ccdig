@@ -11,6 +11,7 @@ mod commits;
 mod context;
 mod denials;
 mod elsewhere;
+mod exit;
 mod fields;
 mod forbid;
 mod html;
@@ -647,7 +648,7 @@ fn mask_with_a_leading_bang_and_an_unknown_rule_is_an_error() -> TestResult {
     let history = History::new("root")?;
     for value in ["!phone", "!email"] {
         let ran = history.run_week(&["records", "--mask", value]);
-        check_eq(&ran.code, &1, value)?;
+        check_eq(&ran.code, &2, value)?;
         check_eq(
             &ran.err.starts_with(&format!(
                 "ccdig: --mask: unknown rule \"{}\": use aws-credential, aws-key-id, ",
@@ -665,7 +666,7 @@ fn mask_with_a_leading_bang_and_an_unknown_rule_is_an_error() -> TestResult {
         ..environment()
     };
     let from_variable = history.run_in(&variable, &["records"]);
-    check_eq(&from_variable.code, &1, &from_variable.err)?;
+    check_eq(&from_variable.code, &2, &from_variable.err)?;
     check_eq(
         &from_variable
             .err
@@ -745,7 +746,7 @@ fn type_picks_the_kinds_of_record() -> TestResult {
         check_eq(&types(&ran.out), &want, &args.join(" "))?;
     }
     let unknown = history.run_week(&["records", "--type", "musing"]);
-    check_eq(&unknown.code, &1, "unknown type")?;
+    check_eq(&unknown.code, &2, "unknown type")?;
     check_eq(
         &unknown
             .err
@@ -954,7 +955,7 @@ fn bad_flags_fail_with_one_line() -> TestResult {
     ] {
         let ran = history.run(args);
         let name = args.join(" ");
-        check_eq(&ran.code, &1, &name)?;
+        check_eq(&ran.code, &2, &name)?;
         check_eq(
             &ran.err.starts_with(prefix),
             &true,
@@ -1008,7 +1009,7 @@ fn a_flag_named_after_the_kind_key_points_at_type() -> TestResult {
     ] {
         let ran = history.run(args);
         let name = args.join(" ");
-        check_eq(&ran.code, &1, &name)?;
+        check_eq(&ran.code, &2, &name)?;
         check_eq(&ran.err, &want, &name)?;
     }
     let other = history.run(&["records", "--kindly"]);
@@ -1098,7 +1099,7 @@ fn the_digest_rejects_a_prompt_limit_not_below_the_session_limit() -> TestResult
             "--max-session-chars",
             session,
         ]);
-        check_eq(&ran.code, &1, &format!("{prompt} {session}"))?;
+        check_eq(&ran.code, &2, &format!("{prompt} {session}"))?;
         check_eq(
             &ran.err,
             &"ccdig: --message-chars must keep fewer characters than --max-session-chars\n"
@@ -2080,7 +2081,7 @@ fn ccdig_variables_give_the_masks_and_the_command_line_replaces_them() -> TestRe
         }
     }
     let bad = history.run_in(&mask("email,phone"), &["records"]);
-    check_eq(&bad.code, &1, "unknown mask")?;
+    check_eq(&bad.code, &2, "unknown mask")?;
     check_eq(
         bad.err.as_str(),
         "ccdig: CCDIG_MASK: unknown mask \"phone\": use aws-account, aws-profile, email, git-email, git-name, git-user, ip, or user\n",
@@ -2127,7 +2128,7 @@ fn claude_config_dir_gives_the_default_root_after_ccdig_root() -> TestResult {
 }
 
 #[test]
-fn on_skip_fail_ends_with_status_1_after_writing_the_output() -> TestResult {
+fn on_skip_fail_ends_with_status_4_after_writing_the_output() -> TestResult {
     let clean = History::new("root")?;
     let broken = History::new("root")?;
     broken.write(
@@ -2146,7 +2147,7 @@ fn on_skip_fail_ends_with_status_1_after_writing_the_output() -> TestResult {
             &broken,
             environment(),
             &["--on-skip", "fail"][..],
-            1_u8,
+            4_u8,
             true,
         ),
         ("broken, default", &broken, environment(), &[][..], 0, true),
@@ -2163,7 +2164,7 @@ fn on_skip_fail_ends_with_status_1_after_writing_the_output() -> TestResult {
             &broken,
             on_skip("fail"),
             &[][..],
-            1,
+            4,
             true,
         ),
         (
@@ -2196,7 +2197,7 @@ fn on_skip_fail_ends_with_status_1_after_writing_the_output() -> TestResult {
         )?;
     }
     let bad = clean.run_in(&on_skip("stop"), &["records"]);
-    check_eq(&bad.code, &1, &format!("unknown on-skip: {}", bad.err))?;
+    check_eq(&bad.code, &2, &format!("unknown on-skip: {}", bad.err))?;
     check_eq(
         bad.err.as_str(),
         "ccdig: CCDIG_ON_SKIP: unknown value \"stop\": use fail or warn\n",
@@ -2237,7 +2238,7 @@ fn tool_chars_cuts_long_strings_of_a_tool_input_in_markdown() -> TestResult {
     for flag in ["--tool-chars", "--message-chars"] {
         for given in ["0", "-1", "3-2", "0-4", "1-", "x"] {
             let ran = history.run(&["records", flag, given]);
-            check_eq(&ran.code, &1, flag)?;
+            check_eq(&ran.code, &2, flag)?;
             check_eq(
                 ran.err.as_str(),
                 format!(
@@ -2496,7 +2497,7 @@ fn the_old_names_of_the_char_flags_point_at_the_new_ones() -> TestResult {
         ),
     ] {
         let ran = history.run(&["records", old, "10"]);
-        check_eq(&ran.code, &1, &ran.err)?;
+        check_eq(&ran.code, &2, &ran.err)?;
         check_eq(
             ran.err.as_str(),
             format!("ccdig: unexpected argument '{old}' found; {hint}\n").as_str(),
@@ -2777,7 +2778,7 @@ fn labeled_mask_values_get_a_number_per_label_kept_across_fields() -> TestResult
         ),
     ] {
         let bad = history.run_week(&["records", "--type", "prompt", "--mask-values", given]);
-        check_eq(&bad.code, &1, given)?;
+        check_eq(&bad.code, &2, given)?;
         check_eq(bad.err.as_str(), want, given)?;
     }
     let bad_file = history.root.with_file_name("bad.json");

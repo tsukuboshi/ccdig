@@ -251,7 +251,7 @@ as for how long each session ran.
 `--root` counts the transcripts kept elsewhere, such as a copy from
 another machine. For a script, `--format json` writes the range and the
 masks of the run with the counts, and `--on-skip fail` ends with status
-1 when a line cannot be read, so a gap does not pass for a quiet month;
+4 when a line cannot be read, so a gap does not pass for a quiet month;
 write to a new file and move it over the old one only when ccdig
 succeeds, as a redirect empties the old one first.
 
@@ -787,7 +787,7 @@ of a repeatable flag on both sides add up.
 | Flag | Does |
 | --- | --- |
 | `--root` | Reads the transcripts under this directory. Defaults to what Environment variables set, else `~/.claude/projects` |
-| `--on-skip` | Says what to do when a file or line cannot be read: `warn` (default) reports it and goes on, and `fail` also ends with status 1 after writing the output. See Skipped lines |
+| `--on-skip` | Says what to do when a file or line cannot be read: `warn` (default) reports it and goes on, and `fail` also ends with status 4 after writing the output. See Skipped lines |
 
 ### Masking
 
@@ -801,7 +801,7 @@ masked; the Masking section lists the rules.
 | `--mask-report` | Writes on stderr how many times each rule masked something, as `text` or `json` |
 | `--reveal-masked` | Also writes on stderr each value masked, as `text` without `--mask-report`; it shows the secrets, so do not share it, nor run it inside Claude Code |
 | `--no-mask` | Turns all masking off. Cannot be combined with `--mask` or `--mask-values` |
-| `--forbid` | Writes nothing and ends with status 1 when the masked output still matches this regular expression, as written or before its format escapes it, and says on stderr how often each pattern matched and its first match; repeatable, or with a leading `@`, one pattern a line from a file |
+| `--forbid` | Writes nothing and ends with status 3 when the masked output still matches this regular expression, as written or before its format escapes it, and says on stderr how often each pattern matched and its first match; repeatable, or with a leading `@`, one pattern a line from a file |
 
 ### Output
 
@@ -1323,8 +1323,21 @@ A directory or file that cannot be read, and lines that cannot be decoded,
 have no timestamp, or exceed 64 MiB, are skipped and reported on stderr
 while the rest of the output is still written. The run still ends with
 status 0 unless `--on-skip fail` (or `CCDIG_ON_SKIP=fail`) is given; then
-it ends with status 1 after writing the output, so a script can keep its
+it ends with status 4 after writing the output, so a script can keep its
 previous copy instead of an incomplete one.
+
+### Exit status
+
+The exit status tells a script why a run ended, so it can tell a name
+`--forbid` found from a flag typed wrong:
+
+| Status | When |
+| --- | --- |
+| 0 | The output was written |
+| 1 | The run failed, as when a file cannot be read or the output cannot be written |
+| 2 | The command line is wrong: an unknown flag, a value a flag does not take, or flags that do not go together |
+| 3 | `--forbid` found what it looks for; nothing was written |
+| 4 | `--on-skip fail` and input was skipped; the output was written |
 
 ## Masking
 
@@ -1526,7 +1539,7 @@ ccdig records --session 1a2b --format md --mask '!credential-assignment'
 Treat masking as a safety net and check the output yourself before you
 share it. `--forbid` helps: list what must not go out, such as client
 and repository names, one regular expression a line, and the run stops
-with status 1, writing nothing, while any of them is left in the masked
+with status 3, writing nothing, while any of them is left in the masked
 output. Add `(?i)` to a pattern to ignore case. It looks in the output as
 written and in the records' text before the format escapes or marks it
 up, so `Johnson & Johnson` stops a page that writes it as

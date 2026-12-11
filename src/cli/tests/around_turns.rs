@@ -227,7 +227,7 @@ fn around_turns_needs_a_pattern_and_cannot_go_with_around_records() -> TestResul
         ),
     ] {
         let ran = history.run_week(args);
-        check_eq(&ran.code, &1, &args.join(" "))?;
+        check_eq(&ran.code, &2, &args.join(" "))?;
         check_eq(ran.err.as_str(), want, &args.join(" "))?;
     }
     Ok(())

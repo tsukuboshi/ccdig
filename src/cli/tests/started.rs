@@ -192,7 +192,7 @@ fn a_bad_start_names_its_flag() -> TestResult {
         let mut full = vec!["sessions"];
         full.extend_from_slice(args);
         let ran = history.run(&full);
-        check_eq(&ran.code, &1, &format!("{args:?}"))?;
+        check_eq(&ran.code, &2, &format!("{args:?}"))?;
         check_eq(ran.err.as_str(), want, &format!("{args:?}"))?;
     }
     Ok(())

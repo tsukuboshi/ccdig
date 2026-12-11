@@ -64,7 +64,14 @@ const KIND_FLAGS: [&str; 2] = ["--kind", "--kinds"];
                   \x20 ccdig records --type result --tool Bash --status error --subagents --format md\n\
                   \n\
                   ccdig records --help lists --type, --tool, --status, --skill, --subagents, --around-records, and --around-lines,\n\
-                  and the flags the commands share: the filters, --mask, --limit, and --format, which digest does not take.",
+                  and the flags the commands share: the filters, --mask, --limit, and --format, which digest does not take.\n\
+                  \n\
+                  Exit status:\n\
+                  \x20 0  the output was written\n\
+                  \x20 1  the run failed, as when a file cannot be read or the output cannot be written\n\
+                  \x20 2  the command line is wrong: an unknown flag, a value a flag does not take, or flags that do not go together\n\
+                  \x20 3  --forbid found what it looks for; nothing was written\n\
+                  \x20 4  --on-skip fail: input was skipped; the output was written",
     disable_help_subcommand = true,
     version = concat!("v", env!("CARGO_PKG_VERSION"))
 )]
@@ -717,7 +724,7 @@ pub struct Common {
     #[arg(long, value_name = "DIR", help_heading = "Input", display_order = 40)]
     pub root: Option<PathBuf>,
     /// What to do when a file or line cannot be read: warn and go on, or
-    /// also end with status 1 after writing the output [default: warn]
+    /// also end with status 4 after writing the output [default: warn]
     /// [env: `CCDIG_ON_SKIP`].
     #[arg(
         long,
@@ -769,7 +776,7 @@ pub struct Common {
     /// Code, whose transcript would keep them.
     #[arg(long, help_heading = "Masking", display_order = 53)]
     pub reveal_masked: bool,
-    /// Write nothing and end with status 1 when the masked output still
+    /// Write nothing and end with status 3 when the masked output still
     /// matches this regular expression, as written or before its format
     /// escapes it, saying on stderr what matched; with a leading @, one
     /// per line from this file (repeatable) [env: `CCDIG_FORBID`].
@@ -876,7 +883,7 @@ pub enum MaskReport {
 /// What `--on-skip` does when a file or line cannot be read.
 #[derive(Clone, Copy, Default, Eq, PartialEq, ValueEnum)]
 pub enum OnSkip {
-    /// Warn, write the output, and end with status 1.
+    /// Warn, write the output, and end with status 4.
     Fail,
     /// Warn and go on.
     #[default]

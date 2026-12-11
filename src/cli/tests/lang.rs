@@ -86,28 +86,28 @@ fn lang_is_an_error_for_json_and_the_variable_is_left_unused() -> TestResult {
             "records jsonl",
             environment(),
             &["records", "--lang", "ja"][..],
-            1_u8,
+            2_u8,
             needs,
         ),
         (
             "records json, en too",
             environment(),
             &["records", "--format", "json", "--lang", "en"][..],
-            1,
+            2,
             needs,
         ),
         (
             "sessions jsonl",
             environment(),
             &["sessions", "--lang", "ja"][..],
-            1,
+            2,
             needs,
         ),
         (
             "stats jsonl",
             environment(),
             &["stats", "--lang", "ja"][..],
-            1,
+            2,
             needs,
         ),
         (
@@ -128,7 +128,7 @@ fn lang_is_an_error_for_json_and_the_variable_is_left_unused() -> TestResult {
             "an unknown variable",
             lang("fr"),
             &["records"][..],
-            1,
+            2,
             "ccdig: CCDIG_LANG: unknown value \"fr\": use en or ja\n",
         ),
         (
@@ -142,7 +142,7 @@ fn lang_is_an_error_for_json_and_the_variable_is_left_unused() -> TestResult {
             "an unknown variable, md",
             lang("fr"),
             &["records", "--format", "md"][..],
-            1,
+            2,
             "ccdig: CCDIG_LANG: unknown value \"fr\": use en or ja\n",
         ),
     ] {
@@ -151,7 +151,7 @@ fn lang_is_an_error_for_json_and_the_variable_is_left_unused() -> TestResult {
         check_eq(ran.err.as_str(), err, name)?;
     }
     let flag = history.run(&["records", "--format", "md", "--lang", "fr"]);
-    check_eq(&flag.code, &1, &flag.err)?;
+    check_eq(&flag.code, &2, &flag.err)?;
     check_eq(
         &flag.err.contains("invalid value 'fr' for '--lang <LANG>'"),
         &true,

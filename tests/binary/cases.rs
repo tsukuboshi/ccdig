@@ -83,10 +83,10 @@ fn day_boundaries_follow_the_time_zone() -> Result<(), Box<dyn Error>> {
 }
 
 #[test]
-fn an_error_exits_1_with_one_line_on_stderr() -> Result<(), Box<dyn Error>> {
+fn a_usage_error_exits_2_with_one_line_on_stderr() -> Result<(), Box<dyn Error>> {
     let output = ccdig(&["records", "--type", "prompt", "--format", "xml"], "UTC")?;
     let stderr = String::from_utf8(output.stderr)?;
-    if output.status.code() != Some(1_i32)
+    if output.status.code() != Some(2_i32)
         || !stderr.starts_with("ccdig: invalid value 'xml' for '--format <FORMAT>'")
         || stderr.lines().count() != 1
     {
@@ -96,7 +96,7 @@ fn an_error_exits_1_with_one_line_on_stderr() -> Result<(), Box<dyn Error>> {
 }
 
 #[test]
-fn ccdig_forbid_stops_the_run_with_status_1_and_nothing_on_stdout() -> Result<(), Box<dyn Error>> {
+fn ccdig_forbid_stops_the_run_with_status_3_and_nothing_on_stdout() -> Result<(), Box<dyn Error>> {
     let root = Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("testdata/root")
         .to_string_lossy()
@@ -105,7 +105,7 @@ fn ccdig_forbid_stops_the_run_with_status_1_and_nothing_on_stdout() -> Result<()
     let refs: Vec<&str> = args.iter().map(String::as_str).collect();
     let output = ccdig_with(&refs, "UTC", &[("CCDIG_FORBID", ".")])?;
     let stderr = String::from_utf8(output.stderr)?;
-    if output.status.code() != Some(1_i32)
+    if output.status.code() != Some(3_i32)
         || !output.stdout.is_empty()
         || !stderr
             .ends_with("ccdig: failing as --forbid found what it looks for; nothing was written\n")

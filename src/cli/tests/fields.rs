@@ -179,7 +179,7 @@ fn fields_names_an_unknown_key() -> TestResult {
     ] {
         let ran = history.run(args);
         let name = args.join(" ");
-        check_eq(&ran.code, &1, &name)?;
+        check_eq(&ran.code, &2, &name)?;
         check_eq(ran.out.as_str(), "", &name)?;
         check_eq(ran.err.as_str(), want, &name)?;
     }

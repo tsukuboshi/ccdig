@@ -380,7 +380,7 @@ fn a_kind_filter_without_a_kind_it_applies_to_is_an_error() -> TestResult {
     ] {
         let ran = history.run(args);
         let name = args.join(" ");
-        check_eq(&ran.code, &1, &name)?;
+        check_eq(&ran.code, &2, &name)?;
         check_eq(
             &ran.err.starts_with(prefix),
             &true,
@@ -778,7 +778,7 @@ fn turn_keeps_the_records_of_the_turns_it_names() -> TestResult {
     check_eq(&md.out.contains(" - turn 1 - "), &false, &md.out)?;
     for value in ["2-1", "x", "1-", "1-2-3", ""] {
         let ran = history.run(&[&base[..], &["--turn", value]].concat());
-        check_eq(&ran.code, &1, value)?;
+        check_eq(&ran.code, &2, value)?;
         check_eq(
             &ran.err,
             &format!(
@@ -1207,7 +1207,7 @@ fn final_needs_replies_and_cannot_go_with_around() -> TestResult {
         ),
     ] {
         let ran = history.run(args);
-        check_eq(&ran.code, &1, &ran.err)?;
+        check_eq(&ran.code, &2, &ran.err)?;
         check_eq(ran.err.as_str(), want, &ran.err)?;
     }
     Ok(())

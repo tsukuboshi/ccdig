@@ -181,6 +181,12 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   `--fields call_durations_ms` are no longer errors without the types
   that carry them. `--sort output-tokens` and `--sort cache-read-tokens`
   still are.
+- The exit status tells why a run ended: 0 when the output was
+  written, 1 when the run failed, as when a file cannot be read, 2 for a
+  command line ccdig does not take, as an unknown flag, 3 when `--forbid`
+  found what it looks for, and 4 when `--on-skip fail` skipped input,
+  in place of 1 for every one of them. The top help and the README list
+  them.
 
 ## [0.1.1] - 2026-12-06
 
