@@ -41,12 +41,12 @@ fn matches(records: &[Value]) -> Vec<Value> {
 
 /// A line of `matches` around a matched one.
 fn line(field: &str, number: usize, text: &str) -> Value {
-    json!({"field": field, "line": number, "text": text, "hit": false, "spans": []})
+    json!({"field": field, "line": number, "text": text, "matched": false, "spans": []})
 }
 
 /// A line of `matches` that `--grep` matched at `spans`.
 fn hit(field: &str, number: usize, text: &str, spans: &[[usize; 2]]) -> Value {
-    json!({"field": field, "line": number, "text": text, "hit": true, "spans": spans})
+    json!({"field": field, "line": number, "text": text, "matched": true, "spans": spans})
 }
 
 #[test]

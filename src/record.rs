@@ -284,7 +284,8 @@ pub struct MatchLine {
     /// The line, masked, without its line break.
     pub text: String,
     /// Whether `--grep` matched the line, rather than it being one around
-    /// a matched line.
+    /// a matched line, as `matched` says of a record.
+    #[serde(rename = "matched")]
     pub hit: bool,
     /// Where in `text` the patterns without a leading `!` matched, as
     /// `[start, end]` in code points from 0, the end left out, in order and

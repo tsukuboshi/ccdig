@@ -141,6 +141,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - A prompt typed with `!` writes what its command wrote as
   `bash_output`, in place of `output`, apart from the `output` tokens of
   `usage`.
+- Each line of `matches` writes whether a pattern matched it as
+  `matched`, in place of `hit`, as a record does.
 
 ## [0.1.1] - 2026-12-06
 

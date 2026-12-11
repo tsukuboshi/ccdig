@@ -900,7 +900,7 @@ Markdown と HTML の見出しは、最初の 4 つが `Prompt`、`answer` が `
   以外は `text`、呼び出しでは入力の中の場所（`input.command` や
   `input.edits[0].new_string` など）です。英数字・`_`・`-` 以外を含むキーは
   `input["a.b"]` のように引用します。
-  `line` はその文字列での 1 始まりの行番号、`text` はマスク後の行、`hit` は
+  `line` はその文字列での 1 始まりの行番号、`text` はマスク後の行、`matched` は
   パターンに一致した行かどうか、`spans` はその項目自身の `text` のどこに
   一致したかを、コードポイントで数えた `[start, end]` の組で示します。
   `first_match` の `text` は空白をまとめて切ったものですが、こちらは

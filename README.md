@@ -956,7 +956,7 @@ the first four `Prompt`, an `answer` `Answer`, and a `plan` `Plan`.
   in its input, such as `input.command` or `input.edits[0].new_string`,
   with a key other than letters, digits, `_`, and `-` quoted, as in
   `input["a.b"]`; `line` is the line's 1-based
-  number in that text, `text` the line, masked, `hit` whether a
+  number in that text, `text` the line, masked, `matched` whether a
   pattern matched it, and `spans` where, as `[start, end]` code point
   pairs in that entry's own `text`: the line as it is, its whitespace
   kept, unlike the `text` of `first_match`, which is collapsed and cut.
