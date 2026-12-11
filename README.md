@@ -109,7 +109,7 @@ ccdig sessions --session '!current' --igrep deploy --sort prompt-matches \
 
 # A narrow table of the sessions that mention "deploy": the columns
 # --fields names, without the project and the directory each repeats
-ccdig sessions --igrep deploy --fields session_id,match_counts,first_match,session_titles \
+ccdig sessions --igrep deploy --fields session,match_counts,first_match,session_titles \
   --format md
 
 # The sessions of a repository that moved, as from ~/work/blog to
@@ -146,14 +146,14 @@ ccdig records --session '!current' --type prompt,reply,call --igrep deploy \
 # cut short
 ccdig records --session '!current' --type prompt,reply,call --igrep deploy \
   --message-chars 500 --tool-chars 200 \
-  --fields '!agent,!session_title,!project,!cwd,!git_branch'
+  --fields '!agent,!session_title,!project,!cwd,!branch'
 
 # A session as its prompts and final replies, up to 20000 characters of
 # text, saying on stderr how many records did not fit
 ccdig records --session b799 --type prompt,reply --final true --max-chars 20000
 
 # The calls that changed src/main.rs, with the session, time, and tool
-ccdig records --touched src/main.rs --fields session_id,timestamp,tool
+ccdig records --touched src/main.rs --fields session,timestamp,tool
 
 # The sessions that edited or wrote src/cli, leaving out the Bash commands
 # that only name it
@@ -536,9 +536,9 @@ the prompts. `--format` takes `jsonl` (default), `json`, `md`, or `html`.
   hook can fail it after the commit. `--subagents` adds those of its
   sub-agents. Markdown and HTML show them as a column only when
   `--fields` names `commits`, as in
-  `sessions --fields session_id,session_titles,commits --format md`.
-- Markdown and HTML show `started_at`, `ended_at`, `session_id`,
-  `project`, `cwd`, `git_branch`, `prompt_count`, `models`,
+  `sessions --fields session,session_titles,commits --format md`.
+- Markdown and HTML show `started_at`, `ended_at`, `session`,
+  `project`, `cwd`, `branch`, `prompt_count`, `models`,
   `first_prompt`, and `session_titles` as a table in this order, with
   `match_counts` and `first_match` after `prompt_count` when there are
   matches. `--fields` leaves out the columns of the keys it leaves out.
@@ -568,7 +568,7 @@ the prompts. `--format` takes `jsonl` (default), `json`, `md`, or `html`.
   `--subagents --turn 0` in place of the turn for a match in a
   sub-agent's transcript; `null` without a search. Markdown and HTML show
   it as a column only when `--fields` names it, as in
-  `sessions --igrep deploy --fields session_id,first_match,read_match --format md`.
+  `sessions --igrep deploy --fields session,first_match,read_match --format md`.
 - `--sort prompt-matches` lists the sessions with the most prompts
   matched first, `--sort reply-matches` those with the most replies, and
   `--sort total-matches` those with the most matches of every type; as
@@ -593,10 +593,10 @@ A record has these keys, in this order:
 | Key | Holds |
 | --- | --- |
 | `agent` | `claude-code` |
-| `session_id` | The session ID |
+| `session` | The session ID |
 | `session_titles` | Every title the session had, each once each time it changed, in order, so the topics of a long session show; `[]` without one. A resumed or forked copy leaves out the titles that came with the records it copied, keeping the last of them when it has none of its own. `records` and `stats --by session` write the last one as `session_title` |
 | `project` | The project directory's name |
-| `cwd`, `git_branch` | Those of the first selected prompt |
+| `cwd`, `branch` | Those of the first selected prompt |
 | `file` | The transcript file |
 | `mtime` | When the file was last written to |
 | `started_at`, `ended_at`, `prompt_count`, `first_prompt`, `match_counts`, `first_match`, `read_match` | As above |
@@ -815,7 +815,7 @@ Lines it writes only the keys it names, comma-separated or repeated, in
 the order the records write them, and in Markdown and HTML it shows only
 the parts and the columns of those keys. A key with a leading `!` is left out instead, as
 with the filters, so
-`--fields '!agent,!session_title,!project,!cwd,!git_branch'` drops the keys
+`--fields '!agent,!session_title,!project,!cwd,!branch'` drops the keys
 every record of a session repeats in JSON and JSON Lines, and
 `sessions --fields '!usage'` drops the tokens. Markdown and HTML write
 none of those keys in each record, so reading them needs no `--fields`. A key the command does not write is an error. In Markdown and
@@ -869,9 +869,9 @@ is an error.
 
 ```json
 {"type":"prompt","agent":"claude-code","agent_version":"2.1.326",
- "session_id":"<uuid>","session_title":"Weekly report draft",
+ "session":"<uuid>","session_title":"Weekly report draft",
  "session_title_then":"Weekly report draft",
- "project":"-Users-alice-blog","cwd":"/Users/alice/blog","git_branch":"main",
+ "project":"-Users-alice-blog","cwd":"/Users/alice/blog","branch":"main",
  "timestamp":"2026-10-13T10:00:01+09:00","turn":1,
  "text":"/weekly-report last week","kind":"slash","command":"/weekly-report",
  "options":[],"plan":"","approved":false,"output":"","permission_mode":"","superseded":false,"redacted":false,
@@ -1068,7 +1068,7 @@ the first four `Prompt`, an `answer` `Answer`, and a `plan` `Plan`.
   say: Claude Code writes none for a slash command or in older sessions.
 - `subagent` is empty for the session itself and the file name, such as
   `agent-1a2b`, for a sub-agent. A sub-agent's record carries the
-  `session_id` and `session_title` of its session; the title is empty when
+  `session` and `session_title` of its session; the title is empty when
   the session's own transcript was last written before `--since`.
 - `subagent_type`, `subagent_description`, and `parent_tool_use_id` say
   how a sub-agent was started: its kind, such as `Explore`, what the
@@ -1392,7 +1392,7 @@ comma-separated or repeated, as in `--mask email,user`:
 | `user` | The user name, the last part of `$HOME`, in any case and with any of `.`, `_`, and `-` between its parts, so also in a project directory name such as `-Users-alice-b-blog` |
 
 These masks and `--mask-values` also apply to the fields that are not
-text: `project`, `cwd`, `git_branch`, file paths, `tool`, `model`,
+text: `project`, `cwd`, `branch`, file paths, `tool`, `model`,
 `skill`, `subagent`, `subagent_type`, `command`, the keys of a tool's input, and the warnings on
 stderr. The keys of a tool's input get the built-in rules too, so a
 secret used as a key, such as a token, is masked there.

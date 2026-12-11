@@ -181,7 +181,7 @@ fn a_copy_does_not_take_the_commits_of_an_original_a_search_leaves_out() -> Test
         .collect::<Result<_, _>>()?;
     let commits: Vec<(Option<&Value>, Option<&Value>)> = listed
         .iter()
-        .map(|session| (session.get("session_id"), session.get("commits")))
+        .map(|session| (session.get("session"), session.get("commits")))
         .collect();
     check_eq(
         &commits,
@@ -206,7 +206,7 @@ fn the_commits_column_shows_only_when_fields_names_it() -> TestResult {
             "--format",
             "md",
             "--fields",
-            "session_id,commits",
+            "session,commits",
         ])
         .out;
     check_eq(

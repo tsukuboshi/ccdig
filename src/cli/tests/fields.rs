@@ -70,7 +70,7 @@ fn fields_with_a_leading_bang_leaves_the_keys_out() -> TestResult {
             "--type",
             "prompt",
             "--fields",
-            "!agent,!session_title,!project,!cwd,!git_branch,!source",
+            "!agent,!session_title,!project,!cwd,!branch,!source",
         ],
     )?;
     check_eq(
@@ -78,7 +78,7 @@ fn fields_with_a_leading_bang_leaves_the_keys_out() -> TestResult {
         &Some(&owned(&[
             "type",
             "agent_version",
-            "session_id",
+            "session",
             "session_title_then",
             "timestamp",
             "turn",
@@ -136,7 +136,7 @@ fn fields_applies_to_the_items_of_a_json_document_only() -> TestResult {
         "--format",
         "json",
         "--fields",
-        "session_id",
+        "session",
     ]);
     check_eq(&ran.code, &0, &ran.err)?;
     let document: Value = serde_json::from_str(&ran.out)?;
@@ -146,7 +146,7 @@ fn fields_applies_to_the_items_of_a_json_document_only() -> TestResult {
             .pointer("/items/0")
             .and_then(Value::as_object)
             .map(|item| item.keys().cloned().collect::<Vec<_>>()),
-        &Some(owned(&["session_id"])),
+        &Some(owned(&["session"])),
         "items",
     )?;
     Ok(())
@@ -158,11 +158,11 @@ fn fields_names_an_unknown_key() -> TestResult {
     for (args, want) in [
         (
             &["sessions", "--fields", "txt"][..],
-            "ccdig: --fields: unknown key \"txt\": use agent, session_id, session_titles, project, cwd, git_branch, file, mtime, started_at, ended_at, prompt_count, first_prompt, match_counts, first_match, read_match, usage, models, commits, resume, or resume_unavailable\n",
+            "ccdig: --fields: unknown key \"txt\": use agent, session, session_titles, project, cwd, branch, file, mtime, started_at, ended_at, prompt_count, first_prompt, match_counts, first_match, read_match, usage, models, commits, resume, or resume_unavailable\n",
         ),
         (
             &["sessions", "--fields", "!session_titles,!txt"][..],
-            "ccdig: --fields: unknown key \"txt\": use agent, session_id, session_titles, project, cwd, git_branch, file, mtime, started_at, ended_at, prompt_count, first_prompt, match_counts, first_match, read_match, usage, models, commits, resume, or resume_unavailable\n",
+            "ccdig: --fields: unknown key \"txt\": use agent, session, session_titles, project, cwd, branch, file, mtime, started_at, ended_at, prompt_count, first_prompt, match_counts, first_match, read_match, usage, models, commits, resume, or resume_unavailable\n",
         ),
         (
             &["records", "--fields", "text,title"][..],
@@ -170,7 +170,7 @@ fn fields_names_an_unknown_key() -> TestResult {
         ),
         (
             &["records", "--fields", "txt", "--format", "md"][..],
-            "ccdig: --fields: unknown key \"txt\": use type, agent, agent_version, session_id, session_title, session_title_then, project, cwd, git_branch, timestamp, turn, tool, input, plan_missing, tool_use_id, result, result_timestamp, duration_ms, status, denial, text, kind, command, options, plan, approved, output, permission_mode, superseded, final, model, skill, subagent, subagent_type, subagent_description, parent_tool_use_id, usage, redacted, source, matched, or matches\n",
+            "ccdig: --fields: unknown key \"txt\": use type, agent, agent_version, session, session_title, session_title_then, project, cwd, branch, timestamp, turn, tool, input, plan_missing, tool_use_id, result, result_timestamp, duration_ms, status, denial, text, kind, command, options, plan, approved, output, permission_mode, superseded, final, model, skill, subagent, subagent_type, subagent_description, parent_tool_use_id, usage, redacted, source, matched, or matches\n",
         ),
     ] {
         let ran = history.run(args);
@@ -252,7 +252,7 @@ fn fields_picks_what_markdown_shows_by_the_same_keys() -> TestResult {
         "--format",
         "md",
         "--fields",
-        "session_id,session_titles",
+        "session,session_titles",
     ]);
     check_eq(&sessions.code, &0, &sessions.err)?;
     check_eq(

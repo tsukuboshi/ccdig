@@ -83,7 +83,7 @@ fn listed(history: &History, extra: &[&str]) -> Result<Vec<[String; 3]>, Box<dyn
         .iter()
         .map(|session| {
             [
-                text(session, "session_id"),
+                text(session, "session"),
                 text(session, "started_at"),
                 text(session, "first_prompt"),
             ]

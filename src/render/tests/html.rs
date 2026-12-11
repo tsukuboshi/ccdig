@@ -330,7 +330,7 @@ fn a_section_names_its_branch_and_the_span_of_the_records_shown() -> TestResult 
     let hidden = records(
         &turns,
         &tokyo()?,
-        &fields(&[], &["git_branch", "timestamp"]),
+        &fields(&[], &["branch", "timestamp"]),
         Lang::En,
         &Masking::On(Vec::new()),
         0,
@@ -506,8 +506,8 @@ fn the_page_shows_each_part_fields_keeps() -> TestResult {
                     "timestamp",
                     "turn",
                     "project",
-                    "session_id",
-                    "git_branch",
+                    "session",
+                    "branch",
                     "subagent",
                     "subagent_type",
                     "subagent_description",
@@ -806,7 +806,7 @@ fn fields_keep_only_the_columns_they_name() -> TestResult {
         &[searched_session()?],
         &zone,
         true,
-        &fields(&["session_id", "match_counts"], &[]),
+        &fields(&["session", "match_counts"], &[]),
         Lang::En,
         &Masking::Off,
     )?;

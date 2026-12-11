@@ -278,7 +278,7 @@ fn sessions_history() -> Result<History, Box<dyn Error>> {
 fn listed(history: &History, args: &[&str]) -> Result<Vec<String>, Box<dyn Error>> {
     let mut full = vec!["sessions", "--project", "tester-lint"];
     full.extend_from_slice(args);
-    Ok(strings(&json_lines(history.run(&full))?, "session_id")
+    Ok(strings(&json_lines(history.run(&full))?, "session")
         .into_iter()
         .map(str::to_owned)
         .collect())
@@ -352,7 +352,7 @@ fn sessions_touched_lists_the_sessions_records_touched_lists_calls_of() -> TestR
             "--touched-tool",
             "Write",
         ];
-        let mut from_records: Vec<String> = strings(&calls, "session_id")
+        let mut from_records: Vec<String> = strings(&calls, "session")
             .into_iter()
             .map(str::to_owned)
             .collect();
@@ -409,7 +409,7 @@ fn sessions_touched_and_tool_leave_the_matches_a_search_counts_alone() -> TestRe
             .map(|session| {
                 (
                     session
-                        .get("session_id")
+                        .get("session")
                         .and_then(Value::as_str)
                         .unwrap_or_default()
                         .to_owned(),

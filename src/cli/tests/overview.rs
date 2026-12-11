@@ -274,7 +274,7 @@ fn the_title_column_shows_the_first_and_the_last_title_or_every_one_when_named()
         &true,
         &default,
     )?;
-    let named = table(&["--fields", "session_id,session_titles"]);
+    let named = table(&["--fields", "session,session_titles"]);
     check_eq(
         &named.contains(" | Plan the move \u{2192} Fix the links \u{2192} Move the blog |"),
         &true,
@@ -370,7 +370,7 @@ fn a_copy_lists_its_own_titles_and_not_those_it_inherits() -> TestResult {
         "--project",
         "blog",
         "--fields",
-        "session_id,session_titles",
+        "session,session_titles",
     ]);
     check_eq(&ran.code, &0, &ran.err)?;
     let rows: Vec<Value> = ran
@@ -381,11 +381,11 @@ fn a_copy_lists_its_own_titles_and_not_those_it_inherits() -> TestResult {
     let listed: Vec<(Option<&Value>, Option<&Value>)> = rows
         .iter()
         .filter(|row| {
-            row.get("session_id")
+            row.get("session")
                 .and_then(Value::as_str)
                 .is_some_and(|id| id.len() == 4 && id != "aaaa")
         })
-        .map(|row| (row.get("session_id"), row.get("session_titles")))
+        .map(|row| (row.get("session"), row.get("session_titles")))
         .collect();
     check_eq(
         &listed,

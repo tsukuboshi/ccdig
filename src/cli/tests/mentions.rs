@@ -99,7 +99,7 @@ fn rows(history: &History, args: &[&str]) -> Result<Vec<Value>, Box<dyn Error>> 
         .map(|line| {
             let session: Value = serde_json::from_str(line)?;
             Ok(json!([
-                session.get("session_id"),
+                session.get("session"),
                 session.get("prompt_count"),
                 total(&session)?,
                 session.get("started_at"),
@@ -355,7 +355,7 @@ fn a_search_that_finds_the_session_ccdig_runs_in_says_how_to_leave_it_out() -> T
         args.extend(WEEK);
         let ran = history.run_in(environment, &args);
         check_eq(&ran.code, &0, &ran.err)?;
-        check_eq(&ran.out.contains(r#""session_id":"kkkk""#), &listed, name)?;
+        check_eq(&ran.out.contains(r#""session":"kkkk""#), &listed, name)?;
         check_eq(ran.err.as_str(), want, name)?;
     }
     Ok(())
@@ -489,7 +489,7 @@ fn first_matches(history: &History, args: &[&str]) -> Result<Vec<Value>, Box<dyn
         .map(|line| {
             let session: Value = serde_json::from_str(line)?;
             Ok(json!([
-                session.get("session_id"),
+                session.get("session"),
                 session.get("first_match").ok_or("no first_match key")?,
             ]))
         })
@@ -917,7 +917,7 @@ fn a_session_a_search_skips_leaves_its_tokens_out_of_a_resumed_copy() -> TestRes
         let ran = history.run_week(args);
         for row in ran.out.lines() {
             let session: Value = serde_json::from_str(row)?;
-            if session.get("session_id").and_then(Value::as_str) == Some("pppp") {
+            if session.get("session").and_then(Value::as_str) == Some("pppp") {
                 return Ok(session
                     .get("usage")
                     .and_then(|usage| usage.get("input"))
@@ -1157,7 +1157,7 @@ fn the_read_match_column_shows_only_when_fields_names_it() -> TestResult {
     args.extend(["--igrep", "cloud", "--format", "md"]);
     let all = history.run_week(&args).out;
     check_eq(&all.contains("Read match"), &false, &all)?;
-    args.extend(["--fields", "session_id,read_match"]);
+    args.extend(["--fields", "session,read_match"]);
     let named = history.run_week(&args).out;
     check_eq(
         &named.contains("| Session | Read match |\n| --- | --- |\n| `kkkk` | `ccdig records --session kkkk --turn 1` |"),

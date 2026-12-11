@@ -103,7 +103,7 @@ ccdig sessions --session '!current' --igrep deploy --sort prompt-matches \
 
 # "deploy" に触れたセッションを細い表で出す。--fields で選んだ列だけにし、
 # 繰り返すプロジェクトやディレクトリの列を省く
-ccdig sessions --igrep deploy --fields session_id,match_counts,first_match,session_titles \
+ccdig sessions --igrep deploy --fields session,match_counts,first_match,session_titles \
   --format md
 
 # ~/work/blog から ~/src/blog へのように移動したリポジトリのセッションを、
@@ -140,14 +140,14 @@ ccdig records --session '!current' --type prompt,reply,call --igrep deploy \
 # 本文とツールの入出力を切り詰めて出す
 ccdig records --session '!current' --type prompt,reply,call --igrep deploy \
   --message-chars 500 --tool-chars 200 \
-  --fields '!agent,!session_title,!project,!cwd,!git_branch'
+  --fields '!agent,!session_title,!project,!cwd,!branch'
 
 # セッションを依頼文と最後の返答で、本文 20000 文字までに収めて読み、
 # 収まらなかったレコードの件数を stderr で知る
 ccdig records --session b799 --type prompt,reply --final true --max-chars 20000
 
 # src/main.rs を変えた呼び出しを、セッションと時刻とツールだけで出す
-ccdig records --touched src/main.rs --fields session_id,timestamp,tool
+ccdig records --touched src/main.rs --fields session,timestamp,tool
 
 # src/cli を編集・書き込みしたセッションを、名指ししただけの Bash コマンドを
 # 除いて出す
@@ -492,9 +492,9 @@ Claude Code は多くの思考ブロックで署名だけを残し、本文を�
   足します。フックが呼び出しを失敗にしてもコミットはできているので、成否は
   問いません。`--subagents` を付けると、サブエージェントのコミットも加えます。
   Markdown と HTML は、`--fields` で `commits` を名指ししたときだけ列にします
-  （例: `sessions --fields session_id,session_titles,commits --format md`）。
-- Markdown と HTML は、`started_at`・`ended_at`・`session_id`・
-  `project`・`cwd`・`git_branch`・`prompt_count`・`models`・
+  （例: `sessions --fields session,session_titles,commits --format md`）。
+- Markdown と HTML は、`started_at`・`ended_at`・`session`・
+  `project`・`cwd`・`branch`・`prompt_count`・`models`・
   `first_prompt`・`session_titles` をこの順に表にします。一致があれば
   `match_counts` と `first_match` を `prompt_count` の後に加えます。
   `--fields` で除いたキーの列は出しません。
@@ -523,7 +523,7 @@ Claude Code は多くの思考ブロックで署名だけを残し、本文を�
   サブエージェントの履歴での一致にはターンの代わりに `--subagents --turn 0` を
   付けます。検索が無ければ `null` です。Markdown と HTML は、`--fields` で
   名指ししたときだけ列にします
-  （例: `sessions --igrep deploy --fields session_id,first_match,read_match --format md`）。
+  （例: `sessions --igrep deploy --fields session,first_match,read_match --format md`）。
 - `--sort prompt-matches` は依頼文の一致が多いセッションから、
   `--sort reply-matches` は返答の一致が多いセッションから、
   `--sort total-matches` はすべての種類の一致が多いセッションから並べます。
@@ -548,10 +548,10 @@ Claude Code は多くの思考ブロックで署名だけを残し、本文を�
 | キー | 中身 |
 | --- | --- |
 | `agent` | `claude-code` |
-| `session_id` | セッション ID |
+| `session` | セッション ID |
 | `session_titles` | セッションに付いたすべてのタイトル。変わるたびに 1 つずつ順に並べるので、長いセッションの話題の移り変わりが分かる。無ければ `[]`。再開や分岐で作られたコピーは、コピーしたレコードと一緒に引き継いだタイトルを除き、自分のタイトルが無ければ引き継いだうちの最後の 1 つを残す。`records` と `stats --by session` は最後のタイトルを `session_title` として書く |
 | `project` | プロジェクトのディレクトリ名 |
-| `cwd`, `git_branch` | 選ばれた最初の依頼文のもの |
+| `cwd`, `branch` | 選ばれた最初の依頼文のもの |
 | `file` | transcript のファイル |
 | `mtime` | ファイルの最終書き込み時刻 |
 | `started_at`, `ended_at`, `prompt_count`, `first_prompt`, `match_counts`, `first_match`, `read_match` | 上のとおり |
@@ -766,7 +766,7 @@ ccdig digest --kind text --since 2026-11-16 --session '!current'
 で、指定したキーだけを、レコードが書く順に出します（カンマ区切りか
 繰り返しで指定）。Markdown と HTML では、そのキーの部分と列だけを出します。
 絞り込みと同じく先頭に `!` を付けたキーは逆に除くので、
-`--fields '!agent,!session_title,!project,!cwd,!git_branch'` は JSON と
+`--fields '!agent,!session_title,!project,!cwd,!branch'` は JSON と
 JSON Lines で、同じセッションのどのレコードにも繰り返し入るキーを省き、
 `sessions --fields '!usage'` はトークン数を省きます。Markdown と HTML は
 これらのキーをレコードごとには書かないので、読むときに `--fields` は要りません。コマンドが書かない
@@ -820,9 +820,9 @@ Markdown と HTML は人が読むための時刻を書くので、`--time-format
 
 ```json
 {"type":"prompt","agent":"claude-code","agent_version":"2.1.326",
- "session_id":"<uuid>","session_title":"Weekly report draft",
+ "session":"<uuid>","session_title":"Weekly report draft",
  "session_title_then":"Weekly report draft",
- "project":"-Users-alice-blog","cwd":"/Users/alice/blog","git_branch":"main",
+ "project":"-Users-alice-blog","cwd":"/Users/alice/blog","branch":"main",
  "timestamp":"2026-10-13T10:00:01+09:00","turn":1,
  "text":"/weekly-report last week","kind":"slash","command":"/weekly-report",
  "options":[],"plan":"","approved":false,"output":"","permission_mode":"","superseded":false,"redacted":false,
@@ -1005,7 +1005,7 @@ Markdown と HTML の見出しは、最初の 4 つが `Prompt`、`answer` が `
   スラッシュコマンドや古いセッションでは Claude Code が書きません。
 - `subagent` は、セッション本体では空で、サブエージェントでは
   `agent-1a2b` のようなファイル名です。サブエージェントのレコードは、
-  そのセッションの `session_id` と `session_title` を持ちます。セッション
+  そのセッションの `session` と `session_title` を持ちます。セッション
   本体の transcript の最終書き込みが `--since` より前なら、タイトルは空です。
 - `subagent_type`・`subagent_description`・`parent_tool_use_id` は、
   サブエージェントがどう起動されたかを表します。順に、`Explore` のような種別、
@@ -1313,7 +1313,7 @@ ID・パス・名前は折り返さず、ページより広い表はその中で
 | `user` | ユーザー名（`$HOME` の最後の部分）。大文字・小文字を問わず、区切りが `.`・`_`・`-` のどれでも。そのため `-Users-alice-b-blog` のようなプロジェクトのディレクトリ名の中でも |
 
 これらのマスクと `--mask-values` は、本文でないフィールド、つまり
-`project`・`cwd`・`git_branch`・ファイルのパス・`tool`・`model`・
+`project`・`cwd`・`branch`・ファイルのパス・`tool`・`model`・
 `skill`・`subagent`・`subagent_type`・`command`・ツールの入力のキーと、stderr の警告にもかかります。
 ツールの入力のキーには組み込みのルールもかけるので、トークンのような秘密が
 キーになっていてもマスクされます。

@@ -41,12 +41,12 @@ pub const RECORD_KEYS: [&str; 41] = [
     "type",
     "agent",
     "agent_version",
-    "session_id",
+    "session",
     "session_title",
     "session_title_then",
     "project",
     "cwd",
-    "git_branch",
+    "branch",
     "timestamp",
     "turn",
     "tool",
@@ -84,11 +84,11 @@ pub const RECORD_KEYS: [&str; 41] = [
 /// The keys of a line of `sessions`, in order, for `--fields`.
 pub const SESSION_KEYS: [&str; 20] = [
     "agent",
-    "session_id",
+    "session",
     "session_titles",
     "project",
     "cwd",
-    "git_branch",
+    "branch",
     "file",
     "mtime",
     "started_at",
@@ -166,7 +166,9 @@ pub struct Head {
     /// The version of Claude Code that wrote the line, or empty when the
     /// line does not say, as in transcripts older than the field.
     pub agent_version: String,
-    /// The session ID; a sub-agent's records carry the parent's.
+    /// The session ID, written as `session`, the name `--session` and
+    /// `--by session` use; a sub-agent's records carry the parent's.
+    #[serde(rename = "session")]
     pub session_id: String,
     /// The session's last title, or empty.
     pub session_title: String,
@@ -180,7 +182,9 @@ pub struct Head {
     pub project: String,
     /// The working directory.
     pub cwd: String,
-    /// The git branch checked out at the time.
+    /// The git branch checked out at the time, written as `branch`, the
+    /// name `--branch` and `--by branch` use.
+    #[serde(rename = "branch")]
     pub git_branch: String,
     /// When the line was written.
     pub timestamp: Stamp,
@@ -195,7 +199,7 @@ pub struct Head {
     /// What masking these keys counted, for `--mask-report`; not written.
     #[serde(skip)]
     pub masked: Counts,
-    /// What masking `project`, `cwd`, and `git_branch` counted, without
+    /// What masking `project`, `cwd`, and `branch` counted, without
     /// the titles, for `sessions`, which writes every title of a session
     /// once; not written.
     #[serde(skip)]
@@ -459,8 +463,8 @@ pub struct Reply {
 pub struct Session {
     /// Always `AGENT`.
     pub agent: &'static str,
-    /// The session ID.
-    #[serde(rename = "session_id")]
+    /// The session ID, written as `session`, the name `--session` uses.
+    #[serde(rename = "session")]
     pub id: String,
     /// Every title the session had, masked, each once each time it
     /// changed, in order; empty when it had none.
@@ -470,7 +474,9 @@ pub struct Session {
     pub project: String,
     /// The working directory of the first prompt.
     pub cwd: String,
-    /// The git branch of the first prompt.
+    /// The git branch of the first prompt, written as `branch`, the name
+    /// `--branch` uses.
+    #[serde(rename = "branch")]
     pub git_branch: String,
     /// The transcript file.
     pub file: String,

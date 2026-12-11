@@ -1182,7 +1182,7 @@ fn record_markdown_shows_each_part_fields_keeps() -> TestResult {
                     "timestamp",
                     "turn",
                     "project",
-                    "session_id",
+                    "session",
                     "subagent",
                     "subagent_type",
                     "subagent_description",

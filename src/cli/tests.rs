@@ -866,7 +866,7 @@ fn project_with_a_leading_equals_sign_or_a_dot_matches_one_project_whole() -> Te
                 "--project",
                 project,
                 "--fields",
-                "session_id",
+                "session",
             ],
         );
         check_eq(&session_ids(&ran.out)?, &strings_of(&want), project)?;
@@ -894,7 +894,7 @@ fn project_with_a_backslash_before_the_equals_sign_matches_a_part() -> TestResul
         fixture_time()?,
         &[r#"{"type":"user","uuid":"pc03-1","sessionId":"pc03","cwd":"/Users/tester/a=b","timestamp":"2026-10-15T00:00:00Z","message":{"role":"user","content":"x"}}"#],
     )?;
-    let ran = history.run(&["sessions", "--project", "\\=b", "--fields", "session_id"]);
+    let ran = history.run(&["sessions", "--project", "\\=b", "--fields", "session"]);
     check_eq(&session_ids(&ran.out)?, &strings_of(&["pc03"]), "a=b")?;
     Ok(())
 }
@@ -1449,10 +1449,10 @@ fn sessions_help_shows_how_to_keep_the_output_small() -> TestResult {
     let history = History::new("root")?;
     let help = history.run(&["sessions", "--help"]).out;
     for example in [
-        "ccdig sessions --fields session_id,started_at,session_titles --limit 20",
+        "ccdig sessions --fields session,started_at,session_titles --limit 20",
         "ccdig sessions --started-since 2026-11-16 --format md",
         "a table shows only the columns of the keys --fields names, as in\n",
-        "ccdig sessions --igrep deploy --fields session_id,match_counts,first_match,session_titles --format md",
+        "ccdig sessions --igrep deploy --fields session,match_counts,first_match,session_titles --format md",
     ] {
         check_eq(&help.contains(example), &true, example)?;
     }
@@ -1461,7 +1461,7 @@ fn sessions_help_shows_how_to_keep_the_output_small() -> TestResult {
         "--igrep",
         "report",
         "--fields",
-        "session_id,match_counts,first_match,session_titles",
+        "session,match_counts,first_match,session_titles",
         "--format",
         "md",
     ]);
@@ -1475,7 +1475,7 @@ fn sessions_help_shows_how_to_keep_the_output_small() -> TestResult {
     let small = json_lines(history.run(&[
         "sessions",
         "--fields",
-        "session_id,started_at,session_titles",
+        "session,started_at,session_titles",
         "--limit",
         "20",
     ]))?;
@@ -1489,7 +1489,7 @@ fn sessions_help_shows_how_to_keep_the_output_small() -> TestResult {
         .collect();
     check_eq(
         &keys.first(),
-        &Some(&strings_of(&["session_id", "session_titles", "started_at"])),
+        &Some(&strings_of(&["session", "session_titles", "started_at"])),
         "the example names keys sessions writes",
     )?;
     Ok(())
@@ -3138,7 +3138,7 @@ fn session_ids(out: &str) -> Result<Vec<String>, Box<dyn Error>> {
         .map(|line| {
             let session: serde_json::Value = serde_json::from_str(line)?;
             Ok(session
-                .get("session_id")
+                .get("session")
                 .and_then(Value::as_str)
                 .unwrap_or_default()
                 .to_owned())

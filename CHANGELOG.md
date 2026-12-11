@@ -115,6 +115,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - `records` writes `status`, `error` or `ok`, the values `--status`
   takes and the groups of `stats --by status`, in place of `is_error`,
   in a result and in the `result` of a call. The schema is now 25.
+- `records` and `sessions` write `session` in place of `session_id`, and
+  `branch` in place of `git_branch`, the names of `--session`,
+  `--branch`, `--by session`, and `--by branch`, which `--fields` takes
+  too.
 
 ## [0.1.1] - 2026-12-06
 

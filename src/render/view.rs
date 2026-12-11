@@ -434,7 +434,7 @@ pub fn records<'records>(
         };
         let head = first.head();
         sections.push(Section {
-            branch: (fields.keeps("git_branch") && !head.git_branch.is_empty())
+            branch: (fields.keeps("branch") && !head.git_branch.is_empty())
                 .then_some(head.git_branch.as_str()),
             facts: facts(group, fields),
             items: group
@@ -516,7 +516,7 @@ fn facts<'records>(group: &[&'records Turn], fields: &Fields) -> Vec<Fact<'recor
     if fields.keeps("project") {
         facts.push(Fact::Project(&head.project));
     }
-    if fields.keeps("session_id") {
+    if fields.keeps("session") {
         facts.push(Fact::Session(&head.session_id));
     }
     let listed = |key: &str, value: fn(&'records Turn) -> &'records str| {

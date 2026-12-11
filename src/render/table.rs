@@ -125,10 +125,10 @@ pub fn sessions<'records>(
                 .map(|column| match column.key {
                     "started_at" => Cell::Time(session.started_at),
                     "ended_at" => Cell::Time(session.ended_at),
-                    "session_id" => Cell::Code(&session.id),
+                    "session" => Cell::Code(&session.id),
                     "project" => Cell::Code(&session.project),
                     "cwd" => Cell::Code(&session.cwd),
-                    "git_branch" => Cell::Code(&session.git_branch),
+                    "branch" => Cell::Code(&session.git_branch),
                     "prompt_count" => Cell::Count(session.prompt_count),
                     "match_counts" => session
                         .match_counts

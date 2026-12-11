@@ -313,7 +313,7 @@ pub enum Command {
                       record of a session repeats, as in\n\
                       \x20 ccdig records --type prompt,reply,call --igrep deploy \\\n\
                       \x20   --message-chars 500 --tool-chars 100 \\\n\
-                      \x20   --fields '!agent,!session_title,!project,!cwd,!git_branch'\n\
+                      \x20   --fields '!agent,!session_title,!project,!cwd,!branch'\n\
                       Markdown and HTML write none of those keys in each record; read replies with\n\
                       \x20 ccdig records --session 1a2b --type reply --message-chars 1500 --format md\n\
                       or a session as its prompts and the last reply of each turn, with\n\
@@ -338,8 +338,8 @@ pub enum Command {
                       \x20 ccdig records --type call --tool Bash | jq -r '.input.command'\n\
                       A call of ExitPlanMode whose input Claude Code wrote without the plan takes\n\
                       it from the plan file written before it, or has plan_missing: true.\n\
-                      Keys for --fields: type, agent, agent_version, session_id, session_title,\n\
-                      session_title_then, project, cwd, git_branch, timestamp, turn, tool, input,\n\
+                      Keys for --fields: type, agent, agent_version, session, session_title,\n\
+                      session_title_then, project, cwd, branch, timestamp, turn, tool, input,\n\
                       plan_missing, tool_use_id, result, result_timestamp, duration_ms, status, denial, text,\n\
                       kind, command, options, plan, approved, output, permission_mode, superseded,\n\
                       final, model, skill, subagent, subagent_type, subagent_description,\n\
@@ -427,11 +427,11 @@ pub enum Command {
                       \x20 ccdig sessions --project blog --format md\n\
                       Each line holds every key, so for a tool that reads the output, as an AI\n\
                       agent, keep it small with --fields and --limit, or read a table, as in\n\
-                      \x20 ccdig sessions --fields session_id,started_at,session_titles --limit 20\n\
+                      \x20 ccdig sessions --fields session,started_at,session_titles --limit 20\n\
                       \x20 ccdig sessions --started-since 2026-11-16 --format md\n\
                       In Markdown and HTML, a table shows only the columns of the keys --fields names, as in\n\
-                      \x20 ccdig sessions --igrep deploy --fields session_id,match_counts,first_match,session_titles --format md\n\
-                      Keys for --fields: agent, session_id, session_titles, project, cwd, git_branch,\n\
+                      \x20 ccdig sessions --igrep deploy --fields session,match_counts,first_match,session_titles --format md\n\
+                      Keys for --fields: agent, session, session_titles, project, cwd, branch,\n\
                       file, mtime, started_at, ended_at, prompt_count, first_prompt, match_counts,\n\
                       first_match, read_match, usage, models, commits, resume, resume_unavailable."
     )]

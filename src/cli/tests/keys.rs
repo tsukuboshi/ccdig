@@ -41,3 +41,26 @@ fn a_result_says_its_status_as_status_takes_it() -> TestResult {
     check_eq(&at(&calls, "/result/status"), &vec![json!("error")], "call")?;
     Ok(())
 }
+
+#[test]
+fn records_and_sessions_name_the_session_and_the_branch_as_their_flags_do() -> TestResult {
+    let history = History::new("kinds/root")?;
+    for args in [&["records", "--type", "result"][..], &["sessions"][..]] {
+        let lines = json_lines(history.run(args))?;
+        let label = args.join(" ");
+        check_eq(
+            &at(&lines, "/session").first(),
+            &Some(&json!("dddddddd-dddd-4ddd-8ddd-dddddddddddd")),
+            &label,
+        )?;
+        check_eq(
+            &at(&lines, "/branch").first(),
+            &Some(&json!("feat/cart")),
+            &label,
+        )?;
+        for old in ["/session_id", "/git_branch"] {
+            check_eq(&at(&lines, old).first(), &Some(&Value::Null), &label)?;
+        }
+    }
+    Ok(())
+}
