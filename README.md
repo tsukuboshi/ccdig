@@ -76,6 +76,10 @@ ccdig records --session 1a2b --type reply --message-chars 1500 --format md
 # Read on where the cut left off
 ccdig records --session 1a2b --turn 76 --type reply --message-chars 1501-3000 --format md
 
+# Pick up another session: what was asked, the last of a prompt sent
+# again, and what each turn came to
+ccdig records --session 1a2b --type prompt,reply --final true --superseded false --format md
+
 # The flags given every time, kept in a shell function: ccread --session 1a2b
 ccread() { ccdig records --type reply --message-chars 1500 --format md "$@"; }
 ```

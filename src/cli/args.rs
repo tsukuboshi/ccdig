@@ -48,6 +48,8 @@ const KIND_FLAGS: [&str; 2] = ["--kind", "--kinds"];
                   \x20 ccdig records --session <id> --turn 76,95 --type reply --final true\n\
                   \x20 # Read on where a cut left off\n\
                   \x20 ccdig records --session <id> --turn 76 --type reply --message-chars 301-1500\n\
+                  \x20 # Pick up another session: what was asked and what each turn came to\n\
+                  \x20 ccdig records --session <id> --type prompt,reply --final true --superseded false --format md\n\
                   \n\
                   Examples:\n\
                   \x20 # Search past sessions\n\

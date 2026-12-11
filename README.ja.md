@@ -75,6 +75,10 @@ ccdig records --session 1a2b --type reply --message-chars 1500 --format md
 # 切れたところから続きを読む
 ccdig records --session 1a2b --turn 76 --type reply --message-chars 1501-3000 --format md
 
+# 別セッションの続きをする。何を頼んだか（送り直したものは最後の 1 件）と、
+# 各ターンの結論を読む
+ccdig records --session 1a2b --type prompt,reply --final true --superseded false --format md
+
 # 毎回付ける指定は shell の関数にまとめる。使うときは ccread --session 1a2b
 ccread() { ccdig records --type reply --message-chars 1500 --format md "$@"; }
 ```

@@ -22,6 +22,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   carries, add up to at most N characters, and says on stderr, and at the
   end of Markdown and HTML, how many more there were, so a reader with a
   budget knows the output fits before reading it.
+- The top help has a recipe to pick up another session, with
+  `--type prompt,reply --final true --superseded false`.
 
 ### Changed
 

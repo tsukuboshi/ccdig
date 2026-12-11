@@ -1161,6 +1161,8 @@ fn the_top_help_leads_with_recipes_and_names_the_flags_to_read_prompts() -> Test
         "  ccdig records --session <id> --type prompt,reply --final true --format md\n",
         "  ccdig records --session <id> --turn 76,95 --type reply --final true\n",
         "  ccdig records --session <id> --turn 76 --type reply --message-chars 301-1500\n",
+        "  # Pick up another session: what was asked and what each turn came to\n",
+        "  ccdig records --session <id> --type prompt,reply --final true --superseded false --format md\n",
         "Examples:\n",
     ];
     for args in [&[][..], &["--help"][..], &["-h"][..]] {
@@ -1170,6 +1172,7 @@ fn the_top_help_leads_with_recipes_and_names_the_flags_to_read_prompts() -> Test
         let head = out.lines().take(40).collect::<Vec<_>>().join("\n");
         for part in [
             "  ccdig records --session <id> --turn 76 --type reply --message-chars 301-1500",
+            "  ccdig records --session <id> --type prompt,reply --final true --superseded false --format md",
             "--superseded false keeps the last of a prompt sent again",
             "--kind",
             "--final",
