@@ -2954,7 +2954,7 @@ fn a_prompt_carries_the_permission_mode_recorded_on_its_line() -> TestResult {
     check_eq(&modes, &vec!["plan".to_owned(), String::new()], &ran.out)?;
     check_eq(
         &ran.out.contains(
-            r#""slash_command":"","questions":[],"plan":"","approved":false,"output":"","permission_mode":"plan","superseded":false,"redacted""#,
+            r#""slash_command":"","questions":[],"plan":"","approved":false,"bash_output":"","permission_mode":"plan","superseded":false,"redacted""#,
         ),
         &true,
         &ran.out,

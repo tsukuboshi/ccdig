@@ -341,7 +341,7 @@ pub enum Command {
                       Keys for --fields: type, agent, agent_version, session, session_title,\n\
                       session_title_then, project, cwd, branch, timestamp, turn, tool, input,\n\
                       plan_missing, tool_use_id, result, result_at, duration_ms, status, denial, text,\n\
-                      kind, slash_command, questions, plan, approved, output, permission_mode, superseded,\n\
+                      kind, slash_command, questions, plan, approved, bash_output, permission_mode, superseded,\n\
                       final, model, skill, subagent, subagent_type, subagent_description,\n\
                       parent_tool_use_id, usage, redacted, source, matched, matches."
     )]

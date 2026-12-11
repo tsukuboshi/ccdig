@@ -874,7 +874,7 @@ is an error.
  "project":"-Users-alice-blog","cwd":"/Users/alice/blog","branch":"main",
  "timestamp":"2026-10-13T10:00:01+09:00","turn":1,
  "text":"/weekly-report last week","kind":"slash","slash_command":"/weekly-report",
- "questions":[],"plan":"","approved":false,"output":"","permission_mode":"","superseded":false,"redacted":false,
+ "questions":[],"plan":"","approved":false,"bash_output":"","permission_mode":"","superseded":false,"redacted":false,
  "source":{"file":"/Users/alice/.claude/projects/-Users-alice-blog/<uuid>.jsonl",
            "line":3,"uuid":"<entry uuid>"},
  "matched":true,"matches":[]}
@@ -1021,14 +1021,14 @@ the first four `Prompt`, an `answer` `Answer`, and a `plan` `Plan`.
   for the other kinds.
 - A prompt of kind `bash` is a shell command the user typed with `!`,
   whose text is `!` and then the command, as typed; Claude Code records
-  the command without the `!`, as typed otherwise. It counts toward `turn` as a typed prompt does. `output` of a `bash` is
+  the command without the `!`, as typed otherwise. It counts toward `turn` as a typed prompt does. `bash_output` of a `bash` is
   what the command wrote, read from the line Claude Code writes after it:
   its standard output, then its standard error on the lines after, each
   with the entities Claude Code writes turned back into characters. It is
   masked as text is and cut by `--tool-chars` as a tool's output is, but
   `--grep` does not search it. Markdown shows it in a text block under the
-  command, and HTML folds it there, unless `--fields` leaves `output` out.
-  `output` is empty for the other kinds, and when the file has no output
+  command, and HTML folds it there, unless `--fields` leaves `bash_output` out.
+  `bash_output` is empty for the other kinds, and when the file has no output
   for the command.
 - `final` is `true` for the last reply of its turn in the transcript
   file, what the turn came to after the replies on the way, such as one

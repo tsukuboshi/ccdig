@@ -138,6 +138,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - An answer to a question writes the questions as `questions`, in place
   of `options`, and the options of each as `options`, in place of
   `choices`, the names of the `input` of `AskUserQuestion`.
+- A prompt typed with `!` writes what its command wrote as
+  `bash_output`, in place of `output`, apart from the `output` tokens of
+  `usage`.
 
 ## [0.1.1] - 2026-12-06
 

@@ -710,7 +710,7 @@ fn said_of<'records>(prompt: &'records Prompt, fields: &Fields) -> Said<'records
     };
     let kept = |key: &str, value: &'records str| if fields.keeps(key) { value } else { "" };
     let said = Said {
-        output: kept("output", &prompt.output),
+        output: kept("bash_output", &prompt.output),
         plan: kept("plan", &prompt.plan),
         ..Said::default()
     };

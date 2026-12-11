@@ -88,7 +88,7 @@ fn fields_with_a_leading_bang_leaves_the_keys_out() -> TestResult {
             "questions",
             "plan",
             "approved",
-            "output",
+            "bash_output",
             "permission_mode",
             "superseded",
             "redacted",
@@ -170,7 +170,7 @@ fn fields_names_an_unknown_key() -> TestResult {
         ),
         (
             &["records", "--fields", "txt", "--format", "md"][..],
-            "ccdig: --fields: unknown key \"txt\": use type, agent, agent_version, session, session_title, session_title_then, project, cwd, branch, timestamp, turn, tool, input, plan_missing, tool_use_id, result, result_at, duration_ms, status, denial, text, kind, slash_command, questions, plan, approved, output, permission_mode, superseded, final, model, skill, subagent, subagent_type, subagent_description, parent_tool_use_id, usage, redacted, source, matched, or matches\n",
+            "ccdig: --fields: unknown key \"txt\": use type, agent, agent_version, session, session_title, session_title_then, project, cwd, branch, timestamp, turn, tool, input, plan_missing, tool_use_id, result, result_at, duration_ms, status, denial, text, kind, slash_command, questions, plan, approved, bash_output, permission_mode, superseded, final, model, skill, subagent, subagent_type, subagent_description, parent_tool_use_id, usage, redacted, source, matched, or matches\n",
         ),
     ] {
         let ran = history.run(args);

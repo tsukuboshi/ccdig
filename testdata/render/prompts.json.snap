@@ -32,7 +32,7 @@ source: src/testing.rs
       "questions": [],
       "plan": "",
       "approved": false,
-      "output": "",
+      "bash_output": "",
       "permission_mode": "",
       "superseded": false,
       "redacted": false,

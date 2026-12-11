@@ -825,7 +825,7 @@ Markdown と HTML は人が読むための時刻を書くので、`--time-format
  "project":"-Users-alice-blog","cwd":"/Users/alice/blog","branch":"main",
  "timestamp":"2026-10-13T10:00:01+09:00","turn":1,
  "text":"/weekly-report last week","kind":"slash","slash_command":"/weekly-report",
- "questions":[],"plan":"","approved":false,"output":"","permission_mode":"","superseded":false,"redacted":false,
+ "questions":[],"plan":"","approved":false,"bash_output":"","permission_mode":"","superseded":false,"redacted":false,
  "source":{"file":"/Users/alice/.claude/projects/-Users-alice-blog/<uuid>.jsonl",
            "line":3,"uuid":"<entry uuid>"},
  "matched":true,"matches":[]}
@@ -961,14 +961,14 @@ Markdown と HTML の見出しは、最初の 4 つが `Prompt`、`answer` が `
   ほかの打ち方では `plan` は空です。
 - 打ち方が `bash` の依頼文は、`!` で打ったシェルコマンドです。本文は
   打ったとおり `!` の後にコマンドを続けたものです。Claude Code は `!` を
-  除き、それ以外は打ったとおりに記録します。打った依頼文と同じく `turn` を進めます。`bash` の `output` は、コマンドが
+  除き、それ以外は打ったとおりに記録します。打った依頼文と同じく `turn` を進めます。`bash` の `bash_output` は、コマンドが
   書いたもので、Claude Code がその次に書く行から読みます。標準出力の後に、
   次の行から標準エラーを続け、Claude Code が書いた文字参照は文字に戻します。
   本文と同じくマスクし、ツールの出力と同じく `--tool-chars` で切りますが、
   `--grep` の検索対象には入りません。Markdown ではコマンドの下に
   テキストブロックで出し、HTML ではそこに折りたたんで出します。`--fields` で
-  `output` を除くと出ません。ほかの打ち方と、ファイルに出力が無い
-  コマンドでは、`output` は空です。
+  `bash_output` を除くと出ません。ほかの打ち方と、ファイルに出力が無い
+  コマンドでは、`bash_output` は空です。
 - `final` は、履歴ファイルでそのターンの最後にある返答で `true` です。
   調べる内容を予告するような途中の返答の後に、そのターンが行き着いた返答です。
   絞り込みで何が残るかに関わらずファイル全体で決まり、まだ続いている

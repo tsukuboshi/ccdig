@@ -64,7 +64,7 @@ pub const RECORD_KEYS: [&str; 41] = [
     "questions",
     "plan",
     "approved",
-    "output",
+    "bash_output",
     "permission_mode",
     "superseded",
     "final",
@@ -350,7 +350,9 @@ pub struct Prompt {
     pub approved: bool,
     /// For a shell command, what it wrote, masked: its standard output,
     /// then its standard error; empty for the other kinds, and when Claude
-    /// Code recorded nothing it wrote.
+    /// Code recorded nothing it wrote. Written as `bash_output`, apart from
+    /// the `output` tokens of `usage`.
+    #[serde(rename = "bash_output")]
     pub output: String,
     /// The permission mode the line was written in, such as `plan` or
     /// `auto`, or empty when the line does not say, as for slash commands.

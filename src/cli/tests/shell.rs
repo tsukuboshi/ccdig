@@ -42,7 +42,7 @@ fn a_command_typed_with_a_bang_is_a_bash_prompt_with_its_output() -> TestResult 
         "texts",
     )?;
     check_eq(
-        &strings(&prompts, "output"),
+        &strings(&prompts, "bash_output"),
         &vec!["", "To origin\n * main -> main\nwarning: <slow>", "", ""],
         "outputs",
     )?;
@@ -67,7 +67,7 @@ fn the_output_is_masked_cut_by_tool_chars_and_can_be_left_out() -> TestResult {
         r#"{"remote": ["origin"]}"#,
     ]))?;
     check_eq(
-        &strings(&masked, "output").first().copied(),
+        &strings(&masked, "bash_output").first().copied(),
         &Some("To \u{FF3B}remote1\u{FF3D}\n * main -> main\nwarning: <slow>"),
         "masked",
     )?;
@@ -89,7 +89,7 @@ fn the_output_is_masked_cut_by_tool_chars_and_can_be_left_out() -> TestResult {
         "9",
     ]))?;
     check_eq(
-        &strings(&cut, "output").first().copied(),
+        &strings(&cut, "bash_output").first().copied(),
         &Some("To origin\u{2026} (32 more characters, next: 10-18)"),
         "cut",
     )?;
@@ -100,10 +100,12 @@ fn the_output_is_masked_cut_by_tool_chars_and_can_be_left_out() -> TestResult {
         "--kind",
         "bash",
         "--fields",
-        "!output",
+        "!bash_output",
     ]))?;
     check_eq(
-        &left_out.iter().any(|prompt| prompt.get("output").is_some()),
+        &left_out
+            .iter()
+            .any(|prompt| prompt.get("bash_output").is_some()),
         &false,
         "left out",
     )?;
@@ -159,7 +161,7 @@ fn a_command_keeps_its_characters_and_can_be_superseded() -> TestResult {
         "texts",
     )?;
     check_eq(
-        &strings(&prompts, "output"),
+        &strings(&prompts, "bash_output"),
         &vec!["partial", ""],
         "outputs",
     )?;
