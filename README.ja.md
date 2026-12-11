@@ -164,7 +164,7 @@ ccdig digest --session 1a2b --max-session-chars 4000
 # 1 週間分の依頼文を、送り直す前のものを除き、
 # 1 件 300 字・1 セッション 2000 字までの週報の材料にまとめる
 ccdig digest --since 2026-10-05 --until 2026-10-11 --superseded false \
-  --max-prompt-chars 300 --max-session-chars 2000
+  --message-chars 300 --max-session-chars 2000
 
 # 今のディレクトリのほかのセッションの結論を、1 件 800 字で
 # Claude に作業前に読ませる
@@ -293,7 +293,7 @@ ccdig records --kind plan --fields session_title,approved,text | jq 'select(.app
 | `records` | `--type` で選んだ種類の依頼文・返答・ツールの呼び出し・ツールの結果・要約・思考ブロック 1 件につき 1 レコード。書かれた順に並ぶ | `--type`, `--tool`, `--touched`, `--status`, `--denial`, `--skill`, `--kind`, `--superseded`, `--subagents`, `--turn`, `--around-records`, `--around-turns`, `--around-lines`, `--format`, `--fields`, `--max-chars`, `--message-chars`, `--tool-chars`, `--no-preview` |
 | `sessions` | 選ばれた依頼文を含むセッション 1 つにつき 1 レコード | `--type`, `--subagents`, `--touched`, `--tool`, `--started-since`, `--started-until`, `--format`, `--fields`, `--sort`, `--pastes` |
 | `stats` | `records` が出すレコードを `--by` のキーでまとめたグループ 1 つにつき 1 レコード | `--by`, `--min-count`, `--type`, `--tool`, `--touched`, `--status`, `--denial`, `--skill`, `--kind`, `--superseded`, `--final`, `--turn`, `--subagents`, `--format`, `--fields`, `--sort` |
-| `digest` | サイズ上限付きの、依頼文の Markdown ダイジェスト | `--kind`, `--superseded`, `--max-prompt-chars`, `--max-session-chars` |
+| `digest` | サイズ上限付きの、依頼文の Markdown ダイジェスト | `--kind`, `--superseded`, `--message-chars`, `--max-session-chars` |
 | `version` | インストールされているバージョン | `--format` |
 
 どのコマンドも、「共通オプション」の節のオプションも取ります。
@@ -657,12 +657,12 @@ ccdig stats --type prompt --kind text --igrep 'commit' --igrep '^continue' --by 
 付けない限りどちらも残します。タイトルの無いセッションの見出しには、`(untitled)` に
 続けて、最初に並べた依頼文の冒頭 60 文字を出すので、セッションを見分けられます。
 返答の後に続く依頼文の下には、その直前の返答の最初の 1 行を `- previous reply:`（`--lang ja` では `- 直前の返答:`）で添えます。
-「4つに絞りましょう」のような短い依頼文も、何への返事か分かります。依頼文と同じく
-切り詰め、`--max-session-chars` の文字数にも数えます。
+「4つに絞りましょう」のような短い依頼文も、何への返事か分かります。先頭から
+依頼文が残すのと同じ文字数で切り詰め、`--max-session-chars` の文字数にも数えます。
 
 | フラグ | 既定 | 働き |
 | --- | --- | --- |
-| `--max-prompt-chars N` | 300 | 依頼文をそれぞれ N 文字で切る |
+| `--message-chars N\|FROM-TO` | 300 | 依頼文をそれぞれ N 文字で切る。FROM-TO では 1 から数えたその範囲の文字を残し、切れた続きを読む。`records` と同じく `… (M more characters, next: N+1-2N)` のような注記を付け、注記は `--max-session-chars` に数えない |
 | `--max-session-chars N` | 2000 | セッションごとに最大 N 文字まで並べる |
 
 Claude Code の中から実行するときは、`--session '!current'` で実行中の

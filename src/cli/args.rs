@@ -272,15 +272,19 @@ pub enum Command {
         /// The flags for prompts.
         #[command(flatten)]
         prompted: Prompted,
-        /// Truncate each prompt to this many characters.
+        /// Keep this many characters of each prompt, or with FROM-TO, those
+        /// characters, counted from 1, noting the cuts as records does, to
+        /// read on where a cut left off; the previous reply keeps as many
+        /// from its start.
         #[arg(
             long,
-            default_value_t = 300,
-            value_name = "N",
+            default_value = "300",
+            value_name = "N|FROM-TO",
+            allow_negative_numbers = true,
             help_heading = "Output",
             display_order = 62
         )]
-        max_prompt_chars: i64,
+        message_chars: String,
         /// List at most this many characters per session.
         #[arg(
             long,

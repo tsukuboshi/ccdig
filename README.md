@@ -173,7 +173,7 @@ ccdig digest --session 1a2b --max-session-chars 4000
 # A week's prompts for a weekly report, keeping only the last of a prompt
 # sent again, 300 characters a prompt, 2000 a session
 ccdig digest --since 2026-10-05 --until 2026-10-11 --superseded false \
-  --max-prompt-chars 300 --max-session-chars 2000
+  --message-chars 300 --max-session-chars 2000
 
 # What the other sessions of the current directory came to, 800 characters
 # a reply, for Claude to read before it starts
@@ -321,7 +321,7 @@ ccdig records --kind plan --fields session_title,approved,text | jq 'select(.app
 | `records` | One record per prompt, reply, tool call, tool result, summary, or thinking block, of the kinds `--type` picks, in the order they were written | `--type`, `--tool`, `--touched`, `--status`, `--denial`, `--skill`, `--kind`, `--superseded`, `--subagents`, `--turn`, `--around-records`, `--around-turns`, `--around-lines`, `--format`, `--fields`, `--max-chars`, `--message-chars`, `--tool-chars`, `--no-preview` |
 | `sessions` | One record per session with a selected prompt | `--type`, `--subagents`, `--touched`, `--tool`, `--started-since`, `--started-until`, `--format`, `--fields`, `--sort`, `--pastes` |
 | `stats` | One record per group of the records `records` would list, by the keys `--by` names | `--by`, `--min-count`, `--type`, `--tool`, `--touched`, `--status`, `--denial`, `--skill`, `--kind`, `--superseded`, `--final`, `--turn`, `--subagents`, `--format`, `--fields`, `--sort` |
-| `digest` | A size-capped Markdown digest of the prompts | `--kind`, `--superseded`, `--max-prompt-chars`, `--max-session-chars` |
+| `digest` | A size-capped Markdown digest of the prompts | `--kind`, `--superseded`, `--message-chars`, `--max-session-chars` |
 | `version` | The installed version | `--format` |
 
 Every command also takes the options under Shared options.
@@ -706,12 +706,12 @@ session without a title is headed `(untitled)` and the first 60
 characters of its first prompt listed, so it can be told apart. Under a prompt that follows
 a reply, `- previous reply:` (`- 直前の返答:` with `--lang ja`) shows
 the first line of that reply, so a short prompt such as "keep four of
-them" reads in context; it is cut as the prompt is, and counts toward
-`--max-session-chars`.
+them" reads in context; it is cut from its start to as many characters
+as a prompt keeps, and counts toward `--max-session-chars`.
 
 | Flag | Default | Does |
 | --- | --- | --- |
-| `--max-prompt-chars N` | 300 | Truncates each prompt to N characters |
+| `--message-chars N\|FROM-TO` | 300 | Keeps N characters of each prompt, or with FROM-TO, those characters, counted from 1, with the notes `records` writes, as `… (M more characters, next: N+1-2N)`, to read on where a cut left off; the notes do not count toward `--max-session-chars` |
 | `--max-session-chars N` | 2000 | Lists at most N characters per session |
 
 Run from inside Claude Code, `--session '!current'` leaves out the

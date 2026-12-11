@@ -935,8 +935,8 @@ fn bad_flags_fail_with_one_line() -> TestResult {
             "ccdig: load time zone:",
         ),
         (
-            &["digest", "--max-prompt-chars", "0"][..],
-            "ccdig: --max-prompt-chars",
+            &["digest", "--max-session-chars", "0"][..],
+            "ccdig: --max-session-chars",
         ),
         (
             &["records", "--type", "prompt", "--grep", "("][..],
@@ -1022,16 +1022,90 @@ fn a_flag_named_after_the_kind_key_points_at_type() -> TestResult {
 #[test]
 fn the_digest_rejects_a_prompt_limit_not_below_the_session_limit() -> TestResult {
     let history = History::new("root")?;
-    for (prompt, session) in [("300", "100"), ("100", "100")] {
+    for (prompt, session) in [("300", "100"), ("100", "100"), ("201-300", "100")] {
         let ran = history.run(&[
             "digest",
-            "--max-prompt-chars",
+            "--message-chars",
             prompt,
             "--max-session-chars",
             session,
         ]);
         check_eq(&ran.code, &1, &format!("{prompt} {session}"))?;
+        check_eq(
+            &ran.err,
+            &"ccdig: --message-chars must keep fewer characters than --max-session-chars\n"
+                .to_owned(),
+            &format!("{prompt} {session}"),
+        )?;
     }
+    Ok(())
+}
+
+#[test]
+fn the_digest_cuts_each_prompt_as_records_cuts_a_message() -> TestResult {
+    let history = History::new("root")?;
+    history.write(
+        "-Users-alice-blog/dcut.jsonl",
+        fixture_time()?,
+        &[
+            r#"{"type":"user","uuid":"dcut-1","sessionId":"dcut","timestamp":"2026-10-15T00:00:00Z","message":{"role":"user","content":"0123456789abcdefghij"}}"#,
+            r#"{"type":"assistant","uuid":"dcut-2","parentUuid":"dcut-1","sessionId":"dcut","timestamp":"2026-10-15T00:00:10Z","message":{"role":"assistant","content":[{"type":"text","text":"ABCDEFGHIJKLMNOPQRST"}]}}"#,
+            r#"{"type":"user","uuid":"dcut-3","parentUuid":"dcut-2","sessionId":"dcut","timestamp":"2026-10-15T00:01:00Z","message":{"role":"user","content":"go on"}}"#,
+        ],
+    )?;
+    // (--message-chars, --lang, the prompt, the previous reply, which is
+    // cut from its start to as many characters)
+    for (chars, lang, prompt, reply) in [
+        (
+            "5",
+            "en",
+            "`01234\u{2026} (15 more characters, next: 6-10)`",
+            "`ABCDE\u{2026}`",
+        ),
+        (
+            "6-10",
+            "en",
+            "`(5 characters before) \u{2026}56789\u{2026} (10 more characters, next: 11-15)`",
+            "`ABCDE\u{2026}`",
+        ),
+        (
+            "11-40",
+            "ja",
+            "`(\u{624b}\u{524d}\u{306b} 10 \u{6587}\u{5b57}) \u{2026}abcdefghij`",
+            "`ABCDEFGHIJKLMNOPQRST`",
+        ),
+    ] {
+        let ran = history.run(&[
+            "digest",
+            "--session",
+            "dcut",
+            "--message-chars",
+            chars,
+            "--lang",
+            lang,
+        ]);
+        check_eq(&ran.code, &0, &format!("{chars}: {}", ran.err))?;
+        check_eq(
+            &(ran.out.contains(prompt), ran.out.contains(reply)),
+            &(true, true),
+            &format!("{chars}: {}", ran.out),
+        )?;
+    }
+    for chars in ["0", "-3", "5-2", "x"] {
+        let ran = history.run(&["digest", "--message-chars", chars]);
+        check_eq(
+            &ran.err
+                .starts_with("ccdig: --message-chars takes a count of characters"),
+            &true,
+            &format!("{chars}: {}", ran.err),
+        )?;
+    }
+    let old = history.run(&["digest", "--max-prompt-chars", "10"]);
+    check_eq(
+        &old.err,
+        &"ccdig: unexpected argument '--max-prompt-chars' found\n".to_owned(),
+        "the old name",
+    )?;
     Ok(())
 }
 
@@ -1484,7 +1558,7 @@ fn help_lists_the_commands_and_the_flags_by_use() -> TestResult {
             &[
                 "Output:\n",
                 "--limit <N>",
-                "--max-prompt-chars",
+                "--message-chars",
                 "--max-session-chars",
                 "--lang <LANG>",
             ],

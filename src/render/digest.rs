@@ -7,7 +7,9 @@ use jiff::tz::TimeZone;
 use super::words;
 use crate::failure::Failure;
 use crate::record::{Head, Kind, Prompt, without_previews};
-use crate::text::{Lang, code_span, cut_short, escape_inline, fold_pastes, one_line};
+use crate::text::{
+    Lang, Span, code_span, cut_short, cut_span, escape_inline, fold_pastes, one_line,
+};
 
 /// How many characters of its first prompt the heading of a session
 /// without a title shows.
@@ -17,9 +19,9 @@ const TITLE_START_CHARS: usize = 60;
 /// multibyte text is cut on character boundaries.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct Limits {
-    /// Each prompt is cut to this many characters, the cut marked with an
-    /// ellipsis.
-    pub prompt_chars: usize,
+    /// The characters each prompt keeps, the cuts noted as `records` notes
+    /// them; the previous reply shown with it keeps as many from its start.
+    pub prompt: Span,
     /// At most this many characters are listed per session; the remaining
     /// prompts are summarized as a count.
     pub session_chars: usize,
@@ -29,7 +31,7 @@ pub struct Limits {
 impl Default for Limits {
     fn default() -> Self {
         Self {
-            prompt_chars: 300,
+            prompt: Span { skip: 0, take: 300 },
             session_chars: 2000,
         }
     }
@@ -130,12 +132,22 @@ fn session(
                 Cow::Borrowed(prompt.text.as_str())
             }
         };
-        let text = cut_short(
+        let text = cut_span(
             &one_line(&fold_pastes(&body, lang, false)),
-            limits.prompt_chars,
+            limits.prompt,
+            lang,
         );
-        let after = cut_short(&one_line(&prompt.after), limits.prompt_chars);
-        let length = text.chars().count().saturating_add(after.chars().count());
+        // The previous reply is context, cut from its start to as many
+        // characters as the prompt keeps.
+        let after = cut_short(&one_line(&prompt.after), limits.prompt.take);
+        // The notes of a cut are in `lang`, so they do not count: the same
+        // prompts fit in every language.
+        let kept = one_line(&fold_pastes(&body, lang, false))
+            .chars()
+            .skip(limits.prompt.skip)
+            .take(limits.prompt.take)
+            .count();
+        let length = kept.saturating_add(after.chars().count());
         if used.saturating_add(length) > limits.session_chars {
             out.push_str(&words::omitted(lang, prompts.len().saturating_sub(index)));
             return Ok(());

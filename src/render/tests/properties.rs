@@ -25,7 +25,7 @@ use crate::render::json::{Fields, Run, document, lines};
 use crate::render::markdown;
 use crate::render::words;
 use crate::testing::{TestResult, check_eq, for_all, hostile_text, json_value};
-use crate::text::{Lang, clean_text, one_line};
+use crate::text::{Lang, Span, clean_text, one_line};
 
 /// Pieces of Markdown and HTML that would run a script, load something,
 /// or break out of where they stand, if written as they are.
@@ -275,8 +275,8 @@ fn a_json_document_reads_back_its_records() -> TestResult {
 
 #[test]
 fn the_digest_lists_or_counts_every_prompt_within_the_limits() -> TestResult {
-    let all_limits = (1_usize..50, 0_usize..200).prop_map(|(prompt_chars, session_chars)| Limits {
-        prompt_chars,
+    let all_limits = (1_usize..50, 0_usize..200).prop_map(|(take, session_chars)| Limits {
+        prompt: Span { skip: 0, take },
         session_chars,
     });
     for_all(&(sessions_of_prompts(), all_limits), |(groups, limits)| {
@@ -291,7 +291,7 @@ fn the_digest_lists_or_counts_every_prompt_within_the_limits() -> TestResult {
                 if let Some(after) = line.strip_prefix(words::after(Lang::En)) {
                     let length = span_text(after).ok_or("not a code span")?.chars().count();
                     check_eq(
-                        &(length <= limits.prompt_chars.saturating_add(1)),
+                        &(length <= limits.prompt.take.saturating_add(1)),
                         &true,
                         after,
                     )?;
@@ -306,12 +306,16 @@ fn the_digest_lists_or_counts_every_prompt_within_the_limits() -> TestResult {
                 }) {
                     omitted = count.parse()?;
                 } else {
-                    let length = span_text(item).ok_or("not a code span")?.chars().count();
-                    check_eq(
-                        &(length <= limits.prompt_chars.saturating_add(1)),
-                        &true,
-                        item,
-                    )?;
+                    // The note of a cut follows the characters kept, and
+                    // does not count toward the session.
+                    let text = span_text(item).ok_or("not a code span")?;
+                    let kept = text
+                        .rfind("\u{2026} (")
+                        .filter(|_| text.ends_with(')'))
+                        .and_then(|at| text.get(..at))
+                        .unwrap_or(text);
+                    let length = kept.chars().count();
+                    check_eq(&(length <= limits.prompt.take), &true, item)?;
                     used = used.saturating_add(length);
                     listed = listed.saturating_add(1);
                 }
@@ -512,7 +516,7 @@ fn japanese_markdown_and_digest_are_built_as_the_english_ones_are() -> TestResul
             &records(Lang::Ja)?,
         )?;
         let limits = Limits {
-            prompt_chars: 20,
+            prompt: Span { skip: 0, take: 20 },
             session_chars: 60,
         };
         let digests = |lang| digest(&all, &zone, limits, lang);

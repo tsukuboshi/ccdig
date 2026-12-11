@@ -26,7 +26,7 @@ use crate::record::{
 use crate::redact::Counts;
 use crate::stats::{By, Grouping, columns, tally};
 use crate::testing::{TestResult, check_eq, snapshot, zone};
-use crate::text::Lang;
+use crate::text::{Lang, Span};
 use crate::transcript::entry::Usage;
 use crate::when::Stamp;
 
@@ -529,7 +529,7 @@ fn the_digest_cuts_prompts_and_sessions_to_the_limits() -> TestResult {
         other,
     ];
     let limits = Limits {
-        prompt_chars: 10,
+        prompt: Span { skip: 0, take: 10 },
         session_chars: 25,
     };
     snapshot(
@@ -569,7 +569,7 @@ fn the_digest_in_japanese() -> TestResult {
         at("2026-10-13T01:06:00Z", Kind::Text, "and another", "")?,
     ];
     let limits = Limits {
-        prompt_chars: 300,
+        prompt: Span { skip: 0, take: 300 },
         session_chars: 70,
     };
     snapshot(

@@ -83,6 +83,11 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   the C1 controls and the format characters such as bidi overrides still
   become, in Markdown, HTML, the digest, and the `first_prompt` of
   `sessions`.
+- `digest --max-prompt-chars` is now `--message-chars`, the name
+  `records` uses for the same cut, and takes a range such as `301-600`
+  and writes the notes of a cut as `records` does, to read on where a cut
+  left off; the previous reply is cut from its start to as many
+  characters. The old name is an unknown flag.
 
 ## [0.1.1] - 2026-12-06
 

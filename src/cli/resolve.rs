@@ -725,21 +725,17 @@ where
 }
 
 /// Checks the digest limits and converts them.
-fn digest_limits(prompt_chars: i64, session_chars: i64) -> Result<Limits, Failure> {
-    let (Ok(prompt), Ok(session)) = (
-        usize::try_from(prompt_chars),
-        usize::try_from(session_chars),
-    ) else {
-        return Err(Failure::DigestLimitNotPositive);
-    };
-    if prompt == 0 || session == 0 {
-        return Err(Failure::DigestLimitNotPositive);
-    }
-    if prompt >= session {
+fn digest_limits(message_chars: String, session_chars: i64) -> Result<Limits, Failure> {
+    let prompt = span_of(message_chars, "--message-chars")?;
+    let session = usize::try_from(session_chars)
+        .ok()
+        .filter(|&session| session > 0)
+        .ok_or(Failure::DigestLimitNotPositive)?;
+    if prompt.take >= session {
         return Err(Failure::DigestPromptLimitTooLarge);
     }
     Ok(Limits {
-        prompt_chars: prompt,
+        prompt,
         session_chars: session,
     })
 }
@@ -783,18 +779,21 @@ fn fields(names: Vec<String>, known: &[&str]) -> Result<Fields, Failure> {
 /// The characters `flag` keeps: `N`, the first N, or `FROM-TO`, those
 /// from FROM to TO, both counted from 1 as `cut -c` counts.
 fn char_span(chars: Option<String>, flag: &'static str) -> Result<Option<Span>, Failure> {
-    let Some(given) = chars else {
-        return Ok(None);
-    };
+    chars.map(|given| span_of(given, flag)).transpose()
+}
+
+/// The characters `given`, a value of `flag`, keeps, as `char_span`
+/// reads them.
+fn span_of(given: String, flag: &'static str) -> Result<Span, Failure> {
     let ends = match given.split_once('-') {
         Some((from, to)) => from.parse::<usize>().ok().zip(to.parse::<usize>().ok()),
         None => given.parse::<usize>().ok().map(|to| (1, to)),
     };
     match ends {
-        Some((from, to)) if from >= 1 && to >= from => Ok(Some(Span {
+        Some((from, to)) if from >= 1 && to >= from => Ok(Span {
             skip: from.saturating_sub(1),
             take: to.saturating_sub(from).saturating_add(1),
-        })),
+        }),
         Some(_) | None => Err(Failure::CharRange { flag, given }),
     }
 }
@@ -843,13 +842,13 @@ pub fn resolve(
     match command {
         Command::Digest {
             common: later,
-            max_prompt_chars,
             max_session_chars,
+            message_chars,
             prompted,
         } => digest_config(
             earlier.merged(later),
             prompted,
-            (max_prompt_chars, max_session_chars),
+            (message_chars, max_session_chars),
             environment,
         ),
         Command::Records {
@@ -944,7 +943,7 @@ pub fn resolve(
 fn digest_config(
     common: Common,
     prompted: Prompted,
-    given: (i64, i64),
+    given: (String, i64),
     environment: &Environment,
 ) -> Result<Config, Failure> {
     check_prompt_kinds(&prompted.kinds)?;

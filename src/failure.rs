@@ -46,13 +46,13 @@ pub enum Failure {
         /// What it was given.
         given: String,
     },
-    /// The digest limits are not both positive.
-    #[error("--max-prompt-chars and --max-session-chars must be positive")]
+    /// The session limit of the digest is not positive.
+    #[error("--max-session-chars must be positive")]
     DigestLimitNotPositive,
     /// The prompt limit leaves no room in the session limit. A cut prompt
     /// is the limit plus an ellipsis, so a limit that is not below the
     /// session limit lets one long prompt use the whole budget.
-    #[error("--max-prompt-chars must be less than --max-session-chars")]
+    #[error("--message-chars must keep fewer characters than --max-session-chars")]
     DigestPromptLimitTooLarge,
     /// `CCDIG_MASK` names a mask `--mask` does not know.
     #[error("CCDIG_MASK: unknown mask {name:?}: use {known}")]
