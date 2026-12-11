@@ -499,8 +499,8 @@ the prompts. `--format` takes `jsonl` (default), `json`, `md`, or `html`.
   without a title can be told apart. A paste and its `<pasted_content>`
   tags become `[pasted N chars: line…]`, with the first line of the paste
   that is not blank cut to 40 characters, so the words typed after a
-  paste show and what was pasted can be told; `digest` writes
-  `[pasted N chars]` alone. `--keep-pastes` keeps them as Claude Code
+  paste show and what was pasted can be told, as `digest` folds them.
+  `--keep-pastes` keeps them as Claude Code
   wrote them.
 - As they come from the selected prompts, `--since` and the other
   filters move `started_at`, `prompt_count`, and `first_prompt`: a
@@ -712,8 +712,9 @@ the user typed again; `--superseded any` keeps them. A comment the user typed wh
 listed with `(rejection)` before it, an answer to a question with
 `(answer)`, and an answer to a plan with `(plan)`; a shell command typed
 with `!` shows by its `!`. A paste and its
-`<pasted_content>` tags become `[pasted N chars]`, so the typed words
-show, and the answers leave out the preview of each option chosen
+`<pasted_content>` tags become `[pasted N chars: line…]`, with the first
+line of the paste that is not blank cut to 40 characters, as in
+`first_prompt` of `sessions`, so the typed words show, and the answers leave out the preview of each option chosen
 (`selected preview:`); `records` keeps both, but for `--no-preview`. A
 session without a title is headed `(untitled)` and the first 60
 characters of its first prompt listed, so it can be told apart. Under a prompt that follows

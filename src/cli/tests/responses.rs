@@ -177,7 +177,7 @@ fn the_digest_drops_previews_and_folds_pastes_that_the_records_keep() -> TestRes
     )?;
     let digest = history.run(&["digest", "--session", "pppp"]).out;
     check_eq(
-        &digest.contains("- `see [pasted 12 chars] here`\n"),
+        &digest.contains("- `see [pasted 12 chars: pasted words] here`\n"),
         &true,
         &digest,
     )?;

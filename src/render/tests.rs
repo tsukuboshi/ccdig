@@ -702,12 +702,12 @@ fn the_digest_folds_each_paste_into_its_length() -> TestResult {
         (
             "a paste between typed words",
             "review this```\n\n<pasted_content id=\"e002\">\nline one\nline two\n</pasted_content id=\"e002\">\n\n``` please",
-            "- ```` review this``` [pasted 17 chars] ``` please ````",
+            "- ```` review this``` [pasted 17 chars: line one\u{2026}] ``` please ````",
         ),
         (
             "two pastes",
             "a <pasted_content id=\"1\">xyz</pasted_content id=\"1\"> b <pasted_content id=\"2\">\nhello\n</pasted_content id=\"2\"> c",
-            "- `a [pasted 3 chars] b [pasted 5 chars] c`",
+            "- `a [pasted 3 chars: xyz] b [pasted 5 chars: hello] c`",
         ),
         (
             "a paste without its closing tag",

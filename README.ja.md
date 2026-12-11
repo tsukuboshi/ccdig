@@ -456,8 +456,8 @@ Claude Code は多くの思考ブロックで署名だけを残し、本文を�
   同じく、マスク後、1 行にまとめて 200 文字で切ります。タイトルの無い
   セッションも見分けられます。貼り付けは `<pasted_content>` タグごと
   `[pasted N chars: line…]` に縮め、空でない最初の行を 40 文字まで添えます。
-  貼り付けの後に打った文が見え、何を貼り付けたかも分かります。`digest` は
-  `[pasted N chars]` だけを書きます。`--keep-pastes` を付けると、Claude Code が
+  貼り付けの後に打った文が見え、何を貼り付けたかも分かります。`digest` も
+  同じく縮めます。`--keep-pastes` を付けると、Claude Code が
   書いたまま残します。
 - `started_at`、`prompt_count`、`first_prompt` は選ばれた依頼文から作るので、
   `--since` などのフィルタで変わります。範囲内で再開したセッションは、
@@ -660,7 +660,8 @@ ccdig stats --type prompt --kind text --igrep 'commit' --igrep '^continue' --by 
 `--superseded any` で残せます。ツールの呼び出しを却下したときに打ったコメントは、
 前に `(rejection)` を付けて並べます。質問への回答には `(answer)`、
 プランへの応答には `(plan)` を付けます。`!` で打ったシェルコマンドは `!` で分かります。貼り付けは `<pasted_content>` タグごと
-`[pasted N chars]` に縮め、打った文が見えるようにします。回答からは、選んだ
+`sessions` の `first_prompt` と同じく `[pasted N chars: line…]` に縮め、空でない
+最初の行を 40 文字まで添えて、打った文が見えるようにします。回答からは、選んだ
 選択肢のプレビュー（`selected preview:`）を除きます。`records` は `--no-preview` を
 付けない限りどちらも残します。タイトルの無いセッションの見出しには、`(untitled)` に
 続けて、最初に並べた依頼文の冒頭 60 文字を出すので、セッションを見分けられます。

@@ -66,8 +66,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   `session_title`. The schema is now 22.
 - `sessions` folds a paste in `first_prompt` into
   `[pasted N chars: line…]`, adding the first line of the paste that is
-  not blank, cut to 40 characters, so what was pasted can be told. The
-  digest still writes the count alone.
+  not blank, cut to 40 characters, so what was pasted can be told.
 - `records --around` is now `--around-records`, which names what it
   counts. The old name is an unknown flag.
 - `records --context` is now `--around-lines`, and `records --help` lists
@@ -213,6 +212,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   title and the last whether `--fields` names `session_titles` or not,
   in place of every title when it does, as `--fields` picks the columns
   and not what is in them.
+- The digest folds a paste into `[pasted N chars: line…]`, adding the
+  first line of the paste that is not blank, cut to 40 characters, as
+  `first_prompt` of `sessions` does, in place of the count alone; the line
+  counts toward `--max-session-chars`.
 
 ## [0.1.1] - 2026-12-06
 

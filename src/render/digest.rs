@@ -94,7 +94,7 @@ fn heading_title(first: &Prompt, lang: Lang) -> String {
         return title;
     }
     let start = cut_short(
-        &one_line(&fold_pastes(&first.text, lang, false)),
+        &one_line(&fold_pastes(&first.text, lang, true)),
         TITLE_START_CHARS,
     );
     if start.is_empty() {
@@ -132,17 +132,14 @@ fn session(
                 Cow::Borrowed(prompt.text.as_str())
             }
         };
-        let text = cut_span(
-            &one_line(&fold_pastes(&body, lang, false)),
-            limits.prompt,
-            lang,
-        );
+        let line = one_line(&fold_pastes(&body, lang, true));
+        let text = cut_span(&line, limits.prompt, lang);
         // The previous reply is context, cut from its start to as many
         // characters as the prompt keeps.
         let after = cut_short(&one_line(&prompt.after), limits.prompt.take);
         // The notes of a cut are in `lang`, so they do not count: the same
         // prompts fit in every language.
-        let kept = one_line(&fold_pastes(&body, lang, false))
+        let kept = line
             .chars()
             .skip(limits.prompt.skip)
             .take(limits.prompt.take)
