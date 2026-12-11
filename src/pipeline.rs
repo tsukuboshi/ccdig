@@ -348,11 +348,14 @@ where
         &shared.mask,
         new_picker,
     )?;
-    if sort == SessionSort::Matches {
+    if let Some((_, first)) = sort.by_matches() {
         // A stable sort keeps sessions with as many matches in time order.
-        corpus
-            .sessions
-            .sort_by_key(|session| Reverse(session.match_counts.as_ref().map(MatchCounts::total)));
+        corpus.sessions.sort_by_key(|session| {
+            let counts = session.match_counts.as_ref();
+            let total = counts.map_or(0, MatchCounts::total);
+            let of_type = first.map_or(total, |kind| counts.map_or(0, |found| found.of_kind(kind)));
+            (Reverse(of_type), Reverse(total))
+        });
     }
     if let Some(limit) = shared.limit {
         corpus

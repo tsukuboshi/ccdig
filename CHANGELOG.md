@@ -32,6 +32,11 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   in place of `match_count`, and the `Matches` column of Markdown and
   HTML breaks the count down by type, as in `12 (prompt 4, reply 8)`.
   The schema is now 21.
+- `sessions --sort matches` is gone. `--sort prompt-matches` and
+  `--sort reply-matches` put the sessions with the most prompts or
+  replies matched first, so one that only quoted a word in a reply comes
+  later, and `--sort total-matches` counts every type, as `matches` did;
+  as many are ordered by the matches of every type, then by time.
 - `sessions` folds a paste in `first_prompt` into
   `[pasted N chars: line…]`, adding the first line of the paste that is
   not blank, cut to 40 characters, so what was pasted can be told. The

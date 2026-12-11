@@ -612,7 +612,7 @@ fn sessions_in_markdown_show_the_first_match_with_a_search() -> TestResult {
 }
 
 #[test]
-fn sort_matches_lists_the_sessions_that_mention_it_most_first() -> TestResult {
+fn sort_total_matches_lists_the_sessions_that_mention_it_most_first() -> TestResult {
     let history = history_with_mentions()?;
     history.write(
         "-Users-alice-blog/rrrr.jsonl",
@@ -647,7 +647,7 @@ fn sort_matches_lists_the_sessions_that_mention_it_most_first() -> TestResult {
         "time is the default",
     )?;
     check_eq(
-        &ids(&["--sort", "matches"])?,
+        &ids(&["--sort", "total-matches"])?,
         &vec![
             json!(["rrrr", 3_u64]),
             json!(["kkkk", 2_u64]),
@@ -656,9 +656,107 @@ fn sort_matches_lists_the_sessions_that_mention_it_most_first() -> TestResult {
         "by matches",
     )?;
     check_eq(
-        &ids(&["--sort", "matches", "--limit", "1"])?,
+        &ids(&["--sort", "total-matches", "--limit", "1"])?,
         &vec![json!(["rrrr", 3_u64])],
         "--limit after sorting",
+    )?;
+    // rrrr has 2 prompts and 1 reply, kkkk 1 and 1, and llll 0 and 1.
+    check_eq(
+        &ids(&["--sort", "prompt-matches"])?,
+        &vec![
+            json!(["rrrr", 3_u64]),
+            json!(["kkkk", 2_u64]),
+            json!(["llll", 1_u64]),
+        ],
+        "by the prompts",
+    )?;
+    // As many replies each: the most in all first, then by time.
+    check_eq(
+        &ids(&["--sort", "reply-matches"])?,
+        &vec![
+            json!(["rrrr", 3_u64]),
+            json!(["kkkk", 2_u64]),
+            json!(["llll", 1_u64]),
+        ],
+        "by the replies, then in all",
+    )?;
+    Ok(())
+}
+
+#[test]
+fn sort_by_the_matches_of_a_type_puts_the_most_of_that_type_first() -> TestResult {
+    let history = history_with_mentions()?;
+    history.write(
+        "-Users-alice-blog/rrrr.jsonl",
+        fixture_time()?,
+        &[
+            r#"{"type":"user","uuid":"r-1","sessionId":"rrrr","timestamp":"2026-10-17T00:00:00Z","message":{"role":"user","content":"costs?"}}"#,
+            r#"{"type":"assistant","uuid":"r-2","sessionId":"rrrr","timestamp":"2026-10-17T00:00:10Z","message":{"content":[{"type":"text","text":"The cloud bill went up."}]}}"#,
+            r#"{"type":"assistant","uuid":"r-3","sessionId":"rrrr","timestamp":"2026-10-17T00:00:20Z","message":{"content":[{"type":"text","text":"The cloud spend is high."}]}}"#,
+        ],
+    )?;
+    let ids = |sort: &str| -> Result<Vec<Value>, Box<dyn Error>> {
+        let mut args = SESSIONS.to_vec();
+        args.extend(["--session", "rrrr", "--igrep", "cloud", "--sort", sort]);
+        Ok(rows(&history, &args)?
+            .iter()
+            .map(|row| row.get(0).cloned().unwrap_or_default())
+            .collect())
+    };
+    check_eq(
+        &ids("reply-matches")?,
+        &vec![json!("rrrr"), json!("kkkk"), json!("llll")],
+        "replies: rrrr 2, then kkkk with more in all",
+    )?;
+    check_eq(
+        &ids("prompt-matches")?,
+        &vec![json!("kkkk"), json!("rrrr"), json!("llll")],
+        "prompts: kkkk 1, then rrrr with more in all",
+    )?;
+    Ok(())
+}
+
+#[test]
+fn sort_by_a_type_the_search_does_not_read_is_an_error() -> TestResult {
+    let history = history_with_mentions()?;
+    for (args, want) in [
+        (
+            &[
+                "--igrep",
+                "cloud",
+                "--type",
+                "reply",
+                "--sort",
+                "prompt-matches",
+            ][..],
+            "ccdig: --sort prompt-matches needs --type prompt\n",
+        ),
+        (
+            &[
+                "--igrep",
+                "cloud",
+                "--type",
+                "prompt",
+                "--sort",
+                "reply-matches",
+            ][..],
+            "ccdig: --sort reply-matches needs --type reply\n",
+        ),
+    ] {
+        let mut full = vec!["sessions"];
+        full.extend_from_slice(args);
+        let ran = history.run_week(&full);
+        check_eq(&ran.code, &1, &full.join(" "))?;
+        check_eq(ran.err.as_str(), want, &full.join(" "))?;
+    }
+    let gone = history.run_week(&["sessions", "--igrep", "cloud", "--sort", "matches"]);
+    check_eq(&gone.code, &1, &gone.err)?;
+    check_eq(
+        &gone
+            .err
+            .starts_with("ccdig: invalid value 'matches' for '--sort <SORT>'"),
+        &true,
+        &gone.err,
     )?;
     Ok(())
 }
@@ -667,14 +765,14 @@ fn sort_matches_lists_the_sessions_that_mention_it_most_first() -> TestResult {
 fn sort_matches_without_a_pattern_to_find_is_an_error() -> TestResult {
     let history = history_with_mentions()?;
     for extra in [&[][..], &["--grep", "!typo"][..]] {
-        let mut args = vec!["sessions", "--sort", "matches"];
+        let mut args = vec!["sessions", "--sort", "total-matches"];
         args.extend_from_slice(extra);
         let ran = history.run_week(&args);
         let name = args.join(" ");
         check_eq(&ran.code, &1, &name)?;
         check_eq(
             ran.err.as_str(),
-            "ccdig: --sort matches needs --grep or --igrep with a pattern that does not start with !\n",
+            "ccdig: --sort total-matches needs --grep or --igrep with a pattern that does not start with !\n",
             &name,
         )?;
     }

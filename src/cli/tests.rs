@@ -1074,7 +1074,7 @@ fn help_shows_examples_and_where_the_record_flags_are() -> TestResult {
     let examples = [
         "Examples:\n",
         "  # Search past sessions\n",
-        "  ccdig sessions --session '!current' --igrep deploy --sort matches --format md --limit 10\n",
+        "  ccdig sessions --session '!current' --igrep deploy --sort prompt-matches --format md --limit 10\n",
         "  # Hand context to an LLM\n",
         "  ccdig digest --session 1a2b --max-session-chars 4000\n",
         "  # Share a log with people\n",

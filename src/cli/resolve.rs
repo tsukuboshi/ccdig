@@ -1135,8 +1135,21 @@ fn sessions_config(given: SessionsFlags, environment: &Environment) -> Result<Co
             return Err(Failure::SessionFlagNeedsGrep { flag });
         }
     }
-    if given.sort == SessionSort::Matches && !counts {
-        return Err(Failure::SortNeedsGrep);
+    if let Some((sort, first)) = given.sort.by_matches() {
+        if !counts {
+            return Err(Failure::SortNeedsGrep { sort });
+        }
+        if let Some(kind) = first
+            && !shared
+                .reading
+                .mentions
+                .is_some_and(|types| types.names().contains(&kind))
+        {
+            return Err(Failure::TypeForFlag {
+                flag: sort,
+                kinds: kind,
+            });
+        }
     }
     Ok(Config::Sessions {
         fields: picked,

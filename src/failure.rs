@@ -202,9 +202,13 @@ pub enum Failure {
     /// `--since` and `--until` describe an empty range.
     #[error("since is after until")]
     SinceAfterUntil,
-    /// `sessions --sort matches` is given without a pattern to count.
-    #[error("--sort matches needs --grep or --igrep with a pattern that does not start with !")]
-    SortNeedsGrep,
+    /// `sessions --sort` by the matches is given without a pattern to
+    /// count.
+    #[error("{sort} needs --grep or --igrep with a pattern that does not start with !")]
+    SortNeedsGrep {
+        /// `--sort` and the order, as typed.
+        sort: &'static str,
+    },
     /// `stats --sort` orders by tokens that no record `--type` picks
     /// carries.
     #[error("--sort {sort} needs --type reply, call, or thinking")]

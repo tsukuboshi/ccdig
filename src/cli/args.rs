@@ -53,7 +53,7 @@ const KIND_FLAGS: [&str; 2] = ["--kind", "--kinds"];
                   \n\
                   Examples:\n\
                   \x20 # Search past sessions\n\
-                  \x20 ccdig sessions --session '!current' --igrep deploy --sort matches --format md --limit 10\n\
+                  \x20 ccdig sessions --session '!current' --igrep deploy --sort prompt-matches --format md --limit 10\n\
                   \x20 # Hand context to an LLM\n\
                   \x20 ccdig digest --session 1a2b --max-session-chars 4000\n\
                   \x20 # Share a log with people\n\
@@ -429,8 +429,9 @@ pub enum Command {
         output: Output,
         /// The order of the sessions: by the time of their first selected
         /// prompt, a resumed copy by the first it repeats from the session
-        /// it copied, or by how many records of the types --type picks
-        /// --grep or --igrep matched, most first, then by time.
+        /// it copied, or by how many prompts, replies, or records of every
+        /// type --type picks --grep or --igrep matched, most first, then by
+        /// the matches of every type, then by time.
         #[arg(
             long,
             default_value = "time",
@@ -943,10 +944,14 @@ pub enum Pastes {
 /// The orders of `sessions --sort`.
 #[derive(Clone, Copy, ValueEnum)]
 pub enum SessionSort {
-    /// Most matches first, then by time.
-    Matches,
+    /// Most prompts matched first, then most matches, then by time.
+    PromptMatches,
+    /// Most replies matched first, then most matches, then by time.
+    ReplyMatches,
     /// By the time of the first prompt.
     Time,
+    /// Most matches of every type first, then by time.
+    TotalMatches,
 }
 
 /// The keys `stats --by` groups by.
@@ -1212,8 +1217,10 @@ impl From<StatsSort> for Sort {
 impl From<SessionSort> for config::SessionSort {
     fn from(sort: SessionSort) -> Self {
         match sort {
-            SessionSort::Matches => Self::Matches,
+            SessionSort::PromptMatches => Self::PromptMatches,
+            SessionSort::ReplyMatches => Self::ReplyMatches,
             SessionSort::Time => Self::Time,
+            SessionSort::TotalMatches => Self::TotalMatches,
         }
     }
 }

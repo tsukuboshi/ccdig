@@ -544,6 +544,14 @@ impl MatchCounts {
         Self(counts)
     }
 
+    /// How many matches there are of `kind`, 0 when none.
+    pub fn of_kind(&self, kind: &str) -> usize {
+        self.0
+            .iter()
+            .find(|&&(name, _)| name == kind)
+            .map_or(0, |&(_, count)| count)
+    }
+
     /// How many matches there are, of every type.
     pub fn total(&self) -> usize {
         self.0.iter().map(|&(_, count)| count).sum()

@@ -102,8 +102,9 @@ Search the edits and writes by path, and it finds the sessions that
 changed a file and when, to check later which request a change came from.
 
 ```sh
-# The sessions that mention "deploy" most, with the line each first matched
-ccdig sessions --session '!current' --igrep deploy --sort matches \
+# The sessions whose prompts mention "deploy" most, with the line each
+# first matched; a session that only quoted it in a reply comes later
+ccdig sessions --session '!current' --igrep deploy --sort prompt-matches \
   --fields '!usage' --limit 10
 
 # The sessions that mention both "deploy" and "rollback", each in any record
@@ -528,9 +529,12 @@ the prompts. `--format` takes `jsonl` (default), `json`, `md`, or `html`.
   what matched in bold, or in a code span where the characters around it
   would keep CommonMark from reading the bold, as in `foo(bar)baz` with
   `(bar)` matched; HTML marks it.
-- `--sort matches` lists the sessions with the most matches first, and
-  those with as many in time order; `--limit` then keeps the first N of
-  them. It needs a pattern that does not start with `!`. The default,
+- `--sort prompt-matches` lists the sessions with the most prompts
+  matched first, `--sort reply-matches` those with the most replies, and
+  `--sort total-matches` those with the most matches of every type; as
+  many of the type are ordered by the matches of every type, then by
+  time, and `--limit` then keeps the first N of them. A sort by a type
+  `--type` leaves out is an error. It needs a pattern that does not start with `!`. The default,
   `--sort time`, lists them by their first selected prompt. A resumed
   copy repeats the prompts of the session it copied, so it is placed by
   the first of those, which can put it out of the order of `started_at`.

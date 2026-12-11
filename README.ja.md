@@ -96,8 +96,9 @@ Claude Code の中から ccdig を呼ぶと、ほかのセッションで決め�
 いつの、どの依頼による変更だったかを後から確かめられます。
 
 ```sh
-# "deploy" に最も多く触れたセッションを、最初に一致した行付きで出す
-ccdig sessions --session '!current' --igrep deploy --sort matches \
+# 依頼文で "deploy" に最も多く触れたセッションを、最初に一致した行付きで出す。
+# 返答で引用しただけのセッションは後に回る
+ccdig sessions --session '!current' --igrep deploy --sort prompt-matches \
   --fields '!usage' --limit 10
 
 # "deploy" と "rollback" の両方に、どこかのレコードで触れたセッションを出す
@@ -486,8 +487,12 @@ Claude Code は多くの思考ブロックで署名だけを残し、本文を�
   一致した部分を太字にします。`foo(bar)baz` の `(bar)` のように、前後の文字の
   せいで CommonMark が太字と読まない一致はコードスパンにします。HTML は
   一致した部分に印を付けます。
-- `--sort matches` は一致の多いセッションから並べ、同数なら時刻順にします。
-  `--limit` は並べ替えた後の先頭 N 件を残します。`!` で始まらない
+- `--sort prompt-matches` は依頼文の一致が多いセッションから、
+  `--sort reply-matches` は返答の一致が多いセッションから、
+  `--sort total-matches` はすべての種類の一致が多いセッションから並べます。
+  その種類で同数なら全種類の一致の多い順、それも同数なら時刻順にし、
+  `--limit` は並べ替えた後の先頭 N 件を残します。`--type` で除いた種類での
+  並べ替えはエラーです。`!` で始まらない
   パターンが必要です。既定の `--sort time` は、選ばれた最初の依頼文の
   時刻順に並べます。再開で作られたコピーはコピー元の依頼文を繰り返すので、
   その最初の依頼文の位置に並び、`started_at` の順からずれることがあります。
