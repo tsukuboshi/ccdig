@@ -1084,7 +1084,7 @@ the first four `Prompt`, an `answer` `Answer`, and a `plan` `Plan`.
   from the line's `wireToolInputs` laid over it when Claude Code stored
   them, so the keys the model did not send, such as the `plan` of
   `ExitPlanMode`, stay. A result
-  whose call was not found has an empty `tool` and a `null` `input`.
+  whose call was not found has `tool` and `input` `null`.
 - Claude Code adds the `plan` and `planFilePath` of `ExitPlanMode` from
   the plan file, so it writes the input as `{}` when the plan file was
   not there yet, as when the plan file is written in the same message as

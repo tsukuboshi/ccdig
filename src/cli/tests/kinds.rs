@@ -129,7 +129,7 @@ fn results_carry_the_call_they_answer() -> TestResult {
     )?;
     check_eq(
         &strings(&results, "tool"),
-        &vec!["Bash", "Read", ""],
+        &vec!["Bash", "Read", "<missing>"],
         "paired tools",
     )?;
     check_eq(

@@ -162,6 +162,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   empty string.
 - A result, and the `result` of a call, write `denial` as `null` when
   the call ran, in place of an empty string.
+- A result whose call is not found writes `tool` as `null`, as its
+  `input` is, in place of an empty string.
 
 ## [0.1.1] - 2026-12-06
 

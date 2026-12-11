@@ -915,7 +915,9 @@ pub struct ToolResult {
     /// The shared keys.
     #[serde(flatten)]
     pub head: Head,
-    /// The calling tool's name, or empty when the call was not found.
+    /// The calling tool's name, or empty, written as `null`, when the call
+    /// was not found.
+    #[serde(serialize_with = "null_if_empty")]
     pub tool: String,
     /// The call's arguments, masked, or `null` when the call was not found.
     pub input: Value,

@@ -209,3 +209,14 @@ fn a_call_that_ran_has_no_denial() -> TestResult {
     check_eq(&at(&calls, "/result/denial"), &vec![Value::Null], "call")?;
     Ok(())
 }
+
+#[test]
+fn a_result_whose_call_is_not_found_has_no_tool() -> TestResult {
+    let results = records(&["--type", "result", "--fields", "tool_use_id,tool,input"])?;
+    check_eq(
+        &results.last(),
+        &Some(&json!({"tool_use_id": "t-9", "tool": null, "input": null})),
+        "t-9",
+    )?;
+    Ok(())
+}

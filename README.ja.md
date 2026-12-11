@@ -1021,7 +1021,7 @@ Markdown と HTML の見出しは、最初の 4 つが `Prompt`、`answer` が `
   `wireToolInputs` に保存した切り詰められていない値を重ねたものです。
   そのため、`ExitPlanMode` の `plan` のようにモデルが送らなかったキーも
   残ります。
-  呼び出しが見つからなかった結果は、`tool` が空で `input` が `null` です。
+  呼び出しが見つからなかった結果は、`tool` も `input` も `null` です。
 - `ExitPlanMode` の `plan` と `planFilePath` は Claude Code が計画ファイルから
   書き足します。そのため、計画ファイルをまだ書いていなかったとき（計画ファイルを
   呼び出しと同じメッセージで書いたときなど）は、入力を `{}` と書きます。
