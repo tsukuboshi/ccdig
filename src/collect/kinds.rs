@@ -848,9 +848,10 @@ impl Pick for Thoughts {
     fn pick(&mut self, spot: &Spot<'_>, entry: &Entry) -> Vec<(usize, Draft<Reply>)> {
         let empty = self.empty;
         blocks(entry, |block| match *block {
-            Block::Thinking(ref written) if empty || !written.trim().is_empty() => {
-                Some(assistant_block(spot, entry, written))
-            }
+            Block::Thinking(ref written) if empty || !written.trim().is_empty() => Some(Reply {
+                is_final: None,
+                ..assistant_block(spot, entry, written)
+            }),
             Block::Other
             | Block::Text(_)
             | Block::Thinking(_)
@@ -1202,7 +1203,7 @@ impl Select for Turn {
     fn final_mut(&mut self) -> Option<&mut bool> {
         // A thinking block is a `Reply` too, but never a turn's last reply.
         match *self {
-            Self::Reply(ref mut reply) => Some(&mut reply.is_final),
+            Self::Reply(ref mut reply) => reply.is_final.as_mut(),
             Self::Call(_)
             | Self::Prompt(_)
             | Self::Result(_)
@@ -1386,7 +1387,7 @@ fn assistant_block(spot: &Spot<'_>, entry: &Entry, written: &str) -> Reply {
     Reply {
         head: spot.head(entry),
         text,
-        is_final: false,
+        is_final: Some(false),
         model: entry.model.clone(),
         skill: entry.skill.clone(),
         subagent: spot.subagent(),

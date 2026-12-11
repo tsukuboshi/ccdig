@@ -1034,7 +1034,7 @@ the first four `Prompt`, an `answer` `Answer`, and a `plan` `Plan`.
   file, what the turn came to after the replies on the way, such as one
   that says what it is about to look into. It is decided in the whole
   file, whatever the filters keep, and in a turn still running it is the
-  last reply so far. A thinking block's is always `false`. Markdown and
+  last reply so far. A thinking block's is always `null`, and `--final` keeps the thinking blocks. Markdown and
   HTML write `(final)`, or with `--lang ja` `(最終)`, after the kind of
   such a reply, and
   `records --type prompt,reply --final true --format md` reads a session

@@ -85,7 +85,7 @@ fn reply(
     Ok(Turn::Reply(Reply {
         head: head(session, time)?,
         text: text.to_owned(),
-        is_final: false,
+        is_final: Some(false),
         model: model.to_owned(),
         skill: String::new(),
         subagent: String::new(),

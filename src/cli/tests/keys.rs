@@ -149,3 +149,29 @@ fn a_prompt_writes_null_for_what_its_kind_has_not() -> TestResult {
     )?;
     Ok(())
 }
+
+#[test]
+fn a_thinking_block_has_no_final() -> TestResult {
+    let thinking = records(&["--type", "thinking", "--fields", "final"])?;
+    check_eq(&thinking, &vec![json!({"final": null})], "thinking")?;
+    let replies = records(&["--type", "reply", "--fields", "final"])?;
+    check_eq(
+        &at(&replies, "/final"),
+        &vec![json!(false), json!(true)],
+        "replies",
+    )?;
+    let kept = records(&[
+        "--type",
+        "reply,thinking",
+        "--final",
+        "true",
+        "--fields",
+        "type",
+    ])?;
+    check_eq(
+        &at(&kept, "/type"),
+        &vec![json!("thinking"), json!("reply")],
+        "--final keeps the thinking",
+    )?;
+    Ok(())
+}

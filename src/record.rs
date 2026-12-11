@@ -432,10 +432,10 @@ pub struct Reply {
     pub text: String,
     /// Whether it is the last reply of its turn in the file, which only
     /// the whole file tells, whatever the filters keep: what a turn came
-    /// to, after the replies on the way. Always `false` for a thinking
-    /// block.
+    /// to, after the replies on the way. `None`, written as `null`, for a
+    /// thinking block, which is never the last reply.
     #[serde(rename = "final")]
-    pub is_final: bool,
+    pub is_final: Option<bool>,
     /// The model that wrote it.
     pub model: String,
     /// The skill running at the time, or empty.

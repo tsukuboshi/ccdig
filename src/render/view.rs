@@ -674,7 +674,7 @@ fn item<'records>(
             Turn::Prompt(_) | Turn::Reply(_) | Turn::Summary(_) | Turn::Thinking(_) => None,
         }
         .filter(|id| !id.is_empty()),
-        is_final: matches!(*turn, Turn::Reply(ref reply) if reply.is_final)
+        is_final: matches!(*turn, Turn::Reply(ref reply) if reply.is_final == Some(true))
             && fields.keeps("final"),
         label: label(turn),
         matched: turn.matched(),

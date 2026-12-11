@@ -1002,7 +1002,7 @@ fn a_reply_says_whether_it_is_the_last_of_its_turn_and_final_keeps_those() -> Te
         &listed(&[])?,
         &vec![
             json!(["reply", "Looking into it.", false]),
-            json!(["thinking", "list first", false]),
+            json!(["thinking", "list first", null]),
             json!(["reply", "There are two files.", true]),
             json!(["reply", "Glad to help.", true]),
         ],
@@ -1011,7 +1011,7 @@ fn a_reply_says_whether_it_is_the_last_of_its_turn_and_final_keeps_those() -> Te
     check_eq(
         &listed(&["--final", "true"])?,
         &vec![
-            json!(["thinking", "list first", false]),
+            json!(["thinking", "list first", null]),
             json!(["reply", "There are two files.", true]),
             json!(["reply", "Glad to help.", true]),
         ],
@@ -1021,7 +1021,7 @@ fn a_reply_says_whether_it_is_the_last_of_its_turn_and_final_keeps_those() -> Te
         &listed(&["--final", "false"])?,
         &vec![
             json!(["reply", "Looking into it.", false]),
-            json!(["thinking", "list first", false]),
+            json!(["thinking", "list first", null]),
         ],
         "the replies before the last",
     )?;
