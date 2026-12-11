@@ -6,7 +6,7 @@ use core::cmp::Reverse;
 use std::collections::HashSet;
 
 use jiff::tz::TimeZone;
-use serde_json::Value;
+use serde_json::{Map, Value};
 
 use crate::classify::command;
 use crate::failure::Failure;
@@ -369,8 +369,8 @@ impl<'records> Tally<'records> {
             } else {
                 Some(1)
             },
-            first: self.first,
-            last: self.last,
+            first: Some(self.first),
+            last: Some(self.last),
             usage: match (grouping.usage, splits, self.usage) {
                 (false, _, _) => GroupUsage::Omitted,
                 (true, false, Some(tokens)) => GroupUsage::Tokens(tokens),
@@ -449,6 +449,31 @@ pub fn columns(by: &[By]) -> Vec<&'static str> {
     names
 }
 
+/// The line of no records, as `tally` writes it without `--by`: 0 for
+/// the counts, and `null` for what only records have.
+fn no_records(grouping: &Grouping) -> Group {
+    Group {
+        keys: Map::new(),
+        count: 0,
+        empty: grouping.empty.then_some(0),
+        chars: 0,
+        sessions: Some(0),
+        weeks: grouping.weeks.then_some(0),
+        first: None,
+        last: None,
+        usage: if grouping.usage {
+            GroupUsage::Null
+        } else {
+            GroupUsage::Omitted
+        },
+        duration_ms: if grouping.durations {
+            GroupDurations::Null
+        } else {
+            GroupDurations::Omitted
+        },
+    }
+}
+
 /// Groups `records` by the keys of `grouping`, with the day, the week, and
 /// the month in `zone`, and keeps, sorts, and cuts the groups as it says. A
 /// record with several values of a key, as `--by grep` gives one, is in a
@@ -513,6 +538,11 @@ pub fn tally(
         .filter(|entry| entry.1.count.saturating_add(entry.1.empty) >= grouping.min_count)
         .map(|(key, tally)| tally.group(key, grouping, zone))
         .collect::<Result<_, Failure>>()?;
+    // Without `--by`, every record is in one line, so a line says there
+    // were none, and `.count` of it reads 0.
+    if groups.is_empty() && grouping.by.is_empty() && grouping.min_count == 0 {
+        groups.push(no_records(grouping));
+    }
     // A stable sort, so groups that tie stay in the order of their keys.
     match grouping.sort {
         Sort::CacheRead => {

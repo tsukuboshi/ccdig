@@ -478,8 +478,18 @@ fn without_by_every_record_is_one_group() -> TestResult {
 }
 
 #[test]
-fn no_records_make_no_groups() -> TestResult {
-    check_eq(&tally(&[], &by(&[]), &TimeZone::UTC)?.len(), &0, "no lines")?;
+fn no_records_make_one_line_of_none_without_by_and_no_groups_with_it() -> TestResult {
+    let none = tally(&[], &by(&[]), &TimeZone::UTC)?;
+    check_eq(
+        &none.iter().map(|group| group.count).collect::<Vec<_>>(),
+        &vec![0],
+        "a line of 0",
+    )?;
+    check_eq(
+        &tally(&[], &by(&[By::Tool]), &TimeZone::UTC)?.len(),
+        &0,
+        "no lines with --by",
+    )?;
     Ok(())
 }
 

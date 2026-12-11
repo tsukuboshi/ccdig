@@ -341,3 +341,62 @@ fn stats_writes_null_for_what_the_types_picked_do_not_carry() -> TestResult {
     )?;
     Ok(())
 }
+
+#[test]
+fn stats_without_by_writes_a_line_of_count_0_when_no_record_is_left() -> TestResult {
+    let history = History::new("kinds/root")?;
+    let none = history.run(&["stats", "--since", "2099-01-01"]);
+    check_eq(&none.code, &0, &none.err)?;
+    check_eq(
+        &json_lines(none)?,
+        &vec![json!({
+            "count": 0_u8,
+            "empty_thinking_count": null,
+            "chars": 0_u8,
+            "session_count": 0_u8,
+            "week_count": 0_u8,
+            "first_at": null,
+            "last_at": null,
+            "usage": null,
+            "call_durations_ms": null,
+        })],
+        "without --by",
+    )?;
+    let by = history.run(&["stats", "--since", "2099-01-01", "--by", "tool"]);
+    check_eq(&by.out, &String::new(), "with --by")?;
+    Ok(())
+}
+
+#[test]
+fn stats_of_thinking_without_records_counts_0_empty_blocks() -> TestResult {
+    let history = History::new("kinds/root")?;
+    let lines = json_lines(history.run(&[
+        "stats",
+        "--type",
+        "thinking",
+        "--since",
+        "2099-01-01",
+        "--fields",
+        "count,empty_thinking_count",
+    ]))?;
+    check_eq(
+        &lines,
+        &vec![json!({"count": 0_u8, "empty_thinking_count": 0_u8})],
+        "thinking",
+    )?;
+    let table = history.run(&[
+        "stats",
+        "--type",
+        "thinking",
+        "--since",
+        "2099-01-01",
+        "--format",
+        "md",
+    ]);
+    check_eq(
+        &table.out.contains("| Count | Empty thinking count |"),
+        &true,
+        &table.out,
+    )?;
+    Ok(())
+}

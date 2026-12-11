@@ -584,7 +584,7 @@ ccdig stats --type prompt --kind text --igrep 'commit' --igrep '^continue' --by 
 
 | フラグ | 働き |
 | --- | --- |
-| `--by KEY` | これらのキーで、指定した順にまとめる（カンマ区切りか繰り返しで指定）。キーは `session`・`project`・`branch`・`type`・`tool`・`command`・`skill`・`subagent`・`subagent_type`・`model`・`kind`・`denial`・`status`・`grep`・`day`・`week`・`month`。省くと全レコードで 1 グループで、レコードが無ければ何も出さない |
+| `--by KEY` | これらのキーで、指定した順にまとめる（カンマ区切りか繰り返しで指定）。キーは `session`・`project`・`branch`・`type`・`tool`・`command`・`skill`・`subagent`・`subagent_type`・`model`・`kind`・`denial`・`status`・`grep`・`day`・`week`・`month`。省くと全レコードで 1 グループで、レコードが無ければ `count` が 0 の 1 行を書く（`stats --since 2099-01-01 \| jq .count` が読める）。指定したときは、レコードが無ければ何も出さない |
 | `--min-count N` | レコードが N 件未満のグループを出さない。`--type thinking` のときは、本文が残っていない思考ブロックも数える |
 | `--sort SORT` | `count`（既定）・`chars`・`output-tokens`・`cache-read-tokens` は多い順、`key` はキーの値の順で、`grep` のグループはパターンを打った順。同じ値のグループはキーの順に並ぶ |
 | `--limit N` | 並べ替えた後の先頭 N グループを残す |
@@ -647,7 +647,7 @@ ccdig stats --type prompt --kind text --igrep 'commit' --igrep '^continue' --by 
 | `chars` | マスク後の本文の文字数。ツールの呼び出しは入力の compact JSON、ほかの種類は本文を数える。トークン数はモデルに依存するので、`usage` が持つ。`--tool-chars` は入力の文字列を 1 つずつ切るので、測るものが違う |
 | `session_count` | レコードを含むセッションの数。`--by session` のときは 1 で、Markdown と HTML は `--fields` で名指ししない限りその列を省く |
 | `week_count` | レコードを含む ISO 8601 週の数。`--tz` のタイムゾーンで決める。`--by week` と `--by day` のときは 1 で、Markdown と HTML は `--fields` で名指ししない限りその列を省く |
-| `first_at`, `last_at` | 最初と最後のレコードの時刻。`timestamp` と同じ形で書く |
+| `first_at`, `last_at` | 最初と最後のレコードの時刻。`timestamp` と同じ形で書く。レコードが無い行では `null` |
 | `usage` | トークン数。「トークン数」の節を参照。`--type` が `reply`・`call`・`thinking` のどれも選ばないときは `null` |
 | `call_durations_ms` | 呼び出しから結果までのミリ秒数の分布。`count`・`median`・`p90`・`p95`・`max` を持ち、分位数は nearest-rank 方式で求める。結果を得た呼び出しが無いときと、`--type` が `call` を選ばないときは `null`。Markdown と HTML では後ろの 4 つを `Median ms`・`P90 ms`・`P95 ms`・`Max ms` の列で示す |
 

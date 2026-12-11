@@ -679,12 +679,14 @@ pub struct Group {
     /// it out, so the weeks are not counted.
     #[serde(rename = "week_count")]
     pub weeks: Option<usize>,
-    /// The time of the first record.
+    /// The time of the first record, or `None`, written as `null`, without
+    /// records.
     #[serde(rename = "first_at")]
-    pub first: Stamp,
-    /// The time of the last record.
+    pub first: Option<Stamp>,
+    /// The time of the last record, or `None`, written as `null`, without
+    /// records.
     #[serde(rename = "last_at")]
-    pub last: Stamp,
+    pub last: Option<Stamp>,
     /// The tokens of the responses the records carry, each response once;
     /// `null` when none carries any, and with a `--by` key that splits a
     /// response, such as `tool`, and when no type picked carries tokens:

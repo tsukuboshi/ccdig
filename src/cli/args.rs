@@ -532,7 +532,7 @@ pub enum Command {
     /// --by names.
     #[command(
         display_order = 3,
-        after_help = "Without --by, all the records are one line; with none, nothing is printed.\n\
+        after_help = "Without --by, all the records are one line, of count 0 when there are none.\n\
                       --type and the filters pick the records as records does: prompts\n\
                       and replies by default.\n\
                       \x20 ccdig stats --by session --type call --tool ExitPlanMode --min-count 2\n\

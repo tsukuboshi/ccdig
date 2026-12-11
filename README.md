@@ -630,7 +630,7 @@ ccdig stats --type prompt --kind text --igrep 'commit' --igrep '^continue' --by 
 
 | Flag | Does |
 | --- | --- |
-| `--by KEY` | Groups by these keys, comma-separated or repeated, in that order: `session`, `project`, `branch`, `type`, `tool`, `command`, `skill`, `subagent`, `subagent_type`, `model`, `kind`, `denial`, `status`, `grep`, `day`, `week`, or `month`. Without it, all the records are one group, and nothing is written when there are none |
+| `--by KEY` | Groups by these keys, comma-separated or repeated, in that order: `session`, `project`, `branch`, `type`, `tool`, `command`, `skill`, `subagent`, `subagent_type`, `model`, `kind`, `denial`, `status`, `grep`, `day`, `week`, or `month`. Without it, all the records are one group, a line of `count` 0 when there are none, as `stats --since 2099-01-01 \| jq .count` reads; with it, nothing is written when there are none |
 | `--min-count N` | Leaves out the groups with fewer than N records, counting the thinking blocks without text with `--type thinking` |
 | `--sort SORT` | `count` (default), `chars`, `output-tokens`, or `cache-read-tokens`, the most first, or `key`, by the values of the keys, those of `grep` in the order the patterns were typed. Groups that tie are in the order of their keys |
 | `--limit N` | Keeps the first N groups after sorting |
@@ -695,7 +695,7 @@ A record has these keys, in this order:
 | `chars` | How many characters of text they have, after masking: a tool call's input as compact JSON, and the text of the other kinds. Tokens depend on the model, so `usage` holds them instead. `--tool-chars` cuts each string in an input, so it measures something else |
 | `session_count` | How many sessions the records are in; 1 with `--by session`, where Markdown and HTML leave its column out unless `--fields` names it |
 | `week_count` | How many ISO 8601 weeks the records are in, in the zone `--tz` names; 1 with `--by week` or `--by day`, where Markdown and HTML leave its column out unless `--fields` names it |
-| `first_at`, `last_at` | The times of the first and the last record, written as `timestamp` is |
+| `first_at`, `last_at` | The times of the first and the last record, written as `timestamp` is; `null` on the line of no records |
 | `usage` | The tokens; see Tokens. `null` when `--type` picks none of `reply`, `call`, and `thinking` |
 | `call_durations_ms` | How long the calls took to their results, in milliseconds: `count`, `median`, `p90`, `p95`, and `max`, the percentiles by nearest rank; `null` when no call got a result, and when `--type` does not pick `call`. Markdown and HTML show the last four as `Median ms`, `P90 ms`, `P95 ms`, and `Max ms` |
 

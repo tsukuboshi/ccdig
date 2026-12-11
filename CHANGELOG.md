@@ -192,6 +192,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   many matches under `--sort prompt-matches`, `reply-matches`, or
   `total-matches` are newest first too. `records` still lists the records
   in the order they were written.
+- `stats` without `--by` writes a line of `count` 0 when no record is
+  left, with `first_at`, `last_at`, and the keys of what records carry
+  `null`, in place of nothing, so `jq .count` reads 0. With `--by`, no
+  record still writes nothing.
 
 ## [0.1.1] - 2026-12-06
 

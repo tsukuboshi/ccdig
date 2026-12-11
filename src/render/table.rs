@@ -282,7 +282,9 @@ pub fn stats<'records>(
             if weeks {
                 cells.push(Cell::Count(group.weeks.unwrap_or_default()));
             }
-            cells.extend([Cell::Time(group.first), Cell::Time(group.last)]);
+            cells.extend(
+                [group.first, group.last].map(|stamp| stamp.map_or(Cell::Empty, Cell::Time)),
+            );
             cells.extend(spent(group, usage, durations));
             cells
                 .into_iter()
