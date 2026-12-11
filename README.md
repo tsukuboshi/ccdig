@@ -346,7 +346,7 @@ defaults to `prompt,reply`:
 
 `thinking` lists the assistant's thinking blocks, masked as the other
 kinds are. Claude Code keeps only the signature of many of them, with no
-text; those are never listed, and `stats` counts them in `empty`. A
+text; those are never listed, and `stats` counts them in `empty_thinking_count`. A
 pattern that does not start with `!` never matches one, as it has no
 text.
 
@@ -690,10 +690,10 @@ A record has these keys, in this order:
 | The `--by` keys | Their values, in the order `--by` names them, or `null` |
 | `session_title`, `project`, `file` | With `--by session`, the session's last title, project, and transcript file, each `null` when empty, so it can be passed on to `records --session` |
 | `count` | How many records; with `--type thinking`, the thinking blocks that kept their text alone |
-| `empty` | With `--type thinking`, how many thinking blocks kept no text, which `count` and `chars` leave out; not written otherwise |
+| `empty_thinking_count` | With `--type thinking`, how many thinking blocks kept no text, which `count` and `chars` leave out; not written otherwise |
 | `chars` | How many characters of text they have, after masking: a tool call's input as compact JSON, and the text of the other kinds. Tokens depend on the model, so `usage` holds them instead. `--tool-chars` cuts each string in an input, so it measures something else |
-| `sessions` | How many sessions the records are in; not written with `--by session` |
-| `weeks` | How many ISO 8601 weeks the records are in, in the zone `--tz` names; not written with `--by week` or `--by day` |
+| `session_count` | How many sessions the records are in; not written with `--by session` |
+| `week_count` | How many ISO 8601 weeks the records are in, in the zone `--tz` names; not written with `--by week` or `--by day` |
 | `first_at`, `last_at` | The times of the first and the last record, written as `timestamp` is |
 | `usage` | The tokens; see Tokens. Not written when `--type` picks none of `reply`, `call`, and `thinking` |
 | `duration_ms` | How long the calls took to their results, in milliseconds: `count`, `median`, `p90`, `p95`, and `max`, the percentiles by nearest rank; `null` when no call got a result, and not written when `--type` does not pick `call`, where `--fields duration_ms` is an error. Markdown and HTML show the last four as `Median ms`, `P90 ms`, `P95 ms`, and `Max ms` |

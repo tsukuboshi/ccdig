@@ -1279,7 +1279,7 @@ fn stats_config(given: StatsFlags, environment: &Environment) -> Result<Config, 
         }
         shared.reading.hits = true;
     }
-    let weeks = picked_fields.keeps("weeks");
+    let weeks = picked_fields.keeps("week_count");
     // The results are read for the times only when the lines write them.
     let durations = kinds.calls && picked_fields.keeps("duration_ms");
     Ok(Config::Stats {

@@ -108,7 +108,7 @@ fn by_session_finds_the_sessions_with_two_plans_or_more() -> TestResult {
             "file": format!("$ROOT/-Users-alice-plans/{FIRST}.jsonl"),
             "count": 2_u64,
             "chars": 24_u64,
-            "weeks": 1_u64,
+            "week_count": 1_u64,
             "first_at": "2026-10-15T09:00:10+09:00",
             "last_at": "2026-10-15T09:02:00+09:00",
             "usage": {"input": 11_u64, "output": 150_u64, "cache_read": 1500_u64, "cache_creation": 0_u64},
@@ -124,7 +124,7 @@ fn by_tool_counts_the_calls_and_their_size_without_usage() -> TestResult {
     let history = plans()?;
     let got = stats(&history, &["--by", "tool", "--type", "call"])?;
     check_eq(
-        &pick(&got, &["tool", "count", "chars", "sessions", "usage"]),
+        &pick(&got, &["tool", "count", "chars", "session_count", "usage"]),
         &vec![
             json!(["ExitPlanMode", 3_u64, 36_u64, 2_u64, null]),
             json!(["Bash", 1_u64, 16_u64, 1_u64, null]),
@@ -207,8 +207,8 @@ fn by_grep_counts_each_pattern_in_one_read() -> TestResult {
                 "grep": "ship|cart",
                 "count": 2_u64,
                 "chars": 20_u64,
-                "sessions": 2_u64,
-                "weeks": 1_u64,
+                "session_count": 2_u64,
+                "week_count": 1_u64,
                 "first_at": "2026-10-15T09:00:00+09:00",
                 "last_at": "2026-10-16T09:00:00+09:00",
             }),
@@ -216,8 +216,8 @@ fn by_grep_counts_each_pattern_in_one_read() -> TestResult {
                 "grep": "PLAN",
                 "count": 1_u64,
                 "chars": 13_u64,
-                "sessions": 1_u64,
-                "weeks": 1_u64,
+                "session_count": 1_u64,
+                "week_count": 1_u64,
                 "first_at": "2026-10-15T09:00:00+09:00",
                 "last_at": "2026-10-15T09:00:00+09:00",
             }),
@@ -286,7 +286,7 @@ fn by_week_writes_its_monday_and_sunday() -> TestResult {
                 "week_end",
                 "count",
                 "chars",
-                "sessions",
+                "session_count",
                 "first_at",
                 "last_at",
             ]
@@ -332,7 +332,7 @@ fn without_by_the_default_types_are_one_line() -> TestResult {
     let history = plans()?;
     let got = stats(&history, &[])?;
     check_eq(
-        &pick(&got, &["count", "sessions", "first_at", "last_at"]),
+        &pick(&got, &["count", "session_count", "first_at", "last_at"]),
         &vec![json!([
             5_u64,
             2_u64,
@@ -418,7 +418,7 @@ fn markdown_is_a_table() -> TestResult {
             "- Groups: 1",
             "- Chars: the characters of the text, and of a call's input as compact JSON, after masking",
             "",
-            "| Tool | Count | Chars | Sessions | Weeks | First at | Last at | Median ms | P90 ms | P95 ms | Max ms |",
+            "| Tool | Count | Chars | Session count | Week count | First at | Last at | Median ms | P90 ms | P95 ms | Max ms |",
             "| --- | ---: | ---: | ---: | ---: | --- | --- | ---: | ---: | ---: | ---: |",
             "| `ExitPlanMode` | 2 | 24 | 1 | 1 | 2026-10-15 09:00 JST | 2026-10-15 09:02 JST | 50000 | 60000 | 60000 | 60000 |",
         ],

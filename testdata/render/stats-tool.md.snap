@@ -6,6 +6,6 @@ source: src/testing.rs
 - Groups: 1
 - Chars: the characters of the text, and of a call's input as compact JSON, after masking
 
-| Tool | Count | Chars | Sessions | Weeks | First at | Last at |
+| Tool | Count | Chars | Session count | Week count | First at | Last at |
 | --- | ---: | ---: | ---: | ---: | --- | --- |
 |  | 1 | 0 | 2 | 1 | 2026-10-14 00:05 UTC | 2026-10-14 00:05 UTC |

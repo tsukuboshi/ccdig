@@ -218,14 +218,14 @@ pub fn stats<'records>(
     let mut names: Vec<&str> = columns.to_vec();
     names.push("count");
     if empty {
-        names.push("empty");
+        names.push("empty_thinking_count");
     }
     names.push("chars");
     if sessions {
-        names.push("sessions");
+        names.push("session_count");
     }
     if weeks {
-        names.push("weeks");
+        names.push("week_count");
     }
     names.extend(["first_at", "last_at"]);
     if usage {

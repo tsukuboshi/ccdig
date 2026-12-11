@@ -429,7 +429,9 @@ fn stats_by_week_without_usage_have_its_days_and_no_token_columns() -> TestResul
     )?;
     check_eq(
         &out.lines().nth(5),
-        &Some("| Week | Week start | Week end | Count | Chars | Sessions | First at | Last at |"),
+        &Some(
+            "| Week | Week start | Week end | Count | Chars | Session count | First at | Last at |",
+        ),
         &out,
     )?;
     check_eq(
@@ -1297,7 +1299,7 @@ fn the_keys_fields_takes_are_the_keys_stats_writes() -> TestResult {
     ];
     let every_but_sessions: Vec<&str> = STATS_KEYS
         .into_iter()
-        .filter(|key| !matches!(*key, "sessions" | "weeks"))
+        .filter(|key| !matches!(*key, "session_count" | "week_count"))
         .collect();
     // With every `--by` key and `--type thinking`, and with neither.
     for (keys, empty, want) in [
@@ -1308,8 +1310,8 @@ fn the_keys_fields_takes_are_the_keys_stats_writes() -> TestResult {
             vec![
                 "count",
                 "chars",
-                "sessions",
-                "weeks",
+                "session_count",
+                "week_count",
                 "first_at",
                 "last_at",
                 "usage",

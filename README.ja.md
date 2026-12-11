@@ -318,7 +318,7 @@ ccdig records --kind plan --fields session_title,approved,text | jq 'select(.app
 
 `thinking` は assistant の思考ブロックを、ほかの種類と同じくマスクして出します。
 Claude Code は多くの思考ブロックで署名だけを残し、本文を残しません。
-そうしたブロックは出さず、`stats` が `empty` に数えます。
+そうしたブロックは出さず、`stats` が `empty_thinking_count` に数えます。
 本文が無いので、`!` で始まらないパターンには一致しません。
 
 `--type` も、`--tool` や `--kind` のような種類を選ぶオプションも付けずに `--grep` か `--igrep` で検索すると、ツール呼び出しにも一致があれば、その件数を出力の後に stderr へ書きます。
@@ -643,10 +643,10 @@ ccdig stats --type prompt --kind text --igrep 'commit' --igrep '^continue' --by 
 | `--by` のキー | その値。`--by` で指定した順に並ぶ。値が無ければ `null` |
 | `session_title`, `project`, `file` | `--by session` のときだけ、セッションの最後のタイトル・プロジェクト・transcript のファイル。空なら `null`。`records --session` にそのまま渡せる |
 | `count` | レコードの件数。`--type thinking` のときは、本文が残っている思考ブロックだけを数える |
-| `empty` | `--type thinking` のときだけ、本文が残っていない思考ブロックの件数。`count` と `chars` には入らない。ほかのときは書かない |
+| `empty_thinking_count` | `--type thinking` のときだけ、本文が残っていない思考ブロックの件数。`count` と `chars` には入らない。ほかのときは書かない |
 | `chars` | マスク後の本文の文字数。ツールの呼び出しは入力の compact JSON、ほかの種類は本文を数える。トークン数はモデルに依存するので、`usage` が持つ。`--tool-chars` は入力の文字列を 1 つずつ切るので、測るものが違う |
-| `sessions` | レコードを含むセッションの数。`--by session` のときは書かない |
-| `weeks` | レコードを含む ISO 8601 週の数。`--tz` のタイムゾーンで決める。`--by week` と `--by day` のときは書かない |
+| `session_count` | レコードを含むセッションの数。`--by session` のときは書かない |
+| `week_count` | レコードを含む ISO 8601 週の数。`--tz` のタイムゾーンで決める。`--by week` と `--by day` のときは書かない |
 | `first_at`, `last_at` | 最初と最後のレコードの時刻。`timestamp` と同じ形で書く |
 | `usage` | トークン数。「トークン数」の節を参照。`--type` が `reply`・`call`・`thinking` のどれも選ばないときは書かない |
 | `duration_ms` | 呼び出しから結果までのミリ秒数の分布。`count`・`median`・`p90`・`p95`・`max` を持ち、分位数は nearest-rank 方式で求める。結果を得た呼び出しが無ければ `null`、`--type` が `call` を選ばないときは書かず、`--fields duration_ms` はエラーになる。Markdown と HTML では後ろの 4 つを `Median ms`・`P90 ms`・`P95 ms`・`Max ms` の列で示す |

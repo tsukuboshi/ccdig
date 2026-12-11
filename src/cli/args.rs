@@ -532,7 +532,7 @@ pub enum Command {
                       Count the prompts each pattern matches, in one read of the history, with\n\
                       --by grep, as in\n\
                       \x20 ccdig stats --type prompt --kind text --igrep 'commit' --igrep '^continue' --by grep\n\
-                      weeks counts the ISO weeks the records are in; --by week adds the\n\
+                      week_count counts the ISO weeks the records are in; --by week adds the\n\
                       week's Monday and Sunday as week_start and week_end.\n\
                       usage adds up each response once; it is null with --by tool, command, type,\n\
                       kind, denial, status, or grep, which split a response's records, and left out\n\
@@ -546,8 +546,8 @@ pub enum Command {
                       \x20 ccdig stats --type call --tool Bash --by command --min-count 5\n\
                       Keys for --fields: session, project, branch, type, tool, command, skill,\n\
                       subagent, subagent_type, model, kind, denial, status, grep, day, week,\n\
-                      week_start, week_end, month, session_title, file, count, empty, chars,\n\
-                      sessions, weeks, first_at, last_at, usage, duration_ms."
+                      week_start, week_end, month, session_title, file, count, empty_thinking_count, chars,\n\
+                      session_count, week_count, first_at, last_at, usage, duration_ms."
     )]
     Stats {
         /// Group the records by these keys, in this order (comma-separated,

@@ -1233,13 +1233,21 @@ fn stats_count_the_thinking_blocks_without_text_apart() -> TestResult {
         "model",
     )?;
     check_eq(&group.get("count"), &Some(&json!(1_i32)), "with text")?;
-    check_eq(&group.get("empty"), &Some(&json!(2_i32)), "without text")?;
+    check_eq(
+        &group.get("empty_thinking_count"),
+        &Some(&json!(2_i32)),
+        "without text",
+    )?;
     check_eq(
         &group.get("chars"),
         &Some(&json!("try password=***REDACTED*** first".chars().count())),
         "the text alone is counted",
     )?;
-    check_eq(&group.get("sessions"), &Some(&json!(1_i32)), "sessions")?;
+    check_eq(
+        &group.get("session_count"),
+        &Some(&json!(1_i32)),
+        "session_count",
+    )?;
     let by_type = records(
         &history,
         &[
@@ -1255,7 +1263,12 @@ fn stats_count_the_thinking_blocks_without_text_apart() -> TestResult {
     check_eq(
         &by_type
             .iter()
-            .map(|line| (line.get("type").cloned(), line.get("empty").cloned()))
+            .map(|line| {
+                (
+                    line.get("type").cloned(),
+                    line.get("empty_thinking_count").cloned(),
+                )
+            })
             .collect::<Vec<_>>(),
         &vec![
             (Some(json!("reply")), Some(json!(0_i32))),
@@ -1274,13 +1287,13 @@ fn stats_count_the_thinking_blocks_without_text_apart() -> TestResult {
         "--format",
         "md",
         "--fields",
-        "model,count,empty,chars",
+        "model,count,empty_thinking_count,chars",
     ]);
     check_eq(&table.code, &0, &table.err)?;
     check_eq(
         &table.out.lines().skip(5).collect::<Vec<_>>(),
         &vec![
-            "| Model | Count | Empty | Chars |",
+            "| Model | Count | Empty thinking count | Chars |",
             "| --- | ---: | ---: | ---: |",
             "| `claude-fable-5-2` | 1 | 2 | 33 |",
         ],
@@ -1288,7 +1301,9 @@ fn stats_count_the_thinking_blocks_without_text_apart() -> TestResult {
     )?;
     let replies = records(&history, &["stats", "--session", "tttt", "--type", "reply"])?;
     check_eq(
-        &replies.iter().any(|line| line.get("empty").is_some()),
+        &replies
+            .iter()
+            .any(|line| line.get("empty_thinking_count").is_some()),
         &false,
         "no empty key without thinking",
     )?;

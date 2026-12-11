@@ -68,7 +68,7 @@ pub struct Grouping {
     pub by: Vec<By>,
     /// Whether the lines write `duration_ms`: when calls are picked.
     pub durations: bool,
-    /// Whether the lines write `empty`: with `--type thinking`.
+    /// Whether the lines count `empty_thinking_count`: with `--type thinking`.
     pub empty: bool,
     /// How many groups to keep after sorting, `None` for all of them.
     pub limit: Option<usize>,

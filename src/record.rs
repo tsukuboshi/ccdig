@@ -130,10 +130,10 @@ pub const STATS_KEYS: [&str; 30] = [
     "session_title",
     "file",
     "count",
-    "empty",
+    "empty_thinking_count",
     "chars",
-    "sessions",
-    "weeks",
+    "session_count",
+    "week_count",
     "first_at",
     "last_at",
     "usage",
@@ -647,18 +647,21 @@ pub struct Group {
     pub count: usize,
     /// With `--type thinking`, how many thinking blocks kept no text, which
     /// neither `count` nor `chars` counts; not written otherwise.
-    #[serde(skip_serializing_if = "Option::is_none")]
+    #[serde(
+        rename = "empty_thinking_count",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub empty: Option<usize>,
     /// How many characters of text the records have, masked: a tool call's
     /// input as compact JSON, and the text of the other kinds.
     pub chars: usize,
     /// How many sessions the records are in; not written with
     /// `--by session`, where it is always 1.
-    #[serde(skip_serializing_if = "Option::is_none")]
+    #[serde(rename = "session_count", skip_serializing_if = "Option::is_none")]
     pub sessions: Option<usize>,
     /// How many ISO 8601 weeks the records are in, in the output's zone;
     /// not written with `--by week` or `--by day`, where it is always 1.
-    #[serde(skip_serializing_if = "Option::is_none")]
+    #[serde(rename = "week_count", skip_serializing_if = "Option::is_none")]
     pub weeks: Option<usize>,
     /// The time of the first record.
     #[serde(rename = "first_at")]

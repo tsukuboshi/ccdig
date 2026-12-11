@@ -124,6 +124,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   `first` and `last`, and the columns of Markdown and HTML say
   `First at` and `Last at`, and a call of `records` writes `result_at`
   in place of `result_timestamp`.
+- `stats` writes the counts with `_count`: `session_count` in place of
+  `sessions`, `week_count` in place of `weeks`, and
+  `empty_thinking_count`, how many thinking blocks kept no text, in place
+  of `empty`, and Markdown and HTML head their columns so.
 
 ## [0.1.1] - 2026-12-06
 
