@@ -445,12 +445,16 @@ Nine options apply to some types only:
   matches `--final` and `--superseded` keep, and `--turn` still applies.
   A sub-agent's records are all of turn 0, so a match there lists its
   whole transcript. It cannot go with `--around-records`.
+- `--around-lines N` lists the lines `--grep` or `--igrep` matched in
+  each record, with N lines before and after each, in `matches`. Markdown
+  and HTML print those lines in place of the whole text: Markdown names
+  what matched after the line numbers, and HTML marks it. Without it,
+  JSON and JSON Lines list the matched lines alone.
 
-Five options shape the output:
+Four options shape the output:
 
 | Flag | Does |
 | --- | --- |
-| `--around-lines N` | Lists the lines `--grep` or `--igrep` matched in each record, with N lines before and after each, in `matches`. Markdown and HTML print those lines in place of the whole text: Markdown names what matched after the line numbers, and HTML marks it. Without it, JSON and JSON Lines list the matched lines alone |
 | `--format` | `jsonl` (default) writes one JSON object per line, `json` one document, `md` Markdown to read, and `html` one page to pass on |
 | `--max-chars N` | Lists the records only while their texts add up to at most N characters, counted as `stats` counts `chars` after `--message-chars` and `--tool-chars`, with the result a call carries. The record that would go over and those after it are left out, all of them when the first goes over or only context fits, and a line on stderr, and at the end of Markdown and HTML, says how many |
 | `--message-chars N` | Keeps the first N characters of the text of each prompt, reply, and summary, followed by `… (M more characters, next: N+1-2N)`. `--message-chars FROM-TO` keeps the characters from FROM to TO, counted from 1 as `cut -c` counts, after `(K characters before) …`, so the range a cut names reads on where it left off |

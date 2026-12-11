@@ -407,12 +407,16 @@ Claude Code は多くの思考ブロックで署名だけを残し、本文を�
   が残した一致で決まり、`--turn` も効きます。サブエージェントのレコードは
   すべてターン 0 なので、そこで一致すると記録全体が出ます。
   `--around-records` とは併用できません。
+- `--around-lines N` は、各レコードで `--grep` か `--igrep` に一致した行を、
+  前後 N 行と一緒に `matches` に並べます。Markdown と HTML では、全文の
+  代わりにその行を出します。Markdown は行番号の後に一致した文字列を添え、
+  HTML は一致した部分に印を付けます。付けなければ、JSON と JSON Lines は
+  一致した行だけを並べます。
 
-次の 5 つのオプションは出力の形を決めます。
+次の 4 つのオプションは出力の形を決めます。
 
 | フラグ | 働き |
 | --- | --- |
-| `--around-lines N` | 各レコードで `--grep` か `--igrep` に一致した行を、前後 N 行と一緒に `matches` に並べる。Markdown と HTML では、全文の代わりにその行を出す。Markdown は行番号の後に一致した文字列を添え、HTML は一致した部分に印を付ける。付けなければ、JSON と JSON Lines は一致した行だけを並べる |
 | `--format` | `jsonl`（既定）は 1 行に 1 つの JSON オブジェクト、`json` は 1 つの文書、`md` は読むための Markdown、`html` は人に渡す 1 枚のページを書く |
 | `--max-chars N` | 本文の文字数の合計が N 以下に収まる間だけレコードを出す。数え方は `stats` の `chars` と同じで、`--message-chars` と `--tool-chars` の後の本文に、呼び出しが持つ結果も足す。超えるレコードから後は出さず（最初の 1 件で超えるか、収まるのが前後の文脈だけなら 0 件）、その件数を stderr と、Markdown と HTML では文書の末尾に 1 行出す |
 | `--message-chars N` | 依頼文・返答・要約の本文の先頭 N 文字を残し、`… (M more characters, next: N+1-2N)` を付ける。`--message-chars FROM-TO` は、`cut -c` と同じく 1 から数えて FROM から TO までの文字を `(K characters before) …` の後に残すので、切ったときに示された範囲で続きを読める |

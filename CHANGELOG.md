@@ -220,6 +220,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   counts toward `--max-session-chars`.
 - The help and the README call the record types picked by `--type`
   types, and keep kind for how a prompt was typed, which `--kind` picks.
+- The `records` section of the README lists `--around-lines` with
+  `--around-records` and `--around-turns`, as `records --help` does,
+  and no longer among the options that shape the output.
 
 ### Removed
 
