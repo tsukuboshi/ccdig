@@ -28,7 +28,7 @@ source: src/testing.rs
       "turn": 0,
       "text": "/weekly-report last week",
       "kind": "slash",
-      "command": "/weekly-report",
+      "slash_command": "/weekly-report",
       "options": [],
       "plan": "",
       "approved": false,

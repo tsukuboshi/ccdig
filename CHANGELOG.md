@@ -132,6 +132,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   `version`, in place of `ccdig`, as `ccdig version --format json` does.
 - `stats` writes how long the calls took as `call_durations_ms`, in
   place of `duration_ms`, which in `records` is the number of one call.
+- A prompt writes the slash command it ran as `slash_command`, in place
+  of `command`, which `stats --by command` and the `input.command` of a
+  Bash call use for a shell command.
 
 ## [0.1.1] - 2026-12-06
 

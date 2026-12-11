@@ -60,7 +60,7 @@ pub const RECORD_KEYS: [&str; 41] = [
     "denial",
     "text",
     "kind",
-    "command",
+    "slash_command",
     "options",
     "plan",
     "approved",
@@ -328,7 +328,9 @@ pub struct Prompt {
     /// Plain text, a slash command, or a comment on a tool call the user
     /// turned down.
     pub kind: Kind,
-    /// The slash command's name, or empty for plain text.
+    /// The slash command's name, or empty for plain text; written as
+    /// `slash_command`, apart from the command of a Bash call.
+    #[serde(rename = "slash_command")]
     pub command: String,
     /// For an answer, the questions Claude Code asked and the options it
     /// offered for each, masked, saying which the user picked and what

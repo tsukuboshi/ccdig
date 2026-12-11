@@ -873,7 +873,7 @@ is an error.
  "session_title_then":"Weekly report draft",
  "project":"-Users-alice-blog","cwd":"/Users/alice/blog","branch":"main",
  "timestamp":"2026-10-13T10:00:01+09:00","turn":1,
- "text":"/weekly-report last week","kind":"slash","command":"/weekly-report",
+ "text":"/weekly-report last week","kind":"slash","slash_command":"/weekly-report",
  "options":[],"plan":"","approved":false,"output":"","permission_mode":"","superseded":false,"redacted":false,
  "source":{"file":"/Users/alice/.claude/projects/-Users-alice-blog/<uuid>.jsonl",
            "line":3,"uuid":"<entry uuid>"},

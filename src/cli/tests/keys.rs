@@ -101,3 +101,22 @@ fn the_times_are_named_with_at() -> TestResult {
     }
     Ok(())
 }
+
+#[test]
+fn a_slash_command_is_named_slash_command() -> TestResult {
+    let history = History::new("root")?;
+    let prompts = json_lines(history.run(&["records", "--type", "prompt", "--kind", "slash"]))?;
+    check_eq(
+        &at(&prompts, "/slash_command")
+            .first()
+            .is_some_and(|value| value.as_str().is_some_and(|name| name.starts_with('/'))),
+        &true,
+        "slash_command",
+    )?;
+    check_eq(
+        &at(&prompts, "/command").first(),
+        &Some(&Value::Null),
+        "command",
+    )?;
+    Ok(())
+}

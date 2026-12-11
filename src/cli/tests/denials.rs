@@ -142,7 +142,11 @@ fn a_comment_on_a_turned_down_call_is_a_prompt() -> TestResult {
     let prompts = records(&history, &["records", "--type", "prompt"])?;
     check_eq(&strings(&prompts, "text"), &vec!["One PR, please."], "text")?;
     check_eq(&strings(&prompts, "kind"), &vec!["plan"], "kind")?;
-    check_eq(&strings(&prompts, "command"), &vec![""], "command")?;
+    check_eq(
+        &strings(&prompts, "slash_command"),
+        &vec![""],
+        "slash_command",
+    )?;
     // The result of the same line stays.
     let both = records(&history, &["records", "--type", "prompt,result"])?;
     check_eq(
