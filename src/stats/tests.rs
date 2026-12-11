@@ -371,8 +371,8 @@ fn weeks_counts_the_iso_weeks_of_the_records_but_not_by_week_or_day() -> TestRes
     };
     check_eq(&weeks(&[])?, &vec![Some(2)], "two weeks in all")?;
     check_eq(&weeks(&[By::Month])?, &vec![Some(2)], "by month")?;
-    check_eq(&weeks(&[By::Week])?, &vec![None, None], "not by week")?;
-    check_eq(&weeks(&[By::Day])?, &vec![None; 2], "not by day")?;
+    check_eq(&weeks(&[By::Week])?, &vec![Some(1), Some(1)], "1 by week")?;
+    check_eq(&weeks(&[By::Day])?, &vec![Some(1); 2], "1 by day")?;
     Ok(())
 }
 
@@ -537,6 +537,7 @@ fn by_session_adds_what_records_session_needs_and_drops_sessions() -> TestResult
             "file": "/p/s1.jsonl",
             "count": 2_u64,
             "chars": 16_u64,
+            "session_count": 1_u64,
             "week_count": 1_u64,
             "first_at": "2026-11-24T01:00:00Z",
             "last_at": "2026-11-24T01:00:01Z",

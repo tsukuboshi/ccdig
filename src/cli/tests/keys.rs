@@ -273,3 +273,47 @@ fn a_line_that_does_not_say_its_head_writes_null() -> TestResult {
     )?;
     Ok(())
 }
+
+#[test]
+fn stats_by_session_and_week_count_one_of_each() -> TestResult {
+    let history = History::new("kinds/root")?;
+    let lines = json_lines(history.run(&[
+        "stats",
+        "--by",
+        "session,week",
+        "--fields",
+        "session_count,week_count",
+    ]))?;
+    check_eq(
+        &lines,
+        &vec![json!({"session_count": 1_u8, "week_count": 1_u8})],
+        "by session and week",
+    )?;
+    Ok(())
+}
+
+#[test]
+fn a_table_by_session_or_week_shows_its_counts_of_1_only_when_named() -> TestResult {
+    let history = History::new("kinds/root")?;
+    // (the flags, the head of the table)
+    for (args, want) in [
+        (
+            &["--by", "week"][..],
+            "| Week | Week start | Week end | Count | Chars | Session count | First at |",
+        ),
+        (
+            &["--by", "week", "--fields", "week,week_count"][..],
+            "| Week | Week count |",
+        ),
+        (
+            &["--by", "session", "--fields", "session,session_count"][..],
+            "| Session | Session count |",
+        ),
+    ] {
+        let mut full = vec!["stats", "--format", "md"];
+        full.extend_from_slice(args);
+        let table = history.run(&full);
+        check_eq(&table.out.contains(want), &true, &table.out)?;
+    }
+    Ok(())
+}

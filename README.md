@@ -692,8 +692,8 @@ A record has these keys, in this order:
 | `count` | How many records; with `--type thinking`, the thinking blocks that kept their text alone |
 | `empty_thinking_count` | With `--type thinking`, how many thinking blocks kept no text, which `count` and `chars` leave out; not written otherwise |
 | `chars` | How many characters of text they have, after masking: a tool call's input as compact JSON, and the text of the other kinds. Tokens depend on the model, so `usage` holds them instead. `--tool-chars` cuts each string in an input, so it measures something else |
-| `session_count` | How many sessions the records are in; not written with `--by session` |
-| `week_count` | How many ISO 8601 weeks the records are in, in the zone `--tz` names; not written with `--by week` or `--by day` |
+| `session_count` | How many sessions the records are in; 1 with `--by session`, where Markdown and HTML leave its column out unless `--fields` names it |
+| `week_count` | How many ISO 8601 weeks the records are in, in the zone `--tz` names; 1 with `--by week` or `--by day`, where Markdown and HTML leave its column out unless `--fields` names it |
 | `first_at`, `last_at` | The times of the first and the last record, written as `timestamp` is |
 | `usage` | The tokens; see Tokens. Not written when `--type` picks none of `reply`, `call`, and `thinking` |
 | `call_durations_ms` | How long the calls took to their results, in milliseconds: `count`, `median`, `p90`, `p95`, and `max`, the percentiles by nearest rank; `null` when no call got a result, and not written when `--type` does not pick `call`, where `--fields call_durations_ms` is an error. Markdown and HTML show the last four as `Median ms`, `P90 ms`, `P95 ms`, and `Max ms` |

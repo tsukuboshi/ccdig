@@ -171,6 +171,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   `session_title_then`, `cwd`, `branch`, and the `uuid` of `source` as
   `null` when the line does not say them, in place of an empty string, and
   so does `sessions` its `cwd` and `branch`.
+- `stats` writes `session_count` with `--by session`, and `week_count`
+  with `--by week` or `--by day`, as 1, in place of leaving them out, so
+  every line has the same keys; Markdown and HTML show those columns then
+  only when `--fields` names them.
 
 ## [0.1.1] - 2026-12-06
 

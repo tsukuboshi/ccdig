@@ -108,6 +108,7 @@ fn by_session_finds_the_sessions_with_two_plans_or_more() -> TestResult {
             "file": format!("$ROOT/-Users-alice-plans/{FIRST}.jsonl"),
             "count": 2_u64,
             "chars": 24_u64,
+            "session_count": 1_u64,
             "week_count": 1_u64,
             "first_at": "2026-10-15T09:00:10+09:00",
             "last_at": "2026-10-15T09:02:00+09:00",
@@ -287,6 +288,7 @@ fn by_week_writes_its_monday_and_sunday() -> TestResult {
                 "count",
                 "chars",
                 "session_count",
+                "week_count",
                 "first_at",
                 "last_at",
             ]

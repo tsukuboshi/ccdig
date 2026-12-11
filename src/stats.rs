@@ -363,8 +363,12 @@ impl<'records> Tally<'records> {
             count: self.count,
             empty: grouping.empty.then_some(self.empty),
             chars: self.chars,
-            sessions: Group::writes_sessions(&names).then_some(self.sessions.len()),
-            weeks: (grouping.weeks && Group::writes_weeks(&names)).then_some(self.weeks.len()),
+            sessions: Some(self.sessions.len()),
+            weeks: if Group::writes_weeks(&names) {
+                grouping.weeks.then_some(self.weeks.len())
+            } else {
+                Some(1)
+            },
             first: self.first,
             last: self.last,
             usage: match (grouping.usage, splits, self.usage) {

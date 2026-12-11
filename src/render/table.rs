@@ -211,8 +211,10 @@ pub fn stats<'records>(
     fields: &Fields,
     lang: Lang,
 ) -> Stats<'records> {
-    let sessions = Group::writes_sessions(columns);
-    let weeks = Group::writes_weeks(columns);
+    // By session or week, each line counts 1 of them, a column only when
+    // `--fields` names it.
+    let sessions = Group::writes_sessions(columns) || fields.names("session_count");
+    let weeks = Group::writes_weeks(columns) || fields.names("week_count");
     let empty = groups.iter().any(|group| group.empty.is_some());
     // A column `null` on every line tells nothing, so it is left out.
     let usage = groups.iter().any(|group| group.usage.tokens().is_some());

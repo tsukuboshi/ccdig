@@ -184,7 +184,7 @@ fn sample_groups() -> Result<Vec<Group>, Box<dyn Error>> {
             count: 12,
             empty: None,
             chars: 3_456,
-            sessions: None,
+            sessions: Some(1),
             weeks: Some(1),
             first: at("2026-10-13T01:23:45.678Z")?,
             last: at("2026-10-13T02:00:00Z")?,
@@ -201,7 +201,7 @@ fn sample_groups() -> Result<Vec<Group>, Box<dyn Error>> {
             count: 1,
             empty: None,
             chars: 0,
-            sessions: None,
+            sessions: Some(1),
             weeks: Some(1),
             first: at("2026-10-14T00:05:00Z")?,
             last: at("2026-10-14T00:05:00Z")?,
@@ -1297,13 +1297,9 @@ fn the_keys_fields_takes_are_the_keys_stats_writes() -> TestResult {
         By::Week,
         By::Month,
     ];
-    let every_but_sessions: Vec<&str> = STATS_KEYS
-        .into_iter()
-        .filter(|key| !matches!(*key, "session_count" | "week_count"))
-        .collect();
     // With every `--by` key and `--type thinking`, and with neither.
     for (keys, empty, want) in [
-        (&every[..], true, every_but_sessions),
+        (&every[..], true, STATS_KEYS.to_vec()),
         (
             &[][..],
             false,

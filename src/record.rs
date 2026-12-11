@@ -674,13 +674,13 @@ pub struct Group {
     /// How many characters of text the records have, masked: a tool call's
     /// input as compact JSON, and the text of the other kinds.
     pub chars: usize,
-    /// How many sessions the records are in; not written with
-    /// `--by session`, where it is always 1.
-    #[serde(rename = "session_count", skip_serializing_if = "Option::is_none")]
+    /// How many sessions the records are in: 1 with `--by session`.
+    #[serde(rename = "session_count")]
     pub sessions: Option<usize>,
-    /// How many ISO 8601 weeks the records are in, in the output's zone;
-    /// not written with `--by week` or `--by day`, where it is always 1.
-    #[serde(rename = "week_count", skip_serializing_if = "Option::is_none")]
+    /// How many ISO 8601 weeks the records are in, in the output's zone:
+    /// 1 with `--by week` or `--by day`; `None` only when `--fields` leaves
+    /// it out, so the weeks are not counted.
+    #[serde(rename = "week_count")]
     pub weeks: Option<usize>,
     /// The time of the first record.
     #[serde(rename = "first_at")]
@@ -991,14 +991,16 @@ pub enum Turn {
 }
 
 impl Group {
-    /// Whether the lines whose keys before `count` are `columns` write
-    /// `sessions`: not with `session`, where it is always 1.
+    /// Whether the lines whose keys before `count` are `columns` count
+    /// the sessions, and a table shows them: not with `session`, where
+    /// `session_count` is always 1.
     pub fn writes_sessions(columns: &[&str]) -> bool {
         !columns.contains(&"session")
     }
 
-    /// Whether the lines whose keys before `count` are `columns` write
-    /// `weeks`: not with `week` or `day`, where it is always 1.
+    /// Whether the lines whose keys before `count` are `columns` count
+    /// the weeks, and a table shows them: not with `week` or `day`, where
+    /// `week_count` is always 1.
     pub fn writes_weeks(columns: &[&str]) -> bool {
         !columns.contains(&"week") && !columns.contains(&"day")
     }
