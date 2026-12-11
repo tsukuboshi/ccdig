@@ -416,6 +416,8 @@ pub enum Command {
                       agent, keep it small with --fields and --limit, or read a table, as in\n\
                       \x20 ccdig sessions --fields session_id,started_at,session_titles --limit 20\n\
                       \x20 ccdig sessions --started-since 2026-11-16 --format md\n\
+                      In Markdown and HTML, a table shows only the columns of the keys --fields names, as in\n\
+                      \x20 ccdig sessions --igrep deploy --fields session_id,match_counts,first_match,session_titles --format md\n\
                       Keys for --fields: agent, session_id, session_titles, project, cwd, git_branch,\n\
                       file, mtime, started_at, ended_at, prompt_count, first_prompt, match_counts,\n\
                       first_match, read_match, usage, models, commits, resume, resume_unavailable."

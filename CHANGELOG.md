@@ -36,6 +36,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   printed, with the subjects masked, so the work of a session can be
   listed without jq. Markdown and HTML show them as a column when
   `--fields` names `commits`. The schema is now 24.
+- `sessions --help` shows how to pick the columns of the table with
+  `--fields`, so a table to compare sessions can leave out the columns
+  each repeats.
 
 ### Changed
 

@@ -1309,9 +1309,27 @@ fn sessions_help_shows_how_to_keep_the_output_small() -> TestResult {
     for example in [
         "ccdig sessions --fields session_id,started_at,session_titles --limit 20",
         "ccdig sessions --started-since 2026-11-16 --format md",
+        "a table shows only the columns of the keys --fields names, as in\n",
+        "ccdig sessions --igrep deploy --fields session_id,match_counts,first_match,session_titles --format md",
     ] {
         check_eq(&help.contains(example), &true, example)?;
     }
+    let columns = history.run(&[
+        "sessions",
+        "--igrep",
+        "report",
+        "--fields",
+        "session_id,match_counts,first_match,session_titles",
+        "--format",
+        "md",
+    ]);
+    check_eq(
+        &columns
+            .out
+            .contains("| Session | Matches | First match | Title |\n"),
+        &true,
+        &columns.out,
+    )?;
     let small = json_lines(history.run(&[
         "sessions",
         "--fields",

@@ -101,6 +101,11 @@ Claude Code の中から ccdig を呼ぶと、ほかのセッションで決め�
 ccdig sessions --session '!current' --igrep deploy --sort prompt-matches \
   --fields '!usage' --limit 10
 
+# "deploy" に触れたセッションを細い表で出す。--fields で選んだ列だけにし、
+# 繰り返すプロジェクトやディレクトリの列を省く
+ccdig sessions --igrep deploy --fields session_id,match_counts,first_match,session_titles \
+  --format md
+
 # "deploy" と "rollback" の両方に、どこかのレコードで触れたセッションを出す
 ccdig sessions --igrep deploy --igrep rollback --grep-mode all --format md
 

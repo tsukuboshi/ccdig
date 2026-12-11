@@ -107,6 +107,11 @@ changed a file and when, to check later which request a change came from.
 ccdig sessions --session '!current' --igrep deploy --sort prompt-matches \
   --fields '!usage' --limit 10
 
+# A narrow table of the sessions that mention "deploy": the columns
+# --fields names, without the project and the directory each repeats
+ccdig sessions --igrep deploy --fields session_id,match_counts,first_match,session_titles \
+  --format md
+
 # The sessions that mention both "deploy" and "rollback", each in any record
 ccdig sessions --igrep deploy --igrep rollback --grep-mode all --format md
 
