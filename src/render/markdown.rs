@@ -353,6 +353,17 @@ fn cell(value: Cell<'_>, zone: &TimeZone, lang: Lang) -> Result<String, Failure>
         Cell::Code("") | Cell::Empty => String::new(),
         Cell::Code(text) => escape_pipes(&code_span(text)),
         Cell::Codes(names) => escape_pipes(&code_list(names)),
+        Cell::Commits(commits) => commits
+            .iter()
+            .map(|made| {
+                format!(
+                    "{} {}",
+                    code_span(&made.hash),
+                    escape_inline(&one_line(&made.subject))
+                )
+            })
+            .collect::<Vec<_>>()
+            .join(", "),
         Cell::Count(count) => count.to_string(),
         Cell::Matches(counts) => {
             format!("{}{}", counts.total(), words::by_type(&counts.breakdown()))

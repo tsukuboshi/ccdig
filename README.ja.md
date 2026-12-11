@@ -467,6 +467,14 @@ Claude Code は多くの思考ブロックで署名だけを残し、本文を�
   リクエストが失敗したときのように Claude Code 自身が書いた返答は
   `<synthetic>` を名乗るので、除きます。応答が無ければ、`models` は
   `[]` です。
+- `commits` は、そのセッションの Bash の呼び出しが範囲内で作ったコミットを、
+  `hash` と `subject` の組で並べます。件名はマスクし、`--mask-report` で
+  数えます。`[main 1a2b3c4] Add the parser` のように `git commit` が出した行から
+  読み、つないだコマンドのコミットはすべて、修正したコミットは 1 件として
+  足します。フックが呼び出しを失敗にしてもコミットはできているので、成否は
+  問いません。`--subagents` を付けると、サブエージェントのコミットも加えます。
+  Markdown と HTML は、`--fields` で `commits` を名指ししたときだけ列にします
+  （例: `sessions --fields session_id,session_titles,commits --format md`）。
 - Markdown と HTML は、`started_at`・`ended_at`・`session_id`・
   `project`・`cwd`・`git_branch`・`prompt_count`・`models`・
   `first_prompt`・`session_titles` をこの順に表にします。一致があれば
@@ -530,7 +538,7 @@ Claude Code は多くの思考ブロックで署名だけを残し、本文を�
 | `mtime` | ファイルの最終書き込み時刻 |
 | `started_at`, `ended_at`, `prompt_count`, `first_prompt`, `match_counts`, `first_match`, `read_match` | 上のとおり |
 | `usage` | トークン数。「トークン数」の節を参照 |
-| `models` | 上のとおり |
+| `models`, `commits` | 上のとおり |
 | `resume`, `resume_unavailable` | 上のとおり |
 
 ### stats
@@ -660,7 +668,7 @@ ccdig digest --kind text --since 2026-11-16 --session '!current'
 この 2 つの意味は「JSON の包み」の節にあります。
 
 ```json
-{"version":"0.1.1","schema":23,"filter":"strict-v6"}
+{"version":"0.1.1","schema":24,"filter":"strict-v6"}
 ```
 
 ## 共通オプション
@@ -1053,7 +1061,7 @@ Markdown と HTML の見出しは、最初の 4 つが `Prompt`、`answer` が `
 `--format json` は、レコードをバージョンと実行時のフラグで包みます。
 
 ```json
-{"schema":23,"filter":"strict-v6","ccdig":"0.1.1",
+{"schema":24,"filter":"strict-v6","ccdig":"0.1.1",
  "run":{"since":"2026-10-05","until":"2026-10-11","tz":"Asia/Tokyo",
         "mask":["email","user"],"mask_values":["repo","person"],
         "no_mask":false},

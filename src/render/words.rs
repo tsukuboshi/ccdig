@@ -16,7 +16,7 @@ use crate::record::Kind;
 use crate::text::{Lang, escape_inline, one_line};
 
 /// The columns of the `sessions` table, in the order they are shown.
-pub const SESSION_COLUMNS: [Column; 13] = [
+pub const SESSION_COLUMNS: [Column; 14] = [
     Column::text("started_at", "Started", "開始"),
     Column::text("ended_at", "Ended", "終了"),
     Column::text("session_id", "Session", "セッション"),
@@ -28,6 +28,7 @@ pub const SESSION_COLUMNS: [Column; 13] = [
     Column::text("first_match", "First match", "最初の一致"),
     Column::named("read_match", "Read match", "続きを読むコマンド"),
     Column::text("models", "Models", "モデル"),
+    Column::named("commits", "Commits", "コミット"),
     Column::text("first_prompt", "First prompt", "最初のプロンプト"),
     Column::text("session_titles", "Title", "タイトル"),
 ];

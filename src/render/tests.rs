@@ -161,6 +161,7 @@ fn sample_session() -> Result<Session, String> {
         first_match: None,
         read_match: None,
         models: vec!["claude-fable-5-2".to_owned(), "claude-haiku-5-5".to_owned()],
+        commits: Vec::new(),
         resume: Some("cd /Users/alice/blog && claude --resume aaaa".to_owned()),
         resume_unavailable: None,
     })

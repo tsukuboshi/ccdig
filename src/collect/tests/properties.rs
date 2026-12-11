@@ -161,6 +161,7 @@ fn a_masked_value_reaches_no_record_nor_the_page_and_a_resumed_copy_adds_none() 
                     root.path(),
                     Reading {
                         around: None,
+                        commits: false,
                         elsewhere: None,
                         excerpt,
                         hits: false,

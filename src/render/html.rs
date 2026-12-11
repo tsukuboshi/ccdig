@@ -655,6 +655,16 @@ fn cell(page: &mut Page, value: Cell<'_>, zone: &TimeZone, lang: Lang) -> Result
         Cell::Code("") | Cell::Empty => {}
         Cell::Code(text) => code(page, text),
         Cell::Codes(names) => code_list(page, names),
+        Cell::Commits(commits) => {
+            for (at, made) in commits.iter().enumerate() {
+                if at > 0 {
+                    page.text(", ");
+                }
+                code(page, &made.hash);
+                page.text(" ");
+                page.text(&one_line(&made.subject));
+            }
+        }
         Cell::Count(count) => page.text(&count.to_string()),
         Cell::Matches(counts) => page.text(&format!(
             "{}{}",

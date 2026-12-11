@@ -509,6 +509,15 @@ the prompts. `--format` takes `jsonl` (default), `json`, `md`, or `html`.
   wrote one. A reply Claude Code wrote itself, as when a request failed,
   names `<synthetic>` and is left out. Without a response, `models` is
   `[]`.
+- `commits` lists the commits the session's Bash calls made in the range,
+  each with its `hash` and its `subject`, masked and counted by
+  `--mask-report`, as the lines `git commit` printed say them, such as
+  `[main 1a2b3c4] Add the parser`: each commit of a chain of commands, and
+  an amended commit as one more, whether the call failed or not, as a
+  hook can fail it after the commit. `--subagents` adds those of its
+  sub-agents. Markdown and HTML show them as a column only when
+  `--fields` names `commits`, as in
+  `sessions --fields session_id,session_titles,commits --format md`.
 - Markdown and HTML show `started_at`, `ended_at`, `session_id`,
   `project`, `cwd`, `git_branch`, `prompt_count`, `models`,
   `first_prompt`, and `session_titles` as a table in this order, with
@@ -573,7 +582,7 @@ A record has these keys, in this order:
 | `mtime` | When the file was last written to |
 | `started_at`, `ended_at`, `prompt_count`, `first_prompt`, `match_counts`, `first_match`, `read_match` | As above |
 | `usage` | The tokens; see Tokens |
-| `models` | As above |
+| `models`, `commits` | As above |
 | `resume`, `resume_unavailable` | As above |
 
 ### stats
@@ -708,7 +717,7 @@ prints the version together with `schema` and `filter`, described under
 JSON envelope:
 
 ```json
-{"version":"0.1.1","schema":23,"filter":"strict-v6"}
+{"version":"0.1.1","schema":24,"filter":"strict-v6"}
 ```
 
 ## Shared options
@@ -1115,7 +1124,7 @@ the first four `Prompt`, an `answer` `Answer`, and a `plan` `Plan`.
 run:
 
 ```json
-{"schema":23,"filter":"strict-v6","ccdig":"0.1.1",
+{"schema":24,"filter":"strict-v6","ccdig":"0.1.1",
  "run":{"since":"2026-10-05","until":"2026-10-11","tz":"Asia/Tokyo",
         "mask":["email","user"],"mask_values":["repo","person"],
         "no_mask":false},

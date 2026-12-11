@@ -31,6 +31,11 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   Markdown and HTML put the turn before the first match, and show
   `read_match` as a column when `--fields` names it. The schema is now
   23.
+- `sessions` writes `commits`, the hash and the subject of each commit
+  the session's `git commit` calls made, read from the lines they
+  printed, with the subjects masked, so the work of a session can be
+  listed without jq. Markdown and HTML show them as a column when
+  `--fields` names `commits`. The schema is now 24.
 
 ### Changed
 

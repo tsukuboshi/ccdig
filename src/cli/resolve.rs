@@ -1125,6 +1125,7 @@ fn sessions_config(given: SessionsFlags, environment: &Environment) -> Result<Co
     shared.query.session_touched = Filter::names(given.touched);
     shared.reading.touches = touches;
     shared.reading.keep_pastes = given.pastes == Pastes::Keep;
+    shared.reading.commits = true;
     let counts = shared.reading.mentions.is_some();
     for (flagged, flag) in [
         (!given.types.is_empty(), "--type"),

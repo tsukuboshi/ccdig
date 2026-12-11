@@ -82,7 +82,7 @@ pub const RECORD_KEYS: [&str; 41] = [
 ];
 
 /// The keys of a line of `sessions`, in order, for `--fields`.
-pub const SESSION_KEYS: [&str; 19] = [
+pub const SESSION_KEYS: [&str; 20] = [
     "agent",
     "session_id",
     "session_titles",
@@ -100,6 +100,7 @@ pub const SESSION_KEYS: [&str; 19] = [
     "read_match",
     "usage",
     "models",
+    "commits",
     "resume",
     "resume_unavailable",
 ];
@@ -505,6 +506,10 @@ pub struct Session {
     /// record's `model` is, each once in the order it first wrote one,
     /// without the replies Claude Code wrote itself.
     pub models: Vec<String>,
+    /// The commits its Bash calls, and with `--subagents` its sub-agents'
+    /// calls, made in the range, in the order they were made, each as the
+    /// call's result says it.
+    pub commits: Vec<Commit>,
     /// The shell command that resumes the session in the directory its
     /// transcript starts in, or `null` when it cannot be built;
     /// `resume_unavailable` says why.
@@ -514,6 +519,15 @@ pub struct Session {
     /// What masking these keys counted, for `--mask-report`; not written.
     #[serde(skip)]
     pub masked: Counts,
+}
+
+/// A commit a session made, as `git commit` printed it.
+#[derive(Clone, Debug, Eq, PartialEq, Serialize)]
+pub struct Commit {
+    /// The short hash.
+    pub hash: String,
+    /// The subject, masked.
+    pub subject: String,
 }
 
 /// How many records of each type a search matched in a session, each type

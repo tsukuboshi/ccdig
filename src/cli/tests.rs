@@ -7,6 +7,7 @@
 
 mod around;
 mod around_turns;
+mod commits;
 mod context;
 mod denials;
 mod elsewhere;
@@ -1049,7 +1050,7 @@ fn version_and_help() -> TestResult {
     check_eq(&json.code, &0, &json.err)?;
     check_eq(
         &json.out,
-        &format!("{{\"version\":\"{VERSION}\",\"schema\":23,\"filter\":\"strict-v6\"}}\n"),
+        &format!("{{\"version\":\"{VERSION}\",\"schema\":24,\"filter\":\"strict-v6\"}}\n"),
         "version --format json",
     )?;
     for flag in ["--version", "-V"] {
@@ -2825,7 +2826,7 @@ fn the_json_envelope_records_how_the_output_was_made() -> TestResult {
     )?;
     check_eq(
         &document.get("schema"),
-        &Some(&serde_json::json!(23_i32)),
+        &Some(&serde_json::json!(24_i32)),
         "schema",
     )?;
     check_eq(
@@ -2927,7 +2928,7 @@ fn usage_is_on_the_first_record_of_each_response_and_summed_per_session() -> Tes
     let sessions = history.run_week(&["sessions", "--session", "uuuu"]);
     check_eq(
         &sessions.out.contains(
-            r#""prompt_count":1,"first_prompt":"count the posts","match_counts":null,"first_match":null,"read_match":null,"usage":{"input":11,"output":7,"cache_read":103,"cache_creation":24},"models":[]"#,
+            r#""prompt_count":1,"first_prompt":"count the posts","match_counts":null,"first_match":null,"read_match":null,"usage":{"input":11,"output":7,"cache_read":103,"cache_creation":24},"models":[],"commits":[]"#,
         ),
         &true,
         &sessions.out,

@@ -20,7 +20,7 @@ use self::gather::{
 };
 use self::kinds::Types;
 use self::mask::{Draft, Mask};
-use self::read::{Mention, Skipped, Touches, Touching, read_file};
+use self::read::{Made, Mention, Read, Skipped, Touching, read_file};
 use crate::failure::Failure;
 use crate::filter::Query;
 use crate::record::{AGENT, Head, Outcome, Record, Search, Session, Source, Spawned, Touch};
@@ -95,6 +95,8 @@ pub struct Reading {
     /// With `--around-records` or `--around-turns`, what to keep next to
     /// a record `--grep` matched, as context.
     pub around: Option<Around>,
+    /// For `sessions`: whether to read the commits the Bash calls made.
+    pub commits: bool,
     /// The kinds of record, besides those picked, whose matches of the
     /// including patterns to count, for the note that says a search would
     /// find more with `--type`; `None` not to count any.
@@ -393,10 +395,12 @@ impl Started {
 }
 
 /// What each session's sub-agents found, by the session's file, which
-/// counts toward the session: the matches of `Reading::mentions` and the
-/// calls of `Reading::touches`.
+/// counts toward the session: the matches of `Reading::mentions`, the
+/// calls of `Reading::touches`, and the commits of `Reading::commits`.
 #[derive(Default)]
 struct Delegated {
+    /// The commits.
+    commits: HashMap<PathBuf, Vec<Made>>,
     /// The matches.
     mentions: HashMap<PathBuf, Vec<Mention>>,
     /// The calls that touched a path.
@@ -406,6 +410,10 @@ struct Delegated {
 impl Delegated {
     /// Adds what the sub-agents of `session` found to it.
     fn hand_over<T>(&mut self, session: &mut FileRecords<'_, T>) {
+        if let Some(theirs) = self.commits.remove(&session.file.path) {
+            session.commits.extend(theirs);
+            session.commits.sort_by_key(|made| made.timestamp.instant());
+        }
         if let Some(theirs) = self.mentions.remove(&session.file.path)
             && let Some(ref mut mentions) = session.mentions
         {
@@ -420,17 +428,17 @@ impl Delegated {
         }
     }
 
-    /// Takes `mentions` and `touches` from `file` when it is a sub-agent's,
-    /// to hand them over to its session.
-    fn take_from(
-        &mut self,
-        file: &SessionFile,
-        mentions: &mut Option<Vec<Mention>>,
-        touches: &mut Option<Touches>,
-    ) {
+    /// Takes what `read` found from `file` when it is a sub-agent's, to
+    /// hand it over to its session.
+    fn take_from<T>(&mut self, file: &SessionFile, read: &mut Read<T>) {
         let Some(ref parent) = file.parent else {
             return;
         };
+        let (mentions, touches) = (&mut read.mentions, &mut read.touches);
+        self.commits
+            .entry(parent.clone())
+            .or_default()
+            .append(&mut read.commits);
         if let Some(theirs) = mentions.take() {
             self.mentions
                 .entry(parent.clone())
@@ -529,7 +537,7 @@ where
         match read_file(file, &started, query, mask, new_picker(), reading) {
             Ok(mut read) => {
                 elsewhere.add(mem::take(&mut read.elsewhere));
-                delegated.take_from(file, &mut read.mentions, &mut read.touches);
+                delegated.take_from(file, &mut read);
                 if file.parent.is_some() {
                     own_titles.insert(file.path.clone(), read.title_masked);
                 } else if reading.subagents && !read.title.is_empty() {
@@ -550,6 +558,7 @@ where
                         modified,
                         mentions: read.mentions,
                         opened: true,
+                        commits: read.commits,
                         records: read.records,
                         titles: read.titles,
                         touches: read.touches,

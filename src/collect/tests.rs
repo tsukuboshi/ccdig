@@ -163,6 +163,7 @@ fn a_subagent_takes_the_title_of_its_session() -> TestResult {
         root.path(),
         Reading {
             around: None,
+            commits: false,
             elsewhere: None,
             excerpt: None,
             hits: false,
@@ -620,6 +621,7 @@ fn a_response_s_tokens_go_to_its_first_record_and_count_once_per_session() -> Te
         root.path(),
         Reading {
             around: None,
+            commits: false,
             elsewhere: None,
             excerpt: None,
             hits: false,
@@ -876,5 +878,36 @@ fn a_line_without_a_response_id_is_a_response_of_its_own() -> TestResult {
         .map(|record| usage(record).map(|tokens| tokens.input))
         .collect();
     check_eq(&inputs, &vec![Some(1), None, Some(2)], "tokens")?;
+    Ok(())
+}
+
+#[test]
+fn commits_read_the_calls_and_their_results_without_the_tokens() -> TestResult {
+    let root = Root::new()?;
+    root.write(
+        "-Users-alice-blog/gggg.jsonl",
+        "2026-10-15T01:00:00Z",
+        &[
+            r#"{"type":"user","uuid":"g-1","sessionId":"gggg","timestamp":"2026-10-15T00:00:00Z","message":{"role":"user","content":"commit it"}}"#,
+            r#"{"type":"assistant","uuid":"g-2","sessionId":"gggg","timestamp":"2026-10-15T00:00:10Z","message":{"content":[{"type":"tool_use","id":"toolu_g1","name":"Bash","input":{"command":"git commit -m x"}}]}}"#,
+            r#"{"type":"user","uuid":"g-3","sessionId":"gggg","timestamp":"2026-10-15T00:00:20Z","message":{"role":"user","content":[{"type":"tool_result","tool_use_id":"toolu_g1","content":"[main 3c4d5e6] x"}]}}"#,
+        ],
+    )?;
+    let corpus = collect(
+        root.path(),
+        Reading {
+            commits: true,
+            ..Reading::default()
+        },
+        &Query::default(),
+        &masking(&[])?,
+        Prompts::default,
+    )?;
+    let hashes: Vec<String> = corpus
+        .sessions
+        .iter()
+        .flat_map(|session| session.commits.iter().map(|made| made.hash.clone()))
+        .collect();
+    check_eq(&hashes, &vec!["3c4d5e6".to_owned()], "commits")?;
     Ok(())
 }

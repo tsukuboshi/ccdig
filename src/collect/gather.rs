@@ -10,11 +10,11 @@ use super::kinds::Types;
 use super::mask::Mask;
 use regex::Regex;
 
-use super::read::{Mention, Opening, Spent, Touches};
+use super::read::{Made, Mention, Opening, Spent, Touches};
 use super::{Around, Corpus, Reading, Select, TurnsNear};
 use crate::classify::human::HARNESS_MODEL;
 use crate::filter::Filter;
-use crate::record::{AGENT, FIRST_MATCH_CHARS, MatchCounts, Record, Session};
+use crate::record::{AGENT, Commit, FIRST_MATCH_CHARS, MatchCounts, Record, Session};
 use crate::redact::Counts;
 use crate::text::{Lang, cut_text, fold_pastes, one_line, shell_quote};
 use crate::transcript::entry::Usage;
@@ -23,6 +23,9 @@ use crate::when::{DayRange, Stamp};
 
 /// A file's selected records, with what the session record needs of it.
 pub struct FileRecords<'file, T> {
+    /// With `Reading::commits`, the commits its Bash calls, and its
+    /// sub-agents', made in the range, in order.
+    pub commits: Vec<Made>,
     /// The working directory the transcript starts in, unmasked.
     pub cwd: String,
     /// The transcript file.
@@ -75,6 +78,8 @@ where
     // The matched prompts and replies already counted, which a resumed copy
     // repeats.
     let mut mentioned: HashSet<(String, usize)> = HashSet::new();
+    // The commits already listed, which a resumed copy repeats.
+    let mut committed: HashSet<(String, usize, usize)> = HashSet::new();
     // Whether each working directory seen is there, looked up once.
     let mut dirs: HashMap<String, bool> = HashMap::new();
     let mut corpus = Corpus {
@@ -84,35 +89,11 @@ where
         warnings,
     };
     for session in sessions {
-        // Whether each record is new, here and in the files before. Only a
-        // record kept is marked as seen, so context a copy drops can come
-        // back for a later match.
-        let mut here = HashSet::new();
-        let fresh: Vec<bool> = session
-            .records
-            .iter()
-            .map(|&(block, ref record)| {
-                let key = (record.source().uuid.clone(), block);
-                key.0.is_empty() || (!seen.contains(&key) && here.insert(key))
-            })
-            .collect();
-        let near = near_a_match(&session.records, &fresh, reading.around);
-        let copied = copied_until(&session.records, &fresh);
-        let kept: Vec<T> = session
-            .records
-            .into_iter()
-            .zip(fresh.iter().zip(near))
-            .filter(|&(ref pair, (&is_fresh, is_near))| is_fresh && (pair.1.matched() || is_near))
-            .map(|((block, mut record), _)| {
-                let source = record.source_mut();
-                source.block = block;
-                if !source.uuid.is_empty() {
-                    seen.insert((source.uuid.clone(), block));
-                }
-                record
-            })
-            .collect();
-        let titles = own_titles(session.titles, copied);
+        let (kept, copied_until) = fresh_records(session.records, &mut seen, reading.around);
+        let titles = own_titles(session.titles, copied_until);
+        // Before any session is left out, so a copy does not list them.
+        let mut commits_masked = Counts::default();
+        let commits = fresh_commits(session.commits, &mut committed, &mut commits_masked);
         let (Some(first), Some(last)) = (kept.first(), kept.last()) else {
             continue;
         };
@@ -142,8 +123,8 @@ where
         let (usage, models) = unpriced(session.usage, &mut priced, mask, &mut models_masked);
         let head = first.head();
         let last_kept = last.head().timestamp;
-        let mut masked = printed(first, first_match.as_ref(), &titles);
-        masked.merge(&models_masked);
+        models_masked.merge(&commits_masked);
+        let masked = printed(first, first_match.as_ref(), (&titles, &models_masked));
         // `printed` counted the path with the first record.
         let shown_file = mask.meta(&session.file.path.to_string_lossy(), &mut Counts::default());
         let (resume, resume_unavailable) = resume(&head.session_id, &session.cwd, mask, &mut dirs);
@@ -173,6 +154,7 @@ where
                 first_match: first_match.map(|earliest| earliest.first_match(grep, reading.lang)),
                 usage,
                 models,
+                commits,
                 resume,
                 resume_unavailable,
                 masked,
@@ -384,16 +366,21 @@ pub fn inherit_title<T>(
 
 /// What masking counted in what a session's record prints: the metadata
 /// and the text of `first`, its first record, `earliest`, its first match,
-/// and each of its `titles` once, without the titles `first` counted for
-/// `records`.
+/// each of its `titles` once, without the titles `first` counted for
+/// `records`, and its `models`.
 /// The own counts of `first` hold those of its file's path too, and a
 /// session's records all come from its file, so they count the session's
 /// `file`.
-fn printed<T>(first: &T, earliest: Option<&Mention>, titles: &[(String, Counts, usize)]) -> Counts
+fn printed<T>(
+    first: &T,
+    earliest: Option<&Mention>,
+    (titles, models): (&[(String, Counts, usize)], &Counts),
+) -> Counts
 where
     T: Select,
 {
     let mut masked = first.head().meta_masked.clone();
+    masked.merge(models);
     for title in titles {
         masked.merge(&title.1);
     }
@@ -431,6 +418,64 @@ fn own_titles(
     } else {
         own
     }
+}
+
+/// The records of `records`, a file's, that are not in `seen`, which then
+/// holds them, each given its block: a match, and a record of context
+/// still as near a match that is new as `around` keeps it; and with them,
+/// `copied_until` of the file.
+fn fresh_records<T>(
+    records: Vec<(usize, T)>,
+    seen: &mut HashSet<(String, usize)>,
+    around: Option<Around>,
+) -> (Vec<T>, Option<usize>)
+where
+    T: Select,
+{
+    // Whether each record is new, here and in the files before. Only a
+    // record kept is marked as seen, so context a copy drops can come
+    // back for a later match.
+    let mut here = HashSet::new();
+    let fresh: Vec<bool> = records
+        .iter()
+        .map(|&(block, ref record)| {
+            let key = (record.source().uuid.clone(), block);
+            key.0.is_empty() || (!seen.contains(&key) && here.insert(key))
+        })
+        .collect();
+    let near = near_a_match(&records, &fresh, around);
+    let copied = copied_until(&records, &fresh);
+    let kept = records
+        .into_iter()
+        .zip(fresh.iter().zip(near))
+        .filter(|&(ref pair, (&is_fresh, is_near))| is_fresh && (pair.1.matched() || is_near))
+        .map(|((block, mut record), _)| {
+            let source = record.source_mut();
+            source.block = block;
+            if !source.uuid.is_empty() {
+                seen.insert((source.uuid.clone(), block));
+            }
+            record
+        })
+        .collect();
+    (kept, copied)
+}
+
+/// The commits of `made` not in `seen`, which then holds them, with what
+/// masking their subjects counted added to `masked`. A commit without a
+/// line ID cannot be told from a copy, so it is always new.
+fn fresh_commits(
+    made: Vec<Made>,
+    seen: &mut HashSet<(String, usize, usize)>,
+    masked: &mut Counts,
+) -> Vec<Commit> {
+    made.into_iter()
+        .filter(|found| found.key.0.is_empty() || seen.insert(found.key.clone()))
+        .map(|found| {
+            masked.merge(&found.masked);
+            found.commit
+        })
+        .collect()
 }
 
 /// The command that resumes session `id` in `cwd`, the unmasked

@@ -418,7 +418,7 @@ pub enum Command {
                       \x20 ccdig sessions --started-since 2026-11-16 --format md\n\
                       Keys for --fields: agent, session_id, session_titles, project, cwd, git_branch,\n\
                       file, mtime, started_at, ended_at, prompt_count, first_prompt, match_counts,\n\
-                      first_match, read_match, usage, models, resume, resume_unavailable."
+                      first_match, read_match, usage, models, commits, resume, resume_unavailable."
     )]
     Sessions {
         /// The shared flags.

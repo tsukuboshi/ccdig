@@ -9,7 +9,7 @@ use serde_json::Value;
 use super::json::Fields;
 use super::view::count_types;
 use super::words::{self, SESSION_COLUMNS};
-use crate::record::{Group, MatchCounts, Session};
+use crate::record::{Commit, Group, MatchCounts, Session};
 use crate::text::Lang;
 use crate::when::Stamp;
 
@@ -37,6 +37,8 @@ pub enum Cell<'records> {
     Code(&'records str),
     /// Values read as written, such as model names, in order.
     Codes(&'records [String]),
+    /// The commits of a session, each its hash and its subject.
+    Commits(&'records [Commit]),
     /// A count.
     Count(usize),
     /// Nothing: a key without a value, or tokens that are `null`.
@@ -139,6 +141,7 @@ pub fn sessions<'records>(
                         .read_match
                         .as_deref()
                         .map_or(Cell::Empty, Cell::Code),
+                    "commits" => Cell::Commits(&session.commits),
                     "models" if session.models.is_empty() => Cell::Empty,
                     "models" => Cell::Codes(&session.models),
                     "first_prompt" => Cell::Text(&session.first_prompt),
