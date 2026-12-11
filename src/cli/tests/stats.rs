@@ -160,7 +160,14 @@ fn by_model_adds_up_each_response_once() -> TestResult {
     let history = plans()?;
     let got = stats(
         &history,
-        &["--by", "model", "--type", "reply,call", "--sort", "output"],
+        &[
+            "--by",
+            "model",
+            "--type",
+            "reply,call",
+            "--sort",
+            "output-tokens",
+        ],
     )?;
     check_eq(
         &pick(&got, &["model", "count", "usage"]),
@@ -448,12 +455,12 @@ fn stats_rejects_what_would_change_what_it_counts() -> TestResult {
     let history = plans()?;
     for (args, message) in [
         (
-            &["--by", "tool", "--sort", "output"][..],
-            "ccdig: --sort output cannot be used with --by tool, which leaves usage null",
+            &["--by", "tool", "--sort", "output-tokens"][..],
+            "ccdig: --sort output-tokens cannot be used with --by tool, which leaves usage null",
         ),
         (
-            &["--by", "week,type", "--sort", "cache_read"][..],
-            "ccdig: --sort cache_read cannot be used with --by type, which leaves usage null",
+            &["--by", "week,type", "--sort", "cache-read-tokens"][..],
+            "ccdig: --sort cache-read-tokens cannot be used with --by type, which leaves usage null",
         ),
         (
             &["--by", "subagent", "--type", "call"][..],
@@ -468,8 +475,8 @@ fn stats_rejects_what_would_change_what_it_counts() -> TestResult {
             "ccdig: --by grep needs --grep or --igrep with a pattern that does not start with !",
         ),
         (
-            &["--by", "grep", "--igrep", "plan", "--sort", "output"][..],
-            "ccdig: --sort output cannot be used with --by grep, which leaves usage null",
+            &["--by", "grep", "--igrep", "plan", "--sort", "output-tokens"][..],
+            "ccdig: --sort output-tokens cannot be used with --by grep, which leaves usage null",
         ),
         (
             &["--by", "grep", "--grep", "plan", "--igrep", "plan"][..],
@@ -488,12 +495,12 @@ fn stats_rejects_what_would_change_what_it_counts() -> TestResult {
             "ccdig: --fields duration_ms needs --type call",
         ),
         (
-            &["--type", "prompt,result", "--sort", "output"][..],
-            "ccdig: --sort output needs --type reply, call, or thinking",
+            &["--type", "prompt,result", "--sort", "output-tokens"][..],
+            "ccdig: --sort output-tokens needs --type reply, call, or thinking",
         ),
         (
-            &["--type", "prompt", "--sort", "cache_read"][..],
-            "ccdig: --sort cache_read needs --type reply, call, or thinking",
+            &["--type", "prompt", "--sort", "cache-read-tokens"][..],
+            "ccdig: --sort cache-read-tokens needs --type reply, call, or thinking",
         ),
         (
             &["--fields", "text"][..],

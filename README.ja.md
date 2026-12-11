@@ -235,7 +235,7 @@ ccdig stats --by project,month --since 2026-10-01 --until 2026-10-31
 ccdig stats --project . --by month
 
 # スキルごとの出力トークン数を、多い順に出す
-ccdig stats --by skill --type reply,call --since 2026-10-01 --sort output
+ccdig stats --by skill --type reply,call --since 2026-10-01 --sort output-tokens
 
 # 1 か月分のセッションの所要時間（分）を、秒で出した時刻から計算する
 ccdig sessions --since 2026-10-01 --until 2026-10-31 --time-format unix \
@@ -569,7 +569,7 @@ Claude Code は多くの思考ブロックで署名だけを残し、本文を�
 ccdig stats --by tool --type call --since 2026-11-16 --until 2026-11-22
 
 # スキルごとの出力トークン数を、多い順に出す
-ccdig stats --by skill --type reply,call --since 2026-11-01 --sort output
+ccdig stats --by skill --type reply,call --since 2026-11-01 --sort output-tokens
 
 # ユーザーが差し戻したプランの数を、週ごとに出す
 ccdig stats --by week --type result --tool ExitPlanMode --status error
@@ -582,7 +582,7 @@ ccdig stats --type prompt --kind text --igrep 'commit' --igrep '^continue' --by 
 | --- | --- |
 | `--by KEY` | これらのキーで、指定した順にまとめる（カンマ区切りか繰り返しで指定）。キーは `session`・`project`・`branch`・`type`・`tool`・`command`・`skill`・`subagent`・`subagent_type`・`model`・`kind`・`denial`・`status`・`grep`・`day`・`week`・`month`。省くと全レコードで 1 グループで、レコードが無ければ何も出さない |
 | `--min-count N` | レコードが N 件未満のグループを出さない。`--type thinking` のときは、本文が残っていない思考ブロックも数える |
-| `--sort SORT` | `count`（既定）・`chars`・`output`・`cache_read` は多い順、`key` はキーの値の順で、`grep` のグループはパターンを打った順。同じ値のグループはキーの順に並ぶ |
+| `--sort SORT` | `count`（既定）・`chars`・`output-tokens`・`cache-read-tokens` は多い順、`key` はキーの値の順で、`grep` のグループはパターンを打った順。同じ値のグループはキーの順に並ぶ |
 | `--limit N` | 並べ替えた後の先頭 N グループを残す |
 
 - `day` は `2026-11-25`、`week` は月曜始まりの ISO 8601 週で `2026-W48`、
@@ -1065,10 +1065,10 @@ Markdown と HTML の見出しは、最初の 4 つが `Prompt`、`answer` が `
   `sessions` の合計とは一致しません。`--by tool`・`command`・`type`・`kind`・
   `denial`・`status`・`grep` では 1 回の
   応答の記録が別々のグループに入るので `usage` は `null` で、
-  `--sort output` と `--sort cache_read` はエラーです。トークン数を運ぶ記録が
+  `--sort output-tokens` と `--sort cache-read-tokens` はエラーです。トークン数を運ぶ記録が
   無いときも `null` で、`--type prompt` のように `--type` がトークン数を運ぶ
   種類をどれも選ばないときは書きません。このとき `--fields usage`・
-  `--sort output`・`--sort cache_read` はエラーです。
+  `--sort output-tokens`・`--sort cache-read-tokens` はエラーです。
 
 ### JSON の包み
 

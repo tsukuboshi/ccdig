@@ -259,7 +259,7 @@ ccdig stats --by project,month --since 2026-10-01 --until 2026-10-31
 ccdig stats --project . --by month
 
 # Output tokens per skill, most first
-ccdig stats --by skill --type reply,call --since 2026-10-01 --sort output
+ccdig stats --by skill --type reply,call --since 2026-10-01 --sort output-tokens
 
 # How many minutes each session of a month ran, from the times as seconds
 ccdig sessions --since 2026-10-01 --until 2026-10-31 --time-format unix \
@@ -614,7 +614,7 @@ takes `jsonl` (default), `json`, or `md` or `html`, a table.
 ccdig stats --by tool --type call --since 2026-11-16 --until 2026-11-22
 
 # Output tokens per skill, most first
-ccdig stats --by skill --type reply,call --since 2026-11-01 --sort output
+ccdig stats --by skill --type reply,call --since 2026-11-01 --sort output-tokens
 
 # Plans the user turned down, per week
 ccdig stats --by week --type result --tool ExitPlanMode --status error
@@ -627,7 +627,7 @@ ccdig stats --type prompt --kind text --igrep 'commit' --igrep '^continue' --by 
 | --- | --- |
 | `--by KEY` | Groups by these keys, comma-separated or repeated, in that order: `session`, `project`, `branch`, `type`, `tool`, `command`, `skill`, `subagent`, `subagent_type`, `model`, `kind`, `denial`, `status`, `grep`, `day`, `week`, or `month`. Without it, all the records are one group, and nothing is written when there are none |
 | `--min-count N` | Leaves out the groups with fewer than N records, counting the thinking blocks without text with `--type thinking` |
-| `--sort SORT` | `count` (default), `chars`, `output`, or `cache_read`, the most first, or `key`, by the values of the keys, those of `grep` in the order the patterns were typed. Groups that tie are in the order of their keys |
+| `--sort SORT` | `count` (default), `chars`, `output-tokens`, or `cache-read-tokens`, the most first, or `key`, by the values of the keys, those of `grep` in the order the patterns were typed. Groups that tie are in the order of their keys |
 | `--limit N` | Keeps the first N groups after sorting |
 
 - `day` is written as `2026-11-25`, `week` as the ISO 8601 week from
@@ -1128,10 +1128,10 @@ the first four `Prompt`, an `answer` `Answer`, and a `plan` `Plan`.
   sum is not that of `sessions`. With `--by tool`, `command`, `type`,
   `kind`, `denial`, `status`, or `grep`, the
   records of one response are in different groups, so `usage` is `null`,
-  and `--sort output` and `--sort cache_read` are errors. It is `null`
+  and `--sort output-tokens` and `--sort cache-read-tokens` are errors. It is `null`
   too when no record carries tokens, and not written when `--type` picks
   none of the types that carry them, as with `--type prompt`; then
-  `--fields usage`, `--sort output`, and `--sort cache_read` are errors.
+  `--fields usage`, `--sort output-tokens`, and `--sort cache-read-tokens` are errors.
 
 ### JSON envelope
 

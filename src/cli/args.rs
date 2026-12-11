@@ -537,7 +537,7 @@ pub enum Command {
                       usage adds up each response once; it is null with --by tool, command, type,\n\
                       kind, denial, status, or grep, which split a response's records, and left out\n\
                       when --type picks none of reply, call, and thinking, where\n\
-                      --fields usage and --sort output or cache_read are errors.\n\
+                      --fields usage and --sort output-tokens or cache-read-tokens are errors.\n\
                       duration_ms spreads how long the calls took to their results, in\n\
                       milliseconds, with nearest-rank percentiles, as in\n\
                       \x20 ccdig stats --type call --tool AskUserQuestion --by tool\n\
@@ -1009,7 +1009,7 @@ pub enum StatsKey {
 #[derive(Clone, Copy, ValueEnum)]
 pub enum StatsSort {
     /// The most tokens read from the cache first.
-    #[value(name = "cache_read")]
+    #[value(name = "cache-read-tokens")]
     CacheRead,
     /// The most characters first.
     Chars,
@@ -1019,6 +1019,7 @@ pub enum StatsSort {
     /// patterns were typed.
     Key,
     /// The most output tokens first.
+    #[value(name = "output-tokens")]
     Output,
 }
 

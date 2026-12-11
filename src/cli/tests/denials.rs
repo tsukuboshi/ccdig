@@ -282,12 +282,12 @@ fn stats_by_denial_or_status_has_no_tokens_to_sort_by() -> TestResult {
             "--by",
             key,
             "--sort",
-            "output",
+            "output-tokens",
         ]);
         check_eq(
             &ran.err,
             &format!(
-                "ccdig: --sort output cannot be used with --by {key}, which leaves usage null\n"
+                "ccdig: --sort output-tokens cannot be used with --by {key}, which leaves usage null\n"
             ),
             key,
         )?;

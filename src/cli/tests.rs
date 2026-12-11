@@ -1060,6 +1060,18 @@ fn the_old_names_of_renamed_flags_are_unknown_flags() -> TestResult {
             &label,
         )?;
     }
+    for (args, want) in [
+        (
+            &["stats", "--sort", "cache_read"][..],
+            "ccdig: invalid value 'cache_read' for '--sort <SORT>'\n",
+        ),
+        (
+            &["stats", "--sort", "output"][..],
+            "ccdig: invalid value 'output' for '--sort <SORT>'\n",
+        ),
+    ] {
+        check_eq(&history.run(args).err, &want.to_owned(), &args.join(" "))?;
+    }
     Ok(())
 }
 

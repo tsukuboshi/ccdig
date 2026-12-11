@@ -99,6 +99,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   and `--status` do. A name with a comma in it is no longer taken whole.
 - The help names the values of `--denial` `<REASON>`, of `--mask`
   `<NAME>`, and of `--project` `<NAME>`, keeping `<KIND>` for `--kind`.
+- `stats --sort output` is now `--sort output-tokens`, and
+  `--sort cache_read` is now `--sort cache-read-tokens`, values in kebab
+  case as the other flags take, which name the tokens they count and not
+  the `output` of a prompt. The old values are errors.
 
 ## [0.1.1] - 2026-12-06
 

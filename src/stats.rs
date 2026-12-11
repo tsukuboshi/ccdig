@@ -109,8 +109,8 @@ impl Sort {
     /// for an order that does not need tokens.
     pub const fn tokens(self) -> Option<&'static str> {
         match self {
-            Self::CacheRead => Some("cache_read"),
-            Self::Output => Some("output"),
+            Self::CacheRead => Some("cache-read-tokens"),
+            Self::Output => Some("output-tokens"),
             Self::Chars | Self::Count | Self::Key => None,
         }
     }
