@@ -157,6 +157,7 @@ fn prompts(groups: &[Group]) -> Result<Vec<Prompt>, String> {
             git_branch: String::new(),
             timestamp: at("2026-10-13T01:00:00Z")?,
             turn: 0,
+            meta_masked: Counts::default(),
         };
         let file = format!("/sessions/{index}.jsonl");
         let mut before = "";
@@ -205,7 +206,7 @@ fn outside_fences(markdown: &str) -> Vec<&str> {
 /// The Markdown `records` writes of `turns`, with the times in Tokyo, and
 /// its headings outside fenced code blocks.
 fn record_headings(turns: &[Turn]) -> Result<(String, Vec<String>), Box<dyn Error>> {
-    let out = markdown::records(turns, &tokyo()?, &Fields::default(), Lang::En)?;
+    let out = markdown::records(turns, &tokyo()?, &Fields::default(), Lang::En, 0)?;
     let headings = outside_fences(&out)
         .into_iter()
         .filter(|line| line.trim_start().starts_with('#'))
@@ -441,7 +442,7 @@ fn every_session_row_has_ten_cells_or_twelve_with_matches() -> TestResult {
                 .iter()
                 .map(|row| {
                     sample_session().map(|session| Session {
-                        title: row.0.clone(),
+                        titles: vec![row.0.clone()],
                         project: row.1.clone(),
                         id: row.3.clone(),
                         cwd: row.4.clone(),
@@ -451,6 +452,7 @@ fn every_session_row_has_ten_cells_or_twelve_with_matches() -> TestResult {
                         first_match: Some(FirstMatch {
                             kind: "reply",
                             timestamp: session.started_at,
+                            turn: 0,
                             line: Some(1),
                             text: row.2.clone(),
                             spans: Vec::new(),
@@ -503,7 +505,7 @@ fn japanese_markdown_and_digest_are_built_as_the_english_ones_are() -> TestResul
         let all = prompts(&groups)?;
         let turns: Vec<Turn> = all.iter().cloned().map(Turn::Prompt).collect();
         let zone = tokyo()?;
-        let records = |lang| markdown::records(&turns, &zone, &Fields::default(), lang);
+        let records = |lang| markdown::records(&turns, &zone, &Fields::default(), lang, 0);
         check_eq(
             &skeleton(&records(Lang::Ja)?),
             &skeleton(&records(Lang::En)?),
@@ -523,7 +525,7 @@ fn japanese_markdown_and_digest_are_built_as_the_english_ones_are() -> TestResul
             .iter()
             .map(|group| {
                 sample_session().map(|session| Session {
-                    title: group.0.clone(),
+                    titles: vec![group.0.clone()],
                     project: group.1.clone(),
                     id: group.2.clone(),
                     ..session
@@ -703,7 +705,7 @@ fn the_page_has_only_the_elements_and_attributes_it_writes_and_no_id_twice() -> 
     for_all(&vec(hostile_markdown(), 14..=14), |texts| {
         let turns = hostile_turns(&texts)?;
         let masking = Masking::On(vec![(texts.first().cloned().unwrap_or_default(), 1)]);
-        let page = html::records(&turns, &tokyo()?, &Fields::default(), Lang::En, &masking)?;
+        let page = html::records(&turns, &tokyo()?, &Fields::default(), Lang::En, &masking, 0)?;
         // Nothing that drives a terminal or reorders the text, not even
         // what a character reference in the Markdown stands for.
         check_eq(&clean_text(&page), &page, "a control character")?;

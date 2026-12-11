@@ -2,12 +2,14 @@
 //! words and escapes it: which columns `--fields` keeps, in which order,
 //! which of them hold numbers, and what each cell holds.
 
+use core::iter;
+
 use serde_json::Value;
 
 use super::json::Fields;
 use super::view::count_types;
 use super::words::{self, SESSION_COLUMNS};
-use crate::record::{Group, Session};
+use crate::record::{Commit, Group, MatchCounts, Session};
 use crate::text::Lang;
 use crate::when::Stamp;
 
@@ -35,19 +37,28 @@ pub enum Cell<'records> {
     Code(&'records str),
     /// Values read as written, such as model names, in order.
     Codes(&'records [String]),
+    /// The commits of a session, each its hash and its subject.
+    Commits(&'records [Commit]),
     /// A count.
     Count(usize),
     /// Nothing: a key without a value, or tokens that are `null`.
     Empty,
     /// Text from a transcript with the parts a search matched, as
     /// `[start, end]` code points with the end left out.
-    Marked(&'records str, &'records [[usize; 2]]),
+    /// The turn it is in comes first unless it is 0.
+    Marked(usize, &'records str, &'records [[usize; 2]]),
+    /// How many matches a session has, with how many are of each type
+    /// after it when more than one type has some.
+    Matches(&'records MatchCounts),
     /// Text from a transcript, such as the first prompt.
     Text(&'records str),
     /// A time.
     Time(Stamp),
     /// A session's title, or the words for one without one.
     Title(&'records str),
+    /// A session's titles: the first and the last, or with `true`, every
+    /// one.
+    Titles(&'records [String], bool),
     /// A number of tokens.
     Tokens(u64),
 }
@@ -87,11 +98,14 @@ pub fn sessions<'records>(
     let counted = matches.then(|| {
         let total: usize = records
             .iter()
-            .filter_map(|session| session.match_count)
+            .filter_map(|session| session.match_counts.as_ref())
+            .map(MatchCounts::total)
             .sum();
         let types: Vec<&str> = records
             .iter()
-            .flat_map(|session| session.matched_types.iter().copied())
+            .filter_map(|session| session.match_counts.as_ref())
+            .flat_map(|counts| counts.0.iter())
+            .flat_map(|&(kind, count)| iter::repeat_n(kind, count))
             .collect();
         (total, count_types(&types))
     });
@@ -99,7 +113,8 @@ pub fn sessions<'records>(
         .into_iter()
         .filter(|column| {
             fields.keeps(column.key)
-                && (matches || !matches!(column.key, "match_count" | "first_match"))
+                && (!column.named || fields.names(column.key))
+                && (matches || !matches!(column.key, "match_counts" | "first_match" | "read_match"))
         })
         .collect();
     let rows = records
@@ -115,15 +130,22 @@ pub fn sessions<'records>(
                     "cwd" => Cell::Code(&session.cwd),
                     "git_branch" => Cell::Code(&session.git_branch),
                     "prompt_count" => Cell::Count(session.prompt_count),
-                    "match_count" => Cell::Count(session.match_count.unwrap_or_default()),
-                    "first_match" => session
-                        .first_match
+                    "match_counts" => session
+                        .match_counts
                         .as_ref()
-                        .map_or(Cell::Empty, |found| Cell::Marked(&found.text, &found.spans)),
+                        .map_or(Cell::Count(0), Cell::Matches),
+                    "first_match" => session.first_match.as_ref().map_or(Cell::Empty, |found| {
+                        Cell::Marked(found.turn, &found.text, &found.spans)
+                    }),
+                    "read_match" => session
+                        .read_match
+                        .as_deref()
+                        .map_or(Cell::Empty, Cell::Code),
+                    "commits" => Cell::Commits(&session.commits),
                     "models" if session.models.is_empty() => Cell::Empty,
                     "models" => Cell::Codes(&session.models),
                     "first_prompt" => Cell::Text(&session.first_prompt),
-                    _ => Cell::Title(&session.title),
+                    _ => Cell::Titles(&session.titles, fields.names("session_titles")),
                 })
                 .collect()
         })

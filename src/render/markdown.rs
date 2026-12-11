@@ -22,8 +22,10 @@ use crate::text::{
 /// under its call, and not again on its own unless it lists matched lines
 /// or a search matched it and not its call; it then shows under its own
 /// heading, and the call says only how it ended. Only the parts `fields`
-/// keeps are shown; the type in each heading and the session's title stay.
-/// The words around the records are in `lang`.
+/// keeps are shown; the type in each heading stays, and the session's
+/// title, when `fields` keeps it.
+/// The words around the records are in `lang`. When `omitted` is not 0,
+/// a line at the end says how many more did not fit in `--max-chars`.
 ///
 /// # Errors
 ///
@@ -33,21 +35,31 @@ pub fn records(
     zone: &TimeZone,
     fields: &Fields,
     lang: Lang,
+    omitted: usize,
 ) -> Result<String, Failure> {
-    write_view(&view::records(records, fields)?, zone, lang)
+    let mut out = write_view(&view::records(records, fields)?, zone, lang)?;
+    if omitted > 0 {
+        out.extend(["\n- ", &words::records_omitted(lang, omitted), "\n"]);
+    }
+    Ok(out)
 }
 
 /// `view` under one heading per transcript file, after the count line,
 /// with times shown in `zone`. Two files that share a session ID, such as
-/// a resumed copy, get two headings.
+/// a resumed copy, get two headings. Without the headings, a rule parts
+/// each file from the one before it.
 fn write_view(view: &View<'_>, zone: &TimeZone, lang: Lang) -> Result<String, Failure> {
     let mut out = format!(
         "# {}\n\n{}",
         words::records_title(lang),
         record_count(&view.count, lang)
     );
-    for section in &view.sections {
-        out.extend(["\n## ", &words::title(lang, section.title), "\n"]);
+    for (at, section) in view.sections.iter().enumerate() {
+        match section.title {
+            Some(title) => out.extend(["\n## ", &words::title(lang, title), "\n"]),
+            None if at > 0 => out.push_str("\n---\n"),
+            None => {}
+        }
         if !section.facts.is_empty() {
             out.push('\n');
             out.extend(section.facts.iter().map(|fact| fact_line(fact, lang)));
@@ -79,7 +91,8 @@ fn write_view(view: &View<'_>, zone: &TimeZone, lang: Lang) -> Result<String, Fa
 }
 
 /// The line that counts the records: those a search matched, by type, and
-/// apart from them, those `--around` added as context.
+/// apart from them, those `--around-records` or `--around-turns` added as
+/// context.
 fn record_count(count: &Count, lang: Lang) -> String {
     format!(
         "- {}\n",
@@ -340,16 +353,36 @@ fn cell(value: Cell<'_>, zone: &TimeZone, lang: Lang) -> Result<String, Failure>
         Cell::Code("") | Cell::Empty => String::new(),
         Cell::Code(text) => escape_pipes(&code_span(text)),
         Cell::Codes(names) => escape_pipes(&code_list(names)),
+        Cell::Commits(commits) => commits
+            .iter()
+            .map(|made| {
+                format!(
+                    "{} {}",
+                    code_span(&made.hash),
+                    escape_inline(&one_line(&made.subject))
+                )
+            })
+            .collect::<Vec<_>>()
+            .join(", "),
         Cell::Count(count) => count.to_string(),
+        Cell::Matches(counts) => {
+            format!("{}{}", counts.total(), words::by_type(&counts.breakdown()))
+        }
         // The first match is on one line already, but a record is text
         // from outside, so a line break in it must not end the row.
-        Cell::Marked(text, spans) => {
+        Cell::Marked(turn, text, spans) => {
             let (line, moved) = one_line_spans(text, spans);
-            marked(&line, &moved)
+            let shown = marked(&line, &moved);
+            if turn > 0 {
+                format!("{}: {shown}", words::turn(lang, turn))
+            } else {
+                shown
+            }
         }
         Cell::Text(text) => escape_inline(&one_line(text)),
         Cell::Time(stamp) => stamp.minute_label(zone)?,
         Cell::Title(title) => words::title(lang, title),
+        Cell::Titles(titles, all) => words::titles(lang, titles, all),
         Cell::Tokens(count) => count.to_string(),
     })
 }

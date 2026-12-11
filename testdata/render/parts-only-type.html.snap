@@ -20,7 +20,6 @@ source: src/testing.rs
 <p class="masking">Masked 2 by aws-credential, 1 by email</p>
 </header>
 <section>
-<h2>Weekly report draft</h2>
 <article id="r1" class="prompt">
 <h3>Prompt <a class="anchor" href="#r1">#</a></h3>
 </article>
@@ -49,7 +48,6 @@ source: src/testing.rs
 <details>
 <summary>Tool call <a class="anchor" href="#r9">#</a></summary>
 <section class="subagent">
-<h2>Weekly report draft</h2>
 <article id="r16" class="reply">
 <h3>Reply <a class="anchor" href="#r16">#</a></h3>
 </article>

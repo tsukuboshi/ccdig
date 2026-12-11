@@ -74,6 +74,19 @@ fn history_with_mentions() -> Result<History, Box<dyn Error>> {
     Ok(history)
 }
 
+/// How many matches `match_counts` of `session` adds up to, `null`
+/// without a search.
+fn total(session: &Value) -> Result<Value, Box<dyn Error>> {
+    let counts = session.get("match_counts").ok_or("no match_counts key")?;
+    if counts.is_null() {
+        return Ok(Value::Null);
+    }
+    let object = counts.as_object().ok_or("match_counts is no object")?;
+    Ok(json!(
+        object.values().filter_map(Value::as_u64).sum::<u64>()
+    ))
+}
+
 /// The sessions `args` list as JSON lines, in the week of the history,
 /// each as its ID, prompt count, match count, start, and end.
 fn rows(history: &History, args: &[&str]) -> Result<Vec<Value>, Box<dyn Error>> {
@@ -88,7 +101,7 @@ fn rows(history: &History, args: &[&str]) -> Result<Vec<Value>, Box<dyn Error>> 
             Ok(json!([
                 session.get("session_id"),
                 session.get("prompt_count"),
-                session.get("match_count").ok_or("no match_count key")?,
+                total(&session)?,
                 session.get("started_at"),
                 session.get("ended_at"),
             ]))
@@ -231,7 +244,7 @@ fn grep_mode_all_finds_a_resumed_copy_whose_original_matches_one_pattern() -> Te
                     .get("file")
                     .and_then(Value::as_str)
                     .is_some_and(|file| file.ends_with("pppp.jsonl")),
-                session.get("match_count"),
+                total(&session)?,
                 session.pointer("/usage/input"),
             ]))
         })
@@ -410,7 +423,11 @@ fn sessions_in_markdown_have_a_matches_column_only_with_grep() -> TestResult {
         &true,
         &with,
     )?;
-    check_eq(&with.contains(" | 2 | 2 | "), &true, &with)?;
+    check_eq(
+        &with.contains(" | 2 | 2 (prompt 1, reply 1) | "),
+        &true,
+        &with,
+    )?;
     Ok(())
 }
 
@@ -492,6 +509,7 @@ fn a_search_gives_each_session_the_first_line_it_matched() -> TestResult {
                 {
                     "type": "prompt",
                     "timestamp": "2026-10-15T09:00:00+09:00",
+                    "turn": 1_u64,
                     "line": 1_u64,
                     "text": "move the blog to the cloud",
                     "spans": [[21_u64, 26_u64]]
@@ -502,6 +520,7 @@ fn a_search_gives_each_session_the_first_line_it_matched() -> TestResult {
                 {
                     "type": "reply",
                     "timestamp": "2026-10-16T09:00:10+09:00",
+                    "turn": 1_u64,
                     "line": 1_u64,
                     "text": "The cloud says yes.",
                     "spans": [[4_u64, 9_u64]]
@@ -587,7 +606,7 @@ fn sessions_in_markdown_show_the_first_match_with_a_search() -> TestResult {
     )?;
     check_eq(
         &ran.out
-            .contains(" | 2 | 2 | move the blog to the **cloud** | "),
+            .contains(" | 2 | 2 (prompt 1, reply 1) | turn 1: move the blog to the **cloud** | "),
         &true,
         &ran.out,
     )?;
@@ -595,7 +614,7 @@ fn sessions_in_markdown_show_the_first_match_with_a_search() -> TestResult {
 }
 
 #[test]
-fn sort_matches_lists_the_sessions_that_mention_it_most_first() -> TestResult {
+fn sort_total_matches_lists_the_sessions_that_mention_it_most_first() -> TestResult {
     let history = history_with_mentions()?;
     history.write(
         "-Users-alice-blog/rrrr.jsonl",
@@ -630,7 +649,7 @@ fn sort_matches_lists_the_sessions_that_mention_it_most_first() -> TestResult {
         "time is the default",
     )?;
     check_eq(
-        &ids(&["--sort", "matches"])?,
+        &ids(&["--sort", "total-matches"])?,
         &vec![
             json!(["rrrr", 3_u64]),
             json!(["kkkk", 2_u64]),
@@ -639,9 +658,107 @@ fn sort_matches_lists_the_sessions_that_mention_it_most_first() -> TestResult {
         "by matches",
     )?;
     check_eq(
-        &ids(&["--sort", "matches", "--limit", "1"])?,
+        &ids(&["--sort", "total-matches", "--limit", "1"])?,
         &vec![json!(["rrrr", 3_u64])],
         "--limit after sorting",
+    )?;
+    // rrrr has 2 prompts and 1 reply, kkkk 1 and 1, and llll 0 and 1.
+    check_eq(
+        &ids(&["--sort", "prompt-matches"])?,
+        &vec![
+            json!(["rrrr", 3_u64]),
+            json!(["kkkk", 2_u64]),
+            json!(["llll", 1_u64]),
+        ],
+        "by the prompts",
+    )?;
+    // As many replies each: the most in all first, then by time.
+    check_eq(
+        &ids(&["--sort", "reply-matches"])?,
+        &vec![
+            json!(["rrrr", 3_u64]),
+            json!(["kkkk", 2_u64]),
+            json!(["llll", 1_u64]),
+        ],
+        "by the replies, then in all",
+    )?;
+    Ok(())
+}
+
+#[test]
+fn sort_by_the_matches_of_a_type_puts_the_most_of_that_type_first() -> TestResult {
+    let history = history_with_mentions()?;
+    history.write(
+        "-Users-alice-blog/rrrr.jsonl",
+        fixture_time()?,
+        &[
+            r#"{"type":"user","uuid":"r-1","sessionId":"rrrr","timestamp":"2026-10-17T00:00:00Z","message":{"role":"user","content":"costs?"}}"#,
+            r#"{"type":"assistant","uuid":"r-2","sessionId":"rrrr","timestamp":"2026-10-17T00:00:10Z","message":{"content":[{"type":"text","text":"The cloud bill went up."}]}}"#,
+            r#"{"type":"assistant","uuid":"r-3","sessionId":"rrrr","timestamp":"2026-10-17T00:00:20Z","message":{"content":[{"type":"text","text":"The cloud spend is high."}]}}"#,
+        ],
+    )?;
+    let ids = |sort: &str| -> Result<Vec<Value>, Box<dyn Error>> {
+        let mut args = SESSIONS.to_vec();
+        args.extend(["--session", "rrrr", "--igrep", "cloud", "--sort", sort]);
+        Ok(rows(&history, &args)?
+            .iter()
+            .map(|row| row.get(0).cloned().unwrap_or_default())
+            .collect())
+    };
+    check_eq(
+        &ids("reply-matches")?,
+        &vec![json!("rrrr"), json!("kkkk"), json!("llll")],
+        "replies: rrrr 2, then kkkk with more in all",
+    )?;
+    check_eq(
+        &ids("prompt-matches")?,
+        &vec![json!("kkkk"), json!("rrrr"), json!("llll")],
+        "prompts: kkkk 1, then rrrr with more in all",
+    )?;
+    Ok(())
+}
+
+#[test]
+fn sort_by_a_type_the_search_does_not_read_is_an_error() -> TestResult {
+    let history = history_with_mentions()?;
+    for (args, want) in [
+        (
+            &[
+                "--igrep",
+                "cloud",
+                "--type",
+                "reply",
+                "--sort",
+                "prompt-matches",
+            ][..],
+            "ccdig: --sort prompt-matches needs --type prompt\n",
+        ),
+        (
+            &[
+                "--igrep",
+                "cloud",
+                "--type",
+                "prompt",
+                "--sort",
+                "reply-matches",
+            ][..],
+            "ccdig: --sort reply-matches needs --type reply\n",
+        ),
+    ] {
+        let mut full = vec!["sessions"];
+        full.extend_from_slice(args);
+        let ran = history.run_week(&full);
+        check_eq(&ran.code, &1, &full.join(" "))?;
+        check_eq(ran.err.as_str(), want, &full.join(" "))?;
+    }
+    let gone = history.run_week(&["sessions", "--igrep", "cloud", "--sort", "matches"]);
+    check_eq(&gone.code, &1, &gone.err)?;
+    check_eq(
+        &gone
+            .err
+            .starts_with("ccdig: invalid value 'matches' for '--sort <SORT>'"),
+        &true,
+        &gone.err,
     )?;
     Ok(())
 }
@@ -650,14 +767,14 @@ fn sort_matches_lists_the_sessions_that_mention_it_most_first() -> TestResult {
 fn sort_matches_without_a_pattern_to_find_is_an_error() -> TestResult {
     let history = history_with_mentions()?;
     for extra in [&[][..], &["--grep", "!typo"][..]] {
-        let mut args = vec!["sessions", "--sort", "matches"];
+        let mut args = vec!["sessions", "--sort", "total-matches"];
         args.extend_from_slice(extra);
         let ran = history.run_week(&args);
         let name = args.join(" ");
         check_eq(&ran.code, &1, &name)?;
         check_eq(
             ran.err.as_str(),
-            "ccdig: --sort matches needs --grep or --igrep with a pattern that does not start with !\n",
+            "ccdig: --sort total-matches needs --grep or --igrep with a pattern that does not start with !\n",
             &name,
         )?;
     }
@@ -854,8 +971,8 @@ fn sessions_type_and_subagents_pick_what_grep_counts() -> TestResult {
             .map(|line| {
                 let session: Value = serde_json::from_str(line)?;
                 Ok(json!([
-                    session.get("match_count"),
-                    session.pointer("/first_match/type"),
+                    total(&session)?,
+                    session.pointer("/first_match/type")
                 ]))
             })
             .collect()
@@ -918,5 +1035,134 @@ fn sessions_type_and_subagents_need_a_pattern_to_count() -> TestResult {
             flag,
         )?;
     }
+    Ok(())
+}
+
+#[test]
+fn match_counts_counts_the_matches_of_each_type_searched_zero_included() -> TestResult {
+    let history = history_with_mentions()?;
+    let mut args = SESSIONS.to_vec();
+    args.extend(["--igrep", "cloud"]);
+    let ran = history.run_week(&args);
+    check_eq(&ran.code, &0, &ran.err)?;
+    check_eq(
+        &ran.out
+            .lines()
+            .map(|line| line.contains(r#""match_counts":{"prompt":"#))
+            .collect::<Vec<_>>(),
+        &vec![true, true],
+        &ran.out,
+    )?;
+    let counts = ran
+        .out
+        .lines()
+        .map(|line| {
+            let session: Value = serde_json::from_str(line)?;
+            Ok(session.get("match_counts").cloned().unwrap_or_default())
+        })
+        .collect::<Result<Vec<_>, Box<dyn Error>>>()?;
+    check_eq(
+        &counts,
+        &vec![
+            json!({"prompt": 1_u64, "reply": 1_u64}),
+            json!({"prompt": 0_u64, "reply": 1_u64}),
+        ],
+        "counts",
+    )?;
+    args.extend(["--format", "md"]);
+    let md = history.run_week(&args).out;
+    for row in [
+        " | 2 | 2 (prompt 1, reply 1) | turn 1: move the blog to the **cloud** | ",
+        " | 1 | 1 | turn 1: The **cloud** says yes. | ",
+    ] {
+        check_eq(&md.contains(row), &true, &format!("{row}\n{md}"))?;
+    }
+    Ok(())
+}
+
+/// The `read_match` of each session `args` list, in the week of the
+/// history.
+fn read_matches(history: &History, args: &[&str]) -> Result<Vec<Value>, Box<dyn Error>> {
+    let ran = history.run_week(args);
+    check_eq(&ran.code, &0, &ran.err)?;
+    ran.out
+        .lines()
+        .map(|line| {
+            let session: Value = serde_json::from_str(line)?;
+            Ok(session
+                .get("read_match")
+                .cloned()
+                .ok_or("no read_match key")?)
+        })
+        .collect()
+}
+
+#[test]
+fn read_match_reads_on_from_the_turn_of_the_first_match() -> TestResult {
+    let history = history_with_mentions()?;
+    let mut args = SESSIONS.to_vec();
+    args.extend(["--igrep", "cloud"]);
+    check_eq(
+        &read_matches(&history, &args)?,
+        &vec![
+            json!("ccdig records --session kkkk --turn 1"),
+            json!("ccdig records --session llll --turn 1"),
+        ],
+        "a prompt and a reply",
+    )?;
+    check_eq(
+        &read_matches(&history, &SESSIONS)?,
+        &vec![Value::Null, Value::Null, Value::Null],
+        "without a search",
+    )?;
+    // The command lists the record that matched.
+    let ran = history.run_week(&["records", "--session", "llll", "--turn", "1"]);
+    check_eq(&ran.out.contains("The cloud says yes."), &true, &ran.out)?;
+    Ok(())
+}
+
+#[test]
+fn read_match_adds_the_type_of_a_tool_match_and_the_subagents() -> TestResult {
+    let history = history_with_tool_mentions()?;
+    for (extra, want) in [
+        (
+            &["--type", "call,result"][..],
+            "ccdig records --session tttt --turn 1 --type prompt,reply,call",
+        ),
+        (
+            &["--type", "reply", "--subagents"][..],
+            "ccdig records --session tttt --subagents --turn 0",
+        ),
+    ] {
+        let mut args = vec!["sessions", "--session", "tttt", "--igrep", "cloud"];
+        args.extend_from_slice(extra);
+        check_eq(
+            &read_matches(&history, &args)?,
+            &vec![json!(want)],
+            &args.join(" "),
+        )?;
+        let mut run: Vec<&str> = want.split(' ').skip(1).collect();
+        run.extend(["--igrep", "cloud"]);
+        let found = history.run_week(&run);
+        check_eq(&found.code, &0, &found.err)?;
+        check_eq(&found.out.is_empty(), &false, &run.join(" "))?;
+    }
+    Ok(())
+}
+
+#[test]
+fn the_read_match_column_shows_only_when_fields_names_it() -> TestResult {
+    let history = history_with_mentions()?;
+    let mut args = SESSIONS.to_vec();
+    args.extend(["--igrep", "cloud", "--format", "md"]);
+    let all = history.run_week(&args).out;
+    check_eq(&all.contains("Read match"), &false, &all)?;
+    args.extend(["--fields", "session_id,read_match"]);
+    let named = history.run_week(&args).out;
+    check_eq(
+        &named.contains("| Session | Read match |\n| --- | --- |\n| `kkkk` | `ccdig records --session kkkk --turn 1` |"),
+        &true,
+        &named,
+    )?;
     Ok(())
 }

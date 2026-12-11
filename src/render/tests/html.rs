@@ -9,8 +9,8 @@ use super::{
     found, outcome, reply_at, result_at, sample_groups, sample_session, tokyo,
 };
 use crate::record::{
-    FirstMatch, Group, Head, Prompt, Reply, Search, Session, Spawned, Summary, ToolCall,
-    ToolResult, Turn,
+    FirstMatch, Group, Head, MatchCounts, Prompt, Reply, Search, Session, Spawned, Summary,
+    ToolCall, ToolResult, Turn,
 };
 use crate::redact::Counts;
 use crate::render::html::{Masking, records, sessions, stats};
@@ -28,6 +28,7 @@ fn page(turns: &[Turn]) -> Result<String, Box<dyn Error>> {
         &Fields::default(),
         Lang::En,
         &Masking::On(Vec::new()),
+        0,
     )?)
 }
 
@@ -256,6 +257,7 @@ fn each_record_has_an_id_from_its_line_or_its_place() -> TestResult {
         &fields(&[], &["source"]),
         Lang::En,
         &Masking::On(Vec::new()),
+        0,
     )?;
     check_eq(
         &ids(&hidden),
@@ -331,6 +333,7 @@ fn a_section_names_its_branch_and_the_span_of_the_records_shown() -> TestResult 
         &fields(&[], &["git_branch", "timestamp"]),
         Lang::En,
         &Masking::On(Vec::new()),
+        0,
     )?;
     for (what, markup) in [
         ("the branch", "<dt>Branch"),
@@ -515,7 +518,7 @@ fn the_page_shows_each_part_fields_keeps() -> TestResult {
     ] {
         snapshot(
             &format!("render/{name}.html"),
-            &without_style(&records(&turns, &zone, &kept, Lang::En, &masking)?)?,
+            &without_style(&records(&turns, &zone, &kept, Lang::En, &masking, 0)?)?,
         )?;
     }
     Ok(())
@@ -531,6 +534,7 @@ fn the_page_in_japanese() -> TestResult {
             &Fields::default(),
             Lang::Ja,
             &Masking::Off,
+            0,
         )?)?,
     )
 }
@@ -746,16 +750,16 @@ fn stats_by_a_key_without_a_value_leave_its_cell_empty() -> TestResult {
 fn searched_session() -> Result<Session, Box<dyn Error>> {
     let first = sample_session()?;
     Ok(Session {
-        match_count: Some(2),
-        matched_types: vec!["reply", "reply"],
+        match_counts: Some(MatchCounts(vec![("reply", 2)])),
         first_match: Some(FirstMatch {
             kind: "reply",
             timestamp: first.started_at,
+            turn: 0,
             line: Some(3),
             text: "use <b>bold</b>\nsecond line".to_owned(),
             spans: vec![[4, 15]],
         }),
-        title: "<script>x</script>".to_owned(),
+        titles: vec!["<script>x</script>".to_owned()],
         ..first
     })
 }
@@ -802,7 +806,7 @@ fn fields_keep_only_the_columns_they_name() -> TestResult {
         &[searched_session()?],
         &zone,
         true,
-        &fields(&["session_id", "match_count"], &[]),
+        &fields(&["session_id", "match_counts"], &[]),
         Lang::En,
         &Masking::Off,
     )?;
@@ -828,7 +832,7 @@ fn fields_keep_only_the_columns_they_name() -> TestResult {
         &[sample_session()?],
         &zone,
         false,
-        &fields(&["match_count"], &[]),
+        &fields(&["match_counts"], &[]),
         Lang::En,
         &Masking::Off,
     )?;

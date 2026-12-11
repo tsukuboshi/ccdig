@@ -16,7 +16,7 @@ use crate::record::Kind;
 use crate::text::{Lang, escape_inline, one_line};
 
 /// The columns of the `sessions` table, in the order they are shown.
-pub const SESSION_COLUMNS: [Column; 12] = [
+pub const SESSION_COLUMNS: [Column; 14] = [
     Column::text("started_at", "Started", "開始"),
     Column::text("ended_at", "Ended", "終了"),
     Column::text("session_id", "Session", "セッション"),
@@ -24,11 +24,13 @@ pub const SESSION_COLUMNS: [Column; 12] = [
     Column::text("cwd", "Cwd", "作業ディレクトリ"),
     Column::text("git_branch", "Branch", "ブランチ"),
     Column::number("prompt_count", "Prompts", "プロンプト数"),
-    Column::number("match_count", "Matches", "一致数"),
+    Column::number("match_counts", "Matches", "一致数"),
     Column::text("first_match", "First match", "最初の一致"),
+    Column::named("read_match", "Read match", "続きを読むコマンド"),
     Column::text("models", "Models", "モデル"),
+    Column::named("commits", "Commits", "コミット"),
     Column::text("first_prompt", "First prompt", "最初のプロンプト"),
-    Column::text("session_title", "Title", "タイトル"),
+    Column::text("session_titles", "Title", "タイトル"),
 ];
 
 /// The Japanese headings of the `stats` columns, by key. In English a
@@ -81,6 +83,8 @@ pub struct Column {
     pub ja: &'static str,
     /// The key `--fields` names it by.
     pub key: &'static str,
+    /// Whether the column is shown only when `--fields` names it.
+    pub named: bool,
     /// Whether the column holds a number, aligned right.
     pub number: bool,
 }
@@ -120,12 +124,21 @@ impl Column {
         }
     }
 
+    /// A column of text shown only when `--fields` names it.
+    const fn named(key: &'static str, en: &'static str, ja: &'static str) -> Self {
+        Self {
+            named: true,
+            ..Self::text(key, en, ja)
+        }
+    }
+
     /// A column of numbers.
     const fn number(key: &'static str, en: &'static str, ja: &'static str) -> Self {
         Self {
             en,
             ja,
             key,
+            named: false,
             number: true,
         }
     }
@@ -136,6 +149,7 @@ impl Column {
             en,
             ja,
             key,
+            named: false,
             number: false,
         }
     }
@@ -146,6 +160,34 @@ impl Column {
 /// session without one, so it is never empty.
 pub fn title(lang: Lang, title: &str) -> String {
     escape_inline(&plain_title(lang, title))
+}
+
+/// `titles` made safe for a table cell, as `title` makes one.
+pub fn titles(lang: Lang, titles: &[String], all: bool) -> String {
+    escape_inline(&plain_titles(lang, titles, all))
+}
+
+/// `titles` as the Title column of `sessions` shows them, each as
+/// `plain_title` writes it: the first and the last, the one when they are
+/// the same, or with `all`, every one, joined by arrows.
+pub fn plain_titles(lang: Lang, titles: &[String], all: bool) -> String {
+    let shown: Vec<&String> = if all {
+        titles.iter().collect()
+    } else {
+        match (titles.first(), titles.last()) {
+            (Some(first), Some(last)) if first != last => vec![first, last],
+            (Some(first), _) => vec![first],
+            (None, _) => Vec::new(),
+        }
+    };
+    if shown.is_empty() {
+        return plain_title(lang, "");
+    }
+    shown
+        .iter()
+        .map(|title| plain_title(lang, title))
+        .collect::<Vec<_>>()
+        .join(" \u{2192} ")
 }
 
 /// `title` on one line, or the words for a session without one, so it is
@@ -274,8 +316,9 @@ pub const fn records_title(lang: Lang) -> &'static str {
 }
 
 /// The count of `records`: how many records a search matched, with how
-/// many are each of `types` after the number, how many `--around` added
-/// as context, and how many calls show their results.
+/// many are each of `types` after the number, how many `--around-records`
+/// or `--around-turns` added as context, and how many calls show their
+/// results.
 pub fn record_count(
     lang: Lang,
     matched: usize,
@@ -502,7 +545,8 @@ pub const fn picked(lang: Lang) -> &'static str {
     }
 }
 
-/// What follows the heading of a record `--around` added as context.
+/// What follows the heading of a record `--around-records` or
+/// `--around-turns` added as context.
 pub const fn context(lang: Lang) -> &'static str {
     match lang {
         Lang::En => "(context)",
@@ -645,6 +689,18 @@ pub const fn after(lang: Lang) -> &'static str {
     match lang {
         Lang::En => "  - previous reply: ",
         Lang::Ja => "  - 直前の返答: ",
+    }
+}
+
+/// The line that ends a document of records for the `count` records that
+/// did not fit in `--max-chars`.
+pub fn records_omitted(lang: Lang, count: usize) -> String {
+    match lang {
+        Lang::En if count == 1 => "(1 more record omitted; raise --max-chars)".to_owned(),
+        Lang::En => format!("({count} more records omitted; raise --max-chars)"),
+        Lang::Ja => {
+            format!("(ほか {count} 件のレコードを省略。--max-chars を上げると表示されます)")
+        }
     }
 }
 

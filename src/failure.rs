@@ -5,9 +5,17 @@ use std::io;
 /// An error that stops a command. The message is printed after `ccdig: `.
 #[derive(Debug, thiserror::Error)]
 pub enum Failure {
-    /// `--around` is given without a pattern for it to find.
-    #[error("--around needs --grep or --igrep with a pattern that does not start with !")]
-    AroundNeedsGrep,
+    /// `--around-records`, `--around-turns`, or `--around-lines` is given
+    /// without a pattern for it to find.
+    #[error("{flag} needs --grep or --igrep with a pattern that does not start with !")]
+    AroundNeedsGrep {
+        /// The flag.
+        flag: &'static str,
+    },
+    /// `--around-records` and `--around-turns` are both given, which keep
+    /// context in two ways.
+    #[error("--around-records cannot be used with --around-turns")]
+    AroundRecordsWithTurns,
     /// `stats --by grep` is given without a pattern to group by.
     #[error("--by grep needs --grep or --igrep with a pattern that does not start with !")]
     ByGrepNeedsGrep,
@@ -38,9 +46,6 @@ pub enum Failure {
         /// What it was given.
         given: String,
     },
-    /// `--context` is given without a pattern for it to find.
-    #[error("--context needs --grep or --igrep with a pattern that does not start with !")]
-    ContextNeedsGrep,
     /// The digest limits are not both positive.
     #[error("--max-prompt-chars and --max-session-chars must be positive")]
     DigestLimitNotPositive,
@@ -100,9 +105,9 @@ pub enum Failure {
         #[source]
         source: io::Error,
     },
-    /// `--final` is given with `--around`, which keeps the records next
+    /// `--final` is given with `--around-records`, which keeps the records next
     /// to a reply before its file tells whether it is the last of its turn.
-    #[error("--final cannot be used with --around")]
+    #[error("--final cannot be used with --around-records")]
     FinalWithAround,
     /// `--grep` is not a valid regular expression.
     #[error("parse grep: {0}")]
@@ -197,9 +202,13 @@ pub enum Failure {
     /// `--since` and `--until` describe an empty range.
     #[error("since is after until")]
     SinceAfterUntil,
-    /// `sessions --sort matches` is given without a pattern to count.
-    #[error("--sort matches needs --grep or --igrep with a pattern that does not start with !")]
-    SortNeedsGrep,
+    /// `sessions --sort` by the matches is given without a pattern to
+    /// count.
+    #[error("{sort} needs --grep or --igrep with a pattern that does not start with !")]
+    SortNeedsGrep {
+        /// `--sort` and the order, as typed.
+        sort: &'static str,
+    },
     /// `stats --sort` orders by tokens that no record `--type` picks
     /// carries.
     #[error("--sort {sort} needs --type reply, call, or thinking")]
@@ -219,9 +228,9 @@ pub enum Failure {
     /// or the two describe an empty range: the message, which names them.
     #[error("{0}")]
     Started(String),
-    /// `--superseded` is given with `--around`, which keeps the records
+    /// `--superseded` is given with `--around-records`, which keeps the records
     /// next to a prompt before its file tells whether it was sent again.
-    #[error("--superseded cannot be used with --around")]
+    #[error("--superseded cannot be used with --around-records")]
     SupersededWithAround,
     /// A time cannot be formatted, such as one outside the supported years.
     #[error("format time: {0}")]

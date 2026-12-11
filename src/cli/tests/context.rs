@@ -1,4 +1,4 @@
-//! Tests for `--context`: the lines of a record that match `--grep`, with
+//! Tests for `--around-lines`: the lines of a record that match `--grep`, with
 //! the lines around them.
 
 use core::error::Error;
@@ -82,7 +82,7 @@ fn context_lists_the_matched_lines_of_a_reply_with_the_lines_around_them() -> Te
                 "reply",
                 "--igrep",
                 "cloud edition",
-                "--context",
+                "--around-lines",
                 context,
             ],
         )?;
@@ -141,10 +141,45 @@ fn a_search_that_only_leaves_records_out_lists_no_lines() -> TestResult {
 }
 
 #[test]
+fn context_is_no_flag_any_more() -> TestResult {
+    let history = history_with_long_records()?;
+    let ran = history.run_week(&["records", "--igrep", "cloud", "--context", "1"]);
+    check_eq(&ran.code, &1, "exit")?;
+    check_eq(
+        ran.err.as_str(),
+        "ccdig: unexpected argument '--context' found\n",
+        "error",
+    )?;
+    Ok(())
+}
+
+#[test]
+fn around_lines_stands_under_records_next_to_around_records() -> TestResult {
+    let history = history_with_long_records()?;
+    let help = history.run(&["records", "--help"]).out;
+    // The lines under the Records heading, up to the next heading.
+    let lines: Vec<&str> = help
+        .lines()
+        .skip_while(|line| *line != "Records:")
+        .skip(1)
+        .take_while(|line| line.is_empty() || line.starts_with(' '))
+        .collect();
+    let records = lines.join("\n");
+    for flag in [
+        "--around-records <N>",
+        "--around-turns <N>",
+        "--around-lines <N>",
+    ] {
+        check_eq(&records.contains(flag), &true, &help)?;
+    }
+    Ok(())
+}
+
+#[test]
 fn context_without_a_pattern_to_find_is_an_error() -> TestResult {
     let history = history_with_long_records()?;
     for extra in [&[][..], &["--grep", "!WIP"][..]] {
-        let mut args = vec!["records", "--context", "2"];
+        let mut args = vec!["records", "--around-lines", "2"];
         args.extend_from_slice(extra);
         let ran = history.run_week(&args);
         let name = args.join(" ");
@@ -152,7 +187,7 @@ fn context_without_a_pattern_to_find_is_an_error() -> TestResult {
         check_eq(ran.out.as_str(), "", &name)?;
         check_eq(
             ran.err.as_str(),
-            "ccdig: --context needs --grep or --igrep with a pattern that does not start with !\n",
+            "ccdig: --around-lines needs --grep or --igrep with a pattern that does not start with !\n",
             &name,
         )?;
     }
@@ -172,7 +207,7 @@ fn context_splits_each_string_of_a_call_s_input_and_a_result_into_lines() -> Tes
             "call,result",
             "--grep",
             "cloud edition",
-            "--context",
+            "--around-lines",
             "1",
         ],
     )?;
@@ -206,7 +241,7 @@ fn markdown_prints_the_matched_lines_in_place_of_the_whole_text() -> TestResult 
         "reply,call,result",
         "--igrep",
         "cloud edition",
-        "--context",
+        "--around-lines",
         "1",
         "--format",
         "md",
@@ -227,7 +262,7 @@ fn a_match_no_single_line_holds_lists_no_lines_and_prints_the_whole_text() -> Te
             kind,
             "--grep",
             pattern,
-            "--context",
+            "--around-lines",
             "1",
         ];
         let got = records(&history, &args)?;
@@ -245,7 +280,7 @@ fn a_match_no_single_line_holds_lists_no_lines_and_prints_the_whole_text() -> Te
         "reply",
         "--grep",
         r"left out\.\nline four",
-        "--context",
+        "--around-lines",
         "1",
         "--format",
         "md",
@@ -265,7 +300,7 @@ fn tool_chars_cuts_the_lines_of_a_call_s_input_too() -> TestResult {
         "call",
         "--grep",
         "cloud edition",
-        "--context",
+        "--around-lines",
         "0",
         "--tool-chars",
         "9",
@@ -294,7 +329,7 @@ fn a_cut_line_keeps_only_the_spans_of_what_it_keeps() -> TestResult {
             "call",
             "--grep",
             "cloud|edition",
-            "--context",
+            "--around-lines",
             "0",
             "--tool-chars",
             "9",
@@ -332,7 +367,7 @@ fn context_reads_only_the_strings_of_a_call_s_input() -> TestResult {
             "call",
             "--grep",
             "cloud",
-            "--context",
+            "--around-lines",
             "1",
         ],
     )?;
@@ -367,7 +402,7 @@ fn a_secret_in_a_key_of_a_call_s_input_is_masked_in_the_input_and_the_lines() ->
             "call",
             "--grep",
             "needle",
-            "--context",
+            "--around-lines",
             "0",
             "--format",
             format,
@@ -399,7 +434,7 @@ fn a_key_that_could_read_as_a_path_is_quoted_in_the_field() -> TestResult {
             "call",
             "--grep",
             "deploy",
-            "--context",
+            "--around-lines",
             "0",
         ],
     )?;
@@ -426,7 +461,7 @@ fn the_page_marks_the_matched_lines_in_place_of_the_whole_text() -> TestResult {
         "reply,call,result",
         "--igrep",
         "cloud edition",
-        "--context",
+        "--around-lines",
         "1",
         "--format",
         "html",

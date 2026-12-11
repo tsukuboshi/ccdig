@@ -158,14 +158,14 @@ fn fields_names_an_unknown_key() -> TestResult {
     for (args, want) in [
         (
             &["sessions", "--fields", "txt"][..],
-            "ccdig: --fields: unknown key \"txt\": use agent, session_id, session_title, project, cwd, git_branch, file, mtime, started_at, ended_at, prompt_count, first_prompt, match_count, first_match, usage, models, resume, or resume_unavailable\n",
+            "ccdig: --fields: unknown key \"txt\": use agent, session_id, session_titles, project, cwd, git_branch, file, mtime, started_at, ended_at, prompt_count, first_prompt, match_counts, first_match, read_match, usage, models, commits, resume, or resume_unavailable\n",
         ),
         (
-            &["sessions", "--fields", "!session_title,!txt"][..],
-            "ccdig: --fields: unknown key \"txt\": use agent, session_id, session_title, project, cwd, git_branch, file, mtime, started_at, ended_at, prompt_count, first_prompt, match_count, first_match, usage, models, resume, or resume_unavailable\n",
+            &["sessions", "--fields", "!session_titles,!txt"][..],
+            "ccdig: --fields: unknown key \"txt\": use agent, session_id, session_titles, project, cwd, git_branch, file, mtime, started_at, ended_at, prompt_count, first_prompt, match_counts, first_match, read_match, usage, models, commits, resume, or resume_unavailable\n",
         ),
         (
-            &["sessions", "--fields", "first_prompt,title"][..],
+            &["records", "--fields", "text,title"][..],
             "ccdig: --fields: \"title\" is now \"session_title\"\n",
         ),
         (
@@ -252,7 +252,7 @@ fn fields_picks_what_markdown_shows_by_the_same_keys() -> TestResult {
         "--format",
         "md",
         "--fields",
-        "session_id,session_title",
+        "session_id,session_titles",
     ]);
     check_eq(&sessions.code, &0, &sessions.err)?;
     check_eq(
@@ -305,7 +305,7 @@ fn markdown_leaves_out_a_table_with_no_column_and_shows_matches_on_their_own() -
         "prompt",
         "--igrep",
         "weekly",
-        "--context",
+        "--around-lines",
         "0",
         "--format",
         "md",
@@ -357,5 +357,42 @@ fn records_carry_the_claude_code_version_unless_fields_leaves_it_out() -> TestRe
         &false,
         "left out",
     )?;
+    Ok(())
+}
+
+#[test]
+fn markdown_and_html_leave_out_the_session_heading_with_its_key() -> TestResult {
+    let history = History::new("root")?;
+    history.write(
+        "-Users-alice-blog/wwww.jsonl",
+        fixture_time()?,
+        &[
+            r#"{"type":"user","uuid":"w-1","sessionId":"wwww","timestamp":"2026-10-16T00:00:00Z","message":{"role":"user","content":"a second session"}}"#,
+        ],
+    )?;
+    // The history holds two sessions of its own in the week, and this one.
+    for (fields, headings, rules) in [
+        ("", 3_usize, 0_usize),
+        ("!session_title", 0, 2),
+        ("text", 0, 2),
+    ] {
+        let mut args = vec!["records", "--format", "md"];
+        if !fields.is_empty() {
+            args.extend(["--fields", fields]);
+        }
+        let ran = history.run_week(&args);
+        check_eq(&ran.code, &0, &ran.err)?;
+        check_eq(
+            &(
+                ran.out.matches("\n## ").count(),
+                ran.out.matches("\n---\n").count(),
+            ),
+            &(headings, rules),
+            &ran.out,
+        )?;
+    }
+    let page = history.run_week(&["records", "--format", "html", "--fields", "!session_title"]);
+    check_eq(&page.code, &0, &page.err)?;
+    check_eq(&page.out.contains("<h2>"), &false, &page.out)?;
     Ok(())
 }

@@ -476,6 +476,10 @@ fn stats_rejects_what_would_change_what_it_counts() -> TestResult {
             "ccdig: --grep and --igrep are both given plan, which --by grep would write as one group; give it to one of them",
         ),
         (
+            &["--type", "prompt", "--final", "true"][..],
+            "ccdig: --final needs --type reply",
+        ),
+        (
             &["--type", "prompt", "--fields", "count,usage"][..],
             "ccdig: --fields usage needs --type reply, call, or thinking",
         ),
@@ -500,12 +504,12 @@ fn stats_rejects_what_would_change_what_it_counts() -> TestResult {
             "ccdig: --tool needs --type call or result",
         ),
         (
-            &["--around", "1"][..],
-            "ccdig: unexpected argument '--around'",
+            &["--around-records", "1"][..],
+            "ccdig: unexpected argument '--around-records'",
         ),
         (
-            &["--context", "1"][..],
-            "ccdig: unexpected argument '--context'",
+            &["--around-lines", "1"][..],
+            "ccdig: unexpected argument '--around-lines'",
         ),
         (
             &["--message-chars", "1"][..],
@@ -686,5 +690,73 @@ fn by_command_groups_the_bash_calls_by_the_head_of_their_command() -> TestResult
         &"ccdig: --by command needs --type call\n",
         "only calls have a command",
     )?;
+    Ok(())
+}
+
+/// A history with a session `tttt` of two turns: the first has a reply
+/// before its last, the second only its last.
+fn turns() -> Result<History, Box<dyn Error>> {
+    let history = History::new("root")?;
+    let prompt = |uuid: &str, at: &str, text: &str| {
+        format!(
+            r#"{{"type":"user","uuid":"{uuid}","sessionId":"tttt","timestamp":"{at}","message":{{"role":"user","content":"{text}"}}}}"#
+        )
+    };
+    let reply = |uuid: &str, at: &str, text: &str| {
+        format!(
+            r#"{{"type":"assistant","uuid":"{uuid}","sessionId":"tttt","timestamp":"{at}","message":{{"content":[{{"type":"text","text":"{text}"}}]}}}}"#
+        )
+    };
+    history.write(
+        "-Users-alice-blog/tttt.jsonl",
+        fixture_time()?,
+        &[
+            &prompt("t-1", "2026-10-15T00:00:00Z", "first"),
+            &reply("t-2", "2026-10-15T00:00:10Z", "a"),
+            &reply("t-3", "2026-10-15T00:00:20Z", "bb"),
+            &prompt("t-4", "2026-10-15T00:01:00Z", "second"),
+            &reply("t-5", "2026-10-15T00:01:10Z", "ccc"),
+        ],
+    )?;
+    Ok(history)
+}
+
+#[test]
+fn final_and_turn_count_what_records_lists_with_them() -> TestResult {
+    let history = turns()?;
+    for (args, want) in [
+        (
+            &["--type", "reply", "--final", "true"][..],
+            json!([2_u64, 5_u64]),
+        ),
+        (
+            &["--type", "reply", "--final", "false"][..],
+            json!([1_u64, 1_u64]),
+        ),
+        (
+            &["--type", "prompt,reply", "--turn", "2"][..],
+            json!([2_u64, 9_u64]),
+        ),
+        (
+            &["--type", "prompt,reply", "--turn", "!1", "--final", "true"][..],
+            json!([2_u64, 9_u64]),
+        ),
+    ] {
+        let mut full = vec!["stats", "--session", "tttt", "--fields", "count,chars"];
+        full.extend_from_slice(args);
+        let lines = json_lines(history.run_week(&full))?;
+        let got = pick(&lines, &["count", "chars"]);
+        check_eq(&got, &vec![want], &format!("{args:?}"))?;
+        let mut listed = vec!["records", "--session", "tttt"];
+        listed.extend_from_slice(args);
+        let records = json_lines(history.run_week(&listed))?;
+        check_eq(
+            &json!(records.len()),
+            got.first()
+                .and_then(|pair| pair.get(0))
+                .unwrap_or(&Value::Null),
+            &format!("records {args:?}"),
+        )?;
+    }
     Ok(())
 }

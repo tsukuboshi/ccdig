@@ -3,6 +3,7 @@
 //! answered through a dialog.
 
 pub mod command;
+pub mod commit;
 pub mod denial;
 pub mod human;
 pub mod response;

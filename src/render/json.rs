@@ -6,7 +6,7 @@ use serde_json::Value;
 use crate::failure::Failure;
 
 /// The version of the JSON envelope and the record keys.
-pub const SCHEMA_VERSION: u32 = 20;
+pub const SCHEMA_VERSION: u32 = 24;
 
 /// The JSON document: the records with the schema and filter versions,
 /// the ccdig version, and how the run was asked for.
@@ -71,6 +71,12 @@ impl Fields {
     pub fn keeps(&self, key: &str) -> bool {
         (self.include.is_empty() || self.include.iter().any(|name| name == key))
             && !self.exclude.iter().any(|name| name == key)
+    }
+
+    /// Whether `--fields` names `key` without a leading `!`, as asking for
+    /// all of it.
+    pub fn names(&self, key: &str) -> bool {
+        self.include.iter().any(|name| name == key)
     }
 
     /// `item` as JSON with only the keys kept.

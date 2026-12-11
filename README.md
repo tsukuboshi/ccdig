@@ -76,6 +76,10 @@ ccdig records --session 1a2b --type reply --message-chars 1500 --format md
 # Read on where the cut left off
 ccdig records --session 1a2b --turn 76 --type reply --message-chars 1501-3000 --format md
 
+# Pick up another session: what was asked, the last of a prompt sent
+# again, and what each turn came to
+ccdig records --session 1a2b --type prompt,reply --final true --superseded false --format md
+
 # The flags given every time, kept in a shell function: ccread --session 1a2b
 ccread() { ccdig records --type reply --message-chars 1500 --format md "$@"; }
 ```
@@ -89,7 +93,7 @@ keeps the tokens of reading the results down. `--igrep` ignores case,
 `--grep` does not, and a pattern with a leading `!` leaves out the
 records it matches.
 Find the sessions that matched most with `sessions` first, then read
-around each match with `records --around` to follow the prompts and
+around each match with `records --around-records` to follow the prompts and
 replies of the time as they went. `--started-since` and
 `--started-until` list the sessions started in a week by their first
 prompts, and `--project .` keeps those of the current directory.
@@ -98,12 +102,25 @@ Search the edits and writes by path, and it finds the sessions that
 changed a file and when, to check later which request a change came from.
 
 ```sh
-# The sessions that mention "deploy" most, with the line each first matched
-ccdig sessions --session '!current' --igrep deploy --sort matches \
+# The sessions whose prompts mention "deploy" most, with the line each
+# first matched; a session that only quoted it in a reply comes later
+ccdig sessions --session '!current' --igrep deploy --sort prompt-matches \
   --fields '!usage' --limit 10
+
+# A narrow table of the sessions that mention "deploy": the columns
+# --fields names, without the project and the directory each repeats
+ccdig sessions --igrep deploy --fields session_id,match_counts,first_match,session_titles \
+  --format md
+
+# The sessions of a repository that moved, as from ~/work/blog to
+# ~/src/blog, in both places, by the part of the directory name they share
+ccdig sessions --project blog --format md
 
 # The sessions that mention both "deploy" and "rollback", each in any record
 ccdig sessions --igrep deploy --igrep rollback --grep-mode all --format md
+
+# The sessions that mention "box" as a word, not "inbox" or "sandbox"
+ccdig sessions --igrep '\bbox\b' --format md
 
 # The sessions of the current directory started in a week, with the pastes
 # in their first prompts kept as written
@@ -111,10 +128,14 @@ ccdig sessions --project . --started-since 2026-10-05 --started-until 2026-10-11
   --pastes keep --format md
 
 # In the session found, the records that matched and 2 before and after
-ccdig records --session b799 --igrep deploy --around 2 --format md
+ccdig records --session b799 --igrep deploy --around-records 2 --format md
+
+# The turns where the final replies mention "deploy", and 1 turn before and after
+ccdig records --session b799 --type prompt,reply --final true --igrep deploy \
+  --around-turns 1 --format md
 
 # Of a long reply, only the lines that matched and 1 line around each
-ccdig records --type reply --igrep deploy --context 1 --format md
+ccdig records --type reply --igrep deploy --around-lines 1 --format md
 
 # The other sessions' prompts, replies, and tool calls on deploying,
 # but not those that mention WIP in capitals, 20 at most
@@ -126,6 +147,10 @@ ccdig records --session '!current' --type prompt,reply,call --igrep deploy \
 ccdig records --session '!current' --type prompt,reply,call --igrep deploy \
   --message-chars 500 --tool-chars 200 \
   --fields '!agent,!session_title,!project,!cwd,!git_branch'
+
+# A session as its prompts and final replies, up to 20000 characters of
+# text, saying on stderr how many records did not fit
+ccdig records --session b799 --type prompt,reply --final true --max-chars 20000
 
 # The calls that changed src/main.rs, with the session, time, and tool
 ccdig records --touched src/main.rs --fields session_id,timestamp,tool
@@ -238,8 +263,8 @@ ccdig stats --by skill --type reply,call --since 2026-10-01 --sort output
 
 # How many minutes each session of a month ran, from the times as seconds
 ccdig sessions --since 2026-10-01 --until 2026-10-31 --time-format unix \
-  --fields session_title,started_at,ended_at |
-  jq '{session_title, minutes: ((.ended_at - .started_at) / 60 | floor)}'
+  --fields session_titles,started_at,ended_at |
+  jq '{title: .session_titles[-1], minutes: ((.ended_at - .started_at) / 60 | floor)}'
 
 # A month's counts from a copy of the transcripts, as JSON for a script
 ccdig stats --by project,month --since 2026-10-01 --until 2026-10-31 \
@@ -293,9 +318,9 @@ ccdig records --kind plan --fields session_title,approved,text | jq 'select(.app
 
 | Command | Lists | Own options |
 | --- | --- | --- |
-| `records` | One record per prompt, reply, tool call, tool result, summary, or thinking block, of the kinds `--type` picks, in the order they were written | `--type`, `--tool`, `--touched`, `--status`, `--denial`, `--skill`, `--kind`, `--superseded`, `--subagents`, `--turn`, `--around`, `--context`, `--format`, `--fields`, `--message-chars`, `--tool-chars`, `--no-preview` |
+| `records` | One record per prompt, reply, tool call, tool result, summary, or thinking block, of the kinds `--type` picks, in the order they were written | `--type`, `--tool`, `--touched`, `--status`, `--denial`, `--skill`, `--kind`, `--superseded`, `--subagents`, `--turn`, `--around-records`, `--around-turns`, `--around-lines`, `--format`, `--fields`, `--max-chars`, `--message-chars`, `--tool-chars`, `--no-preview` |
 | `sessions` | One record per session with a selected prompt | `--type`, `--subagents`, `--touched`, `--tool`, `--started-since`, `--started-until`, `--format`, `--fields`, `--sort`, `--pastes` |
-| `stats` | One record per group of the records `records` would list, by the keys `--by` names | `--by`, `--min-count`, `--type`, `--tool`, `--touched`, `--status`, `--denial`, `--skill`, `--kind`, `--superseded`, `--subagents`, `--format`, `--fields`, `--sort` |
+| `stats` | One record per group of the records `records` would list, by the keys `--by` names | `--by`, `--min-count`, `--type`, `--tool`, `--touched`, `--status`, `--denial`, `--skill`, `--kind`, `--superseded`, `--final`, `--turn`, `--subagents`, `--format`, `--fields`, `--sort` |
 | `digest` | A size-capped Markdown digest of the prompts | `--kind`, `--superseded`, `--max-prompt-chars`, `--max-session-chars` |
 | `version` | The installed version | `--format` |
 
@@ -398,20 +423,27 @@ Nine options apply to some kinds only:
   `--tool '!Bash'`. The paths are matched before masking, as
   `--project` is.
 - `--superseded` is known only once a transcript is read to the end, so
-  it cannot be used with `--around` above 0.
-- `--around N` also lists the N records before and after each record
+  it cannot be used with `--around-records` above 0.
+- `--around-records N` also lists the N records before and after each record
   `--grep` or `--igrep` matched, such as the prompt a matched reply
   answered: records of the types `--type` picks that pass every other
   filter, from the same file. They have `matched` false, and in Markdown
   `(context)` after their kind. A record a `!` pattern leaves out is not
   listed as context either. It needs a pattern without a leading `!`.
+- `--around-turns N` also lists the records of each turn with a record
+  `--grep` or `--igrep` matched, and of the N turns before and after it,
+  as `--around-records` does with records. The turns are those of the
+  matches `--final` and `--superseded` keep, and `--turn` still applies.
+  A sub-agent's records are all of turn 0, so a match there lists its
+  whole transcript. It cannot go with `--around-records`.
 
-Four options shape the output:
+Five options shape the output:
 
 | Flag | Does |
 | --- | --- |
-| `--context N` | Lists the lines `--grep` or `--igrep` matched in each record, with N lines before and after each, in `matches`. Markdown and HTML print those lines in place of the whole text: Markdown names what matched after the line numbers, and HTML marks it. Without it, JSON and JSON Lines list the matched lines alone |
+| `--around-lines N` | Lists the lines `--grep` or `--igrep` matched in each record, with N lines before and after each, in `matches`. Markdown and HTML print those lines in place of the whole text: Markdown names what matched after the line numbers, and HTML marks it. Without it, JSON and JSON Lines list the matched lines alone |
 | `--format` | `jsonl` (default) writes one JSON object per line, `json` one document, `md` Markdown to read, and `html` one page to pass on |
+| `--max-chars N` | Lists the records only while their texts add up to at most N characters, counted as `stats` counts `chars` after `--message-chars` and `--tool-chars`, with the result a call carries. The record that would go over and those after it are left out, all of them when the first goes over or only context fits, and a line on stderr, and at the end of Markdown and HTML, says how many |
 | `--message-chars N` | Keeps the first N characters of the text of each prompt, reply, and summary, followed by `… (M more characters, next: N+1-2N)`. `--message-chars FROM-TO` keeps the characters from FROM to TO, counted from 1 as `cut -c` counts, after `(K characters before) …`, so the range a cut names reads on where it left off |
 | `--tool-chars N` | Does the same to each string in a tool's input, and to each tool result's output, the one a call carries too, so a `Write` of a whole file does not fill the output. It also takes `FROM-TO`, which leaves whole a string of an input no longer than TO - FROM + 1 characters, one the cut of that many left whole, such as a file's path |
 
@@ -421,8 +453,9 @@ One record per session that has a selected prompt: the filters apply to
 the prompts. `--format` takes `jsonl` (default), `json`, `md`, or `html`.
 
 - `--grep` and `--igrep` pick the sessions whose prompts or replies they
-  match, and `match_count` says how many of them matched in each, so the
-  session that mentions a word most can be read first. `--type` picks
+  match, and `match_counts` says how many records of each type searched
+  matched in each, 0 included, as in `{"prompt": 4, "reply": 8}`, so
+  the session that mentions a word most can be read first. `--type` picks
   other types of record to search, as `records --type` does, such as
   `--type prompt,reply,call,result`, and `--subagents` adds the matches in
   the replies, calls, and results of each session's sub-agent
@@ -430,12 +463,14 @@ the prompts. `--format` takes `jsonl` (default), `json`, `md`, or `html`.
   not a prompt, so it is not searched. Both need a pattern that does not
   start with `!`. Given more than once, the patterns pick the sessions
   that match one of them; with `--grep-mode all`, those that match every
-  one, each in one of their records or several, and `match_count` still
+  one, each in one of their records or several, and `match_counts` still
   counts the records that match one. The other keys
   come from every prompt the other filters keep, as without `--grep`,
   less those a pattern with a leading `!` leaves out, and Markdown adds a
-  `Matches` column. Without a pattern that does not start
-  with `!`, `match_count` is `null`.
+  `Matches` column, such as `12 (prompt 4, reply 8)`, which leaves out
+  the types without a match, and the types when only one has some.
+  Without a pattern that does not start with `!`, `match_counts` is
+  `null`.
 - Run from inside Claude Code, a search finds the prompt that asked for
   it, so when the session ccdig runs in is listed, a line on stderr after
   the output says how to leave it out:
@@ -453,9 +488,11 @@ the prompts. `--format` takes `jsonl` (default), `json`, `md`, or `html`.
 - `first_prompt` is the first selected prompt, masked, on one line and
   cut to 200 characters, as the `text` of `first_match` is, so a session
   without a title can be told apart. A paste and its `<pasted_content>`
-  tags become `[pasted N chars]`, as in `digest`, so the words typed
-  after a paste show; `--pastes keep` keeps them as Claude Code wrote
-  them.
+  tags become `[pasted N chars: line…]`, with the first line of the paste
+  that is not blank cut to 40 characters, so the words typed after a
+  paste show and what was pasted can be told; `digest` writes
+  `[pasted N chars]` alone. `--pastes keep` keeps them as Claude Code
+  wrote them.
 - As they come from the selected prompts, `--since` and the other
   filters move `started_at`, `prompt_count`, and `first_prompt`: a
   session resumed in the range is listed from the prompt it resumed with.
@@ -484,14 +521,28 @@ the prompts. `--format` takes `jsonl` (default), `json`, `md`, or `html`.
   wrote one. A reply Claude Code wrote itself, as when a request failed,
   names `<synthetic>` and is left out. Without a response, `models` is
   `[]`.
+- `commits` lists the commits the session's Bash calls made in the range,
+  each with its `hash` and its `subject`, masked and counted by
+  `--mask-report`, as the lines `git commit` printed say them, such as
+  `[main 1a2b3c4] Add the parser`: each commit of a chain of commands, and
+  an amended commit as one more, whether the call failed or not, as a
+  hook can fail it after the commit. `--subagents` adds those of its
+  sub-agents. Markdown and HTML show them as a column only when
+  `--fields` names `commits`, as in
+  `sessions --fields session_id,session_titles,commits --format md`.
 - Markdown and HTML show `started_at`, `ended_at`, `session_id`,
   `project`, `cwd`, `git_branch`, `prompt_count`, `models`,
-  `first_prompt`, and `session_title` as a table in this order, with
-  `match_count` and `first_match` after `prompt_count` when there are
+  `first_prompt`, and `session_titles` as a table in this order, with
+  `match_counts` and `first_match` after `prompt_count` when there are
   matches. `--fields` leaves out the columns of the keys it leaves out.
+  The Title column shows the first title and the last, as
+  `Plan the move → Move the blog`, or one when they are the same, and
+  every title when `--fields` names `session_titles`.
 - `first_match` holds the first record a search matched in the
   session, so it can be judged without reading its records: its `type`,
-  `timestamp`, the `line` a pattern matched in its text, and that line,
+  `timestamp`, the `turn` of its file it is in, as `records --turn` takes
+  it, 0 in a sub-agent's transcript, the `line` a pattern matched in its
+  text, and that line,
   masked, on one line and cut to 200 characters, as `text`. When the
   match spans lines, `line` is `null` and `text` starts the whole text.
   `spans` lists where the patterns that do not start with `!` matched in
@@ -503,10 +554,20 @@ the prompts. `--format` takes `jsonl` (default), `json`, `md`, or `html`.
   `null`. Markdown adds a `First match` column next to `Matches`, with
   what matched in bold, or in a code span where the characters around it
   would keep CommonMark from reading the bold, as in `foo(bar)baz` with
-  `(bar)` matched; HTML marks it.
-- `--sort matches` lists the sessions with the most matches first, and
-  those with as many in time order; `--limit` then keeps the first N of
-  them. It needs a pattern that does not start with `!`. The default,
+  `(bar)` matched, after its turn, as in `turn 12: `; HTML marks it.
+- `read_match` is the command that reads on from the first match: the
+  records of its turn, as `ccdig records --session <id> --turn 12`, with
+  `--type prompt,reply,call` for a match in a tool call, and with
+  `--subagents --turn 0` in place of the turn for a match in a
+  sub-agent's transcript; `null` without a search. Markdown and HTML show
+  it as a column only when `--fields` names it, as in
+  `sessions --igrep deploy --fields session_id,first_match,read_match --format md`.
+- `--sort prompt-matches` lists the sessions with the most prompts
+  matched first, `--sort reply-matches` those with the most replies, and
+  `--sort total-matches` those with the most matches of every type; as
+  many of the type are ordered by the matches of every type, then by
+  time, and `--limit` then keeps the first N of them. A sort by a type
+  `--type` leaves out is an error. It needs a pattern that does not start with `!`. The default,
   `--sort time`, lists them by their first selected prompt. A resumed
   copy repeats the prompts of the session it copied, so it is placed by
   the first of those, which can put it out of the order of `started_at`.
@@ -526,14 +587,14 @@ A record has these keys, in this order:
 | --- | --- |
 | `agent` | `claude-code` |
 | `session_id` | The session ID |
-| `session_title` | The session's last title, or empty, under the name `records` and `stats --by session` give it |
+| `session_titles` | Every title the session had, each once each time it changed, in order, so the topics of a long session show; `[]` without one. A resumed or forked copy leaves out the titles that came with the records it copied, keeping the last of them when it has none of its own. `records` and `stats --by session` write the last one as `session_title` |
 | `project` | The project directory's name |
 | `cwd`, `git_branch` | Those of the first selected prompt |
 | `file` | The transcript file |
 | `mtime` | When the file was last written to |
-| `started_at`, `ended_at`, `prompt_count`, `first_prompt`, `match_count`, `first_match` | As above |
+| `started_at`, `ended_at`, `prompt_count`, `first_prompt`, `match_counts`, `first_match`, `read_match` | As above |
 | `usage` | The tokens; see Tokens |
-| `models` | As above |
+| `models`, `commits` | As above |
 | `resume`, `resume_unavailable` | As above |
 
 ### stats
@@ -607,7 +668,10 @@ ccdig stats --type prompt --kind text --igrep 'commit' --igrep '^continue' --by 
   out the columns of `usage` and `duration_ms` when they are `null` on
   every line, as `usage` is with `--by tool`. JSON and JSON Lines write
   them all the same.
-- `--around`, `--context`, `--message-chars`, and `--tool-chars`
+- `--final` and `--turn` keep the records as `records` does, so
+  `stats --type prompt,reply --final true --fields count,chars` counts
+  what `records --type prompt,reply --final true` lists.
+- `--around-records`, `--around-turns`, `--around-lines`, `--message-chars`, and `--tool-chars`
   are errors, as they would change what is counted. So are `--by subagent`
   and `--by subagent_type` without `--subagents`, which leaves out every
   sub-agent's record.
@@ -665,7 +729,7 @@ prints the version together with `schema` and `filter`, described under
 JSON envelope:
 
 ```json
-{"version":"0.1.1","schema":20,"filter":"strict-v6"}
+{"version":"0.1.1","schema":24,"filter":"strict-v6"}
 ```
 
 ## Shared options
@@ -682,7 +746,7 @@ of a repeatable flag on both sides add up.
 | `--project` | Projects whose directory name or cwd contains the value; with a leading `=`, those whose directory name is the value, or the name Claude Code gives the directory of a session started in that path, and `.` for `=` and the current directory, so a session started in a parent directory that moved under it is not one of them. `\=` starts a value that contains `=` |
 | `--session` | Sessions whose ID starts with the value, or with `current`, the session ccdig runs in |
 | `--branch` | Records on this git branch |
-| `--grep` | Records whose text matches the regular expression |
+| `--grep` | Records whose text matches the regular expression; `sessions` searches the prompts and the replies unless `--type` names other types, such as `--type prompt,reply,call,result` |
 | `--igrep` | The same, ignoring case |
 | `--grep-mode` | With `all`, records that match every `--grep` and `--igrep` pattern, not one of them (`any`, the default) |
 
@@ -733,7 +797,7 @@ masked; the Masking section lists the rules.
 
 ### Output
 
-`--limit N` prints the first N records. With `--around`, it counts the
+`--limit N` prints the first N records. With `--around-records` or `--around-turns`, it counts the
 records that matched and keeps the context after the last of them. With
 `stats`, it keeps the first N groups.
 `--format` belongs to each command; see Commands.
@@ -747,8 +811,11 @@ with the filters, so
 every record of a session repeats in JSON and JSON Lines, and
 `sessions --fields '!usage'` drops the tokens. Markdown and HTML write
 none of those keys in each record, so reading them needs no `--fields`. A key the command does not write is an error. In Markdown and
-HTML, the type in each heading and the session title always show, and a key it does
-not show, such as `usage` of `records`, changes nothing.
+HTML, the type in each heading always shows, and a key it does
+not show, such as `usage` of `records`, changes nothing. A `--fields`
+without `session_title`, as `--fields '!session_title'` or
+`--fields text`, leaves out the heading of each session too, and
+Markdown parts the sessions with `---`.
 
 `--lang ja` writes in Japanese the words Markdown, HTML, and `digest` put
 around the records: the headings, the labels, the column names, and the notes of
@@ -873,9 +940,9 @@ the first four `Prompt`, an `answer` `Answer`, and a `plan` `Plan`.
   prompt and a sub-agent's, and a leading `!` leaves turns out.
 - A reply that is only `No response requested.`, which Claude Code writes
   with the model `<synthetic>` when a turn wants no reply, is left out.
-- `matched` is `false` for a record `--around` lists next to a match, and
+- `matched` is `false` for a record `--around-records` or `--around-turns` lists next to a match, and
   `true` for every other record.
-- `matches` lists, with `--context`, the lines `--grep` or `--igrep`
+- `matches` lists, with `--around-lines`, the lines `--grep` or `--igrep`
   matched and those around them, in order: `field` is the text the line is
   in, `text` for every kind but a call, and for a call where the string is
   in its input, such as `input.command` or `input.edits[0].new_string`,
@@ -891,7 +958,7 @@ the first four `Prompt`, an `answer` `Answer`, and a `plan` `Plan`.
   and end of each line, and a match that spans
   lines, is in a call's key names, or needs the escapes of the call's
   compact JSON, such as `\\`, lists no line, and the record is printed
-  whole. Without `--context`, JSON and JSON Lines list the matched lines
+  whole. Without `--around-lines`, JSON and JSON Lines list the matched lines
   alone, and Markdown lists none, so it prints each record whole.
   `matches` is empty without a pattern that does not start with `!`.
 - `session_title_then` is the title the session had when the line was
@@ -964,7 +1031,7 @@ the first four `Prompt`, an `answer` `Answer`, and a `plan` `Plan`.
   such a reply, and
   `records --type prompt,reply --final true --format md` reads a session
   as its prompts and what each came to. `--final` cannot go with
-  `--around`, as `--superseded` cannot. The `usage` of a response whose
+  `--around-records`, as `--superseded` cannot. The `usage` of a response whose
   first record `--final true` leaves out moves to the next record of that
   response that is kept, and shows nowhere when none is.
 - `superseded` is `true` for a prompt the user sent another prompt in
@@ -1069,7 +1136,7 @@ the first four `Prompt`, an `answer` `Answer`, and a `plan` `Plan`.
 run:
 
 ```json
-{"schema":20,"filter":"strict-v6","ccdig":"0.1.1",
+{"schema":24,"filter":"strict-v6","ccdig":"0.1.1",
  "run":{"since":"2026-10-05","until":"2026-10-11","tz":"Asia/Tokyo",
         "mask":["email","user"],"mask_values":["repo","person"],
         "no_mask":false},
@@ -1090,7 +1157,7 @@ A script can check `schema` and `filter` with
 ### Markdown
 
 `records --format md` starts with how many records it lists, by type,
-how many `--around` added as context, and how many calls show their
+how many `--around-records` added as context, and how many calls show their
 results, as in
 `- Records: 7 (prompt 4, call 3) + 2 context, 3 calls with their results`,
 so an empty list reads
@@ -1111,7 +1178,7 @@ shows its `old_string` and `new_string` as one `diff` block, each line
 it takes out marked `-` and each it puts in marked `+`; nothing is
 compared, as an `Edit` holds only the text it replaces. A call shows
 its result under its input, and the
-result is not shown again on its own unless `--context` lists its matched
+result is not shown again on its own unless `--around-lines` lists its matched
 lines, or a search matched it and not its call, which then shows as
 context. `--limit` counts a result shown under its call, as JSON lists
 it, so Markdown and HTML can show fewer records than the limit. A tool's output that is a JSON object or array is indented, with
@@ -1122,7 +1189,7 @@ end of its own heading too, as in ``### 2026-10-13 10:25:01 JST - Tool call -
 heading of a sub-agent's transcript also says its type and, on one line,
 its description, as in ``- Subagent type: `Explore` ``.
 
-With `--context`, a record shows its matched lines in place of its text:
+With `--around-lines`, a record shows its matched lines in place of its text:
 each run of adjacent lines is a list item that says which lines it holds,
 and which of them matched, followed by the lines in a text block. The
 numbers stay out of the block, apart from any numbers in the text, such
@@ -1136,9 +1203,10 @@ as those of a file a tool read:
 ```
 ````
 
-Markdown and digest output treat transcript fields as untrusted: terminal
-control characters and bidi overrides become U+FFFD, metadata is flattened
-to one line, titles escape inline Markdown and HTML, and digest prompts sit
+Markdown and digest output treat transcript fields as untrusted: the C0
+control characters and DEL show as their Control Pictures, such as `␛`
+for ESC and `␍` for a lone CR, the C1 controls and bidi overrides become
+U+FFFD, metadata is flattened to one line, titles escape inline Markdown and HTML, and digest prompts sit
 in code spans.
 
 ### HTML
@@ -1170,7 +1238,7 @@ keep. A record whose line has no ID gets its place on the page, such as
   put in colored, and their `-` and `+` kept for copying.
 - Replies, thinking, and summaries are Markdown and are rendered, with
   tables and struck-through text. Prompts, inputs, and outputs show as
-  written. A record `--around` added is faded, and the lines `--context`
+  written. A record `--around-records` added is faded, and the lines `--around-lines`
   lists have the matched ones marked.
 - A long output is not cut but scrolls in its box; `--tool-chars` cuts it.
 - The page follows the system's dark mode. Printing it, or saving it as a

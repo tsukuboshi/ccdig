@@ -8,6 +8,82 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- `records --around-turns N` lists the records of each turn with a match
+  of `--grep` or `--igrep`, and of the N turns before and after it, as
+  context. Unlike `--around-records`, it goes with `--final` and
+  `--superseded`, whose matches pick the turns, and with `--turn`.
+- `stats` takes `--final` and `--turn`, so it counts the records
+  `records` lists with them, such as the size of a session read as its
+  prompts and the last reply of each turn.
+- `records --max-chars N` lists the records while their texts, counted
+  as `stats` counts `chars` after the cuts and with the result a call
+  carries, add up to at most N characters, and says on stderr, and at the
+  end of Markdown and HTML, how many more there were, so a reader with a
+  budget knows the output fits before reading it.
+- The top help has a recipe to pick up another session, with
+  `--type prompt,reply --final true --superseded false`.
+- `sessions` gives `first_match` the `turn` it is in, and writes
+  `read_match`, the `ccdig records` command that lists the records of
+  that turn, with `--type` for a match in a tool call and `--subagents`
+  for one in a sub-agent, so a session found reads on in one step.
+  Markdown and HTML put the turn before the first match, and show
+  `read_match` as a column when `--fields` names it. The schema is now
+  23.
+- `sessions` writes `commits`, the hash and the subject of each commit
+  the session's `git commit` calls made, read from the lines they
+  printed, with the subjects masked, so the work of a session can be
+  listed without jq. Markdown and HTML show them as a column when
+  `--fields` names `commits`. The schema is now 24.
+- `sessions --help` shows how to pick the columns of the table with
+  `--fields`, so a table to compare sessions can leave out the columns
+  each repeats.
+- The help of `--grep` says that `sessions` searches the prompts and the
+  replies by default, and the other types with `--type`.
+- `sessions --help` shows how `--project` finds a repository that moved,
+  in both places, by the part of the directory name they share.
+- The help of `--grep` shows how to match a whole word, as with
+  `--igrep '\bbox\b'`, which matches neither `inbox` nor `sandbox`.
+
+### Changed
+
+- `sessions` writes `match_counts`, how many records of each type the
+  search read it matched, 0 included, as in `{"prompt": 4, "reply": 8}`,
+  in place of `match_count`, and the `Matches` column of Markdown and
+  HTML breaks the count down by type, as in `12 (prompt 4, reply 8)`.
+  The schema is now 21.
+- `sessions --sort matches` is gone. `--sort prompt-matches` and
+  `--sort reply-matches` put the sessions with the most prompts or
+  replies matched first, so one that only quoted a word in a reply comes
+  later, and `--sort total-matches` counts every type, as `matches` did;
+  as many are ordered by the matches of every type, then by time.
+- `sessions` writes `session_titles`, every title a session had, each
+  once each time it changed, in place of `session_title`, the last one,
+  so a long session shows each of its topics. The Title column of
+  Markdown and HTML shows the first title and the last, as
+  `Plan the move → Move the blog`, and every title when `--fields` names
+  `session_titles`. `records` and `stats --by session` still write
+  `session_title`. The schema is now 22.
+- `sessions` folds a paste in `first_prompt` into
+  `[pasted N chars: line…]`, adding the first line of the paste that is
+  not blank, cut to 40 characters, so what was pasted can be told. The
+  digest still writes the count alone.
+- `records --around` is now `--around-records`, which names what it
+  counts. The old name is an unknown flag.
+- `records --context` is now `--around-lines`, and `records --help` lists
+  it under Records next to `--around-records`. The old name is an unknown
+  flag.
+- `records` in Markdown and HTML leaves out the heading of each session
+  when `--fields` leaves out `session_title`, as with
+  `--fields '!session_title'` or `--fields text`, as it does the other
+  lines about a session, and Markdown parts the sessions with `---`.
+- The C0 control characters and DEL show as their Control Pictures, such
+  as `␍` for a lone CR in a first prompt, in place of U+FFFD, which only
+  the C1 controls and the format characters such as bidi overrides still
+  become, in Markdown, HTML, the digest, and the `first_prompt` of
+  `sessions`.
+
 ## [0.1.1] - 2026-12-06
 
 ### Added

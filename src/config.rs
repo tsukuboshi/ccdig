@@ -36,6 +36,9 @@ pub enum Config {
         format: Format,
         /// The kinds of record to pick.
         kinds: Types,
+        /// With `--max-chars`, how many characters of text the records
+        /// listed may have between them.
+        max_chars: Option<usize>,
         /// What to read and how to report it.
         shared: Box<Shared>,
     },
@@ -96,11 +99,28 @@ impl Format {
 /// The order `sessions --sort` asks for.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub enum SessionSort {
-    /// Most matches first, then by time.
-    Matches,
+    /// Most prompts matched first, then most matches, then by time.
+    PromptMatches,
+    /// Most replies matched first, then most matches, then by time.
+    ReplyMatches,
     /// By the time of the first prompt.
     #[default]
     Time,
+    /// Most matches of every type first, then by time.
+    TotalMatches,
+}
+
+impl SessionSort {
+    /// For a sort by the matches, `--sort` as typed and the type whose
+    /// matches come first, `None` for every type; `None` for time.
+    pub const fn by_matches(self) -> Option<(&'static str, Option<&'static str>)> {
+        match self {
+            Self::PromptMatches => Some(("--sort prompt-matches", Some("prompt"))),
+            Self::ReplyMatches => Some(("--sort reply-matches", Some("reply"))),
+            Self::Time => None,
+            Self::TotalMatches => Some(("--sort total-matches", None)),
+        }
+    }
 }
 
 /// How `--mask-report` writes the counts.

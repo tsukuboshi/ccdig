@@ -10,6 +10,7 @@ pub mod mask;
 mod read;
 
 use alloc::borrow::Cow;
+use alloc::collections::BTreeSet;
 use core::mem;
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
@@ -19,7 +20,7 @@ use self::gather::{
 };
 use self::kinds::Types;
 use self::mask::{Draft, Mask};
-use self::read::{Mention, Skipped, Touches, Touching, read_file};
+use self::read::{Made, Mention, Read, Skipped, Touching, read_file};
 use crate::failure::Failure;
 use crate::filter::Query;
 use crate::record::{AGENT, Head, Outcome, Record, Search, Session, Source, Spawned, Touch};
@@ -44,6 +45,46 @@ pub struct Corpus<T> {
     pub warnings: Vec<String>,
 }
 
+/// What a search keeps next to each match, as context.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum Around {
+    /// With `--around-records`, this many records before and after it.
+    Records(usize),
+    /// With `--around-turns`, the records of its turn and of this many
+    /// turns before and after it.
+    Turns(usize),
+}
+
+/// The turns `--around-turns` keeps: those at most `around` turns from a
+/// turn with a match.
+struct TurnsNear {
+    /// How many turns away from a match a turn is kept.
+    around: usize,
+    /// The turns with a match.
+    matched: BTreeSet<usize>,
+}
+
+impl TurnsNear {
+    /// Whether `turn` is at most `around` turns from a turn with a match.
+    fn holds(&self, turn: usize) -> bool {
+        self.matched
+            .range(turn.saturating_sub(self.around)..=turn.saturating_add(self.around))
+            .next()
+            .is_some()
+    }
+
+    /// The turns near those of `matched`, at most `around` turns away.
+    fn new<I>(matched: I, around: usize) -> Self
+    where
+        I: IntoIterator<Item = usize>,
+    {
+        Self {
+            around,
+            matched: matched.into_iter().collect(),
+        }
+    }
+}
+
 /// How to read the transcripts, besides which records to pick and keep.
 #[derive(Clone, Copy, Debug, Default)]
 #[expect(
@@ -51,14 +92,16 @@ pub struct Corpus<T> {
     reason = "each bool turns on one thing to read, apart from the others"
 )]
 pub struct Reading {
-    /// With `--around`, how many records before and after a record
-    /// `--grep` matched to keep as context.
-    pub around: Option<usize>,
+    /// With `--around-records` or `--around-turns`, what to keep next to
+    /// a record `--grep` matched, as context.
+    pub around: Option<Around>,
+    /// For `sessions`: whether to read the commits the Bash calls made.
+    pub commits: bool,
     /// The kinds of record, besides those picked, whose matches of the
     /// including patterns to count, for the note that says a search would
     /// find more with `--type`; `None` not to count any.
     pub elsewhere: Option<Types>,
-    /// With `--context`, how many lines around each line `--grep` matched
+    /// With `--around-lines`, how many lines around each line `--grep` matched
     /// to list in a record's `matches`.
     pub excerpt: Option<usize>,
     /// For `stats --by grep`: whether to note in each record which of the
@@ -170,7 +213,7 @@ pub trait Select: Record {
         None
     }
 
-    /// The texts `--context` lists lines of, each named for `field`:
+    /// The texts `--around-lines` lists lines of, each named for `field`:
     /// `text` by default.
     fn grep_fields(&self) -> Vec<(String, Cow<'_, str>)> {
         vec![("text".to_owned(), self.grep_text())]
@@ -206,8 +249,8 @@ pub trait Select: Record {
         None
     }
 
-    /// What the search made of the record, which `--around` and
-    /// `--context` fill in.
+    /// What the search made of the record, which `--around-records` and
+    /// `--around-lines` fill in.
     fn search_mut(&mut self) -> &mut Search;
 
     /// Where the record's line is, whose block `gather` fills in.
@@ -288,6 +331,7 @@ impl Spot<'_> {
             timestamp: self.timestamp,
             turn: 0,
             masked: self.title_masked.clone(),
+            meta_masked: Counts::default(),
         }
     }
 
@@ -351,10 +395,12 @@ impl Started {
 }
 
 /// What each session's sub-agents found, by the session's file, which
-/// counts toward the session: the matches of `Reading::mentions` and the
-/// calls of `Reading::touches`.
+/// counts toward the session: the matches of `Reading::mentions`, the
+/// calls of `Reading::touches`, and the commits of `Reading::commits`.
 #[derive(Default)]
 struct Delegated {
+    /// The commits.
+    commits: HashMap<PathBuf, Vec<Made>>,
     /// The matches.
     mentions: HashMap<PathBuf, Vec<Mention>>,
     /// The calls that touched a path.
@@ -364,6 +410,10 @@ struct Delegated {
 impl Delegated {
     /// Adds what the sub-agents of `session` found to it.
     fn hand_over<T>(&mut self, session: &mut FileRecords<'_, T>) {
+        if let Some(theirs) = self.commits.remove(&session.file.path) {
+            session.commits.extend(theirs);
+            session.commits.sort_by_key(|made| made.timestamp.instant());
+        }
         if let Some(theirs) = self.mentions.remove(&session.file.path)
             && let Some(ref mut mentions) = session.mentions
         {
@@ -378,17 +428,17 @@ impl Delegated {
         }
     }
 
-    /// Takes `mentions` and `touches` from `file` when it is a sub-agent's,
-    /// to hand them over to its session.
-    fn take_from(
-        &mut self,
-        file: &SessionFile,
-        mentions: &mut Option<Vec<Mention>>,
-        touches: &mut Option<Touches>,
-    ) {
+    /// Takes what `read` found from `file` when it is a sub-agent's, to
+    /// hand it over to its session.
+    fn take_from<T>(&mut self, file: &SessionFile, read: &mut Read<T>) {
         let Some(ref parent) = file.parent else {
             return;
         };
+        let (mentions, touches) = (&mut read.mentions, &mut read.touches);
+        self.commits
+            .entry(parent.clone())
+            .or_default()
+            .append(&mut read.commits);
         if let Some(theirs) = mentions.take() {
             self.mentions
                 .entry(parent.clone())
@@ -487,7 +537,7 @@ where
         match read_file(file, &started, query, mask, new_picker(), reading) {
             Ok(mut read) => {
                 elsewhere.add(mem::take(&mut read.elsewhere));
-                delegated.take_from(file, &mut read.mentions, &mut read.touches);
+                delegated.take_from(file, &mut read);
                 if file.parent.is_some() {
                     own_titles.insert(file.path.clone(), read.title_masked);
                 } else if reading.subagents && !read.title.is_empty() {
@@ -508,7 +558,9 @@ where
                         modified,
                         mentions: read.mentions,
                         opened: true,
+                        commits: read.commits,
                         records: read.records,
+                        titles: read.titles,
                         touches: read.touches,
                         usage: read.usage,
                     });

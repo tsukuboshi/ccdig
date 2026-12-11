@@ -11,9 +11,9 @@ use serde_json::{Value, json};
 use super::{ALL, Root, masking};
 use crate::collect::kinds::{Prompts, Records, Types};
 use crate::collect::mask::Mask;
-use crate::collect::{Corpus, Reading, collect};
+use crate::collect::{Around, Corpus, Reading, collect};
 use crate::filter::{Query, patterns};
-use crate::record::{Record as _, Session, Turn};
+use crate::record::{MatchCounts, Record as _, Session, Turn};
 use crate::render::html::{self, Masking};
 use crate::render::json::Fields;
 use crate::testing::{TestResult, check_eq, for_all_cases, hostile_text};
@@ -102,6 +102,7 @@ fn printed(found: &Corpus<Turn>, mask: &Mask) -> Result<String, Box<dyn Error>> 
         &Fields::default(),
         Lang::En,
         &Masking::On(Vec::new()),
+        0,
     )?;
     Ok(format!(
         "{}\n{}\n{page}",
@@ -160,6 +161,7 @@ fn a_masked_value_reaches_no_record_nor_the_page_and_a_resumed_copy_adds_none() 
                     root.path(),
                     Reading {
                         around: None,
+                        commits: false,
                         elsewhere: None,
                         excerpt,
                         hits: false,
@@ -261,7 +263,7 @@ fn around_adds_only_context_and_lists_each_record_once() -> TestResult {
                 .collect()
         };
         let plain = run(None)?;
-        let wide = run(Some(around))?;
+        let wide = run(Some(Around::Records(around)))?;
         check_eq(
             &uuids(&wide.records, true),
             &uuids(&plain.records, true),
@@ -365,7 +367,11 @@ fn a_search_of_sessions_keeps_their_rows_and_counts_what_mentions_it() -> TestRe
             let want = sessions.get(index).map_or(0, |turns| {
                 turns.iter().filter(|said| said.1.contains("cloud")).count()
             });
-            check_eq(&session.match_count, &Some(want), &session.id)?;
+            check_eq(
+                &session.match_counts.as_ref().map(MatchCounts::total),
+                &Some(want),
+                &session.id,
+            )?;
             let same = plain
                 .sessions
                 .iter()
@@ -373,9 +379,9 @@ fn a_search_of_sessions_keeps_their_rows_and_counts_what_mentions_it() -> TestRe
                 .ok_or("a row the plain list lacks")?;
             check_eq(
                 &Session {
-                    match_count: None,
+                    match_counts: None,
                     first_match: None,
-                    matched_types: Vec::new(),
+                    read_match: None,
                     ..session.clone()
                 },
                 same,

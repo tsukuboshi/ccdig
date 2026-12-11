@@ -6,14 +6,14 @@ use std::path::{Path, PathBuf};
 
 use super::args::{
     Activity, Command, Common, GrepMode as ArgGrepMode, MaskKind, MaskValue, Output, Pastes,
-    Prompted, RecordType, Selection, Status, TimeFormat as TimeFormatArg, env_value, listed,
-    mask_kinds, value_names,
+    Prompted, RecordType, Selection, Status, Surroundings, TimeFormat as TimeFormatArg, Turned,
+    env_value, listed, mask_kinds, value_names,
 };
 use super::environment::Environment;
 use super::values::{self, Values};
-use crate::collect::Reading;
 use crate::collect::kinds::Types;
 use crate::collect::mask::Mask;
+use crate::collect::{Around, Reading};
 use crate::config::{Config, Format, SessionSort, Shared};
 use crate::failure::Failure;
 use crate::filter::{Filter, GrepMode, Query, names_a_path, patterns, turn_ranges};
@@ -68,12 +68,13 @@ struct CallFlags {
 /// The kind-specific filters, empty for `sessions`.
 #[derive(Default)]
 struct Narrowing {
-    /// `--around`: how many records around each match to keep.
-    around: Option<usize>,
-    /// `--context`: how many lines around each matched line to list.
+    /// `--around-records` or `--around-turns`: what to keep around each
+    /// match.
+    around: Option<Around>,
+    /// `--around-lines`: how many lines around each matched line to list.
     context: Option<usize>,
     /// How many lines around each matched line a search lists without
-    /// `--context`: none, but the lines themselves, in JSON and JSON Lines.
+    /// `--around-lines`: none, but the lines themselves, in JSON and JSON Lines.
     /// Markdown prints those lines in place of the whole text, so it lists
     /// them only when asked.
     context_by_default: Option<usize>,
@@ -114,14 +115,12 @@ struct Narrowing {
 struct RecordsFlags {
     /// `--skill` and `--subagents`.
     activity: Activity,
-    /// `--around`.
-    around: Option<usize>,
+    /// `--around-records`, `--around-turns`, and `--around-lines`.
+    around: Surroundings,
     /// The shared flags, given before and after the subcommand.
     common: Common,
-    /// `--context`.
-    context: Option<usize>,
-    /// `--final`.
-    final_reply: Option<bool>,
+    /// `--max-chars`.
+    max_chars: Option<usize>,
     /// `--message-chars`.
     message_chars: Option<String>,
     /// `--no-preview`.
@@ -134,8 +133,8 @@ struct RecordsFlags {
     selection: Selection,
     /// `--tool-chars`.
     tool_chars: Option<String>,
-    /// `--turn`.
-    turns: Vec<String>,
+    /// `--final` and `--turn`.
+    turned: Turned,
 }
 
 /// What `ccdig sessions` was given, its shared flags merged.
@@ -180,6 +179,8 @@ struct StatsFlags {
     selection: Selection,
     /// `--sort`.
     sort: Sort,
+    /// `--final` and `--turn`.
+    turned: Turned,
 }
 
 impl ResultFlags {
@@ -222,11 +223,20 @@ impl Flags {
         let grep = patterns(&self.common.grep, &self.common.igrep)?;
         let finds = !grep.include.is_empty();
         let (record_mode, sessions_all) = grep_modes(self.common.grep_mode, &narrowing, finds)?;
-        if narrowing.around.is_some() && !finds {
-            return Err(Failure::AroundNeedsGrep);
+        if let Some(around) = narrowing.around
+            && !finds
+        {
+            return Err(Failure::AroundNeedsGrep {
+                flag: match around {
+                    Around::Records(_) => "--around-records",
+                    Around::Turns(_) => "--around-turns",
+                },
+            });
         }
         if narrowing.context.is_some() && !finds {
-            return Err(Failure::ContextNeedsGrep);
+            return Err(Failure::AroundNeedsGrep {
+                flag: "--around-lines",
+            });
         }
         let range = DayRange::parse(
             self.common.since.as_deref().unwrap_or_default(),
@@ -846,29 +856,27 @@ pub fn resolve(
             activity,
             around,
             common: later,
-            context,
-            final_reply,
+            max_chars,
             message_chars,
             no_preview,
             output,
             prompted,
             selection,
             tool_chars,
-            turns,
+            turned,
         } => records_config(
             RecordsFlags {
                 activity,
                 around,
                 common: earlier.merged(later),
-                context,
-                final_reply,
+                max_chars,
                 message_chars,
                 no_preview,
                 output,
                 prompted,
                 selection,
                 tool_chars,
-                turns,
+                turned,
             },
             environment,
         ),
@@ -907,6 +915,7 @@ pub fn resolve(
             prompted,
             selection,
             sort,
+            turned,
         } => stats_config(
             StatsFlags {
                 activity,
@@ -917,6 +926,7 @@ pub fn resolve(
                 prompted,
                 selection,
                 sort: sort.into(),
+                turned,
             },
             environment,
         ),
@@ -951,6 +961,25 @@ fn digest_config(
     })
 }
 
+/// Puts in `narrowing` what `records` and `stats` keep of the turns,
+/// `--final` and `--turn` in `turned`, for the records of `kinds`.
+///
+/// # Errors
+///
+/// When `--turn` holds a value it does not take, or `--final` is given
+/// without replies.
+fn by_turns(narrowing: &mut Narrowing, turned: Turned, kinds: Types) -> Result<(), Failure> {
+    if turned.final_reply.is_some() && !kinds.replies {
+        return Err(Failure::TypeForFlag {
+            flag: "--final",
+            kinds: "reply",
+        });
+    }
+    narrowing.final_reply = turned.final_reply;
+    narrowing.turns = turn_ranges(turned.turns)?;
+    Ok(())
+}
+
 /// The configuration of `records`.
 ///
 /// # Errors
@@ -960,35 +989,43 @@ fn digest_config(
 fn records_config(given: RecordsFlags, environment: &Environment) -> Result<Config, Failure> {
     let RecordsFlags {
         activity,
-        around,
+        around:
+            Surroundings {
+                lines: context,
+                records: records_around,
+                turns: around_turns,
+            },
         common,
-        context,
-        final_reply,
+        max_chars,
         message_chars,
         no_preview,
         output,
         prompted,
         selection,
         tool_chars,
-        turns: turn_values,
+        turned,
     } = given;
-    let turns = turn_ranges(turn_values)?;
-    if around.is_some_and(|records| records > 0) && prompted.superseded.is_some() {
+    let around = match (records_around, around_turns) {
+        (Some(_), Some(_)) => return Err(Failure::AroundRecordsWithTurns),
+        (Some(records), None) => Some(Around::Records(records)),
+        (None, Some(count)) => Some(Around::Turns(count)),
+        (None, None) => None,
+    };
+    let around_records = match around {
+        Some(Around::Records(records)) => records,
+        Some(Around::Turns(_)) | None => 0,
+    };
+    if around_records > 0 && prompted.superseded.is_some() {
         return Err(Failure::SupersededWithAround);
     }
-    if around.is_some_and(|records| records > 0) && final_reply.is_some() {
+    if around_records > 0 && turned.final_reply.is_some() {
         return Err(Failure::FinalWithAround);
     }
     // Only when the kinds are the default, which a search may not
     // know leaves the tool calls out.
     let by_default = selection.types.is_empty();
-    let (kinds, picks) = picked(selection, activity, prompted)?;
-    if final_reply.is_some() && !kinds.replies {
-        return Err(Failure::TypeForFlag {
-            flag: "--final",
-            kinds: "reply",
-        });
-    }
+    let (kinds, mut picks) = picked(selection, activity, prompted)?;
+    by_turns(&mut picks, turned, kinds)?;
     let format: Format = output.format.into();
     let written = time_format(output.time_format, format)?;
     let fields = fields(output.fields, &RECORD_KEYS)?;
@@ -1005,9 +1042,7 @@ fn records_config(given: RecordsFlags, environment: &Environment) -> Result<Conf
             calls: true,
             ..Types::default()
         }),
-        final_reply,
         spawns: true,
-        turns,
         ..picks
     };
     let flags = Flags::with_env(common, environment)?;
@@ -1018,6 +1053,7 @@ fn records_config(given: RecordsFlags, environment: &Environment) -> Result<Conf
         fields,
         format,
         kinds,
+        max_chars,
         shared: Box::new(shared),
     })
 }
@@ -1089,6 +1125,7 @@ fn sessions_config(given: SessionsFlags, environment: &Environment) -> Result<Co
     shared.query.session_touched = Filter::names(given.touched);
     shared.reading.touches = touches;
     shared.reading.keep_pastes = given.pastes == Pastes::Keep;
+    shared.reading.commits = true;
     let counts = shared.reading.mentions.is_some();
     for (flagged, flag) in [
         (!given.types.is_empty(), "--type"),
@@ -1099,8 +1136,21 @@ fn sessions_config(given: SessionsFlags, environment: &Environment) -> Result<Co
             return Err(Failure::SessionFlagNeedsGrep { flag });
         }
     }
-    if given.sort == SessionSort::Matches && !counts {
-        return Err(Failure::SortNeedsGrep);
+    if let Some((sort, first)) = given.sort.by_matches() {
+        if !counts {
+            return Err(Failure::SortNeedsGrep { sort });
+        }
+        if let Some(kind) = first
+            && !shared
+                .reading
+                .mentions
+                .is_some_and(|types| types.names().contains(&kind))
+        {
+            return Err(Failure::TypeForFlag {
+                flag: sort,
+                kinds: kind,
+            });
+        }
     }
     Ok(Config::Sessions {
         fields: picked,
@@ -1131,6 +1181,7 @@ fn started_range(since: &str, until: &str, zone: &TimeZone) -> Result<DayRange, 
 fn stats_config(given: StatsFlags, environment: &Environment) -> Result<Config, Failure> {
     let subagents = given.activity.subagents;
     let (kinds, mut narrowing) = picked(given.selection, given.activity, given.prompted)?;
+    by_turns(&mut narrowing, given.turned, kinds)?;
     let format: Format = given.output.format.into();
     let written = time_format(given.output.time_format, format)?;
     let picked_fields = fields(given.output.fields, &STATS_KEYS)?;

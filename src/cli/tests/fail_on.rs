@@ -117,7 +117,7 @@ fn a_value_the_format_escapes_or_marks_up_still_stops_the_run() -> TestResult {
                 "html",
                 "--igrep",
                 "acme",
-                "--context",
+                "--around-lines",
                 "0",
                 "--fail-on",
                 "Acme about",

@@ -32,6 +32,7 @@ fn head(session: &str, time: &str) -> Result<Head, String> {
         timestamp: Stamp::parse_rfc3339(time).ok_or_else(|| format!("not RFC 3339: {time}"))?,
         turn: 0,
         masked: Counts::default(),
+        meta_masked: Counts::default(),
     })
 }
 

@@ -307,8 +307,8 @@ impl Writer<'_> {
     }
 
     /// The record at `at` in an article named by its `id`, under a heading
-    /// with its time, its turn, and its label, faded when `--around` added
-    /// it as context. A call is folded under its heading.
+    /// with its time, its turn, and its label, faded when `--around-records`
+    /// or `--around-turns` added it as context. A call is folded under its heading.
     fn item(&self, page: &mut Page, at: (usize, usize)) -> Result<(), Failure> {
         let Some(item) = self
             .view
@@ -400,18 +400,22 @@ impl Writer<'_> {
     }
 
     /// The records of section `at`, one transcript file, under a heading
-    /// that names the session and says what `fields` keeps of it.
+    /// that names the session, unless `--fields` leaves its title out, and
+    /// says what `fields` keeps of it.
     fn section(&self, page: &mut Page, at: usize) -> Result<(), Failure> {
         let Some(section) = self.view.sections.get(at) else {
             return Ok(());
         };
         page.tag(if section.parent.is_some() {
-            "<section class=\"subagent\">\n<h2>"
+            "<section class=\"subagent\">\n"
         } else {
-            "<section>\n<h2>"
+            "<section>\n"
         });
-        page.text(&words::plain_title(self.lang, section.title));
-        page.tag("</h2>\n");
+        if let Some(title) = section.title {
+            page.tag("<h2>");
+            page.text(&words::plain_title(self.lang, title));
+            page.tag("</h2>\n");
+        }
         self.facts(page, section)?;
         for item_at in 0..section.items.len() {
             self.item(page, (at, item_at))?;
@@ -445,6 +449,7 @@ pub fn records(
     fields: &Fields,
     lang: Lang,
     masking: &Masking,
+    omitted: usize,
 ) -> Result<String, Failure> {
     let view = view::records(records, fields)?;
     let mut page = Page::new();
@@ -472,6 +477,11 @@ pub fn records(
         if !writer.places.is_hosted(at) {
             writer.section(&mut page, at)?;
         }
+    }
+    if omitted > 0 {
+        page.tag("<p class=\"note\">");
+        page.text(&words::records_omitted(lang, omitted));
+        page.tag("</p>\n");
     }
     page.tag("</body>\n</html>\n");
     Ok(page.finish())
@@ -645,10 +655,28 @@ fn cell(page: &mut Page, value: Cell<'_>, zone: &TimeZone, lang: Lang) -> Result
         Cell::Code("") | Cell::Empty => {}
         Cell::Code(text) => code(page, text),
         Cell::Codes(names) => code_list(page, names),
+        Cell::Commits(commits) => {
+            for (at, made) in commits.iter().enumerate() {
+                if at > 0 {
+                    page.text(", ");
+                }
+                code(page, &made.hash);
+                page.text(" ");
+                page.text(&one_line(&made.subject));
+            }
+        }
         Cell::Count(count) => page.text(&count.to_string()),
+        Cell::Matches(counts) => page.text(&format!(
+            "{}{}",
+            counts.total(),
+            words::by_type(&counts.breakdown())
+        )),
         // The first match is on one line already, but it is collapsed again
         // as `Cell::Text` is, and its spans with it.
-        Cell::Marked(text, spans) => {
+        Cell::Marked(turn, text, spans) => {
+            if turn > 0 {
+                page.text(&format!("{}: ", words::turn(lang, turn)));
+            }
             let (line, moved) = one_line_spans(text, spans);
             marked(page, &line, &moved);
         }
@@ -661,6 +689,7 @@ fn cell(page: &mut Page, value: Cell<'_>, zone: &TimeZone, lang: Lang) -> Result
             page.tag("</time>");
         }
         Cell::Title(title) => page.text(&words::plain_title(lang, title)),
+        Cell::Titles(titles, all) => page.text(&words::plain_titles(lang, titles, all)),
         Cell::Tokens(count) => page.text(&count.to_string()),
     }
     Ok(())

@@ -224,7 +224,7 @@ fn lang_words_the_notes_of_a_cut_in_markdown() -> TestResult {
         "8",
         "--grep",
         "matched",
-        "--context",
+        "--around-lines",
         "0",
     ];
     grep.extend(WEEK);

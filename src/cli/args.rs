@@ -48,10 +48,12 @@ const KIND_FLAGS: [&str; 2] = ["--kind", "--kinds"];
                   \x20 ccdig records --session <id> --turn 76,95 --type reply --final true\n\
                   \x20 # Read on where a cut left off\n\
                   \x20 ccdig records --session <id> --turn 76 --type reply --message-chars 301-1500\n\
+                  \x20 # Pick up another session: what was asked and what each turn came to\n\
+                  \x20 ccdig records --session <id> --type prompt,reply --final true --superseded false --format md\n\
                   \n\
                   Examples:\n\
                   \x20 # Search past sessions\n\
-                  \x20 ccdig sessions --session '!current' --igrep deploy --sort matches --format md --limit 10\n\
+                  \x20 ccdig sessions --session '!current' --igrep deploy --sort prompt-matches --format md --limit 10\n\
                   \x20 # Hand context to an LLM\n\
                   \x20 ccdig digest --session 1a2b --max-session-chars 4000\n\
                   \x20 # Share a log with people\n\
@@ -61,7 +63,7 @@ const KIND_FLAGS: [&str; 2] = ["--kind", "--kinds"];
                   \x20 # Review how you use Claude Code\n\
                   \x20 ccdig records --type result --tool Bash --status error --subagents --format md\n\
                   \n\
-                  ccdig records --help lists --type, --tool, --status, --skill, --subagents, --around, and --context,\n\
+                  ccdig records --help lists --type, --tool, --status, --skill, --subagents, --around-records, and --around-lines,\n\
                   and the flags the commands share: the filters, --mask, --limit, and --format, which digest does not take.",
     disable_help_subcommand = true,
     version = concat!("v", env!("CARGO_PKG_VERSION"))
@@ -92,6 +94,75 @@ pub struct Activity {
     /// instruction a sub-agent was given is not listed.
     #[arg(long, help_heading = "Input", display_order = 41)]
     pub subagents: bool,
+}
+
+/// The flags of `records` that list what is around a match of `--grep`.
+#[derive(Args)]
+pub struct Surroundings {
+    /// List the lines --grep or --igrep matched in each record, with
+    /// this many lines before and after each, in `matches`; Markdown
+    /// and HTML print those lines in place of the whole text [default:
+    /// 0 in JSON and JSON Lines, none in Markdown and HTML].
+    #[arg(
+        id = "around_lines",
+        long = "around-lines",
+        value_name = "N",
+        help_heading = "Records",
+        display_order = 13
+    )]
+    pub lines: Option<usize>,
+    /// Also list this many records before and after each record --grep
+    /// or --igrep matched, of the types --type picks and in the same
+    /// file, with `matched` false.
+    #[arg(
+        id = "around_records",
+        long = "around-records",
+        value_name = "N",
+        help_heading = "Records",
+        display_order = 11
+    )]
+    pub records: Option<usize>,
+    /// Also list the records of the turns of each record --grep or
+    /// --igrep matched, and of this many turns before and after them,
+    /// of the types --type picks and in the same file, with `matched`
+    /// false; the matches are those --final and --superseded keep.
+    #[arg(
+        id = "around_turns",
+        long = "around-turns",
+        value_name = "N",
+        help_heading = "Records",
+        display_order = 12
+    )]
+    pub turns: Option<usize>,
+}
+
+/// The flags of `records` and `stats` that pick the replies and the
+/// records by their turns.
+#[derive(Args)]
+pub struct Turned {
+    /// Keep only the last reply of each turn, what the turn came to
+    /// (true), or only the replies before it (false); the other types
+    /// stay. Last is in the whole history, whatever the filters keep,
+    /// and in a turn still running, the last so far.
+    #[arg(
+        long = "final",
+        value_name = "BOOL",
+        help_heading = "Filters",
+        display_order = 33
+    )]
+    pub final_reply: Option<bool>,
+    /// Keep the records of these turns, numbered in each transcript
+    /// file as the headings of md and html show them: N or FROM-TO, 0
+    /// for the records before the first prompt and a sub-agent's, or
+    /// with a leading !, leave them out (comma-separated, repeatable).
+    #[arg(
+        long = "turn",
+        value_name = "N|FROM-TO",
+        value_delimiter = ',',
+        help_heading = "Filters",
+        display_order = 35
+    )]
+    pub turns: Vec<String>,
 }
 
 /// The flags of `records`, `stats`, and `digest` that pick the prompts by
@@ -242,10 +313,10 @@ pub enum Command {
                       question are not left out; --type result lists the results alone.\n\
                       Leave the results out, as before sharing the output, with\n\
                       \x20 ccdig records --type prompt,reply,call --fields '!result' --format html\n\
-                      List the records around each match with --around, as in\n\
-                      \x20 ccdig records --type prompt,reply,call --igrep deploy --around 2 --format md\n\
-                      or the lines around it in each record with --context, as in\n\
-                      \x20 ccdig records --type call --tool Bash --igrep error --context 3 --format md\n\
+                      List the records around each match with --around-records, as in\n\
+                      \x20 ccdig records --type prompt,reply,call --igrep deploy --around-records 2 --format md\n\
+                      or the lines around it in each record with --around-lines, as in\n\
+                      \x20 ccdig records --type call --tool Bash --igrep error --around-lines 3 --format md\n\
                       Read on where --tool-chars or --message-chars cut a text off with the\n\
                       range the cut names, as in\n\
                       \x20 ccdig records --type call --tool-chars 2001-4000\n\
@@ -275,31 +346,15 @@ pub enum Command {
         /// The flags for prompts.
         #[command(flatten)]
         prompted: Prompted,
-        /// Also list this many records before and after each record --grep
-        /// or --igrep matched, of the types --type picks and in the same
-        /// file, with `matched` false.
-        #[arg(long, value_name = "N", help_heading = "Records", display_order = 11)]
-        around: Option<usize>,
+        /// The flags that list what is around a match.
+        #[command(flatten)]
+        around: Surroundings,
         /// The shared flags.
         #[command(flatten)]
         common: Common,
-        /// List the lines --grep or --igrep matched in each record, with
-        /// this many lines before and after each, in `matches`; Markdown
-        /// and HTML print those lines in place of the whole text [default:
-        /// 0 in JSON and JSON Lines, none in Markdown and HTML].
-        #[arg(long, value_name = "N", help_heading = "Output", display_order = 61)]
-        context: Option<usize>,
-        /// Keep only the last reply of each turn, what the turn came to
-        /// (true), or only the replies before it (false); the other types
-        /// stay. Last is in the whole history, whatever the filters keep,
-        /// and in a turn still running, the last so far.
-        #[arg(
-            long = "final",
-            value_name = "BOOL",
-            help_heading = "Filters",
-            display_order = 33
-        )]
-        final_reply: Option<bool>,
+        /// The flags that pick replies and records by their turns.
+        #[command(flatten)]
+        turned: Turned,
         /// Keep this many characters of the text of each prompt, reply, and
         /// summary, or with FROM-TO, those characters, counted from 1, to
         /// read on where a cut left off [default: all of them].
@@ -311,6 +366,12 @@ pub enum Command {
             display_order = 62
         )]
         message_chars: Option<String>,
+        /// List the records only while the characters of their texts, as
+        /// stats counts them after --message-chars and --tool-chars, and the
+        /// result a call carries, add up to at most this many; say on
+        /// stderr, and at the end of md and html, how many more there were.
+        #[arg(long, value_name = "N", help_heading = "Output", display_order = 64)]
+        max_chars: Option<usize>,
         /// Leave out the previews of the options a question offered, the
         /// ASCII drawings and tables shown beside them, from the answers and
         /// from the `AskUserQuestion` calls and results, keeping the labels
@@ -329,18 +390,6 @@ pub enum Command {
             display_order = 63
         )]
         tool_chars: Option<String>,
-        /// Keep the records of these turns, numbered in each transcript
-        /// file as the headings of md and html show them: N or FROM-TO, 0
-        /// for the records before the first prompt and a sub-agent's, or
-        /// with a leading !, leave them out (comma-separated, repeatable).
-        #[arg(
-            long = "turn",
-            value_name = "N|FROM-TO",
-            value_delimiter = ',',
-            help_heading = "Filters",
-            display_order = 35
-        )]
-        turns: Vec<String>,
         /// The output format.
         #[command(flatten)]
         output: Output,
@@ -363,13 +412,19 @@ pub enum Command {
                       session resumed in the range, --since lists it from the prompt it resumed with;\n\
                       keep the sessions that started in a week, from their first prompt, with\n\
                       \x20 ccdig sessions --started-since 2026-11-16 --started-until 2026-11-22\n\
+                      --project matches part of the directory name of a project, so a repository\n\
+                      that moved, as from ~/work/blog to ~/src/blog, is found in both places by the\n\
+                      part they share, as in\n\
+                      \x20 ccdig sessions --project blog --format md\n\
                       Each line holds every key, so for a tool that reads the output, as an AI\n\
                       agent, keep it small with --fields and --limit, or read a table, as in\n\
-                      \x20 ccdig sessions --fields session_id,started_at,session_title --limit 20\n\
+                      \x20 ccdig sessions --fields session_id,started_at,session_titles --limit 20\n\
                       \x20 ccdig sessions --started-since 2026-11-16 --format md\n\
-                      Keys for --fields: agent, session_id, session_title, project, cwd, git_branch,\n\
-                      file, mtime, started_at, ended_at, prompt_count, first_prompt, match_count,\n\
-                      first_match, usage, models, resume, resume_unavailable."
+                      In Markdown and HTML, a table shows only the columns of the keys --fields names, as in\n\
+                      \x20 ccdig sessions --igrep deploy --fields session_id,match_counts,first_match,session_titles --format md\n\
+                      Keys for --fields: agent, session_id, session_titles, project, cwd, git_branch,\n\
+                      file, mtime, started_at, ended_at, prompt_count, first_prompt, match_counts,\n\
+                      first_match, read_match, usage, models, commits, resume, resume_unavailable."
     )]
     Sessions {
         /// The shared flags.
@@ -380,8 +435,9 @@ pub enum Command {
         output: Output,
         /// The order of the sessions: by the time of their first selected
         /// prompt, a resumed copy by the first it repeats from the session
-        /// it copied, or by how many records of the types --type picks
-        /// --grep or --igrep matched, most first, then by time.
+        /// it copied, or by how many prompts, replies, or records of every
+        /// type --type picks --grep or --igrep matched, most first, then by
+        /// the matches of every type, then by time.
         #[arg(
             long,
             default_value = "time",
@@ -390,8 +446,10 @@ pub enum Command {
         )]
         sort: SessionSort,
         /// What `first_prompt` does with a paste: fold it and its
-        /// `<pasted_content>` tags into `[pasted N chars]`, so the words
-        /// typed after it show, or keep them as Claude Code wrote them.
+        /// `<pasted_content>` tags into `[pasted N chars: line…]`, with the
+        /// first line of the paste that is not blank cut to 40 characters,
+        /// so the words typed after it show, or keep them as Claude Code
+        /// wrote them.
         #[arg(
             long,
             value_name = "PASTES",
@@ -511,6 +569,9 @@ pub enum Command {
         /// The flags for prompts.
         #[command(flatten)]
         prompted: Prompted,
+        /// The flags that pick replies and records by their turns.
+        #[command(flatten)]
+        turned: Turned,
         /// The shared flags.
         #[command(flatten)]
         common: Common,
@@ -615,9 +676,12 @@ pub struct Common {
     /// Keep records whose text matches this regular expression, after
     /// masking, or with a leading !, leave them out (repeatable): given
     /// more than once, a record matches one of those without a !, or with
-    /// --grep-mode all, every one; in records, --around lists the records
-    /// and --context the lines around a match, and in sessions, they search
-    /// the records of the types --type picks.
+    /// --grep-mode all, every one; in records, --around-records lists the
+    /// records and --around-lines the lines around a match, and in sessions,
+    /// they search the prompts and the replies by default, and with --type
+    /// the records of the types it picks, such as --type
+    /// prompt,reply,call,result; \b marks where a word starts or ends, so
+    /// --igrep '\bbox\b' matches box but not inbox or sandbox.
     #[arg(
         long = "grep",
         value_name = "REGEX",
@@ -889,10 +953,14 @@ pub enum Pastes {
 /// The orders of `sessions --sort`.
 #[derive(Clone, Copy, ValueEnum)]
 pub enum SessionSort {
-    /// Most matches first, then by time.
-    Matches,
+    /// Most prompts matched first, then most matches, then by time.
+    PromptMatches,
+    /// Most replies matched first, then most matches, then by time.
+    ReplyMatches,
     /// By the time of the first prompt.
     Time,
+    /// Most matches of every type first, then by time.
+    TotalMatches,
 }
 
 /// The keys `stats --by` groups by.
@@ -1158,8 +1226,10 @@ impl From<StatsSort> for Sort {
 impl From<SessionSort> for config::SessionSort {
     fn from(sort: SessionSort) -> Self {
         match sort {
-            SessionSort::Matches => Self::Matches,
+            SessionSort::PromptMatches => Self::PromptMatches,
+            SessionSort::ReplyMatches => Self::ReplyMatches,
             SessionSort::Time => Self::Time,
+            SessionSort::TotalMatches => Self::TotalMatches,
         }
     }
 }

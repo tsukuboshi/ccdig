@@ -194,6 +194,22 @@ impl Types {
         thinking: false,
     };
 
+    /// The names `--type` gives the kinds, in the order the count of
+    /// `records` lists them.
+    pub fn names(self) -> Vec<&'static str> {
+        [
+            (self.prompts, "prompt"),
+            (self.thinking, "thinking"),
+            (self.replies, "reply"),
+            (self.calls, "call"),
+            (self.results, "result"),
+            (self.summaries, "summary"),
+        ]
+        .into_iter()
+        .filter_map(|(picked, name)| picked.then_some(name))
+        .collect()
+    }
+
     /// Whether any of the kinds is on an assistant line, or needs one, as
     /// a result needs its call.
     pub const fn reads_assistant(self) -> bool {
@@ -204,11 +220,13 @@ impl Types {
 impl Records {
     /// Picks the kinds in `types` as `new` does, and the thinking blocks
     /// without text too, for `stats` to count them, with when each call got
-    /// its result when `timed`.
-    pub fn counting_empty_thinking(types: Types, timed: bool) -> Self {
+    /// its result when `timed`, and each record numbered with its turn when
+    /// `numbered`, for `--final` and `--turn`.
+    pub fn counting_empty_thinking(types: Types, timed: bool, numbered: bool) -> Self {
         Self {
             answered: (types.calls && timed).then(HashMap::new),
             empty_thinking: true,
+            turns: numbered,
             ..Self::new(types)
         }
     }
@@ -298,6 +316,15 @@ impl Records {
                         .unwrap_or_else(|| result.text.clone()),
                 });
             }
+        }
+    }
+
+    /// Picks the kinds in `types` as `new` does, each record numbered with
+    /// its turn, for the matches `sessions` counts.
+    pub fn numbering(types: Types) -> Self {
+        Self {
+            turns: true,
+            ..Self::new(types)
         }
     }
 

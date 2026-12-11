@@ -702,7 +702,7 @@ fn markdown_keeps_a_matched_result_whose_call_is_context() -> TestResult {
         "call,result",
         "--igrep",
         "cart is empty",
-        "--around",
+        "--around-records",
         "1",
         "--format",
         "md",
@@ -1191,9 +1191,15 @@ fn final_needs_replies_and_cannot_go_with_around() -> TestResult {
         ),
         (
             &[
-                "records", "--igrep", "files", "--around", "1", "--final", "true",
+                "records",
+                "--igrep",
+                "files",
+                "--around-records",
+                "1",
+                "--final",
+                "true",
             ][..],
-            "ccdig: --final cannot be used with --around\n",
+            "ccdig: --final cannot be used with --around-records\n",
         ),
     ] {
         let ran = history.run(args);
@@ -1307,7 +1313,11 @@ fn sessions_count_the_thinking_a_search_matches() -> TestResult {
     let [ref session] = found[..] else {
         return Err(format!("want one session, got {found:?}").into());
     };
-    check_eq(&session.get("match_count"), &Some(&json!(1_i32)), "matches")?;
+    check_eq(
+        &session.get("match_counts"),
+        &Some(&json!({"thinking": 1_i32})),
+        "matches",
+    )?;
     check_eq(
         &session.pointer("/first_match/type"),
         &Some(&json!("thinking")),

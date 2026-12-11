@@ -3,8 +3,10 @@
 //! `--fields` leaves it out, so consumers can rely on the keys.
 
 use alloc::borrow::Cow;
+use std::io;
 
-use serde::Serialize;
+use serde::ser::SerializeMap as _;
+use serde::{Serialize, Serializer};
 use serde_json::{Map, Value};
 
 use crate::classify::human::HARNESS_MODEL;
@@ -80,10 +82,10 @@ pub const RECORD_KEYS: [&str; 41] = [
 ];
 
 /// The keys of a line of `sessions`, in order, for `--fields`.
-pub const SESSION_KEYS: [&str; 18] = [
+pub const SESSION_KEYS: [&str; 20] = [
     "agent",
     "session_id",
-    "session_title",
+    "session_titles",
     "project",
     "cwd",
     "git_branch",
@@ -93,10 +95,12 @@ pub const SESSION_KEYS: [&str; 18] = [
     "ended_at",
     "prompt_count",
     "first_prompt",
-    "match_count",
+    "match_counts",
     "first_match",
+    "read_match",
     "usage",
     "models",
+    "commits",
     "resume",
     "resume_unavailable",
 ];
@@ -191,6 +195,11 @@ pub struct Head {
     /// What masking these keys counted, for `--mask-report`; not written.
     #[serde(skip)]
     pub masked: Counts,
+    /// What masking `project`, `cwd`, and `git_branch` counted, without
+    /// the titles, for `sessions`, which writes every title of a session
+    /// once; not written.
+    #[serde(skip)]
+    pub meta_masked: Counts,
 }
 
 /// How a prompt was typed.
@@ -254,7 +263,7 @@ pub struct Choice {
 }
 
 /// A line of a record that `--grep` matched, or one around it, for
-/// `--context`.
+/// `--around-lines`.
 #[derive(Clone, Debug, Eq, PartialEq, Serialize)]
 #[expect(
     clippy::arbitrary_source_item_ordering,
@@ -285,12 +294,13 @@ pub struct Search {
     /// --by grep`; empty otherwise. Not written.
     #[serde(skip)]
     pub hits: Vec<usize>,
-    /// Whether `--grep` matched the record: `false` for one `--around`
-    /// adds next to a match, `true` otherwise.
+    /// Whether `--grep` matched the record: `false` for one
+    /// `--around-records` or `--around-turns` adds next to a match, `true`
+    /// otherwise.
     pub matched: bool,
-    /// The lines `--grep` matched and, with `--context`, those around
+    /// The lines `--grep` matched and, with `--around-lines`, those around
     /// them, in order: in JSON and JSON Lines whenever a pattern without a
-    /// leading `!` is given, in Markdown only with `--context`. Empty
+    /// leading `!` is given, in Markdown only with `--around-lines`. Empty
     /// otherwise, or when no single line matched.
     pub matches: Vec<MatchLine>,
 }
@@ -378,8 +388,8 @@ pub trait Record {
         all.merge(self.own_masked());
         all
     }
-    /// Whether `--grep` matched the record, rather than `--around` adding
-    /// it as context.
+    /// Whether `--grep` matched the record, rather than `--around-records`
+    /// or `--around-turns` adding it as context.
     fn matched(&self) -> bool {
         self.search().matched
     }
@@ -452,10 +462,10 @@ pub struct Session {
     /// The session ID.
     #[serde(rename = "session_id")]
     pub id: String,
-    /// The session's last title, or empty, under the key `records` and
-    /// `stats --by session` write it with.
-    #[serde(rename = "session_title")]
-    pub title: String,
+    /// Every title the session had, masked, each once each time it
+    /// changed, in order; empty when it had none.
+    #[serde(rename = "session_titles")]
+    pub titles: Vec<String>,
     /// The project directory's name.
     pub project: String,
     /// The working directory of the first prompt.
@@ -480,11 +490,15 @@ pub struct Session {
     /// told apart.
     pub first_prompt: String,
     /// With `--grep` or `--igrep`, how many of the session's records of
-    /// the types `--type` picks they matched; `null` otherwise.
-    pub match_count: Option<usize>,
+    /// each type `--type` picks they matched, 0 included; `null`
+    /// otherwise.
+    pub match_counts: Option<MatchCounts>,
     /// With `--grep` or `--igrep`, the first of those records in the
     /// session; `null` otherwise.
     pub first_match: Option<FirstMatch>,
+    /// With `--grep` or `--igrep`, the `ccdig records` command that lists
+    /// the records of the turn of `first_match`; `null` otherwise.
+    pub read_match: Option<String>,
     /// The tokens of the session's responses in the range, each response
     /// once.
     pub usage: Usage,
@@ -492,6 +506,10 @@ pub struct Session {
     /// record's `model` is, each once in the order it first wrote one,
     /// without the replies Claude Code wrote itself.
     pub models: Vec<String>,
+    /// The commits its Bash calls, and with `--subagents` its sub-agents'
+    /// calls, made in the range, in the order they were made, each as the
+    /// call's result says it.
+    pub commits: Vec<Commit>,
     /// The shell command that resumes the session in the directory its
     /// transcript starts in, or `null` when it cannot be built;
     /// `resume_unavailable` says why.
@@ -501,10 +519,79 @@ pub struct Session {
     /// What masking these keys counted, for `--mask-report`; not written.
     #[serde(skip)]
     pub masked: Counts,
-    /// The type of each record `match_count` counts, for Markdown to break
-    /// the count down; not written.
-    #[serde(skip)]
-    pub matched_types: Vec<&'static str>,
+}
+
+/// A commit a session made, as `git commit` printed it.
+#[derive(Clone, Debug, Eq, PartialEq, Serialize)]
+pub struct Commit {
+    /// The short hash.
+    pub hash: String,
+    /// The subject, masked.
+    pub subject: String,
+}
+
+/// How many records of each type a search matched in a session, each type
+/// it read in the order the count of `records` lists them, as a JSON
+/// object such as `{"prompt": 4, "reply": 8}`.
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
+pub struct MatchCounts(pub Vec<(&'static str, usize)>);
+
+impl MatchCounts {
+    /// How many there are of each type that has some, when more than one
+    /// does; empty otherwise, as the total says it all.
+    pub fn breakdown(&self) -> Vec<(&'static str, usize)> {
+        let some: Vec<(&'static str, usize)> = self
+            .0
+            .iter()
+            .copied()
+            .filter(|&(_, count)| count > 0)
+            .collect();
+        if some.len() > 1 { some } else { Vec::new() }
+    }
+
+    /// The count of each of `types`, 0 when none of `kinds` is of it, in
+    /// their order, then of each type in `kinds` that `types` does not
+    /// name.
+    pub fn of<I>(types: &[&'static str], kinds: I) -> Self
+    where
+        I: IntoIterator<Item = &'static str>,
+    {
+        let mut counts: Vec<(&'static str, usize)> = types.iter().map(|&kind| (kind, 0)).collect();
+        for kind in kinds {
+            if let Some(slot) = counts.iter_mut().find(|slot| slot.0 == kind) {
+                slot.1 = slot.1.saturating_add(1);
+            } else {
+                counts.push((kind, 1));
+            }
+        }
+        Self(counts)
+    }
+
+    /// How many matches there are of `kind`, 0 when none.
+    pub fn of_kind(&self, kind: &str) -> usize {
+        self.0
+            .iter()
+            .find(|&&(name, _)| name == kind)
+            .map_or(0, |&(_, count)| count)
+    }
+
+    /// How many matches there are, of every type.
+    pub fn total(&self) -> usize {
+        self.0.iter().map(|&(_, count)| count).sum()
+    }
+}
+
+impl Serialize for MatchCounts {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: Serializer,
+    {
+        let mut map = serializer.serialize_map(Some(self.0.len()))?;
+        for &(kind, count) in &self.0 {
+            map.serialize_entry(kind, &count)?;
+        }
+        map.end()
+    }
 }
 
 /// The first record a search matched in a session, so a session can be
@@ -520,6 +607,9 @@ pub struct FirstMatch {
     pub kind: &'static str,
     /// When it was written.
     pub timestamp: Stamp,
+    /// The turn of its transcript file it is in, as `records --turn`
+    /// takes it: 0 in a sub-agent's transcript.
+    pub turn: usize,
     /// The 1-based number of the line a pattern matched in its text, or
     /// `null` when the match spans lines.
     pub line: Option<usize>,
@@ -1074,10 +1164,66 @@ impl Prompt {
     }
 }
 
+/// Counts the characters of the UTF-8 written to it, to measure JSON
+/// without keeping it.
+struct CharCount(usize);
+
+impl io::Write for CharCount {
+    fn flush(&mut self) -> io::Result<()> {
+        Ok(())
+    }
+
+    fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
+        // Each character has one byte that does not continue another.
+        let starts = buf.iter().filter(|byte| **byte & 0xC0 != 0x80).count();
+        self.0 = self.0.saturating_add(starts);
+        Ok(buf.len())
+    }
+}
+
 impl Turn {
     /// Whether the record is a tool call that carries its result.
     pub const fn carries_result(&self) -> bool {
         matches!(*self, Self::Call(ref call) if call.result.is_some())
+    }
+
+    /// How many characters of text the record has: a tool call's input as
+    /// compact JSON, the text of the other kinds.
+    pub fn chars(&self) -> usize {
+        match *self {
+            Self::Call(ref call) => {
+                let mut counted = CharCount(0);
+                match serde_json::to_writer(&mut counted, &call.input) {
+                    Ok(()) => counted.0,
+                    // Writing to `CharCount` does not fail; count the string
+                    // the slow way if it ever does.
+                    Err(_) => call.input.to_string().chars().count(),
+                }
+            }
+            Self::Prompt(ref prompt) => prompt.text.chars().count(),
+            Self::Reply(ref reply) | Self::Thinking(ref reply) => reply.text.chars().count(),
+            Self::Result(ref result) => result.text.chars().count(),
+            Self::Summary(ref summary) => summary.text.chars().count(),
+        }
+    }
+
+    /// How many characters of text the record shows: `chars`, and for a
+    /// call, the text of the result it carries when `results`, as when
+    /// `--fields` keeps `result`.
+    pub fn chars_shown(&self, results: bool) -> usize {
+        let carried = match *self {
+            Self::Call(ref call) if results => call
+                .result
+                .as_ref()
+                .map_or(0, |outcome| outcome.text.chars().count()),
+            Self::Call(_)
+            | Self::Prompt(_)
+            | Self::Reply(_)
+            | Self::Result(_)
+            | Self::Summary(_)
+            | Self::Thinking(_) => 0,
+        };
+        self.chars().saturating_add(carried)
     }
 
     /// Cuts the record's texts, and the lines `matches` lists of them, to

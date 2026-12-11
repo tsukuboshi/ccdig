@@ -6,6 +6,8 @@
 )]
 
 mod around;
+mod around_turns;
+mod commits;
 mod context;
 mod denials;
 mod elsewhere;
@@ -14,6 +16,7 @@ mod fields;
 mod html;
 mod kinds;
 mod lang;
+mod max_chars;
 mod mentions;
 mod overview;
 mod plans;
@@ -1047,7 +1050,7 @@ fn version_and_help() -> TestResult {
     check_eq(&json.code, &0, &json.err)?;
     check_eq(
         &json.out,
-        &format!("{{\"version\":\"{VERSION}\",\"schema\":20,\"filter\":\"strict-v6\"}}\n"),
+        &format!("{{\"version\":\"{VERSION}\",\"schema\":24,\"filter\":\"strict-v6\"}}\n"),
         "version --format json",
     )?;
     for flag in ["--version", "-V"] {
@@ -1072,7 +1075,7 @@ fn help_shows_examples_and_where_the_record_flags_are() -> TestResult {
     let examples = [
         "Examples:\n",
         "  # Search past sessions\n",
-        "  ccdig sessions --session '!current' --igrep deploy --sort matches --format md --limit 10\n",
+        "  ccdig sessions --session '!current' --igrep deploy --sort prompt-matches --format md --limit 10\n",
         "  # Hand context to an LLM\n",
         "  ccdig digest --session 1a2b --max-session-chars 4000\n",
         "  # Share a log with people\n",
@@ -1081,7 +1084,7 @@ fn help_shows_examples_and_where_the_record_flags_are() -> TestResult {
         "  ccdig stats --by project,month --since 2026-11-01\n",
         "  # Review how you use Claude Code\n",
         "  ccdig records --type result --tool Bash --status error --subagents --format md\n",
-        "ccdig records --help lists --type, --tool, --status, --skill, --subagents, --around, and --context,\nand the flags the commands share: the filters, --mask, --limit, and --format, which digest does not take.",
+        "ccdig records --help lists --type, --tool, --status, --skill, --subagents, --around-records, and --around-lines,\nand the flags the commands share: the filters, --mask, --limit, and --format, which digest does not take.",
     ];
     for args in [&[][..], &["--help"][..], &["-h"][..]] {
         let out = history.run(args).out;
@@ -1097,8 +1100,8 @@ fn help_shows_examples_and_where_the_record_flags_are() -> TestResult {
         "Also read sub-agent transcripts, which are left out by default",
         "--type call shows each call with its result, so the answers to a\nquestion are not left out",
         "Leave the results out, as before sharing the output, with\n  ccdig records --type prompt,reply,call --fields '!result' --format html\n",
-        "  ccdig records --type prompt,reply,call --igrep deploy --around 2 --format md\n",
-        "  ccdig records --type call --tool Bash --igrep error --context 3 --format md\n",
+        "  ccdig records --type prompt,reply,call --igrep deploy --around-records 2 --format md\n",
+        "  ccdig records --type call --tool Bash --igrep error --around-lines 3 --format md\n",
         "  ccdig records --type call --tool-chars 2001-4000\n",
     ] {
         check_eq(&records.contains(part), &true, &records)?;
@@ -1107,7 +1110,7 @@ fn help_shows_examples_and_where_the_record_flags_are() -> TestResult {
     for part in [
         "--grep and --igrep search the prompts and replies, and count the matches\nof each session",
         "  ccdig sessions --igrep deploy --type prompt,reply,call,result --subagents --format md\n",
-        "in sessions, they search the records of the types --type picks",
+        "in sessions, they search the prompts and the replies by default, and with --type the records of the types it picks, such as --type prompt,reply,call,result",
         "Given more than once, they keep the sessions that match one of them; keep\nthose that match every one, each in any of their records, as in\n  ccdig sessions --igrep deploy --igrep rollback --grep-mode all --format md\n",
         "Run from inside Claude Code, a search finds the prompt that asked for it,\nand says so on stderr; leave out the session it runs in with\n--session '!current', as in\n  ccdig sessions --session '!current' --igrep deploy --format md\n",
         "started_at and first_prompt are those of the first prompt selected, so for a\nsession resumed in the range, --since lists it from the prompt it resumed with;\nkeep the sessions that started in a week, from their first prompt, with\n  ccdig sessions --started-since 2026-11-16 --started-until 2026-11-22\n",
@@ -1143,7 +1146,7 @@ fn help_shows_examples_and_where_the_record_flags_are() -> TestResult {
     let long = history.run(&["records", "--help"]).out;
     for part in [
         "JSON Lines by default, on a terminal and in a pipe alike; md to read",
-        "--around lists the records and --context the lines around a match",
+        "--around-records lists the records and --around-lines the lines around a match",
     ] {
         check_eq(&long.contains(part), &true, &long)?;
     }
@@ -1159,6 +1162,8 @@ fn the_top_help_leads_with_recipes_and_names_the_flags_to_read_prompts() -> Test
         "  ccdig records --session <id> --type prompt,reply --final true --format md\n",
         "  ccdig records --session <id> --turn 76,95 --type reply --final true\n",
         "  ccdig records --session <id> --turn 76 --type reply --message-chars 301-1500\n",
+        "  # Pick up another session: what was asked and what each turn came to\n",
+        "  ccdig records --session <id> --type prompt,reply --final true --superseded false --format md\n",
         "Examples:\n",
     ];
     for args in [&[][..], &["--help"][..], &["-h"][..]] {
@@ -1168,6 +1173,7 @@ fn the_top_help_leads_with_recipes_and_names_the_flags_to_read_prompts() -> Test
         let head = out.lines().take(40).collect::<Vec<_>>().join("\n");
         for part in [
             "  ccdig records --session <id> --turn 76 --type reply --message-chars 301-1500",
+            "  ccdig records --session <id> --type prompt,reply --final true --superseded false --format md",
             "--superseded false keeps the last of a prompt sent again",
             "--kind",
             "--final",
@@ -1301,15 +1307,33 @@ fn sessions_help_shows_how_to_keep_the_output_small() -> TestResult {
     let history = History::new("root")?;
     let help = history.run(&["sessions", "--help"]).out;
     for example in [
-        "ccdig sessions --fields session_id,started_at,session_title --limit 20",
+        "ccdig sessions --fields session_id,started_at,session_titles --limit 20",
         "ccdig sessions --started-since 2026-11-16 --format md",
+        "a table shows only the columns of the keys --fields names, as in\n",
+        "ccdig sessions --igrep deploy --fields session_id,match_counts,first_match,session_titles --format md",
     ] {
         check_eq(&help.contains(example), &true, example)?;
     }
+    let columns = history.run(&[
+        "sessions",
+        "--igrep",
+        "report",
+        "--fields",
+        "session_id,match_counts,first_match,session_titles",
+        "--format",
+        "md",
+    ]);
+    check_eq(
+        &columns
+            .out
+            .contains("| Session | Matches | First match | Title |\n"),
+        &true,
+        &columns.out,
+    )?;
     let small = json_lines(history.run(&[
         "sessions",
         "--fields",
-        "session_id,started_at,session_title",
+        "session_id,started_at,session_titles",
         "--limit",
         "20",
     ]))?;
@@ -1323,7 +1347,7 @@ fn sessions_help_shows_how_to_keep_the_output_small() -> TestResult {
         .collect();
     check_eq(
         &keys.first(),
-        &Some(&strings_of(&["session_id", "session_title", "started_at"])),
+        &Some(&strings_of(&["session_id", "session_titles", "started_at"])),
         "the example names keys sessions writes",
     )?;
     Ok(())
@@ -2820,7 +2844,7 @@ fn the_json_envelope_records_how_the_output_was_made() -> TestResult {
     )?;
     check_eq(
         &document.get("schema"),
-        &Some(&serde_json::json!(20_i32)),
+        &Some(&serde_json::json!(24_i32)),
         "schema",
     )?;
     check_eq(
@@ -2922,7 +2946,7 @@ fn usage_is_on_the_first_record_of_each_response_and_summed_per_session() -> Tes
     let sessions = history.run_week(&["sessions", "--session", "uuuu"]);
     check_eq(
         &sessions.out.contains(
-            r#""prompt_count":1,"first_prompt":"count the posts","match_count":null,"first_match":null,"usage":{"input":11,"output":7,"cache_read":103,"cache_creation":24},"models":[]"#,
+            r#""prompt_count":1,"first_prompt":"count the posts","match_counts":null,"first_match":null,"read_match":null,"usage":{"input":11,"output":7,"cache_read":103,"cache_creation":24},"models":[],"commits":[]"#,
         ),
         &true,
         &sessions.out,
@@ -3158,6 +3182,68 @@ fn time_format_writes_every_time_as_epoch_milliseconds_or_seconds() -> TestResul
             .as_str(),
         &"ccdig: --time-format needs --format jsonl or json\n",
         "a page writes times for people",
+    )?;
+    Ok(())
+}
+
+#[test]
+fn sessions_help_shows_how_project_finds_a_repository_that_moved() -> TestResult {
+    let history = History::new("root")?;
+    let help = history.run(&["sessions", "--help"]).out;
+    for part in [
+        "--project matches part of the directory name of a project, so a repository\nthat moved, as from ~/work/blog to ~/src/blog, is found in both places by the\npart they share, as in\n",
+        "  ccdig sessions --project blog --format md\n",
+    ] {
+        check_eq(&help.contains(part), &true, &help)?;
+    }
+    history.write(
+        "-Users-alice-src-blog/mmmm.jsonl",
+        fixture_time()?,
+        &[
+            r#"{"type":"user","uuid":"m-1","sessionId":"mmmm","timestamp":"2026-10-15T00:00:00Z","message":{"role":"user","content":"after the move"}}"#,
+        ],
+    )?;
+    let projects: Vec<String> = json_lines(history.run_week(&["sessions", "--project", "blog"]))?
+        .iter()
+        .filter_map(|session| session.get("project").and_then(Value::as_str))
+        .map(str::to_owned)
+        .collect();
+    check_eq(
+        &projects,
+        &vec![
+            "-Users-alice-blog".to_owned(),
+            "-Users-alice-src-blog".to_owned(),
+        ],
+        "both places",
+    )?;
+    Ok(())
+}
+
+#[test]
+fn the_help_of_grep_shows_how_to_match_a_whole_word() -> TestResult {
+    let history = History::new("root")?;
+    for command in ["records", "sessions", "stats"] {
+        let help = as_words(&history.run(&[command, "--help"]).out);
+        check_eq(
+            &help.contains(r"\b marks where a word starts or ends, so --igrep '\bbox\b' matches box but not inbox or sandbox"),
+            &true,
+            &help,
+        )?;
+    }
+    history.write(
+        "-Users-alice-blog/wwww.jsonl",
+        fixture_time()?,
+        &[
+            r#"{"type":"user","uuid":"w-1","sessionId":"wwww","timestamp":"2026-10-15T00:00:00Z","message":{"role":"user","content":"open the Box folder"}}"#,
+            r#"{"type":"user","uuid":"w-2","sessionId":"wwww","timestamp":"2026-10-15T00:01:00Z","message":{"role":"user","content":"check the inbox and the sandbox"}}"#,
+        ],
+    )?;
+    let found =
+        json_lines(history.run_week(&["records", "--session", "wwww", "--igrep", r"\bbox\b"]))?;
+    check_eq(
+        &strings(&found, "text"),
+        &vec!["open the Box folder"],
+        "one word",
     )?;
     Ok(())
 }

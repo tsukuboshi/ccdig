@@ -76,7 +76,8 @@ where
         Draft(wrap(self.0))
     }
 
-    /// Marks the record as one `--around` keeps as context.
+    /// Marks the record as one `--around-records` or `--around-turns` keeps
+    /// as context.
     pub fn mark_context(&mut self) {
         self.0.search_mut().matched = false;
     }
@@ -239,9 +240,12 @@ impl Mask {
         if let Some(counts) = title.masked {
             head.masked.merge(counts);
         }
-        head.cwd = self.meta(&head.cwd, &mut head.masked);
-        head.git_branch = self.meta(&head.git_branch, &mut head.masked);
-        head.project = self.meta(&head.project, &mut head.masked);
+        let mut meta = Counts::default();
+        head.cwd = self.meta(&head.cwd, &mut meta);
+        head.git_branch = self.meta(&head.git_branch, &mut meta);
+        head.project = self.meta(&head.project, &mut meta);
+        head.masked.merge(&meta);
+        head.meta_masked = meta;
         let mut labels = Counts::default();
         for label in record.labels_mut() {
             *label = self.meta(label, &mut labels);

@@ -75,6 +75,10 @@ ccdig records --session 1a2b --type reply --message-chars 1500 --format md
 # 切れたところから続きを読む
 ccdig records --session 1a2b --turn 76 --type reply --message-chars 1501-3000 --format md
 
+# 別セッションの続きをする。何を頼んだか（送り直したものは最後の 1 件）と、
+# 各ターンの結論を読む
+ccdig records --session 1a2b --type prompt,reply --final true --superseded false --format md
+
 # 毎回付ける指定は shell の関数にまとめる。使うときは ccread --session 1a2b
 ccread() { ccdig records --type reply --message-chars 1500 --format md "$@"; }
 ```
@@ -84,7 +88,7 @@ ccread() { ccdig records --type reply --message-chars 1500 --format md "$@"; }
 Claude Code の中から ccdig を呼ぶと、ほかのセッションで決めたことや試したことを探せます。
 いま動いているセッションは `current` で除け、どのセッションでも同じキーを省いて本文を切り詰めれば、結果を読むトークンも抑えられます。
 `--igrep` は大文字と小文字を区別せず、`--grep` は区別し、先頭に `!` を付けたパターンは一致したレコードを除きます。
-まず `sessions` でよく一致したセッションに当たりを付け、`records --around` で一致の前後を読むと、
+まず `sessions` でよく一致したセッションに当たりを付け、`records --around-records` で一致の前後を読むと、
 そのときの依頼と返答を流れごと追えます。
 `--started-since` と `--started-until` で 1 週間に始めたセッションを最初の依頼文付きで一覧でき、`--project .` で今のディレクトリのものに絞れます。
 
@@ -92,12 +96,25 @@ Claude Code の中から ccdig を呼ぶと、ほかのセッションで決め�
 いつの、どの依頼による変更だったかを後から確かめられます。
 
 ```sh
-# "deploy" に最も多く触れたセッションを、最初に一致した行付きで出す
-ccdig sessions --session '!current' --igrep deploy --sort matches \
+# 依頼文で "deploy" に最も多く触れたセッションを、最初に一致した行付きで出す。
+# 返答で引用しただけのセッションは後に回る
+ccdig sessions --session '!current' --igrep deploy --sort prompt-matches \
   --fields '!usage' --limit 10
+
+# "deploy" に触れたセッションを細い表で出す。--fields で選んだ列だけにし、
+# 繰り返すプロジェクトやディレクトリの列を省く
+ccdig sessions --igrep deploy --fields session_id,match_counts,first_match,session_titles \
+  --format md
+
+# ~/work/blog から ~/src/blog へのように移動したリポジトリのセッションを、
+# ディレクトリ名に共通する部分で、移動前と移動後の両方から出す
+ccdig sessions --project blog --format md
 
 # "deploy" と "rollback" の両方に、どこかのレコードで触れたセッションを出す
 ccdig sessions --igrep deploy --igrep rollback --grep-mode all --format md
+
+# "box" に単語として触れたセッションを出す（"inbox" や "sandbox" は含めない）
+ccdig sessions --igrep '\bbox\b' --format md
 
 # 今のディレクトリで 1 週間に始めたセッションを、最初の依頼文の貼り付けを
 # 縮めずに出す
@@ -105,10 +122,14 @@ ccdig sessions --project . --started-since 2026-10-05 --started-until 2026-10-11
   --pastes keep --format md
 
 # 当たりを付けたセッションで、一致したレコードと前後 2 件を読む
-ccdig records --session b799 --igrep deploy --around 2 --format md
+ccdig records --session b799 --igrep deploy --around-records 2 --format md
+
+# 最後の返答が deploy に触れたターンと、その前後 1 ターンを読む
+ccdig records --session b799 --type prompt,reply --final true --igrep deploy \
+  --around-turns 1 --format md
 
 # 長い返答は、一致した行と前後 1 行だけを読む
-ccdig records --type reply --igrep deploy --context 1 --format md
+ccdig records --type reply --igrep deploy --around-lines 1 --format md
 
 # ほかのセッションの依頼文・返答・ツールの呼び出しから deploy に触れたものを、
 # 大文字の WIP を含むものを除いて 20 件まで検索する
@@ -120,6 +141,10 @@ ccdig records --session '!current' --type prompt,reply,call --igrep deploy \
 ccdig records --session '!current' --type prompt,reply,call --igrep deploy \
   --message-chars 500 --tool-chars 200 \
   --fields '!agent,!session_title,!project,!cwd,!git_branch'
+
+# セッションを依頼文と最後の返答で、本文 20000 文字までに収めて読み、
+# 収まらなかったレコードの件数を stderr で知る
+ccdig records --session b799 --type prompt,reply --final true --max-chars 20000
 
 # src/main.rs を変えた呼び出しを、セッションと時刻とツールだけで出す
 ccdig records --touched src/main.rs --fields session_id,timestamp,tool
@@ -214,8 +239,8 @@ ccdig stats --by skill --type reply,call --since 2026-10-01 --sort output
 
 # 1 か月分のセッションの所要時間（分）を、秒で出した時刻から計算する
 ccdig sessions --since 2026-10-01 --until 2026-10-31 --time-format unix \
-  --fields session_title,started_at,ended_at |
-  jq '{session_title, minutes: ((.ended_at - .started_at) / 60 | floor)}'
+  --fields session_titles,started_at,ended_at |
+  jq '{title: .session_titles[-1], minutes: ((.ended_at - .started_at) / 60 | floor)}'
 
 # 写したトランスクリプトの 1 か月分を、スクリプト向けに JSON で集計する
 ccdig stats --by project,month --since 2026-10-01 --until 2026-10-31 \
@@ -265,9 +290,9 @@ ccdig records --kind plan --fields session_title,approved,text | jq 'select(.app
 
 | コマンド | 出すもの | 専用のオプション |
 | --- | --- | --- |
-| `records` | `--type` で選んだ種類の依頼文・返答・ツールの呼び出し・ツールの結果・要約・思考ブロック 1 件につき 1 レコード。書かれた順に並ぶ | `--type`, `--tool`, `--touched`, `--status`, `--denial`, `--skill`, `--kind`, `--superseded`, `--subagents`, `--turn`, `--around`, `--context`, `--format`, `--fields`, `--message-chars`, `--tool-chars`, `--no-preview` |
+| `records` | `--type` で選んだ種類の依頼文・返答・ツールの呼び出し・ツールの結果・要約・思考ブロック 1 件につき 1 レコード。書かれた順に並ぶ | `--type`, `--tool`, `--touched`, `--status`, `--denial`, `--skill`, `--kind`, `--superseded`, `--subagents`, `--turn`, `--around-records`, `--around-turns`, `--around-lines`, `--format`, `--fields`, `--max-chars`, `--message-chars`, `--tool-chars`, `--no-preview` |
 | `sessions` | 選ばれた依頼文を含むセッション 1 つにつき 1 レコード | `--type`, `--subagents`, `--touched`, `--tool`, `--started-since`, `--started-until`, `--format`, `--fields`, `--sort`, `--pastes` |
-| `stats` | `records` が出すレコードを `--by` のキーでまとめたグループ 1 つにつき 1 レコード | `--by`, `--min-count`, `--type`, `--tool`, `--touched`, `--status`, `--denial`, `--skill`, `--kind`, `--superseded`, `--subagents`, `--format`, `--fields`, `--sort` |
+| `stats` | `records` が出すレコードを `--by` のキーでまとめたグループ 1 つにつき 1 レコード | `--by`, `--min-count`, `--type`, `--tool`, `--touched`, `--status`, `--denial`, `--skill`, `--kind`, `--superseded`, `--final`, `--turn`, `--subagents`, `--format`, `--fields`, `--sort` |
 | `digest` | サイズ上限付きの、依頼文の Markdown ダイジェスト | `--kind`, `--superseded`, `--max-prompt-chars`, `--max-session-chars` |
 | `version` | インストールされているバージョン | `--format` |
 
@@ -363,20 +388,27 @@ Claude Code は多くの思考ブロックで署名だけを残し、本文を�
   コマンドは `--tool '!Bash'` で除けます。パスは、`--project` と同じく
   マスクする前の値で照合します。
 - `--superseded` はファイルを最後まで読まないと決まらないので、0 より大きい
-  `--around` とは併用できません。
-- `--around N` は、`--grep` か `--igrep` に一致した各レコードの前後 N 件の
+  `--around-records` とは併用できません。
+- `--around-records N` は、`--grep` か `--igrep` に一致した各レコードの前後 N 件の
   レコードも出します。一致した返答が答えた依頼文などです。対象は、
   `--type` で選んだ種類のうち、ほかの絞り込みをすべて通る、同じファイルの
   レコードです。これらは `matched` が false で、Markdown では種類の後に
   `(context)` が付きます。`!` 付きのパターンで除いたレコードは、前後の
   レコードとしても出ません。`!` で始まらないパターンが必要です。
+- `--around-turns N` は、`--grep` か `--igrep` に一致したレコードがある
+  ターンと、その前後 N ターンのレコードも出します。`--around-records` の
+  レコードの代わりにターンで数えます。ターンは `--final` と `--superseded`
+  が残した一致で決まり、`--turn` も効きます。サブエージェントのレコードは
+  すべてターン 0 なので、そこで一致すると記録全体が出ます。
+  `--around-records` とは併用できません。
 
-次の 4 つのオプションは出力の形を決めます。
+次の 5 つのオプションは出力の形を決めます。
 
 | フラグ | 働き |
 | --- | --- |
-| `--context N` | 各レコードで `--grep` か `--igrep` に一致した行を、前後 N 行と一緒に `matches` に並べる。Markdown と HTML では、全文の代わりにその行を出す。Markdown は行番号の後に一致した文字列を添え、HTML は一致した部分に印を付ける。付けなければ、JSON と JSON Lines は一致した行だけを並べる |
+| `--around-lines N` | 各レコードで `--grep` か `--igrep` に一致した行を、前後 N 行と一緒に `matches` に並べる。Markdown と HTML では、全文の代わりにその行を出す。Markdown は行番号の後に一致した文字列を添え、HTML は一致した部分に印を付ける。付けなければ、JSON と JSON Lines は一致した行だけを並べる |
 | `--format` | `jsonl`（既定）は 1 行に 1 つの JSON オブジェクト、`json` は 1 つの文書、`md` は読むための Markdown、`html` は人に渡す 1 枚のページを書く |
+| `--max-chars N` | 本文の文字数の合計が N 以下に収まる間だけレコードを出す。数え方は `stats` の `chars` と同じで、`--message-chars` と `--tool-chars` の後の本文に、呼び出しが持つ結果も足す。超えるレコードから後は出さず（最初の 1 件で超えるか、収まるのが前後の文脈だけなら 0 件）、その件数を stderr と、Markdown と HTML では文書の末尾に 1 行出す |
 | `--message-chars N` | 依頼文・返答・要約の本文の先頭 N 文字を残し、`… (M more characters, next: N+1-2N)` を付ける。`--message-chars FROM-TO` は、`cut -c` と同じく 1 から数えて FROM から TO までの文字を `(K characters before) …` の後に残すので、切ったときに示された範囲で続きを読める |
 | `--tool-chars N` | ツールの入力にある文字列と、ツールの結果の出力（呼び出しが持つ結果も含む）に同じことをする。ファイル全体を書く `Write` で出力が埋まらずに済む。`FROM-TO` も取る。その場合、入力の文字列のうち TO - FROM + 1 文字以下のもの（ファイルのパスのように、その文字数で切ったときに切られなかったもの）はそのまま残す |
 
@@ -386,7 +418,8 @@ Claude Code は多くの思考ブロックで署名だけを残し、本文を�
 依頼文に適用されます。`--format` は `jsonl`（既定）・`json`・`md`・`html` を取ります。
 
 - `--grep` と `--igrep` は、依頼文か返答が一致したセッションを選び、
-  `match_count` にそれぞれで一致した件数を入れます。ある語に最も多く触れた
+  `match_counts` に、探した種類ごとの一致した件数を 0 も含めて
+  `{"prompt": 4, "reply": 8}` のように入れます。ある語に最も多く触れた
   セッションから読めます。`--type` を付けると、`records --type` と同じく
   ほかの種類のレコードも検索します（例: `--type prompt,reply,call,result`）。
   `--subagents` を付けると、各セッションのサブエージェントの履歴にある
@@ -395,12 +428,13 @@ Claude Code は多くの思考ブロックで署名だけを残し、本文を�
   パターンが必要です。パターンを重ねると、いずれかに一致したセッションを
   選びます。`--grep-mode all` を付けると、すべてのパターンに一致したセッション
   を選びます。1 つのレコードで一致しても、別々のレコードで一致してもかまいま
-  せん。`match_count` は、このときもいずれかに一致したレコードの件数です。
+  せん。`match_counts` は、このときもいずれかに一致したレコードの件数です。
   ほかのキーは、`--grep` が無いときと同じく、
   ほかの絞り込みで残ったすべての依頼文から作ります。ただし、`!` 付きの
   パターンで除いた依頼文は数えません。Markdown には
-  `Matches` 列が加わります。`!` で始まらないパターンが無ければ、
-  `match_count` は `null` です。
+  `12 (prompt 4, reply 8)` のような `Matches` 列が加わります。一致の無い
+  種類は省き、一致した種類が 1 つなら内訳も省きます。`!` で始まらない
+  パターンが無ければ、`match_counts` は `null` です。
 - Claude Code の中から検索すると、検索を頼んだ依頼文自身が一致します。
   そのため、ccdig を実行しているセッションが一覧に入ったときは、出力の後に
   標準エラーへ除き方を 1 行書きます:
@@ -414,9 +448,10 @@ Claude Code は多くの思考ブロックで署名だけを残し、本文を�
   質問への回答、プランへの応答、`!` で打ったシェルコマンドも同じです。
 - `first_prompt` は、選ばれた最初の依頼文です。`first_match` の `text` と
   同じく、マスク後、1 行にまとめて 200 文字で切ります。タイトルの無い
-  セッションも見分けられます。貼り付けは `digest` と同じく
-  `<pasted_content>` タグごと `[pasted N chars]` に縮め、貼り付けの後に
-  打った文が見えるようにします。`--pastes keep` を付けると、Claude Code が
+  セッションも見分けられます。貼り付けは `<pasted_content>` タグごと
+  `[pasted N chars: line…]` に縮め、空でない最初の行を 40 文字まで添えます。
+  貼り付けの後に打った文が見え、何を貼り付けたかも分かります。`digest` は
+  `[pasted N chars]` だけを書きます。`--pastes keep` を付けると、Claude Code が
   書いたまま残します。
 - `started_at`、`prompt_count`、`first_prompt` は選ばれた依頼文から作るので、
   `--since` などのフィルタで変わります。範囲内で再開したセッションは、
@@ -444,14 +479,26 @@ Claude Code は多くの思考ブロックで署名だけを残し、本文を�
   リクエストが失敗したときのように Claude Code 自身が書いた返答は
   `<synthetic>` を名乗るので、除きます。応答が無ければ、`models` は
   `[]` です。
+- `commits` は、そのセッションの Bash の呼び出しが範囲内で作ったコミットを、
+  `hash` と `subject` の組で並べます。件名はマスクし、`--mask-report` で
+  数えます。`[main 1a2b3c4] Add the parser` のように `git commit` が出した行から
+  読み、つないだコマンドのコミットはすべて、修正したコミットは 1 件として
+  足します。フックが呼び出しを失敗にしてもコミットはできているので、成否は
+  問いません。`--subagents` を付けると、サブエージェントのコミットも加えます。
+  Markdown と HTML は、`--fields` で `commits` を名指ししたときだけ列にします
+  （例: `sessions --fields session_id,session_titles,commits --format md`）。
 - Markdown と HTML は、`started_at`・`ended_at`・`session_id`・
   `project`・`cwd`・`git_branch`・`prompt_count`・`models`・
-  `first_prompt`・`session_title` をこの順に表にします。一致があれば
-  `match_count` と `first_match` を `prompt_count` の後に加えます。
+  `first_prompt`・`session_titles` をこの順に表にします。一致があれば
+  `match_counts` と `first_match` を `prompt_count` の後に加えます。
   `--fields` で除いたキーの列は出しません。
+  Title 列は `Plan the move → Move the blog` のように最初と最後のタイトルを
+  出し、同じなら 1 つだけ出します。`--fields` で `session_titles` を指定すると
+  すべてのタイトルを出します。
 - `first_match` は、そのセッションで検索が最初に一致したレコードです。
   レコードを読まずにセッションを見極められます。中身は `type`・`timestamp`・
-  本文でパターンが一致した行番号 `line`・その行（マスク後、1 行にまとめて
+  そのファイルでのターン `turn`（`records --turn` が取る番号。サブエージェントの
+  履歴では 0）・本文でパターンが一致した行番号 `line`・その行（マスク後、1 行にまとめて
   200 文字で切ったもの）の `text` です。一致が行をまたぐときは、`line` が
   `null` で、`text` は本文全体の先頭です。
   `spans` は、`!` で始まらないパターンがその `text` のどこに一致したかを
@@ -462,10 +509,21 @@ Claude Code は多くの思考ブロックで署名だけを残し、本文を�
   `!` で始まらないパターンが無ければ、`first_match` は
   `null` です。Markdown には `Matches` の隣に `First match` 列が加わり、
   一致した部分を太字にします。`foo(bar)baz` の `(bar)` のように、前後の文字の
-  せいで CommonMark が太字と読まない一致はコードスパンにします。HTML は
-  一致した部分に印を付けます。
-- `--sort matches` は一致の多いセッションから並べ、同数なら時刻順にします。
-  `--limit` は並べ替えた後の先頭 N 件を残します。`!` で始まらない
+  せいで CommonMark が太字と読まない一致はコードスパンにします。`turn 12: `
+  のようにターンを前に添えます。HTML は一致した部分に印を付けます。
+- `read_match` は、最初の一致から続きを読むコマンドです。
+  `ccdig records --session <id> --turn 12` のように、そのターンのレコードを
+  出します。ツールの呼び出しでの一致には `--type prompt,reply,call` を付け、
+  サブエージェントの履歴での一致にはターンの代わりに `--subagents --turn 0` を
+  付けます。検索が無ければ `null` です。Markdown と HTML は、`--fields` で
+  名指ししたときだけ列にします
+  （例: `sessions --igrep deploy --fields session_id,first_match,read_match --format md`）。
+- `--sort prompt-matches` は依頼文の一致が多いセッションから、
+  `--sort reply-matches` は返答の一致が多いセッションから、
+  `--sort total-matches` はすべての種類の一致が多いセッションから並べます。
+  その種類で同数なら全種類の一致の多い順、それも同数なら時刻順にし、
+  `--limit` は並べ替えた後の先頭 N 件を残します。`--type` で除いた種類での
+  並べ替えはエラーです。`!` で始まらない
   パターンが必要です。既定の `--sort time` は、選ばれた最初の依頼文の
   時刻順に並べます。再開で作られたコピーはコピー元の依頼文を繰り返すので、
   その最初の依頼文の位置に並び、`started_at` の順からずれることがあります。
@@ -485,14 +543,14 @@ Claude Code は多くの思考ブロックで署名だけを残し、本文を�
 | --- | --- |
 | `agent` | `claude-code` |
 | `session_id` | セッション ID |
-| `session_title` | セッションの最後のタイトル。無ければ空。`records` と `stats --by session` と同じキー名 |
+| `session_titles` | セッションに付いたすべてのタイトル。変わるたびに 1 つずつ順に並べるので、長いセッションの話題の移り変わりが分かる。無ければ `[]`。再開や分岐で作られたコピーは、コピーしたレコードと一緒に引き継いだタイトルを除き、自分のタイトルが無ければ引き継いだうちの最後の 1 つを残す。`records` と `stats --by session` は最後のタイトルを `session_title` として書く |
 | `project` | プロジェクトのディレクトリ名 |
 | `cwd`, `git_branch` | 選ばれた最初の依頼文のもの |
 | `file` | transcript のファイル |
 | `mtime` | ファイルの最終書き込み時刻 |
-| `started_at`, `ended_at`, `prompt_count`, `first_prompt`, `match_count`, `first_match` | 上のとおり |
+| `started_at`, `ended_at`, `prompt_count`, `first_prompt`, `match_counts`, `first_match`, `read_match` | 上のとおり |
 | `usage` | トークン数。「トークン数」の節を参照 |
-| `models` | 上のとおり |
+| `models`, `commits` | 上のとおり |
 | `resume`, `resume_unavailable` | 上のとおり |
 
 ### stats
@@ -564,7 +622,10 @@ ccdig stats --type prompt --kind text --igrep 'commit' --igrep '^continue' --by 
 - Markdown と HTML は、`Chars` が何を数えたかを表の上に書き、`usage` と
   `duration_ms` が全行 `null` のとき（`--by tool` の `usage` など）は、その列を
   省きます。JSON と JSON Lines は省かずに書きます。
-- `--around`・`--context`・`--message-chars`・`--tool-chars` は、
+- `--final` と `--turn` は `records` と同じくレコードを残すので、
+  `stats --type prompt,reply --final true --fields count,chars` は
+  `records --type prompt,reply --final true` が出すものを数えます。
+- `--around-records`・`--around-turns`・`--around-lines`・`--message-chars`・`--tool-chars` は、
   数える対象が変わってしまうのでエラーです。`--subagents` の無い
   `--by subagent` と `--by subagent_type` も、サブエージェントのレコードが
   すべて外れるのでエラーです。
@@ -619,7 +680,7 @@ ccdig digest --kind text --since 2026-11-16 --session '!current'
 この 2 つの意味は「JSON の包み」の節にあります。
 
 ```json
-{"version":"0.1.1","schema":20,"filter":"strict-v6"}
+{"version":"0.1.1","schema":24,"filter":"strict-v6"}
 ```
 
 ## 共通オプション
@@ -636,7 +697,7 @@ ccdig digest --kind text --since 2026-11-16 --session '!current'
 | `--project` | ディレクトリ名か cwd にこの値を含むプロジェクト。先頭に `=` を付けると、ディレクトリ名がこの値か、このパスで起動したセッションに Claude Code が付ける名前に一致するものに絞る。`.` は `=` と今の作業ディレクトリを渡すのと同じで、親ディレクトリで起動してその下へ移ったセッションは含まない。`\=` で始めると `=` を含む値の部分一致になる |
 | `--session` | ID がこの値で始まるセッション。`current` なら ccdig を実行しているセッション |
 | `--branch` | この git ブランチ上のレコード |
-| `--grep` | テキストが正規表現に一致するレコード |
+| `--grep` | テキストが正規表現に一致するレコード。`sessions` は、`--type` でほかの種類（例: `--type prompt,reply,call,result`）を指定しない限り、依頼文と返答を探す |
 | `--igrep` | 同じく、大文字小文字を区別せずに一致するレコード |
 | `--grep-mode` | `all` なら、`--grep` と `--igrep` のいずれか（既定の `any`）ではなく、すべてのパターンに一致するレコード |
 
@@ -689,7 +750,7 @@ ccdig digest --kind text --since 2026-11-16 --session '!current'
 
 ### 出力の指定
 
-`--limit N` は先頭 N 件のレコードを出します。`--around` を付けたときは、
+`--limit N` は先頭 N 件のレコードを出します。`--around-records` か `--around-turns` を付けたときは、
 一致したレコードを N 件数え、最後に一致したレコードの後ろの文脈も残します。
 `stats` では先頭 N グループを残します。
 `--format` はコマンドごとに違います。「コマンド」の節を参照してください。
@@ -702,9 +763,11 @@ ccdig digest --kind text --since 2026-11-16 --session '!current'
 JSON Lines で、同じセッションのどのレコードにも繰り返し入るキーを省き、
 `sessions --fields '!usage'` はトークン数を省きます。Markdown と HTML は
 これらのキーをレコードごとには書かないので、読むときに `--fields` は要りません。コマンドが書かない
-キーを指定するとエラーです。Markdown と HTML でも、各見出しの種類とセッションの
-タイトルは常に出し、`records` の `usage` のように Markdown に出ないキーは
-指定しても何も変わりません。
+キーを指定するとエラーです。Markdown と HTML でも、各見出しの種類は常に出し、
+`records` の `usage` のように Markdown に出ないキーは
+指定しても何も変わりません。`--fields '!session_title'` や
+`--fields text` のように `session_title` を残さない `--fields` は、
+セッションごとの見出しも消し、Markdown はセッションの間を `---` で区切ります。
 
 `--lang ja` を付けると、Markdown・HTML・`digest` がレコードの周りに書く文言を
 日本語にします。見出し、ラベル、列名と、
@@ -823,9 +886,9 @@ Markdown と HTML の見出しは、最初の 4 つが `Prompt`、`answer` が `
   サブエージェントのレコードを残し、先頭の `!` はそのターンを除きます。
 - ターンが返答を求めないときに Claude Code がモデル `<synthetic>` として書く
   `No response requested.` だけの返答は除きます。
-- `matched` は、`--around` が一致の前後に出したレコードでは `false`、
+- `matched` は、`--around-records` か `--around-turns` が一致の前後に出したレコードでは `false`、
   それ以外のレコードでは `true` です。
-- `matches` は、`--context` を付けたとき、`--grep` か `--igrep` に一致した
+- `matches` は、`--around-lines` を付けたとき、`--grep` か `--igrep` に一致した
   行とその前後の行を順に並べます。`field` はその行がある文字列で、呼び出し
   以外は `text`、呼び出しでは入力の中の場所（`input.command` や
   `input.edits[0].new_string` など）です。英数字・`_`・`-` 以外を含むキーは
@@ -838,7 +901,7 @@ Markdown と HTML の見出しは、最初の 4 つが `Prompt`、`answer` が `
   切った先の組を除き、一致した行の前後の行では `[]` です。パターンは 1 行ずつ試すので、`^` と
   `$` は各行の先頭と末尾に一致します。また、行をまたぐ一致、呼び出しの
   キー名への一致、`\\` のように呼び出しを詰めた JSON のエスケープが要る
-  一致では行が並ばず、レコードを全文で出します。`--context` が無ければ、
+  一致では行が並ばず、レコードを全文で出します。`--around-lines` が無ければ、
   JSON と JSON Lines は一致した行だけを並べ、Markdown は行を並べずに
   レコードを全文で出します。`!` で始まらないパターンが無ければ
   `matches` は空です。
@@ -907,7 +970,7 @@ Markdown と HTML の見出しは、最初の 4 つが `Prompt`、`answer` が `
   `(最終)`）を書き、
   `records --type prompt,reply --final true --format md` でセッションを
   依頼文と各依頼の行き着いた先として読めます。`--final` は、`--superseded` と
-  同じく `--around` と併用できません。応答の最初のレコードを `--final true`
+  同じく `--around-records` と併用できません。応答の最初のレコードを `--final true`
   が除くと、その応答の `usage` は、同じ応答で次に残るレコードに移ります。
   残るレコードが無ければ、どこにも出ません。
 - `superseded` は、ユーザーがファイル内で後から別の依頼文を代わりに
@@ -1010,7 +1073,7 @@ Markdown と HTML の見出しは、最初の 4 つが `Prompt`、`answer` が `
 `--format json` は、レコードをバージョンと実行時のフラグで包みます。
 
 ```json
-{"schema":20,"filter":"strict-v6","ccdig":"0.1.1",
+{"schema":24,"filter":"strict-v6","ccdig":"0.1.1",
  "run":{"since":"2026-10-05","until":"2026-10-11","tz":"Asia/Tokyo",
         "mask":["email","user"],"mask_values":["repo","person"],
         "no_mask":false},
@@ -1030,7 +1093,7 @@ Markdown と HTML の見出しは、最初の 4 つが `Prompt`、`answer` が `
 
 ### Markdown
 
-`records --format md` は、出すレコードの件数を種類別に、`--around` が
+`records --format md` は、出すレコードの件数を種類別に、`--around-records` が
 前後のレコードとして足した件数、結果を出す呼び出しの件数と合わせて最初に示します
 （例: `- Records: 7 (prompt 4, call 3) + 2 context, 3 calls with their results`）。0 件なら
 `- Records: 0` です。`sessions` と `stats` は、出すセッションかグループの
@@ -1049,7 +1112,7 @@ Claude Code のバージョンを、初めて出た順に 1 回ずつ記しま�
 取り除く行に `-`、入れる行に `+` を付けます。
 `Edit` は置き換える部分のテキストしか持たないため、比較はしません。
 呼び出しは入力の下に結果を出し、その結果は、
-`--context` が一致した行を並べるときと、検索がその結果に一致して呼び出しには
+`--around-lines` が一致した行を並べるときと、検索がその結果に一致して呼び出しには
 一致しなかったとき（呼び出しは前後のレコードとして出ます）を除いて、単独では
 出しません。`--limit` は JSON と同じく呼び出しの下に出した結果も数えるので、
 Markdown と HTML には上限より少ないレコードが出ることがあります。
@@ -1060,7 +1123,7 @@ Markdown と HTML には上限より少ないレコードが出ることがあ�
 サブエージェントの transcript の見出しには、種別と、1 行にまとめた目的も
 出します（例: ``- Subagent type: `Explore` ``）。
 
-`--context` を付けると、レコードは全文の代わりに一致した行を出します。
+`--around-lines` を付けると、レコードは全文の代わりに一致した行を出します。
 隣り合う行のかたまりごとに、どの行か、そのうちどれが一致したかを箇条書きで
 示し、その後に行をテキストブロックで置きます。行番号はブロックの外に置くので、
 ツールが読んだファイルの行番号など、本文の中の数字とは混ざりません。
@@ -1074,8 +1137,9 @@ Markdown と HTML には上限より少ないレコードが出ることがあ�
 ````
 
 Markdown とダイジェストの出力は、履歴のフィールドを信頼できない入力として
-扱います。端末の制御文字と双方向テキストの上書き文字は U+FFFD に置き換え、
-メタデータは 1 行にまとめ、タイトルはインラインの Markdown と HTML を
+扱います。C0 の制御文字と DEL は、ESC の `␛` や単独の CR の `␍` のように
+Control Pictures の記号で出し、C1 の制御文字と双方向テキストの上書き文字は
+U+FFFD に置き換え、メタデータは 1 行にまとめ、タイトルはインラインの Markdown と HTML を
 エスケープし、ダイジェストの依頼文はコードスパンに入れます。
 
 ### HTML
@@ -1101,8 +1165,8 @@ transcript ファイルごとの区切りには、プロジェクト、セッシ
 - `Edit` は Markdown と同じ形で変更を出し、取り除く行と入れる行を色分けします。
   コピーしても読めるよう、`-` と `+` は残します。
 - 返答・思考・要約は Markdown として描画します（表と取り消し線を含む）。
-  依頼文・入力・出力は書かれたままに出します。`--around` が足したレコードは
-  薄く出し、`--context` が並べる行のうち一致した行を強調します。
+  依頼文・入力・出力は書かれたままに出します。`--around-records` が足したレコードは
+  薄く出し、`--around-lines` が並べる行のうち一致した行を強調します。
 - 長い出力は切らず、枠の中でスクロールします。切るときは `--tool-chars` を使います。
 - ページはシステムのダークモードに従います。印刷や PDF への保存では、
   Chrome と Edge 131、Firefox 143、Safari 18.4 以降なら折りたたみがすべて

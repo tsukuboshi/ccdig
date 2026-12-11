@@ -400,9 +400,11 @@ fn sessions_touched_and_tool_leave_the_matches_a_search_counts_alone() -> TestRe
                         .unwrap_or_default()
                         .to_owned(),
                     session
-                        .get("match_count")
-                        .and_then(Value::as_u64)
-                        .unwrap_or_default(),
+                        .get("match_counts")
+                        .and_then(Value::as_object)
+                        .map_or(0, |counts| {
+                            counts.values().filter_map(Value::as_u64).sum::<u64>()
+                        }),
                 )
             })
             .collect();

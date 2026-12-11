@@ -10,22 +10,27 @@ use std::collections::{HashMap, HashSet};
 use super::excerpt::excerpt;
 use super::kinds::{Records, touch};
 use super::mask::{Draft, Mask, Title};
-use super::{Pick, Reading, Select, Spot, Started};
+use super::{Around, Pick, Reading, Select, Spot, Started, TurnsNear};
 use jiff::Timestamp;
 use regex::Regex;
+use serde_json::Value;
 
+use crate::classify::commit;
 use crate::classify::human::{Reason, classify};
 use crate::filter::{Facts, Filter, Query, Verdict};
-use crate::record::{FIRST_MATCH_CHARS, FirstMatch, Record as _, Turn};
+use crate::record::{Commit, FIRST_MATCH_CHARS, FirstMatch, Record as _, Turn};
 use crate::redact::Counts;
-use crate::text::{Lang, cut_text, one_line, one_line_head, one_line_spans};
+use crate::text::{Lang, cut_text, one_line, one_line_head, one_line_spans, shell_quote};
 use crate::transcript::entry::{Block, Entry, Role, Usage};
-use crate::transcript::reader::{self, MAX_LINE_BYTES, Roles};
+use crate::transcript::reader::{self, MAX_LINE_BYTES, ReadStats, Roles};
 use crate::transcript::walk::SessionFile;
 use crate::when::Stamp;
 
 /// What a transcript file yielded.
 pub struct Read<T> {
+    /// With `Reading::commits`, the commits the file's Bash calls made in
+    /// the range, in order.
+    pub commits: Vec<Made>,
     /// The working directory of the first line that has one, in the range
     /// or not, as written: where the session started, which `resume`
     /// needs, as Claude Code keeps a session under it.
@@ -52,6 +57,10 @@ pub struct Read<T> {
     pub title: String,
     /// What masking the title counted.
     pub title_masked: Counts,
+    /// In a session's own transcript, every title it had, masked, each
+    /// once each time it changed, with what masking it counted and its
+    /// line.
+    pub titles: Vec<(String, Counts, usize)>,
     /// With `Reading::touches`, the calls that touched a `--touched` path.
     pub touches: Option<Touches>,
     /// The tokens of each response in the range, by response ID.
@@ -102,6 +111,123 @@ pub struct Touches {
     pub needs_one: bool,
 }
 
+/// A commit a Bash call made, read from its result, for `sessions`.
+#[derive(Clone, Debug)]
+pub struct Made {
+    /// The commit, its subject masked.
+    pub commit: Commit,
+    /// Its result's line ID and block, and its place among the commits of
+    /// that result, which a resumed copy repeats.
+    pub key: (String, usize, usize),
+    /// What masking its subject counted.
+    pub masked: Counts,
+    /// When its result was written.
+    pub timestamp: Stamp,
+}
+
+/// The commits a file's Bash calls made so far, the commands of the calls
+/// that may make one whose results are still to come, and the results in
+/// the range whose calls are still to come, as Claude Code can write a
+/// result on a line before its call.
+struct Committing {
+    /// The commands, by call ID.
+    calls: HashMap<String, String>,
+    /// The commits.
+    made: Vec<Made>,
+    /// Whether to note them, for `Reading::commits`.
+    on: bool,
+    /// The results whose calls are not seen yet, by call ID: their line
+    /// ID and block, their output, and when they were written.
+    waiting: HashMap<String, ((String, usize), String, Stamp)>,
+}
+
+impl Committing {
+    /// The commits, in the order their results were written.
+    fn made(mut self) -> Vec<Made> {
+        self.made.sort_by_key(|found| found.timestamp.instant());
+        self.made
+    }
+
+    /// Nothing noted yet, noting only when `on`.
+    fn new(on: bool) -> Self {
+        Self {
+            calls: HashMap::new(),
+            made: Vec::new(),
+            on,
+            waiting: HashMap::new(),
+        }
+    }
+
+    /// Notes the commits that `output`, the result at `key` written at
+    /// `timestamp` of a call that ran `command`, says were made, their
+    /// subjects masked by `mask`.
+    fn note(
+        &mut self,
+        command: &str,
+        (key, output, timestamp): ((String, usize), &str, Stamp),
+        mask: &Mask,
+    ) {
+        for (at, (hash, subject)) in commit::made(command, output).into_iter().enumerate() {
+            let mut masked = Counts::default();
+            let (shown, _) = mask.text(&subject, &mut masked);
+            self.made.push(Made {
+                commit: Commit {
+                    hash,
+                    subject: shown,
+                },
+                key: (key.0.clone(), key.1, at),
+                masked,
+                timestamp,
+            });
+        }
+    }
+
+    /// Notes the Bash calls of `entry` that may commit, and the commits the
+    /// results on it say were made, when written in the range of `query`,
+    /// their subjects masked by `mask`.
+    fn see(&mut self, entry: &Entry, query: &Query, mask: &Mask) {
+        if !self.on {
+            return;
+        }
+        for (block, content) in entry.content.blocks.iter().enumerate() {
+            match *content {
+                Block::ToolUse(ref call) if call.name == "Bash" => {
+                    let Some(command) = call.input.get("command").and_then(Value::as_str) else {
+                        continue;
+                    };
+                    if let Some((key, output, timestamp)) = self.waiting.remove(&call.id) {
+                        self.note(command, (key, &output, timestamp), mask);
+                    } else if command.contains("commit") {
+                        self.calls.insert(call.id.clone(), command.to_owned());
+                    } else {
+                        // It commits nothing, or its result was seen.
+                    }
+                }
+                Block::ToolResult(ref result) => {
+                    let Some(timestamp) = entry.timestamp else {
+                        continue;
+                    };
+                    if !query.range.contains(timestamp.instant()) {
+                        continue;
+                    }
+                    let key = (entry.uuid.clone(), block);
+                    if let Some(command) = self.calls.remove(&result.tool_use_id) {
+                        self.note(&command, (key, &result.text, timestamp), mask);
+                    } else if result.text.contains('[') {
+                        self.waiting.insert(
+                            result.tool_use_id.clone(),
+                            (key, result.text.clone(), timestamp),
+                        );
+                    } else {
+                        // Its output holds no commit line.
+                    }
+                }
+                Block::Text(_) | Block::Thinking(_) | Block::ToolUse(_) | Block::Other => {}
+            }
+        }
+    }
+}
+
 /// A prompt picked, whatever the range and the other filters: its line
 /// ID, its block's index in the line, and its time.
 pub type Opening = (String, usize, Stamp);
@@ -133,8 +259,12 @@ pub struct Mention {
     kind: &'static str,
     /// What masking its text counted.
     masked: Counts,
+    /// Whether it is in a sub-agent's transcript.
+    subagent: bool,
     /// When it was written.
     timestamp: Stamp,
+    /// The turn of its transcript file it is in.
+    turn: usize,
 }
 
 impl Mention {
@@ -174,6 +304,7 @@ impl Mention {
         FirstMatch {
             kind: self.kind,
             timestamp: self.timestamp,
+            turn: self.turn,
             line,
             text: cut_text(&one_line(&text), FIRST_MATCH_CHARS, lang),
             spans,
@@ -222,8 +353,27 @@ impl Mention {
             key: (record.source().uuid.clone(), block),
             kind: record.kind(),
             masked: record.masked(),
+            subagent: !record.subagent().is_empty(),
             timestamp: record.head().timestamp,
+            turn: record.head().turn,
         }
+    }
+
+    /// The command that lists the records of its turn, of session `id`:
+    /// with `--subagents --turn 0` in a sub-agent's transcript, whose
+    /// records are all of turn 0, and with `--type` naming its type when
+    /// `records` does not list it by default.
+    pub fn read_match(&self, id: &str) -> String {
+        let mut command = format!("ccdig records --session {}", shell_quote(id));
+        if self.subagent {
+            command.push_str(" --subagents --turn 0");
+        } else {
+            command.extend([" --turn ", &self.turn.to_string()]);
+        }
+        if !matches!(self.kind, "prompt" | "reply") {
+            command.extend([" --type prompt,reply,", self.kind]);
+        }
+        command
     }
 }
 
@@ -265,7 +415,7 @@ impl Response {
     }
 }
 
-/// With `--around`, the records waiting to be kept as context before the
+/// With `--around-records`, the records waiting to be kept as context before the
 /// next match, and how many more to keep after the last one.
 struct Window<T> {
     /// How many more records to keep after the last match.
@@ -281,7 +431,11 @@ enum Keeper<T> {
     /// For `sessions --grep`: every record the other filters let through,
     /// and each the including patterns matched.
     Tally(Vec<Mention>),
-    /// Each match, and with `--around`, the records next to it.
+    /// With `--around-turns`, every record the other filters let through,
+    /// each match marked, for `seal_all` to keep the turns near a match
+    /// once `--final` and `--superseded` are known.
+    Turns,
+    /// Each match, and with `--around-records`, the records next to it.
     Window(Window<T>),
 }
 
@@ -309,6 +463,15 @@ impl Skipped {
     pub const fn is_empty(&self) -> bool {
         self.oversized == 0 && self.untimed == 0 && self.undecodable == 0
     }
+
+    /// What the reader said it skipped, `stats`, and the `untimed` lines.
+    const fn of(stats: ReadStats, untimed: usize) -> Self {
+        Self {
+            oversized: stats.oversized,
+            undecodable: stats.undecodable,
+            untimed,
+        }
+    }
 }
 
 /// The session title as a file is read: the last one seen, and the same
@@ -317,6 +480,9 @@ impl Skipped {
 struct Titles {
     /// The last title seen, as written.
     last: String,
+    /// In the session's own transcript, each title as `then` held it,
+    /// with what masking it counted and its line, in the order seen.
+    seen: Vec<(String, Counts, usize)>,
     /// `last` masked, or empty in a sub-agent's transcript, whose records
     /// take their session's title.
     then: String,
@@ -328,8 +494,8 @@ impl Titles {
     /// Notes the title of an `ai-title` line. The title is regenerated as a
     /// session goes on and the last wins; Claude Code writes the same title
     /// again and again, so it is masked only when it changes, and only in
-    /// the session's `own` transcript.
-    fn see(&mut self, title: String, own: bool, mask: &Mask) {
+    /// the session's `own` transcript, where it is noted with its `line`.
+    fn see(&mut self, title: String, (own, line): (bool, usize), mask: &Mask) {
         if title.is_empty() || title == self.last {
             return;
         }
@@ -337,6 +503,8 @@ impl Titles {
         if own {
             self.then_masked = Counts::default();
             self.then = mask.text(&self.last, &mut self.then_masked).0;
+            self.seen
+                .push((self.then.clone(), self.then_masked.clone(), line));
         }
     }
 
@@ -369,7 +537,7 @@ where
     /// Keeps `draft` at `at` in file order, the end when `None`. A
     /// response's lines repeat its tokens, so only the first record kept
     /// from it that carries tokens gets them; a match is kept before the
-    /// context `--around` puts ahead of it, so it gets them first.
+    /// context `--around-records` puts ahead of it, so it gets them first.
     fn keep(
         &mut self,
         at: Option<usize>,
@@ -410,18 +578,23 @@ where
     fn mentions(self) -> Option<Vec<Mention>> {
         match self {
             Self::Tally(found) => Some(found),
-            Self::Window(_) => None,
+            Self::Window(_) | Self::Turns => None,
         }
     }
 
     /// The keeper `reading` asks for.
-    fn new(reading: Reading) -> Self {
+    const fn new(reading: Reading) -> Self {
         if reading.mentions.is_some() {
             return Self::Tally(Vec::new());
         }
+        let around = match reading.around {
+            Some(Around::Turns(_)) => return Self::Turns,
+            Some(Around::Records(records)) => records,
+            None => 0,
+        };
         Self::Window(Window {
             after: 0,
-            around: reading.around.unwrap_or_default(),
+            around,
             before: VecDeque::new(),
         })
     }
@@ -434,8 +607,7 @@ where
         drafted: (usize, Draft<T>),
         verdict: Verdict,
         response: Option<&Response>,
-        query: &Query,
-        lines: Option<usize>,
+        (query, lines): (&Query, Option<usize>),
     ) {
         match *self {
             // The matches are counted apart, over the kinds asked for.
@@ -446,6 +618,20 @@ where
             }
             Self::Window(ref mut window) => {
                 window.offer(kept, drafted, verdict, response, query, lines);
+            }
+            Self::Turns => {
+                let (block, mut draft) = drafted;
+                match verdict {
+                    Verdict::Hit => {
+                        list_lines(&mut draft, query, lines);
+                        kept.keep(None, (block, draft), response);
+                    }
+                    Verdict::Near => {
+                        draft.mark_context();
+                        kept.keep(None, (block, draft), response);
+                    }
+                    Verdict::Out => {}
+                }
             }
         }
     }
@@ -470,10 +656,7 @@ where
     ) {
         match verdict {
             Verdict::Hit => {
-                if let Some(context) = lines {
-                    let found = excerpt(&draft.record().grep_fields(), &query.grep, context);
-                    *draft.matches_mut() = found;
-                }
+                list_lines(&mut draft, query, lines);
                 let at = kept.drafts.len();
                 kept.keep(None, (block, draft), response);
                 for (offset, (earlier, context, of)) in
@@ -501,6 +684,18 @@ where
             }
             Verdict::Near | Verdict::Out => {}
         }
+    }
+}
+
+/// Lists in `draft` the lines `--grep` in `query` matched, with `lines`
+/// around each, when `lines` asks for them.
+fn list_lines<T>(draft: &mut Draft<T>, query: &Query, lines: Option<usize>)
+where
+    T: Select,
+{
+    if let Some(context) = lines {
+        let found = excerpt(&draft.record().grep_fields(), &query.grep, context);
+        *draft.matches_mut() = found;
     }
 }
 
@@ -586,8 +781,9 @@ fn touches_on<'file>(
 }
 
 /// The lines the reader delivers: those the picker `wanted`, the assistant
-/// lines `reading` needs for the tokens and the matches it counts, and
-/// those `others`, picking the kinds a search leaves out, counts.
+/// lines `reading` needs for the tokens and the matches it counts, the
+/// calls and results it reads the commits from, and those `others`,
+/// picking the kinds a search leaves out, counts.
 fn reader_roles(wanted: Roles, reading: Reading, others: Option<&Records>) -> Roles {
     let left_out = others.map(Pick::roles);
     Roles {
@@ -595,9 +791,11 @@ fn reader_roles(wanted: Roles, reading: Reading, others: Option<&Records>) -> Ro
             || reading.usage
             || reading.mentions.is_some()
             || reading.touches
+            || reading.commits
             || left_out.is_some_and(|roles| roles.assistant),
         calls_to: wanted.calls_to,
-        user: wanted.user || left_out.is_some_and(|roles| roles.user),
+        // The results of the calls that may commit are on user lines.
+        user: wanted.user || reading.commits || left_out.is_some_and(|roles| roles.user),
     }
 }
 
@@ -641,13 +839,16 @@ fn later(last: Option<Stamp>, entry: &Entry, query: &Query) -> Option<Stamp> {
 /// The records of `drafts`, given what their calls came to and marked
 /// superseded where `picker`, which has now seen the whole file, says so,
 /// then masked and given the title. A prompt `--superseded` in `query`
-/// leaves out is dropped here, as only now is it known.
+/// leaves out is dropped here, as only now is it known, and so is a reply
+/// `--final` leaves out. With `--around-turns` in `around`, only the
+/// records of the turns at most that many away from a match left after
+/// them stay.
 fn seal_all<P>(
     kept: Kept<P::Record>,
     picker: &P,
     query: &Query,
     mask: &Mask,
-    title: &Title<'_>,
+    (title, around): (&Title<'_>, Option<Around>),
 ) -> Vec<(usize, P::Record)>
 where
     P: Pick,
@@ -687,6 +888,16 @@ where
             continue;
         }
         sealed.push((block, mask.seal(draft, title)));
+    }
+    if let Some(Around::Turns(turns)) = around {
+        let near = TurnsNear::new(
+            sealed
+                .iter()
+                .filter(|pair| pair.1.matched())
+                .map(|pair| pair.1.head().turn),
+            turns,
+        );
+        sealed.retain(|pair| near.holds(pair.1.head().turn));
     }
     sealed
 }
@@ -767,8 +978,9 @@ where
     let mut titles = Titles::default();
     let mut kept = Kept::new();
     let mut keeper = Keeper::new(reading);
-    let mut counter = reading.mentions.map(Records::new);
+    let mut counter = reading.mentions.map(Records::numbering);
     let mut touching = reading.touches.then(|| Touches::new(query));
+    let mut committing = Committing::new(reading.commits);
     let mut elsewhere = Vec::new();
     let mut untimed = 0_usize;
     let mut used = Vec::new();
@@ -780,7 +992,7 @@ where
     for item in &mut lines {
         let (line, entry) = item.map_err(|error| format!("read transcript: {error}"))?;
         if entry.role == Role::AiTitle {
-            titles.see(entry.title, file.parent.is_none(), mask);
+            titles.see(entry.title, (file.parent.is_none(), line), mask);
             continue;
         }
         if cwd.is_empty() {
@@ -800,6 +1012,7 @@ where
             }));
         }
         touches_on(touching.as_mut(), &entry, at, query);
+        committing.see(&entry, query, mask);
         elsewhere.extend(
             matches_on(others.as_mut(), &entry, at, query, false)
                 .into_iter()
@@ -829,8 +1042,7 @@ where
                 drafted,
                 found,
                 response.as_ref(),
-                query,
-                reading.excerpt,
+                (query, reading.excerpt),
             );
         }
     }
@@ -842,22 +1054,20 @@ where
         masked: file.parent.is_none().then_some(&title_masked),
         text: &masked_title,
     };
-    let records = seal_all(kept, &picker, query, mask, &sealing);
-    let stats = lines.stats();
+    let records = seal_all(kept, &picker, query, mask, (&sealing, reading.around));
+    let skipped = Skipped::of(lines.stats(), untimed);
     Ok(Read {
+        commits: committing.made(),
         cwd,
         elsewhere,
         last,
         mentions: keeper.mentions(),
         openings,
         records,
-        skipped: Skipped {
-            oversized: stats.oversized,
-            undecodable: stats.undecodable,
-            untimed,
-        },
+        skipped,
         title: masked_title,
         title_masked,
+        titles: mem::take(&mut titles.seen),
         touches: touching,
         usage: used,
     })

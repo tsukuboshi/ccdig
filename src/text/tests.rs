@@ -4,18 +4,18 @@ mod properties;
 
 use super::{
     Lang, Span, clean_text, code_span, cut_span, cut_text, escape_block_start, escape_inline,
-    escape_pipes, one_line, one_line_head, one_line_spans, shell_quote,
+    escape_pipes, fold_pastes, one_line, one_line_head, one_line_spans, shell_quote,
 };
 use crate::testing::{TestResult, check_eq};
 
 #[test]
-fn clean_text_replaces_terminal_controls_and_bidi_overrides() -> TestResult {
+fn clean_text_shows_terminal_controls_and_replaces_bidi_overrides() -> TestResult {
     let input = concat!(
         "retitle \u{1B}]0;pwned\u{7} and color \u{1B}[31mred\u{1B}[0m\u{9B}\n",
         "next\tline \u{202E} family \u{1F468}\u{200D}\u{1F469}",
     );
     let want = concat!(
-        "retitle \u{FFFD}]0;pwned\u{FFFD} and color \u{FFFD}[31mred\u{FFFD}[0m\u{FFFD}\n",
+        "retitle \u{241B}]0;pwned\u{2407} and color \u{241B}[31mred\u{241B}[0m\u{FFFD}\n",
         "next\tline \u{FFFD} family \u{1F468}\u{200D}\u{1F469}",
     );
     check_eq(clean_text(input).as_str(), want, "hostile prompt text")?;
@@ -23,12 +23,29 @@ fn clean_text_replaces_terminal_controls_and_bidi_overrides() -> TestResult {
 }
 
 #[test]
-fn clean_text_turns_crlf_into_lf_and_a_lone_cr_into_a_replacement() -> TestResult {
+fn clean_text_turns_crlf_into_lf_and_a_lone_cr_into_its_picture() -> TestResult {
     check_eq(
         clean_text("one\r\ntwo\rthree").as_str(),
-        "one\ntwo\u{FFFD}three",
+        "one\ntwo\u{240D}three",
         "carriage returns",
     )?;
+    Ok(())
+}
+
+#[test]
+fn clean_text_shows_c0_controls_and_del_as_control_pictures_and_c1_as_a_replacement() -> TestResult
+{
+    for (input, want) in [
+        ("\u{0}", "\u{2400}"),
+        ("\u{1}", "\u{2401}"),
+        ("\u{B}\u{C}", "\u{240B}\u{240C}"),
+        ("\u{1F}", "\u{241F}"),
+        ("\u{7F}", "\u{2421}"),
+        ("\u{80}\u{85}\u{9F}", "\u{FFFD}\u{FFFD}\u{FFFD}"),
+        ("a\tb\nc", "a\tb\nc"),
+    ] {
+        check_eq(clean_text(input).as_str(), want, input)?;
+    }
     Ok(())
 }
 
@@ -86,10 +103,10 @@ fn one_line_spans_follow_the_text_as_its_whitespace_collapses() -> TestResult {
             ("a b", vec![[2, 3]]),
         ),
         (
-            "a lone CR is replaced, not collapsed",
+            "a lone CR is shown, not collapsed",
             "a\rb",
             vec![[1, 2]],
-            ("a\u{FFFD}b", vec![[1, 2]]),
+            ("a\u{240D}b", vec![[1, 2]]),
         ),
         (
             "a span past the end dropped",
@@ -276,6 +293,82 @@ fn one_line_head_ends_before_the_character_past_the_limit() -> TestResult {
         ("CRLF is whitespace", "a\r\nbc", 2, "a\r\n"),
     ] {
         check_eq(one_line_head(text, limit), want, name)?;
+    }
+    Ok(())
+}
+
+#[test]
+fn fold_pastes_leads_with_the_first_line_of_a_paste_when_asked() -> TestResult {
+    let paste =
+        |body: &str| format!("a <pasted_content id=\"1\">{body}</pasted_content id=\"1\"> b");
+    let long = "y".repeat(50);
+    for (name, body, lead, want) in [
+        (
+            "the first line that is not blank",
+            "\n\n  first line  \nsecond\n".to_owned(),
+            true,
+            "a [pasted 19 chars: first line\u{2026}] b".to_owned(),
+        ),
+        (
+            "a line cut to 40 characters",
+            long.clone(),
+            true,
+            format!("a [pasted 50 chars: {}\u{2026}] b", "y".repeat(40)),
+        ),
+        (
+            "a paste of one short line whole",
+            "xyz".to_owned(),
+            true,
+            "a [pasted 3 chars: xyz] b".to_owned(),
+        ),
+        (
+            "a blank paste with no line",
+            " \n ".to_owned(),
+            true,
+            "a [pasted 0 chars] b".to_owned(),
+        ),
+        (
+            "the count alone when not asked",
+            long,
+            false,
+            "a [pasted 50 chars] b".to_owned(),
+        ),
+    ] {
+        check_eq(
+            fold_pastes(&paste(&body), Lang::En, lead).as_ref(),
+            want.as_str(),
+            name,
+        )?;
+    }
+    Ok(())
+}
+
+#[test]
+fn fold_pastes_marks_a_cut_by_characters_in_any_script() -> TestResult {
+    let paste = |body: &str| format!("<pasted_content id=\"1\">{body}</pasted_content id=\"1\">");
+    let kana = |count: usize| "\u{3042}".repeat(count);
+    for (name, body, want) in [
+        (
+            "one line of 40 characters whole",
+            kana(40),
+            format!("[pasted 40 chars: {}]", kana(40)),
+        ),
+        (
+            "one line of 41 characters cut",
+            kana(41),
+            format!("[pasted 41 chars: {}\u{2026}]", kana(40)),
+        ),
+        (
+            "a short first line of more",
+            format!("{}\n{}", kana(3), kana(2)),
+            format!("[pasted 6 chars: {}\u{2026}]", kana(3)),
+        ),
+    ] {
+        check_eq(
+            fold_pastes(&paste(&body), Lang::En, true).as_ref(),
+            want.as_str(),
+            name,
+        )?;
     }
     Ok(())
 }

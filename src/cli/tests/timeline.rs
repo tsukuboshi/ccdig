@@ -230,30 +230,30 @@ fn superseded_needs_prompts_and_no_around() -> TestResult {
             "ccdig: --superseded needs --type prompt\n",
         ),
         // Whether a prompt was sent again is known only at the end of its
-        // file, after --around has kept the records next to it.
+        // file, after --around-records has kept the records next to it.
         (
             &[
                 "records",
                 "--igrep",
                 "go",
-                "--around",
+                "--around-records",
                 "1",
                 "--superseded",
                 "false",
             ][..],
-            "ccdig: --superseded cannot be used with --around\n",
+            "ccdig: --superseded cannot be used with --around-records\n",
         ),
     ] {
         check_eq(&history.run(args).err.as_str(), &want, &args.join(" "))?;
     }
-    // --around 0 keeps nothing next to a match.
+    // --around-records 0 keeps nothing next to a match.
     let none_around = records(
         &history,
         &[
             "records",
             "--igrep",
             "go",
-            "--around",
+            "--around-records",
             "0",
             "--superseded",
             "false",
