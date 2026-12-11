@@ -4,7 +4,7 @@ mod properties;
 
 use super::{
     Lang, Span, clean_text, code_span, cut_span, cut_text, escape_block_start, escape_inline,
-    escape_pipes, one_line, one_line_head, one_line_spans, shell_quote,
+    escape_pipes, fold_pastes, one_line, one_line_head, one_line_spans, shell_quote,
 };
 use crate::testing::{TestResult, check_eq};
 
@@ -293,6 +293,82 @@ fn one_line_head_ends_before_the_character_past_the_limit() -> TestResult {
         ("CRLF is whitespace", "a\r\nbc", 2, "a\r\n"),
     ] {
         check_eq(one_line_head(text, limit), want, name)?;
+    }
+    Ok(())
+}
+
+#[test]
+fn fold_pastes_leads_with_the_first_line_of_a_paste_when_asked() -> TestResult {
+    let paste =
+        |body: &str| format!("a <pasted_content id=\"1\">{body}</pasted_content id=\"1\"> b");
+    let long = "y".repeat(50);
+    for (name, body, lead, want) in [
+        (
+            "the first line that is not blank",
+            "\n\n  first line  \nsecond\n".to_owned(),
+            true,
+            "a [pasted 19 chars: first line\u{2026}] b".to_owned(),
+        ),
+        (
+            "a line cut to 40 characters",
+            long.clone(),
+            true,
+            format!("a [pasted 50 chars: {}\u{2026}] b", "y".repeat(40)),
+        ),
+        (
+            "a paste of one short line whole",
+            "xyz".to_owned(),
+            true,
+            "a [pasted 3 chars: xyz] b".to_owned(),
+        ),
+        (
+            "a blank paste with no line",
+            " \n ".to_owned(),
+            true,
+            "a [pasted 0 chars] b".to_owned(),
+        ),
+        (
+            "the count alone when not asked",
+            long,
+            false,
+            "a [pasted 50 chars] b".to_owned(),
+        ),
+    ] {
+        check_eq(
+            fold_pastes(&paste(&body), Lang::En, lead).as_ref(),
+            want.as_str(),
+            name,
+        )?;
+    }
+    Ok(())
+}
+
+#[test]
+fn fold_pastes_marks_a_cut_by_characters_in_any_script() -> TestResult {
+    let paste = |body: &str| format!("<pasted_content id=\"1\">{body}</pasted_content id=\"1\">");
+    let kana = |count: usize| "\u{3042}".repeat(count);
+    for (name, body, want) in [
+        (
+            "one line of 40 characters whole",
+            kana(40),
+            format!("[pasted 40 chars: {}]", kana(40)),
+        ),
+        (
+            "one line of 41 characters cut",
+            kana(41),
+            format!("[pasted 41 chars: {}\u{2026}]", kana(40)),
+        ),
+        (
+            "a short first line of more",
+            format!("{}\n{}", kana(3), kana(2)),
+            format!("[pasted 6 chars: {}\u{2026}]", kana(3)),
+        ),
+    ] {
+        check_eq(
+            fold_pastes(&paste(&body), Lang::En, true).as_ref(),
+            want.as_str(),
+            name,
+        )?;
     }
     Ok(())
 }

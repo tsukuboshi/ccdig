@@ -439,8 +439,10 @@ pub enum Command {
         )]
         sort: SessionSort,
         /// What `first_prompt` does with a paste: fold it and its
-        /// `<pasted_content>` tags into `[pasted N chars]`, so the words
-        /// typed after it show, or keep them as Claude Code wrote them.
+        /// `<pasted_content>` tags into `[pasted N chars: line…]`, with the
+        /// first line of the paste that is not blank cut to 40 characters,
+        /// so the words typed after it show, or keep them as Claude Code
+        /// wrote them.
         #[arg(
             long,
             value_name = "PASTES",

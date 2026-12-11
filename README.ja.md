@@ -433,9 +433,10 @@ Claude Code は多くの思考ブロックで署名だけを残し、本文を�
   質問への回答、プランへの応答、`!` で打ったシェルコマンドも同じです。
 - `first_prompt` は、選ばれた最初の依頼文です。`first_match` の `text` と
   同じく、マスク後、1 行にまとめて 200 文字で切ります。タイトルの無い
-  セッションも見分けられます。貼り付けは `digest` と同じく
-  `<pasted_content>` タグごと `[pasted N chars]` に縮め、貼り付けの後に
-  打った文が見えるようにします。`--pastes keep` を付けると、Claude Code が
+  セッションも見分けられます。貼り付けは `<pasted_content>` タグごと
+  `[pasted N chars: line…]` に縮め、空でない最初の行を 40 文字まで添えます。
+  貼り付けの後に打った文が見え、何を貼り付けたかも分かります。`digest` は
+  `[pasted N chars]` だけを書きます。`--pastes keep` を付けると、Claude Code が
   書いたまま残します。
 - `started_at`、`prompt_count`、`first_prompt` は選ばれた依頼文から作るので、
   `--since` などのフィルタで変わります。範囲内で再開したセッションは、

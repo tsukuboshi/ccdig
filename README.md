@@ -472,9 +472,11 @@ the prompts. `--format` takes `jsonl` (default), `json`, `md`, or `html`.
 - `first_prompt` is the first selected prompt, masked, on one line and
   cut to 200 characters, as the `text` of `first_match` is, so a session
   without a title can be told apart. A paste and its `<pasted_content>`
-  tags become `[pasted N chars]`, as in `digest`, so the words typed
-  after a paste show; `--pastes keep` keeps them as Claude Code wrote
-  them.
+  tags become `[pasted N chars: line…]`, with the first line of the paste
+  that is not blank cut to 40 characters, so the words typed after a
+  paste show and what was pasted can be told; `digest` writes
+  `[pasted N chars]` alone. `--pastes keep` keeps them as Claude Code
+  wrote them.
 - As they come from the selected prompts, `--since` and the other
   filters move `started_at`, `prompt_count`, and `first_prompt`: a
   session resumed in the range is listed from the prompt it resumed with.

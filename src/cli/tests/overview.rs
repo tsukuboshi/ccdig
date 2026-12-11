@@ -128,7 +128,7 @@ fn first_prompt_folds_each_paste_so_the_words_typed_after_it_show() -> TestResul
     check_eq(
         &session.get("first_prompt"),
         &Some(&Value::from(
-            "``` [pasted 309 chars] ``` make a plan from this feedback",
+            "``` [pasted 309 chars: line one\u{2026}] ``` make a plan from this feedback",
         )),
         &session.to_string(),
     )?;
@@ -157,7 +157,7 @@ fn first_prompt_folds_each_paste_so_the_words_typed_after_it_show() -> TestResul
         ])
         .out;
     check_eq(
-        &table.contains("\\`\\`\\` \\[\u{8cbc}\u{308a}\u{4ed8}\u{3051} 309 \u{6587}\u{5b57}\\] \\`\\`\\` make a plan from this feedback"),
+        &table.contains("\\`\\`\\` \\[\u{8cbc}\u{308a}\u{4ed8}\u{3051} 309 \u{6587}\u{5b57}: line one\u{2026}\\] \\`\\`\\` make a plan from this feedback"),
         &true,
         &table,
     )?;

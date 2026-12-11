@@ -21,6 +21,9 @@ const PASTE_OPEN: &str = "<pasted_content id=\"";
 /// Where the tag that ends a paste starts, up to the paste's id.
 const PASTE_CLOSE: &str = "</pasted_content id=\"";
 
+/// How many characters of the first line of a paste its fold shows.
+const PASTE_LEAD_CHARS: usize = 40;
+
 /// The language of the words ccdig writes around the records in Markdown,
 /// HTML, and the digest. The records' own text and the JSON stay as they are.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
@@ -122,13 +125,15 @@ pub fn cut_text(text: &str, limit: usize, lang: Lang) -> String {
 }
 
 /// `text` with each paste and its tags in place of a count of what was
-/// pasted, in `lang`, so that the words the user typed show. A paste
-/// without a closing tag of its id stays as it is.
+/// pasted, in `lang`, so that the words the user typed show, and with
+/// `lead`, the first line of the paste that is not blank, cut to 40
+/// characters, so that what was pasted shows too. A paste without a
+/// closing tag of its id stays as it is.
 #[expect(
     clippy::non_ascii_literal,
     reason = "the Japanese words are written as they read"
 )]
-pub fn fold_pastes(text: &str, lang: Lang) -> Cow<'_, str> {
+pub fn fold_pastes(text: &str, lang: Lang, lead: bool) -> Cow<'_, str> {
     if !text.contains(PASTE_OPEN) {
         return Cow::Borrowed(text);
     }
@@ -146,11 +151,20 @@ pub fn fold_pastes(text: &str, lang: Lang) -> Cow<'_, str> {
             })
         });
         if let Some((pasted, after)) = paste {
-            let chars = pasted.trim().chars().count().to_string();
+            let whole = pasted.trim();
+            let chars = whole.chars().count().to_string();
             out.extend(match lang {
-                Lang::En => ["[pasted ", &chars, " chars]"],
-                Lang::Ja => ["[貼り付け ", &chars, " 文字]"],
+                Lang::En => ["[pasted ", &chars, " chars"],
+                Lang::Ja => ["[貼り付け ", &chars, " 文字"],
             });
+            if lead && let Some(line) = whole.lines().map(str::trim).find(|line| !line.is_empty()) {
+                let shown: String = line.chars().take(PASTE_LEAD_CHARS).collect();
+                out.extend([": ", &shown]);
+                if shown.len() < whole.len() {
+                    out.push('\u{2026}');
+                }
+            }
+            out.push(']');
             rest = after;
         } else {
             out.push_str(PASTE_OPEN);

@@ -27,6 +27,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- `sessions` folds a paste in `first_prompt` into
+  `[pasted N chars: line…]`, adding the first line of the paste that is
+  not blank, cut to 40 characters, so what was pasted can be told. The
+  digest still writes the count alone.
 - `records --around` is now `--around-records`, which names what it
   counts. The old name is an unknown flag.
 - `records --context` is now `--around-lines`, and `records --help` lists

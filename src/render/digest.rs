@@ -92,7 +92,7 @@ fn heading_title(first: &Prompt, lang: Lang) -> String {
         return title;
     }
     let start = cut_short(
-        &one_line(&fold_pastes(&first.text, lang)),
+        &one_line(&fold_pastes(&first.text, lang, false)),
         TITLE_START_CHARS,
     );
     if start.is_empty() {
@@ -130,7 +130,10 @@ fn session(
                 Cow::Borrowed(prompt.text.as_str())
             }
         };
-        let text = cut_short(&one_line(&fold_pastes(&body, lang)), limits.prompt_chars);
+        let text = cut_short(
+            &one_line(&fold_pastes(&body, lang, false)),
+            limits.prompt_chars,
+        );
         let after = cut_short(&one_line(&prompt.after), limits.prompt_chars);
         let length = text.chars().count().saturating_add(after.chars().count());
         if used.saturating_add(length) > limits.session_chars {

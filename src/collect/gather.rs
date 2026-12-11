@@ -474,7 +474,7 @@ fn first_prompt(text: &str, keep_pastes: bool, lang: Lang) -> String {
     let folded = if keep_pastes {
         Cow::Borrowed(text)
     } else {
-        fold_pastes(text, lang)
+        fold_pastes(text, lang, true)
     };
     cut_text(&one_line(&folded), FIRST_MATCH_CHARS, lang)
 }
