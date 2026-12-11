@@ -650,6 +650,18 @@ pub const fn after(lang: Lang) -> &'static str {
     }
 }
 
+/// The line that ends a document of records for the `count` records that
+/// did not fit in `--max-chars`.
+pub fn records_omitted(lang: Lang, count: usize) -> String {
+    match lang {
+        Lang::En if count == 1 => "(1 more record omitted; raise --max-chars)".to_owned(),
+        Lang::En => format!("({count} more records omitted; raise --max-chars)"),
+        Lang::Ja => {
+            format!("(ほか {count} 件のレコードを省略。--max-chars を上げると表示されます)")
+        }
+    }
+}
+
 /// The digest's line for the `count` prompts of a session that did not
 /// fit, with the flags that would show them.
 pub fn omitted(lang: Lang, count: usize) -> String {

@@ -445,6 +445,7 @@ pub fn records(
     fields: &Fields,
     lang: Lang,
     masking: &Masking,
+    omitted: usize,
 ) -> Result<String, Failure> {
     let view = view::records(records, fields)?;
     let mut page = Page::new();
@@ -472,6 +473,11 @@ pub fn records(
         if !writer.places.is_hosted(at) {
             writer.section(&mut page, at)?;
         }
+    }
+    if omitted > 0 {
+        page.tag("<p class=\"note\">");
+        page.text(&words::records_omitted(lang, omitted));
+        page.tag("</p>\n");
     }
     page.tag("</body>\n</html>\n");
     Ok(page.finish())

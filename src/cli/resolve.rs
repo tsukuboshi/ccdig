@@ -6,8 +6,8 @@ use std::path::{Path, PathBuf};
 
 use super::args::{
     Activity, Command, Common, GrepMode as ArgGrepMode, MaskKind, MaskValue, Output, Pastes,
-    Prompted, RecordType, Selection, Status, TimeFormat as TimeFormatArg, Turned, env_value,
-    listed, mask_kinds, value_names,
+    Prompted, RecordType, Selection, Status, Surroundings, TimeFormat as TimeFormatArg, Turned,
+    env_value, listed, mask_kinds, value_names,
 };
 use super::environment::Environment;
 use super::values::{self, Values};
@@ -115,16 +115,12 @@ struct Narrowing {
 struct RecordsFlags {
     /// `--skill` and `--subagents`.
     activity: Activity,
-    /// `--around-records`.
-    around: Option<usize>,
-    /// `--around-turns`.
-    around_turns: Option<usize>,
+    /// `--around-records`, `--around-turns`, and `--around-lines`.
+    around: Surroundings,
     /// The shared flags, given before and after the subcommand.
     common: Common,
-    /// `--around-lines`.
-    context: Option<usize>,
-    /// `--final`.
-    final_reply: Option<bool>,
+    /// `--max-chars`.
+    max_chars: Option<usize>,
     /// `--message-chars`.
     message_chars: Option<String>,
     /// `--no-preview`.
@@ -137,8 +133,8 @@ struct RecordsFlags {
     selection: Selection,
     /// `--tool-chars`.
     tool_chars: Option<String>,
-    /// `--turn`.
-    turns: Vec<String>,
+    /// `--final` and `--turn`.
+    turned: Turned,
 }
 
 /// What `ccdig sessions` was given, its shared flags merged.
@@ -859,31 +855,28 @@ pub fn resolve(
         Command::Records {
             activity,
             around,
-            around_turns,
             common: later,
-            context,
+            max_chars,
             message_chars,
             no_preview,
             output,
             prompted,
             selection,
             tool_chars,
-            turned: Turned { final_reply, turns },
+            turned,
         } => records_config(
             RecordsFlags {
                 activity,
                 around,
-                around_turns,
                 common: earlier.merged(later),
-                context,
-                final_reply,
+                max_chars,
                 message_chars,
                 no_preview,
                 output,
                 prompted,
                 selection,
                 tool_chars,
-                turns,
+                turned,
             },
             environment,
         ),
@@ -968,8 +961,8 @@ fn digest_config(
     })
 }
 
-/// Puts in `narrowing` what `stats` keeps of the turns, `--final` and
-/// `--turn` in `turned`, for the records of `kinds`.
+/// Puts in `narrowing` what `records` and `stats` keep of the turns,
+/// `--final` and `--turn` in `turned`, for the records of `kinds`.
 ///
 /// # Errors
 ///
@@ -996,20 +989,22 @@ fn by_turns(narrowing: &mut Narrowing, turned: Turned, kinds: Types) -> Result<(
 fn records_config(given: RecordsFlags, environment: &Environment) -> Result<Config, Failure> {
     let RecordsFlags {
         activity,
-        around: records_around,
-        around_turns,
+        around:
+            Surroundings {
+                lines: context,
+                records: records_around,
+                turns: around_turns,
+            },
         common,
-        context,
-        final_reply,
+        max_chars,
         message_chars,
         no_preview,
         output,
         prompted,
         selection,
         tool_chars,
-        turns: turn_values,
+        turned,
     } = given;
-    let turns = turn_ranges(turn_values)?;
     let around = match (records_around, around_turns) {
         (Some(_), Some(_)) => return Err(Failure::AroundRecordsWithTurns),
         (Some(records), None) => Some(Around::Records(records)),
@@ -1023,19 +1018,14 @@ fn records_config(given: RecordsFlags, environment: &Environment) -> Result<Conf
     if around_records > 0 && prompted.superseded.is_some() {
         return Err(Failure::SupersededWithAround);
     }
-    if around_records > 0 && final_reply.is_some() {
+    if around_records > 0 && turned.final_reply.is_some() {
         return Err(Failure::FinalWithAround);
     }
     // Only when the kinds are the default, which a search may not
     // know leaves the tool calls out.
     let by_default = selection.types.is_empty();
-    let (kinds, picks) = picked(selection, activity, prompted)?;
-    if final_reply.is_some() && !kinds.replies {
-        return Err(Failure::TypeForFlag {
-            flag: "--final",
-            kinds: "reply",
-        });
-    }
+    let (kinds, mut picks) = picked(selection, activity, prompted)?;
+    by_turns(&mut picks, turned, kinds)?;
     let format: Format = output.format.into();
     let written = time_format(output.time_format, format)?;
     let fields = fields(output.fields, &RECORD_KEYS)?;
@@ -1052,9 +1042,7 @@ fn records_config(given: RecordsFlags, environment: &Environment) -> Result<Conf
             calls: true,
             ..Types::default()
         }),
-        final_reply,
         spawns: true,
-        turns,
         ..picks
     };
     let flags = Flags::with_env(common, environment)?;
@@ -1065,6 +1053,7 @@ fn records_config(given: RecordsFlags, environment: &Environment) -> Result<Conf
         fields,
         format,
         kinds,
+        max_chars,
         shared: Box::new(shared),
     })
 }

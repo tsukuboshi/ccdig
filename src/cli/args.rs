@@ -94,6 +94,46 @@ pub struct Activity {
     pub subagents: bool,
 }
 
+/// The flags of `records` that list what is around a match of `--grep`.
+#[derive(Args)]
+pub struct Surroundings {
+    /// List the lines --grep or --igrep matched in each record, with
+    /// this many lines before and after each, in `matches`; Markdown
+    /// and HTML print those lines in place of the whole text [default:
+    /// 0 in JSON and JSON Lines, none in Markdown and HTML].
+    #[arg(
+        id = "around_lines",
+        long = "around-lines",
+        value_name = "N",
+        help_heading = "Records",
+        display_order = 13
+    )]
+    pub lines: Option<usize>,
+    /// Also list this many records before and after each record --grep
+    /// or --igrep matched, of the types --type picks and in the same
+    /// file, with `matched` false.
+    #[arg(
+        id = "around_records",
+        long = "around-records",
+        value_name = "N",
+        help_heading = "Records",
+        display_order = 11
+    )]
+    pub records: Option<usize>,
+    /// Also list the records of the turns of each record --grep or
+    /// --igrep matched, and of this many turns before and after them,
+    /// of the types --type picks and in the same file, with `matched`
+    /// false; the matches are those --final and --superseded keep.
+    #[arg(
+        id = "around_turns",
+        long = "around-turns",
+        value_name = "N",
+        help_heading = "Records",
+        display_order = 12
+    )]
+    pub turns: Option<usize>,
+}
+
 /// The flags of `records` and `stats` that pick the replies and the
 /// records by their turns.
 #[derive(Args)]
@@ -304,41 +344,12 @@ pub enum Command {
         /// The flags for prompts.
         #[command(flatten)]
         prompted: Prompted,
-        /// Also list this many records before and after each record --grep
-        /// or --igrep matched, of the types --type picks and in the same
-        /// file, with `matched` false.
-        #[arg(
-            long = "around-records",
-            value_name = "N",
-            help_heading = "Records",
-            display_order = 11
-        )]
-        around: Option<usize>,
-        /// Also list the records of the turns of each record --grep or
-        /// --igrep matched, and of this many turns before and after them,
-        /// of the types --type picks and in the same file, with `matched`
-        /// false; the matches are those --final and --superseded keep.
-        #[arg(
-            long = "around-turns",
-            value_name = "N",
-            help_heading = "Records",
-            display_order = 13
-        )]
-        around_turns: Option<usize>,
+        /// The flags that list what is around a match.
+        #[command(flatten)]
+        around: Surroundings,
         /// The shared flags.
         #[command(flatten)]
         common: Common,
-        /// List the lines --grep or --igrep matched in each record, with
-        /// this many lines before and after each, in `matches`; Markdown
-        /// and HTML print those lines in place of the whole text [default:
-        /// 0 in JSON and JSON Lines, none in Markdown and HTML].
-        #[arg(
-            long = "around-lines",
-            value_name = "N",
-            help_heading = "Records",
-            display_order = 12
-        )]
-        context: Option<usize>,
         /// The flags that pick replies and records by their turns.
         #[command(flatten)]
         turned: Turned,
@@ -353,6 +364,12 @@ pub enum Command {
             display_order = 62
         )]
         message_chars: Option<String>,
+        /// List the records only while the characters of their texts, as
+        /// stats counts them after --message-chars and --tool-chars, and the
+        /// result a call carries, add up to at most this many; say on
+        /// stderr, and at the end of md and html, how many more there were.
+        #[arg(long, value_name = "N", help_heading = "Output", display_order = 64)]
+        max_chars: Option<usize>,
         /// Leave out the previews of the options a question offered, the
         /// ASCII drawings and tables shown beside them, from the answers and
         /// from the `AskUserQuestion` calls and results, keeping the labels

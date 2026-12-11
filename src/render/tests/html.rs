@@ -28,6 +28,7 @@ fn page(turns: &[Turn]) -> Result<String, Box<dyn Error>> {
         &Fields::default(),
         Lang::En,
         &Masking::On(Vec::new()),
+        0,
     )?)
 }
 
@@ -256,6 +257,7 @@ fn each_record_has_an_id_from_its_line_or_its_place() -> TestResult {
         &fields(&[], &["source"]),
         Lang::En,
         &Masking::On(Vec::new()),
+        0,
     )?;
     check_eq(
         &ids(&hidden),
@@ -331,6 +333,7 @@ fn a_section_names_its_branch_and_the_span_of_the_records_shown() -> TestResult 
         &fields(&[], &["git_branch", "timestamp"]),
         Lang::En,
         &Masking::On(Vec::new()),
+        0,
     )?;
     for (what, markup) in [
         ("the branch", "<dt>Branch"),
@@ -515,7 +518,7 @@ fn the_page_shows_each_part_fields_keeps() -> TestResult {
     ] {
         snapshot(
             &format!("render/{name}.html"),
-            &without_style(&records(&turns, &zone, &kept, Lang::En, &masking)?)?,
+            &without_style(&records(&turns, &zone, &kept, Lang::En, &masking, 0)?)?,
         )?;
     }
     Ok(())
@@ -531,6 +534,7 @@ fn the_page_in_japanese() -> TestResult {
             &Fields::default(),
             Lang::Ja,
             &Masking::Off,
+            0,
         )?)?,
     )
 }

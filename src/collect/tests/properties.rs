@@ -102,6 +102,7 @@ fn printed(found: &Corpus<Turn>, mask: &Mask) -> Result<String, Box<dyn Error>> 
         &Fields::default(),
         Lang::En,
         &Masking::On(Vec::new()),
+        0,
     )?;
     Ok(format!(
         "{}\n{}\n{page}",

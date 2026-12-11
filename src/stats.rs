@@ -4,7 +4,6 @@
 use alloc::collections::BTreeMap;
 use core::cmp::Reverse;
 use std::collections::HashSet;
-use std::io;
 
 use jiff::tz::TimeZone;
 use serde_json::Value;
@@ -116,10 +115,6 @@ impl Sort {
         }
     }
 }
-
-/// Counts the characters of the UTF-8 written to it, to measure JSON
-/// without keeping it.
-struct CharCount(usize);
 
 /// The values of a group's keys, in order.
 type Key = Vec<Part>;
@@ -315,7 +310,7 @@ impl<'records> Tally<'records> {
             self.empty = self.empty.saturating_add(1);
         } else {
             self.count = self.count.saturating_add(1);
-            self.chars = self.chars.saturating_add(chars(turn));
+            self.chars = self.chars.saturating_add(turn.chars());
         }
         self.sessions.insert(&head.session_id);
         if head.timestamp.instant() < self.first.instant() {
@@ -428,19 +423,6 @@ impl Part {
     }
 }
 
-impl io::Write for CharCount {
-    fn flush(&mut self) -> io::Result<()> {
-        Ok(())
-    }
-
-    fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
-        // Each character has one byte that does not continue another.
-        let starts = buf.iter().filter(|byte| **byte & 0xC0 != 0x80).count();
-        self.0 = self.0.saturating_add(starts);
-        Ok(buf.len())
-    }
-}
-
 /// The keys a line of `--by` names before `count`: the keys themselves,
 /// `week` followed by `week_start` and `week_end`, then, with `session`
 /// among them, `session_title`, `project` unless it is one of them, and
@@ -541,26 +523,6 @@ pub fn tally(
         groups.truncate(limit);
     }
     Ok(groups)
-}
-
-/// How many characters of text `turn` has: a tool call's input as compact
-/// JSON, the text of the other kinds.
-fn chars(turn: &Turn) -> usize {
-    match *turn {
-        Turn::Call(ref call) => {
-            let mut counted = CharCount(0);
-            match serde_json::to_writer(&mut counted, &call.input) {
-                Ok(()) => counted.0,
-                // Writing to `CharCount` does not fail; count the string
-                // the slow way if it ever does.
-                Err(_) => call.input.to_string().chars().count(),
-            }
-        }
-        Turn::Prompt(ref prompt) => prompt.text.chars().count(),
-        Turn::Reply(ref reply) | Turn::Thinking(ref reply) => reply.text.chars().count(),
-        Turn::Result(ref result) => result.text.chars().count(),
-        Turn::Summary(ref summary) => summary.text.chars().count(),
-    }
 }
 
 /// The values of `--by grep` for `turn`: the text of each of `patterns`

@@ -17,6 +17,11 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - `stats` takes `--final` and `--turn`, so it counts the records
   `records` lists with them, such as the size of a session read as its
   prompts and the last reply of each turn.
+- `records --max-chars N` lists the records while their texts, counted
+  as `stats` counts `chars` after the cuts and with the result a call
+  carries, add up to at most N characters, and says on stderr, and at the
+  end of Markdown and HTML, how many more there were, so a reader with a
+  budget knows the output fits before reading it.
 
 ### Changed
 

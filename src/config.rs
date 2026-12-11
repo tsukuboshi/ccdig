@@ -36,6 +36,9 @@ pub enum Config {
         format: Format,
         /// The kinds of record to pick.
         kinds: Types,
+        /// With `--max-chars`, how many characters of text the records
+        /// listed may have between them.
+        max_chars: Option<usize>,
         /// What to read and how to report it.
         shared: Box<Shared>,
     },

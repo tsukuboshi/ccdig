@@ -11,7 +11,7 @@ use crate::collect::kinds::{Prompts, Records, Types};
 use crate::collect::{Around, Corpus, Pick, Select as _, collect};
 use crate::config::{Config, Format, MaskReport, OnSkip, SessionSort, Shared, VersionFormat};
 use crate::failure::Failure;
-use crate::record::{Cuts, Group, Record, Session};
+use crate::record::{Cuts, Group, Record, Session, Turn};
 use crate::redact::Counts;
 use crate::render::digest::digest;
 use crate::render::html::{self, Masking};
@@ -76,8 +76,9 @@ pub fn execute(config: Config) -> Result<Printed, Failure> {
             fields,
             format,
             kinds,
+            max_chars,
             shared,
-        } => records(cuts, &fields, format, kinds, &shared),
+        } => records(cuts, &fields, format, (kinds, max_chars), &shared),
         Config::Sessions {
             fields,
             format,
@@ -210,7 +211,7 @@ fn records(
     cuts: Cuts,
     fields: &Fields,
     format: Format,
-    kinds: Types,
+    (kinds, max_chars): (Types, Option<usize>),
     shared: &Shared,
 ) -> Result<Printed, Failure> {
     let mut corpus = gather(shared, SessionSort::Time, || Records::with_results(kinds))?;
@@ -222,6 +223,12 @@ fn records(
         }
         record.cut(cuts, shared.lang);
     }
+    let omitted = max_chars.map_or(0, |max| {
+        let fit = fitting(&corpus.records, max, fields.keeps("result"));
+        let rest = corpus.records.len().saturating_sub(fit);
+        corpus.records.truncate(fit);
+        rest
+    });
     let out = write(
         format,
         fields,
@@ -236,9 +243,12 @@ fn records(
                     fields,
                     shared.lang,
                     &masking(shared, masked),
+                    omitted,
                 )
             },
-            markdown: |records: &[_]| markdown::records(records, &shared.zone, fields, shared.lang),
+            markdown: |records: &[_]| {
+                markdown::records(records, &shared.zone, fields, shared.lang, omitted)
+            },
         },
     )?;
     let mut done = printed(
@@ -248,6 +258,16 @@ fn records(
         corpus.warnings,
         corpus.records.iter().map(Record::masked),
     )?;
+    if let Some(max) = max_chars.filter(|_| omitted > 0) {
+        let next = if omitted == 1 {
+            "record".to_owned()
+        } else {
+            format!("{omitted} records")
+        };
+        done.notes.push(format!(
+            "ccdig: --max-chars {max} left out the next {next}; raise it, or narrow the records with --turn or --limit"
+        ));
+    }
     done.notes.extend(calls_also_match(elsewhere));
     if fields.keeps("result") {
         let carried = corpus
@@ -258,6 +278,26 @@ fn records(
         done.notes.extend(results_carried(carried));
     }
     Ok(done)
+}
+
+/// How many of `records`, from the first, have at most `max` characters of
+/// text between them, counting the result a call carries when `results`;
+/// none when those are context alone, as `--around-records` or
+/// `--around-turns` puts ahead of a match that does not fit.
+fn fitting(records: &[Turn], max: usize, results: bool) -> usize {
+    let mut total = 0_usize;
+    let fit = records
+        .iter()
+        .take_while(|turn| {
+            total = total.saturating_add(turn.chars_shown(results));
+            total <= max
+        })
+        .count();
+    if records.iter().take(fit).any(Record::matched) {
+        fit
+    } else {
+        0
+    }
 }
 
 /// The note that `calls` tool calls in the output carry their results, and

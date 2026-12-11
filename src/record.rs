@@ -3,6 +3,7 @@
 //! `--fields` leaves it out, so consumers can rely on the keys.
 
 use alloc::borrow::Cow;
+use std::io;
 
 use serde::Serialize;
 use serde_json::{Map, Value};
@@ -1075,10 +1076,66 @@ impl Prompt {
     }
 }
 
+/// Counts the characters of the UTF-8 written to it, to measure JSON
+/// without keeping it.
+struct CharCount(usize);
+
+impl io::Write for CharCount {
+    fn flush(&mut self) -> io::Result<()> {
+        Ok(())
+    }
+
+    fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
+        // Each character has one byte that does not continue another.
+        let starts = buf.iter().filter(|byte| **byte & 0xC0 != 0x80).count();
+        self.0 = self.0.saturating_add(starts);
+        Ok(buf.len())
+    }
+}
+
 impl Turn {
     /// Whether the record is a tool call that carries its result.
     pub const fn carries_result(&self) -> bool {
         matches!(*self, Self::Call(ref call) if call.result.is_some())
+    }
+
+    /// How many characters of text the record has: a tool call's input as
+    /// compact JSON, the text of the other kinds.
+    pub fn chars(&self) -> usize {
+        match *self {
+            Self::Call(ref call) => {
+                let mut counted = CharCount(0);
+                match serde_json::to_writer(&mut counted, &call.input) {
+                    Ok(()) => counted.0,
+                    // Writing to `CharCount` does not fail; count the string
+                    // the slow way if it ever does.
+                    Err(_) => call.input.to_string().chars().count(),
+                }
+            }
+            Self::Prompt(ref prompt) => prompt.text.chars().count(),
+            Self::Reply(ref reply) | Self::Thinking(ref reply) => reply.text.chars().count(),
+            Self::Result(ref result) => result.text.chars().count(),
+            Self::Summary(ref summary) => summary.text.chars().count(),
+        }
+    }
+
+    /// How many characters of text the record shows: `chars`, and for a
+    /// call, the text of the result it carries when `results`, as when
+    /// `--fields` keeps `result`.
+    pub fn chars_shown(&self, results: bool) -> usize {
+        let carried = match *self {
+            Self::Call(ref call) if results => call
+                .result
+                .as_ref()
+                .map_or(0, |outcome| outcome.text.chars().count()),
+            Self::Call(_)
+            | Self::Prompt(_)
+            | Self::Reply(_)
+            | Self::Result(_)
+            | Self::Summary(_)
+            | Self::Thinking(_) => 0,
+        };
+        self.chars().saturating_add(carried)
     }
 
     /// Cuts the record's texts, and the lines `matches` lists of them, to

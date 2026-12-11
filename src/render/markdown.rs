@@ -23,7 +23,8 @@ use crate::text::{
 /// or a search matched it and not its call; it then shows under its own
 /// heading, and the call says only how it ended. Only the parts `fields`
 /// keeps are shown; the type in each heading and the session's title stay.
-/// The words around the records are in `lang`.
+/// The words around the records are in `lang`. When `omitted` is not 0,
+/// a line at the end says how many more did not fit in `--max-chars`.
 ///
 /// # Errors
 ///
@@ -33,8 +34,13 @@ pub fn records(
     zone: &TimeZone,
     fields: &Fields,
     lang: Lang,
+    omitted: usize,
 ) -> Result<String, Failure> {
-    write_view(&view::records(records, fields)?, zone, lang)
+    let mut out = write_view(&view::records(records, fields)?, zone, lang)?;
+    if omitted > 0 {
+        out.extend(["\n- ", &words::records_omitted(lang, omitted), "\n"]);
+    }
+    Ok(out)
 }
 
 /// `view` under one heading per transcript file, after the count line,

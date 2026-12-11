@@ -281,6 +281,7 @@ fn prompts_as_markdown() -> TestResult {
             &tokyo()?,
             &Fields::default(),
             Lang::En,
+            0,
         )?,
     )
 }
@@ -450,6 +451,7 @@ fn markdown_groups_by_file_not_by_session_id() -> TestResult {
         &TimeZone::UTC,
         &Fields::default(),
         Lang::En,
+        0,
     )?;
     check_eq(&out.matches("\n## ").count(), &2, "session headings")?;
     Ok(())
@@ -465,6 +467,7 @@ fn markdown_record_headings_tell_apart_records_within_a_minute() -> TestResult {
         &tokyo()?,
         &Fields::default(),
         Lang::En,
+        0,
     )?;
     for heading in [
         "### 2026-10-13 10:00:05 JST - Prompt\n",
@@ -852,19 +855,19 @@ fn the_new_kinds_as_json_lines_and_markdown() -> TestResult {
     snapshot("kinds/replies.jsonl", &lines(&replies, &Fields::default())?)?;
     snapshot(
         "kinds/replies.md",
-        &markdown::records(&replies, &zone, &Fields::default(), Lang::En)?,
+        &markdown::records(&replies, &zone, &Fields::default(), Lang::En, 0)?,
     )?;
     let calls = [Turn::Call(call)];
     snapshot("kinds/tools.jsonl", &lines(&calls, &Fields::default())?)?;
     snapshot(
         "kinds/tools.md",
-        &markdown::records(&calls, &zone, &Fields::default(), Lang::En)?,
+        &markdown::records(&calls, &zone, &Fields::default(), Lang::En, 0)?,
     )?;
     let results = [Turn::Result(result), Turn::Result(orphan)];
     snapshot("kinds/results.jsonl", &lines(&results, &Fields::default())?)?;
     snapshot(
         "kinds/results.md",
-        &markdown::records(&results, &zone, &Fields::default(), Lang::En)?,
+        &markdown::records(&results, &zone, &Fields::default(), Lang::En, 0)?,
     )
 }
 
@@ -1188,7 +1191,7 @@ fn record_markdown_shows_each_part_fields_keeps() -> TestResult {
     ] {
         snapshot(
             &format!("render/{name}.md"),
-            &markdown::records(&turns, &zone, &kept, Lang::En)?,
+            &markdown::records(&turns, &zone, &kept, Lang::En, 0)?,
         )?;
     }
     Ok(())
@@ -1198,7 +1201,7 @@ fn record_markdown_shows_each_part_fields_keeps() -> TestResult {
 fn record_markdown_in_japanese() -> TestResult {
     snapshot(
         "render/parts-ja.md",
-        &markdown::records(&every_part()?, &tokyo()?, &Fields::default(), Lang::Ja)?,
+        &markdown::records(&every_part()?, &tokyo()?, &Fields::default(), Lang::Ja, 0)?,
     )
 }
 
@@ -1340,7 +1343,7 @@ fn the_keys_fields_takes_are_the_keys_stats_writes() -> TestResult {
 fn markdown_counts_the_records_by_type_with_the_context_apart() -> TestResult {
     let zone = TimeZone::UTC;
     check_eq(
-        &markdown::records(&[], &zone, &Fields::default(), Lang::En)?,
+        &markdown::records(&[], &zone, &Fields::default(), Lang::En, 0)?,
         &"# Records\n\n- Records: 0\n".to_owned(),
         "no records",
     )?;
@@ -1361,7 +1364,7 @@ fn markdown_counts_the_records_by_type_with_the_context_apart() -> TestResult {
         Turn::Prompt(near),
         Turn::Prompt(bare_prompt(head, BLOG_FILE, "two")),
     ];
-    let out = markdown::records(&turns, &zone, &Fields::default(), Lang::En)?;
+    let out = markdown::records(&turns, &zone, &Fields::default(), Lang::En, 0)?;
     check_eq(
         &out.starts_with("# Records\n\n- Records: 3 (prompt 2, summary 1) + 1 context\n\n## "),
         &true,
@@ -1536,7 +1539,7 @@ fn the_heading_of_matched_lines_names_what_matched_in_markdown() -> TestResult {
             "- 1-3 \u{884c}\u{76ee}\u{3001}\u{4e00}\u{81f4} 1\u{3001}3\u{ff08}`ocu`\u{3001}`OCU`\u{ff09}\n",
         ),
     ] {
-        let out = markdown::records(from_ref(&reply), &tokyo()?, &Fields::default(), lang)?;
+        let out = markdown::records(from_ref(&reply), &tokyo()?, &Fields::default(), lang, 0)?;
         check_eq(&out.contains(want), &true, &out)?;
         check_eq(
             &out.contains("OCU and ocu\n```"),
@@ -1575,7 +1578,7 @@ fn the_heading_of_matched_lines_lists_a_few_short_strings() -> TestResult {
             search: found(&[("text", 1, &text, &spans)]),
             ..reply_at("2026-10-13T01:24:02Z", BLOG_FILE, 4, "ignored")?
         });
-        let out = markdown::records(from_ref(&reply), &tokyo()?, &Fields::default(), Lang::En)?;
+        let out = markdown::records(from_ref(&reply), &tokyo()?, &Fields::default(), Lang::En, 0)?;
         check_eq(&out.contains(&want), &true, &format!("{name}: {out}"))?;
     }
     Ok(())
@@ -1650,7 +1653,7 @@ fn markdown_lists_the_models_modes_and_versions_under_the_session() -> TestResul
             ..reply_at("2026-10-13T01:25:00Z", BLOG_FILE, 3, "done")?
         }),
     ];
-    let out = markdown::records(&turns, &tokyo()?, &Fields::default(), Lang::Ja)?;
+    let out = markdown::records(&turns, &tokyo()?, &Fields::default(), Lang::Ja, 0)?;
     let want = concat!(
         "- \u{30bb}\u{30c3}\u{30b7}\u{30e7}\u{30f3}: `11111111-1111-4111-8111-111111111111`\n",
         "- \u{30e2}\u{30c7}\u{30eb}: `claude-opus-5-5`, `claude-haiku-5-5`\n",
@@ -1674,12 +1677,34 @@ fn markdown_shows_an_edit_as_one_diff_block() -> TestResult {
         "toolu_1",
         None,
     )?)];
-    let out = markdown::records(&turns, &tokyo()?, &Fields::default(), Lang::En)?;
+    let out = markdown::records(&turns, &tokyo()?, &Fields::default(), Lang::En, 0)?;
     let want = concat!(
         "- `input.old_string` \u{2192} `input.new_string`\n\n",
         "```diff\n-let total = 0;\n+let mut total = 0;\n+total += 1;\n```\n",
     );
     check_eq(&out.contains(want), &true, &out)?;
     check_eq(&out.contains("\"old_string\""), &false, &out)?;
+    Ok(())
+}
+
+#[test]
+fn a_call_counts_the_characters_of_its_result_when_it_shows_it() -> TestResult {
+    let call = Turn::Call(call_at(
+        1,
+        "Bash",
+        json!({"command": "ls"}),
+        "toolu_1",
+        Some(outcome(false, "", "a b")),
+    )?);
+    let bare = Turn::Call(call_at(
+        1,
+        "Bash",
+        json!({"command": "ls"}),
+        "toolu_1",
+        None,
+    )?);
+    for (turn, results, want) in [(&call, true, 19), (&call, false, 16), (&bare, true, 16)] {
+        check_eq(&turn.chars_shown(results), &want, &results.to_string())?;
+    }
     Ok(())
 }

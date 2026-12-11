@@ -15,6 +15,7 @@ mod fields;
 mod html;
 mod kinds;
 mod lang;
+mod max_chars;
 mod mentions;
 mod overview;
 mod plans;
