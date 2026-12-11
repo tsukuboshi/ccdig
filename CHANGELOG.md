@@ -45,6 +45,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   in both places, by the part of the directory name they share.
 - The help of `--grep` shows how to match a whole word, as with
   `--igrep '\bbox\b'`, which matches neither `inbox` nor `sandbox`.
+- The README states the rules the names of the flags, their values, and
+  the keys follow.
 
 ### Changed
 

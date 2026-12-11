@@ -874,6 +874,35 @@ is an error.
 
 ## Output format
 
+### Naming rules
+
+The flags, their values, and the keys follow these rules, so one name
+can be guessed from another:
+
+1. A concept has one word in the flags, the values of `--by`, and the
+   keys, as `--session`, `--by session`, and `session`.
+2. Keys are in snake case, and flags and their values in kebab case;
+   `--fields` and `--by` take keys, as `--fields first_at`.
+3. A key of a time ends in `_at`, as `started_at`, but the `timestamp`
+   of a record itself.
+4. A key of a count ends in `_count`, as `prompt_count`, and of counts by
+   type in `_counts`, as `match_counts`; the `count` and `chars` of
+   `stats` stay.
+5. A flag that cuts each text is `--<what>-chars`, as `--message-chars`,
+   and one that stops listing at a size is `--max-<scope>-chars`, as
+   `--max-session-chars`, or `--max-chars` for the whole output.
+6. A repeatable flag that takes words from a fixed list or names, as
+   `--kind` or `--tool`, takes a comma-separated list too; one that takes
+   a regular expression, a path, or a part of a name, as `--grep`,
+   `--touched`, or `--project`, is only repeated.
+7. Every key is written. A value that does not apply or is not known is
+   `null`, and a list without items `[]`; only a text a person or Claude
+   wrote, as `text`, `typed`, or `notes`, is `""` when empty.
+8. The prose calls what `--type` picks the type of a record, and how a
+   prompt was typed, which `--kind` picks, its kind.
+9. In Markdown and HTML, naming a key with `--fields` picks whether its
+   column shows, not what is in it.
+
 ### Record keys
 
 `ccdig records --type prompt` writes one object per line:
