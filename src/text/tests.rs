@@ -9,13 +9,13 @@ use super::{
 use crate::testing::{TestResult, check_eq};
 
 #[test]
-fn clean_text_replaces_terminal_controls_and_bidi_overrides() -> TestResult {
+fn clean_text_shows_terminal_controls_and_replaces_bidi_overrides() -> TestResult {
     let input = concat!(
         "retitle \u{1B}]0;pwned\u{7} and color \u{1B}[31mred\u{1B}[0m\u{9B}\n",
         "next\tline \u{202E} family \u{1F468}\u{200D}\u{1F469}",
     );
     let want = concat!(
-        "retitle \u{FFFD}]0;pwned\u{FFFD} and color \u{FFFD}[31mred\u{FFFD}[0m\u{FFFD}\n",
+        "retitle \u{241B}]0;pwned\u{2407} and color \u{241B}[31mred\u{241B}[0m\u{FFFD}\n",
         "next\tline \u{FFFD} family \u{1F468}\u{200D}\u{1F469}",
     );
     check_eq(clean_text(input).as_str(), want, "hostile prompt text")?;
@@ -23,12 +23,29 @@ fn clean_text_replaces_terminal_controls_and_bidi_overrides() -> TestResult {
 }
 
 #[test]
-fn clean_text_turns_crlf_into_lf_and_a_lone_cr_into_a_replacement() -> TestResult {
+fn clean_text_turns_crlf_into_lf_and_a_lone_cr_into_its_picture() -> TestResult {
     check_eq(
         clean_text("one\r\ntwo\rthree").as_str(),
-        "one\ntwo\u{FFFD}three",
+        "one\ntwo\u{240D}three",
         "carriage returns",
     )?;
+    Ok(())
+}
+
+#[test]
+fn clean_text_shows_c0_controls_and_del_as_control_pictures_and_c1_as_a_replacement() -> TestResult
+{
+    for (input, want) in [
+        ("\u{0}", "\u{2400}"),
+        ("\u{1}", "\u{2401}"),
+        ("\u{B}\u{C}", "\u{240B}\u{240C}"),
+        ("\u{1F}", "\u{241F}"),
+        ("\u{7F}", "\u{2421}"),
+        ("\u{80}\u{85}\u{9F}", "\u{FFFD}\u{FFFD}\u{FFFD}"),
+        ("a\tb\nc", "a\tb\nc"),
+    ] {
+        check_eq(clean_text(input).as_str(), want, input)?;
+    }
     Ok(())
 }
 
@@ -86,10 +103,10 @@ fn one_line_spans_follow_the_text_as_its_whitespace_collapses() -> TestResult {
             ("a b", vec![[2, 3]]),
         ),
         (
-            "a lone CR is replaced, not collapsed",
+            "a lone CR is shown, not collapsed",
             "a\rb",
             vec![[1, 2]],
-            ("a\u{FFFD}b", vec![[1, 2]]),
+            ("a\u{240D}b", vec![[1, 2]]),
         ),
         (
             "a span past the end dropped",

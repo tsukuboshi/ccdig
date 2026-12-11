@@ -1161,9 +1161,10 @@ as those of a file a tool read:
 ```
 ````
 
-Markdown and digest output treat transcript fields as untrusted: terminal
-control characters and bidi overrides become U+FFFD, metadata is flattened
-to one line, titles escape inline Markdown and HTML, and digest prompts sit
+Markdown and digest output treat transcript fields as untrusted: the C0
+control characters and DEL show as their Control Pictures, such as `␛`
+for ESC and `␍` for a lone CR, the C1 controls and bidi overrides become
+U+FFFD, metadata is flattened to one line, titles escape inline Markdown and HTML, and digest prompts sit
 in code spans.
 
 ### HTML

@@ -36,6 +36,11 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   when `--fields` leaves out `session_title`, as with
   `--fields '!session_title'` or `--fields text`, as it does the other
   lines about a session, and Markdown parts the sessions with `---`.
+- The C0 control characters and DEL show as their Control Pictures, such
+  as `␍` for a lone CR in a first prompt, in place of U+FFFD, which only
+  the C1 controls and the format characters such as bidi overrides still
+  become, in Markdown, HTML, the digest, and the `first_prompt` of
+  `sessions`.
 
 ## [0.1.1] - 2026-12-06
 

@@ -42,20 +42,35 @@ pub struct Span {
     pub take: usize,
 }
 
-/// Replaces control characters other than newline and tab, and format
-/// characters other than the zero-width joiners, with U+FFFD.
+/// Shows the C0 control characters other than newline and tab, and DEL,
+/// as their Control Pictures, such as `␛` for ESC, and replaces the C1
+/// controls and the format characters other than the zero-width joiners
+/// with U+FFFD.
 ///
 /// ESC, BEL, and C1 controls would otherwise reach the terminal as escape
-/// sequences (window titles, colors, OSC 52 clipboard writes). Bidi overrides
-/// such as U+202E would make the text read differently from what it is
-/// (Trojan Source). ZWJ and ZWNJ stay because emoji sequences and some
-/// scripts need them. A lone CR could overwrite a line on screen, so CRLF
-/// becomes LF and any other CR is replaced.
+/// sequences (window titles, colors, OSC 52 clipboard writes); their
+/// pictures are printable and say what was there. Bidi overrides such as
+/// U+202E would make the text read differently from what it is (Trojan
+/// Source). ZWJ and ZWNJ stay because emoji sequences and some scripts
+/// need them. A lone CR could overwrite a line on screen, so CRLF becomes
+/// LF and any other CR shows as `␍`.
 pub fn clean_text(text: &str) -> String {
-    text.replace("\r\n", "\n")
-        .chars()
-        .map(|ch| if is_unsafe(ch) { '\u{FFFD}' } else { ch })
-        .collect()
+    text.replace("\r\n", "\n").chars().map(safe).collect()
+}
+
+/// `ch`, or what `clean_text` shows in its place: the Control Picture of
+/// a C0 control or DEL, or U+FFFD for another unsafe character.
+fn safe(ch: char) -> char {
+    if !is_unsafe(ch) {
+        return ch;
+    }
+    match ch {
+        '\u{0}'..='\u{1F}' => {
+            char::from_u32(u32::from(ch).saturating_add(0x2400)).unwrap_or('\u{FFFD}')
+        }
+        '\u{7F}' => '\u{2421}',
+        _ => '\u{FFFD}',
+    }
 }
 
 /// The characters of `text` that `span` keeps. When it leaves some out
@@ -190,14 +205,12 @@ pub fn one_line_spans(text: &str, spans: &[[usize; 2]]) -> (String, Vec<[usize; 
     let (mut length, mut space) = (0_usize, false);
     let mut chars = text.chars().peekable();
     while let Some(original) = chars.next() {
-        // `clean_text` turns CRLF into LF and any other control into
-        // U+FFFD before the whitespace collapses.
+        // `clean_text` turns CRLF into LF and shows any other control
+        // before the whitespace collapses.
         let ch = if original == '\r' && chars.peek() == Some(&'\n') {
             '\n'
-        } else if is_unsafe(original) {
-            '\u{FFFD}'
         } else {
-            original
+            safe(original)
         };
         if ch.is_whitespace() {
             space = true;
@@ -233,7 +246,7 @@ pub fn one_line_head(text: &str, limit: usize) -> &str {
     let (mut length, mut space) = (0_usize, false);
     let mut chars = text.char_indices().peekable();
     while let Some((at, ch)) = chars.next() {
-        // A CR before LF is part of the line break; any other is U+FFFD.
+        // A CR before LF is part of the line break; any other shows as `␍`.
         let crlf = ch == '\r' && chars.peek().is_some_and(|&(_, next)| next == '\n');
         if crlf || (ch.is_whitespace() && !is_unsafe(ch)) {
             space = true;
