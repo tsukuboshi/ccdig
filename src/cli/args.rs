@@ -538,7 +538,7 @@ pub enum Command {
                       kind, denial, status, or grep, which split a response's records, and left out\n\
                       when --type picks none of reply, call, and thinking, where\n\
                       --fields usage and --sort output-tokens or cache-read-tokens are errors.\n\
-                      duration_ms spreads how long the calls took to their results, in\n\
+                      call_durations_ms spreads how long the calls took to their results, in\n\
                       milliseconds, with nearest-rank percentiles, as in\n\
                       \x20 ccdig stats --type call --tool AskUserQuestion --by tool\n\
                       --by command groups the Bash calls by the head of their command, as\n\
@@ -547,7 +547,7 @@ pub enum Command {
                       Keys for --fields: session, project, branch, type, tool, command, skill,\n\
                       subagent, subagent_type, model, kind, denial, status, grep, day, week,\n\
                       week_start, week_end, month, session_title, file, count, empty_thinking_count, chars,\n\
-                      session_count, week_count, first_at, last_at, usage, duration_ms."
+                      session_count, week_count, first_at, last_at, usage, call_durations_ms."
     )]
     Stats {
         /// Group the records by these keys, in this order (comma-separated,

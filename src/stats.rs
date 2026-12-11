@@ -66,7 +66,7 @@ pub struct Grouping {
     /// The keys, in the order the lines write them; none for one line of
     /// every record.
     pub by: Vec<By>,
-    /// Whether the lines write `duration_ms`: when calls are picked.
+    /// Whether the lines write `call_durations_ms`: when calls are picked.
     pub durations: bool,
     /// Whether the lines count `empty_thinking_count`: with `--type thinking`.
     pub empty: bool,

@@ -626,7 +626,7 @@ ccdig stats --type prompt --kind text --igrep 'commit' --igrep '^continue' --by 
   `permissions.allow` に足すルールの候補を並べられます。ほかのツールの呼び出しは
   `null` のグループに入り、`--type call` が要ります。
 - Markdown と HTML は、`Chars` が何を数えたかを表の上に書き、`usage` と
-  `duration_ms` が全行 `null` のとき（`--by tool` の `usage` など）は、その列を
+  `call_durations_ms` が全行 `null` のとき（`--by tool` の `usage` など）は、その列を
   省きます。JSON と JSON Lines は省かずに書きます。
 - `--final` と `--turn` は `records` と同じくレコードを残すので、
   `stats --type prompt,reply --final true --fields count,chars` は
@@ -649,7 +649,7 @@ ccdig stats --type prompt --kind text --igrep 'commit' --igrep '^continue' --by 
 | `week_count` | レコードを含む ISO 8601 週の数。`--tz` のタイムゾーンで決める。`--by week` と `--by day` のときは書かない |
 | `first_at`, `last_at` | 最初と最後のレコードの時刻。`timestamp` と同じ形で書く |
 | `usage` | トークン数。「トークン数」の節を参照。`--type` が `reply`・`call`・`thinking` のどれも選ばないときは書かない |
-| `duration_ms` | 呼び出しから結果までのミリ秒数の分布。`count`・`median`・`p90`・`p95`・`max` を持ち、分位数は nearest-rank 方式で求める。結果を得た呼び出しが無ければ `null`、`--type` が `call` を選ばないときは書かず、`--fields duration_ms` はエラーになる。Markdown と HTML では後ろの 4 つを `Median ms`・`P90 ms`・`P95 ms`・`Max ms` の列で示す |
+| `call_durations_ms` | 呼び出しから結果までのミリ秒数の分布。`count`・`median`・`p90`・`p95`・`max` を持ち、分位数は nearest-rank 方式で求める。結果を得た呼び出しが無ければ `null`、`--type` が `call` を選ばないときは書かず、`--fields call_durations_ms` はエラーになる。Markdown と HTML では後ろの 4 つを `Median ms`・`P90 ms`・`P95 ms`・`Max ms` の列で示す |
 
 ### digest
 

@@ -198,7 +198,7 @@ fn spent(group: &Group, usage: bool, durations: bool) -> Vec<Cell<'static>> {
 /// The table of `ccdig stats`: a column for each of `columns`, the keys
 /// before `count`, then the counts, the times, the tokens, and how long
 /// the calls took, each when `fields` keeps its key, `usage` for the
-/// tokens and `duration_ms` for the times taken, headed in `lang`. A key
+/// tokens and `call_durations_ms` for the times taken, headed in `lang`. A key
 /// without a value, and tokens or times taken that are `null`, leave the
 /// cell empty; they have no columns when the lines do not write them.
 pub fn stats<'records>(
@@ -239,7 +239,7 @@ pub fn stats<'records>(
         .map(|name| {
             fields.keeps(match *name {
                 "input" | "output" | "cache_read" | "cache_creation" => "usage",
-                "median_ms" | "p90_ms" | "p95_ms" | "max_ms" => "duration_ms",
+                "median_ms" | "p90_ms" | "p95_ms" | "max_ms" => "call_durations_ms",
                 key => key,
             })
         })

@@ -137,7 +137,7 @@ pub const STATS_KEYS: [&str; 30] = [
     "first_at",
     "last_at",
     "usage",
-    "duration_ms",
+    "call_durations_ms",
 ];
 
 /// Which characters `--message-chars` and `--tool-chars` keep of each
@@ -678,6 +678,7 @@ pub struct Group {
     /// How long the calls took to their results, in milliseconds; `null`
     /// when no call got one, and not written when calls are not picked.
     #[serde(skip_serializing_if = "GroupDurations::is_omitted")]
+    #[serde(rename = "call_durations_ms")]
     pub duration_ms: GroupDurations,
 }
 
@@ -701,7 +702,7 @@ pub struct Durations {
     pub max: u64,
 }
 
-/// What a line of `stats` writes under `duration_ms`.
+/// What a line of `stats` writes under `call_durations_ms`.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq, Serialize)]
 #[serde(untagged)]
 pub enum GroupDurations {
@@ -970,7 +971,7 @@ impl Group {
 }
 
 impl GroupDurations {
-    /// Whether the line leaves `duration_ms` out.
+    /// Whether the line leaves `call_durations_ms` out.
     pub const fn is_omitted(&self) -> bool {
         matches!(*self, Self::Omitted)
     }

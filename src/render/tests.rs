@@ -584,7 +584,7 @@ fn the_digest_in_japanese() -> TestResult {
 fn every_stats_column_has_a_japanese_heading() -> TestResult {
     let keys = STATS_KEYS
         .into_iter()
-        .filter(|&key| key != "usage" && key != "duration_ms")
+        .filter(|&key| key != "usage" && key != "call_durations_ms")
         .chain([
             "input",
             "output",
@@ -1315,7 +1315,7 @@ fn the_keys_fields_takes_are_the_keys_stats_writes() -> TestResult {
                 "first_at",
                 "last_at",
                 "usage",
-                "duration_ms",
+                "call_durations_ms",
             ],
         ),
     ] {

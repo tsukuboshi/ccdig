@@ -1225,10 +1225,10 @@ fn stats_config(given: StatsFlags, environment: &Environment) -> Result<Config, 
         && picked_fields
             .include
             .iter()
-            .any(|name| name == "duration_ms")
+            .any(|name| name == "call_durations_ms")
     {
         return Err(Failure::TypeForFlag {
-            flag: "--fields duration_ms",
+            flag: "--fields call_durations_ms",
             kinds: "call",
         });
     }
@@ -1281,7 +1281,7 @@ fn stats_config(given: StatsFlags, environment: &Environment) -> Result<Config, 
     }
     let weeks = picked_fields.keeps("week_count");
     // The results are read for the times only when the lines write them.
-    let durations = kinds.calls && picked_fields.keeps("duration_ms");
+    let durations = kinds.calls && picked_fields.keeps("call_durations_ms");
     Ok(Config::Stats {
         fields: picked_fields,
         format,

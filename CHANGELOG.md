@@ -130,6 +130,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   of `empty`, and Markdown and HTML head their columns so.
 - The JSON envelope of `--format json` writes the ccdig version as
   `version`, in place of `ccdig`, as `ccdig version --format json` does.
+- `stats` writes how long the calls took as `call_durations_ms`, in
+  place of `duration_ms`, which in `records` is the number of one call.
 
 ## [0.1.1] - 2026-12-06
 

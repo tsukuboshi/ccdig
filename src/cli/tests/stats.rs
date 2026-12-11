@@ -112,7 +112,7 @@ fn by_session_finds_the_sessions_with_two_plans_or_more() -> TestResult {
             "first_at": "2026-10-15T09:00:10+09:00",
             "last_at": "2026-10-15T09:02:00+09:00",
             "usage": {"input": 11_u64, "output": 150_u64, "cache_read": 1500_u64, "cache_creation": 0_u64},
-            "duration_ms": {"count": 2_u64, "median": 50_000_u64, "p90": 60_000_u64, "p95": 60_000_u64, "max": 60_000_u64},
+            "call_durations_ms": {"count": 2_u64, "median": 50_000_u64, "p90": 60_000_u64, "p95": 60_000_u64, "max": 60_000_u64},
         })],
         "the calls carry the tokens once the replies are left out",
     )?;
@@ -491,8 +491,8 @@ fn stats_rejects_what_would_change_what_it_counts() -> TestResult {
             "ccdig: --fields usage needs --type reply, call, or thinking",
         ),
         (
-            &["--type", "prompt", "--fields", "count,duration_ms"][..],
-            "ccdig: --fields duration_ms needs --type call",
+            &["--type", "prompt", "--fields", "count,call_durations_ms"][..],
+            "ccdig: --fields call_durations_ms needs --type call",
         ),
         (
             &["--type", "prompt,result", "--sort", "output-tokens"][..],
@@ -658,7 +658,7 @@ fn by_tool_spreads_the_time_each_call_took_to_its_result() -> TestResult {
     let history = plans()?;
     let got = stats(&history, &["--by", "tool", "--type", "call"])?;
     check_eq(
-        &pick(&got, &["tool", "duration_ms"]),
+        &pick(&got, &["tool", "call_durations_ms"]),
         &vec![
             json!([
                 "ExitPlanMode",
@@ -673,7 +673,9 @@ fn by_tool_spreads_the_time_each_call_took_to_its_result() -> TestResult {
     )?;
     let prompts = stats(&history, &["--by", "session", "--type", "prompt"])?;
     check_eq(
-        &prompts.iter().any(|line| line.get("duration_ms").is_some()),
+        &prompts
+            .iter()
+            .any(|line| line.get("call_durations_ms").is_some()),
         &false,
         "no duration without calls",
     )?;
