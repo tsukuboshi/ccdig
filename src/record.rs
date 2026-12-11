@@ -896,7 +896,9 @@ pub struct Outcome {
     /// or `ok`, the values `--status` takes.
     #[serde(rename = "status", serialize_with = "status")]
     pub is_error: bool,
-    /// Why the call did not run, as for a result; empty when it ran.
+    /// Why the call did not run, as for a result; empty, written as
+    /// `null`, when it ran.
+    #[serde(serialize_with = "null_if_empty")]
     pub denial: String,
     /// The output text.
     pub text: String,
@@ -924,7 +926,9 @@ pub struct ToolResult {
     #[serde(rename = "status", serialize_with = "status")]
     pub is_error: bool,
     /// Claude Code's name for why the call did not run, such as
-    /// `user-rejected` or `permission-rule`; empty when it ran.
+    /// `user-rejected` or `permission-rule`; empty, written as `null`,
+    /// when it ran.
+    #[serde(serialize_with = "null_if_empty")]
     pub denial: String,
     /// The output text, masked.
     pub text: String,

@@ -67,7 +67,7 @@ fn a_result_names_why_its_call_did_not_run() -> TestResult {
     let results = records(&history, &["records", "--type", "result"])?;
     check_eq(
         &strings(&results, "denial"),
-        &vec!["user-rejected", "", "permission-rule", ""],
+        &vec!["user-rejected", "<missing>", "permission-rule", "<missing>"],
         "denials",
     )?;
     check_eq(

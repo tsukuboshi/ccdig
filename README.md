@@ -1048,7 +1048,7 @@ the first four `Prompt`, an `answer` `Answer`, and a `plan` `Plan`.
   again. A `rejection` is never superseded.
 - `denial` is Claude Code's name for why a call did not run, such as
   `user-rejected`, `permission-rule`, `automode-blocked`, or `cancelled`,
-  and empty when it ran. Before Claude Code recorded it, only
+  and `null` when it ran. Before Claude Code recorded it, only
   `user-rejected` is read, from the result's text. `status` is `error` for
   each of them too.
 - A prompt keeps pasted text where Claude Code put it, between

@@ -200,3 +200,12 @@ fn a_record_of_the_session_itself_has_no_skill_or_subagent() -> TestResult {
     )?;
     Ok(())
 }
+
+#[test]
+fn a_call_that_ran_has_no_denial() -> TestResult {
+    let results = records(&["--type", "result", "--fields", "denial"])?;
+    check_eq(&at(&results, "/denial"), &vec![Value::Null; 3], "results")?;
+    let calls = records(&["--type", "call", "--tool", "Bash", "--fields", "result"])?;
+    check_eq(&at(&calls, "/result/denial"), &vec![Value::Null], "call")?;
+    Ok(())
+}

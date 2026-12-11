@@ -160,6 +160,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   `subagent`, `subagent_type`, `subagent_description`, and
   `parent_tool_use_id` as `null` when they have none, in place of an
   empty string.
+- A result, and the `result` of a call, write `denial` as `null` when
+  the call ran, in place of an empty string.
 
 ## [0.1.1] - 2026-12-06
 

@@ -986,7 +986,7 @@ Markdown と HTML の見出しは、最初の 4 つが `Prompt`、`answer` が `
   `rejection` に代わりの依頼文が付くことはありません。
 - `denial` は、呼び出しが実行されなかった理由を表す Claude Code の名前で、
   `user-rejected`・`permission-rule`・`automode-blocked`・`cancelled`
-  などです。実行されたときは空です。Claude Code がこれを記録する前の
+  などです。実行されたときは `null` です。Claude Code がこれを記録する前の
   セッションでは、結果のテキストから `user-rejected` だけを読みます。
   どの理由でも `status` は `error` です。
 - 依頼文は、貼り付けたテキストを Claude Code が書いた位置に
