@@ -299,7 +299,7 @@ ccdig records --kind plan --fields session_title,approved,text | jq 'select(.app
 | --- | --- | --- |
 | `records` | One record per prompt, reply, tool call, tool result, summary, or thinking block, of the kinds `--type` picks, in the order they were written | `--type`, `--tool`, `--touched`, `--status`, `--denial`, `--skill`, `--kind`, `--superseded`, `--subagents`, `--turn`, `--around-records`, `--around-turns`, `--around-lines`, `--format`, `--fields`, `--message-chars`, `--tool-chars`, `--no-preview` |
 | `sessions` | One record per session with a selected prompt | `--type`, `--subagents`, `--touched`, `--tool`, `--started-since`, `--started-until`, `--format`, `--fields`, `--sort`, `--pastes` |
-| `stats` | One record per group of the records `records` would list, by the keys `--by` names | `--by`, `--min-count`, `--type`, `--tool`, `--touched`, `--status`, `--denial`, `--skill`, `--kind`, `--superseded`, `--subagents`, `--format`, `--fields`, `--sort` |
+| `stats` | One record per group of the records `records` would list, by the keys `--by` names | `--by`, `--min-count`, `--type`, `--tool`, `--touched`, `--status`, `--denial`, `--skill`, `--kind`, `--superseded`, `--final`, `--turn`, `--subagents`, `--format`, `--fields`, `--sort` |
 | `digest` | A size-capped Markdown digest of the prompts | `--kind`, `--superseded`, `--max-prompt-chars`, `--max-session-chars` |
 | `version` | The installed version | `--format` |
 
@@ -617,6 +617,9 @@ ccdig stats --type prompt --kind text --igrep 'commit' --igrep '^continue' --by 
   out the columns of `usage` and `duration_ms` when they are `null` on
   every line, as `usage` is with `--by tool`. JSON and JSON Lines write
   them all the same.
+- `--final` and `--turn` keep the records as `records` does, so
+  `stats --type prompt,reply --final true --fields count,chars` counts
+  what `records --type prompt,reply --final true` lists.
 - `--around-records`, `--around-turns`, `--around-lines`, `--message-chars`, and `--tool-chars`
   are errors, as they would change what is counted. So are `--by subagent`
   and `--by subagent_type` without `--subagents`, which leaves out every

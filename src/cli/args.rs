@@ -94,6 +94,35 @@ pub struct Activity {
     pub subagents: bool,
 }
 
+/// The flags of `records` and `stats` that pick the replies and the
+/// records by their turns.
+#[derive(Args)]
+pub struct Turned {
+    /// Keep only the last reply of each turn, what the turn came to
+    /// (true), or only the replies before it (false); the other types
+    /// stay. Last is in the whole history, whatever the filters keep,
+    /// and in a turn still running, the last so far.
+    #[arg(
+        long = "final",
+        value_name = "BOOL",
+        help_heading = "Filters",
+        display_order = 33
+    )]
+    pub final_reply: Option<bool>,
+    /// Keep the records of these turns, numbered in each transcript
+    /// file as the headings of md and html show them: N or FROM-TO, 0
+    /// for the records before the first prompt and a sub-agent's, or
+    /// with a leading !, leave them out (comma-separated, repeatable).
+    #[arg(
+        long = "turn",
+        value_name = "N|FROM-TO",
+        value_delimiter = ',',
+        help_heading = "Filters",
+        display_order = 35
+    )]
+    pub turns: Vec<String>,
+}
+
 /// The flags of `records`, `stats`, and `digest` that pick the prompts by
 /// how they were typed and whether another was sent in their place.
 #[derive(Args)]
@@ -310,17 +339,9 @@ pub enum Command {
             display_order = 12
         )]
         context: Option<usize>,
-        /// Keep only the last reply of each turn, what the turn came to
-        /// (true), or only the replies before it (false); the other types
-        /// stay. Last is in the whole history, whatever the filters keep,
-        /// and in a turn still running, the last so far.
-        #[arg(
-            long = "final",
-            value_name = "BOOL",
-            help_heading = "Filters",
-            display_order = 33
-        )]
-        final_reply: Option<bool>,
+        /// The flags that pick replies and records by their turns.
+        #[command(flatten)]
+        turned: Turned,
         /// Keep this many characters of the text of each prompt, reply, and
         /// summary, or with FROM-TO, those characters, counted from 1, to
         /// read on where a cut left off [default: all of them].
@@ -350,18 +371,6 @@ pub enum Command {
             display_order = 63
         )]
         tool_chars: Option<String>,
-        /// Keep the records of these turns, numbered in each transcript
-        /// file as the headings of md and html show them: N or FROM-TO, 0
-        /// for the records before the first prompt and a sub-agent's, or
-        /// with a leading !, leave them out (comma-separated, repeatable).
-        #[arg(
-            long = "turn",
-            value_name = "N|FROM-TO",
-            value_delimiter = ',',
-            help_heading = "Filters",
-            display_order = 35
-        )]
-        turns: Vec<String>,
         /// The output format.
         #[command(flatten)]
         output: Output,
@@ -532,6 +541,9 @@ pub enum Command {
         /// The flags for prompts.
         #[command(flatten)]
         prompted: Prompted,
+        /// The flags that pick replies and records by their turns.
+        #[command(flatten)]
+        turned: Turned,
         /// The shared flags.
         #[command(flatten)]
         common: Common,

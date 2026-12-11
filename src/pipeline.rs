@@ -167,8 +167,10 @@ fn stats(
     kinds: Types,
     shared: &Shared,
 ) -> Result<Printed, Failure> {
+    // Turns are numbered only when a filter reads them.
+    let numbered = shared.query.final_reply.is_some() || !shared.query.turns.is_empty();
     let corpus = gather(shared, SessionSort::Time, || {
-        Records::counting_empty_thinking(kinds, grouping.durations)
+        Records::counting_empty_thinking(kinds, grouping.durations, numbered)
     })?;
     let groups = tally(&corpus.records, grouping, &shared.zone)?;
     let keys = columns(&grouping.by);

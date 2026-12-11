@@ -14,6 +14,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   of `--grep` or `--igrep`, and of the N turns before and after it, as
   context. Unlike `--around-records`, it goes with `--final` and
   `--superseded`, whose matches pick the turns, and with `--turn`.
+- `stats` takes `--final` and `--turn`, so it counts the records
+  `records` lists with them, such as the size of a session read as its
+  prompts and the last reply of each turn.
 
 ### Changed
 

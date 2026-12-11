@@ -204,11 +204,13 @@ impl Types {
 impl Records {
     /// Picks the kinds in `types` as `new` does, and the thinking blocks
     /// without text too, for `stats` to count them, with when each call got
-    /// its result when `timed`.
-    pub fn counting_empty_thinking(types: Types, timed: bool) -> Self {
+    /// its result when `timed`, and each record numbered with its turn when
+    /// `numbered`, for `--final` and `--turn`.
+    pub fn counting_empty_thinking(types: Types, timed: bool, numbered: bool) -> Self {
         Self {
             answered: (types.calls && timed).then(HashMap::new),
             empty_thinking: true,
+            turns: numbered,
             ..Self::new(types)
         }
     }

@@ -6,8 +6,8 @@ use std::path::{Path, PathBuf};
 
 use super::args::{
     Activity, Command, Common, GrepMode as ArgGrepMode, MaskKind, MaskValue, Output, Pastes,
-    Prompted, RecordType, Selection, Status, TimeFormat as TimeFormatArg, env_value, listed,
-    mask_kinds, value_names,
+    Prompted, RecordType, Selection, Status, TimeFormat as TimeFormatArg, Turned, env_value,
+    listed, mask_kinds, value_names,
 };
 use super::environment::Environment;
 use super::values::{self, Values};
@@ -183,6 +183,8 @@ struct StatsFlags {
     selection: Selection,
     /// `--sort`.
     sort: Sort,
+    /// `--final` and `--turn`.
+    turned: Turned,
 }
 
 impl ResultFlags {
@@ -860,14 +862,13 @@ pub fn resolve(
             around_turns,
             common: later,
             context,
-            final_reply,
             message_chars,
             no_preview,
             output,
             prompted,
             selection,
             tool_chars,
-            turns,
+            turned: Turned { final_reply, turns },
         } => records_config(
             RecordsFlags {
                 activity,
@@ -921,6 +922,7 @@ pub fn resolve(
             prompted,
             selection,
             sort,
+            turned,
         } => stats_config(
             StatsFlags {
                 activity,
@@ -931,6 +933,7 @@ pub fn resolve(
                 prompted,
                 selection,
                 sort: sort.into(),
+                turned,
             },
             environment,
         ),
@@ -963,6 +966,25 @@ fn digest_config(
         limits,
         shared: Box::new(flags.shared(narrowing, true, environment)?),
     })
+}
+
+/// Puts in `narrowing` what `stats` keeps of the turns, `--final` and
+/// `--turn` in `turned`, for the records of `kinds`.
+///
+/// # Errors
+///
+/// When `--turn` holds a value it does not take, or `--final` is given
+/// without replies.
+fn by_turns(narrowing: &mut Narrowing, turned: Turned, kinds: Types) -> Result<(), Failure> {
+    if turned.final_reply.is_some() && !kinds.replies {
+        return Err(Failure::TypeForFlag {
+            flag: "--final",
+            kinds: "reply",
+        });
+    }
+    narrowing.final_reply = turned.final_reply;
+    narrowing.turns = turn_ranges(turned.turns)?;
+    Ok(())
 }
 
 /// The configuration of `records`.
@@ -1156,6 +1178,7 @@ fn started_range(since: &str, until: &str, zone: &TimeZone) -> Result<DayRange, 
 fn stats_config(given: StatsFlags, environment: &Environment) -> Result<Config, Failure> {
     let subagents = given.activity.subagents;
     let (kinds, mut narrowing) = picked(given.selection, given.activity, given.prompted)?;
+    by_turns(&mut narrowing, given.turned, kinds)?;
     let format: Format = given.output.format.into();
     let written = time_format(given.output.time_format, format)?;
     let picked_fields = fields(given.output.fields, &STATS_KEYS)?;
