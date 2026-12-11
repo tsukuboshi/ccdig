@@ -861,7 +861,11 @@ is an error.
 | `CCDIG_MASK_VALUES` | `--mask-values` | One JSON object, or `@` and a file |
 | `CCDIG_FORBID` | `--forbid` | One regular expression, or `@` and a file |
 
-- The flag on the command line replaces its variable.
+- `--mask`, `--mask-values`, and `--forbid` add to `CCDIG_MASK`,
+  `CCDIG_MASK_VALUES`, and `CCDIG_FORBID`, which hold what is always
+  masked or looked for, so `--mask ip` given once keeps them. Leave a
+  variable out for one run by setting it empty, as `CCDIG_MASK= ccdig ...`.
+- The other flags replace their variables.
 - `--no-mask` ignores the mask variables.
 - An empty variable counts as unset.
 

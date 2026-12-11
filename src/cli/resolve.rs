@@ -368,16 +368,19 @@ impl Flags {
         if flags.common.no_mask {
             return Ok(flags);
         }
-        if flags.common.masks.is_empty()
-            && let Some(ref value) = environment.mask
-        {
-            flags.common.masks = mask_kinds(value)?;
-            skipped_rules(&flags.common.masks, "CCDIG_MASK")?;
+        // The flags add to the variables, which hold what is always masked;
+        // an empty variable is unset, which leaves its masks out for once.
+        if let Some(ref value) = environment.mask {
+            let mut masks = mask_kinds(value)?;
+            skipped_rules(&masks, "CCDIG_MASK")?;
+            masks.append(&mut flags.common.masks);
+            flags.common.masks = masks;
         }
-        if flags.common.mask_values.is_empty()
-            && let Some(ref value) = environment.mask_values
-        {
-            flags.common.mask_values = vec![value.to_string_lossy().into_owned()];
+        if let Some(ref value) = environment.mask_values {
+            flags
+                .common
+                .mask_values
+                .insert(0, value.to_string_lossy().into_owned());
         }
         flags.values = values::parse(&flags.common.mask_values, Environment::read_file)?;
         let has = |kind| flags.common.masks.contains(&MaskValue::Add(kind));
@@ -1306,19 +1309,20 @@ pub fn user_name(home: &str) -> Option<String> {
         .map(str::to_owned)
 }
 
-/// The patterns of `--forbid`, or when it is not given, of
-/// `CCDIG_FORBID`: each value, or with a leading `@`, each line of the
+/// The patterns of `CCDIG_FORBID` and then of `--forbid`, which adds to
+/// it: each value, or with a leading `@`, each line of the
 /// file it names but the blank ones, compiled as typed. A pattern that
 /// matches an empty string is refused, as every output would stop.
 fn forbid(given: &[String], environment: &Environment) -> Result<Vec<(String, Regex)>, Failure> {
-    let (flag, specs) = match environment.forbid {
-        Some(ref value) if given.is_empty() => {
-            ("CCDIG_FORBID", vec![value.to_string_lossy().into_owned()])
-        }
-        _ => ("--forbid", given.to_vec()),
-    };
+    let from_variable = environment
+        .forbid
+        .as_ref()
+        .map(|value| ("CCDIG_FORBID", value.to_string_lossy().into_owned()));
     let mut patterns = Vec::new();
-    for spec in specs {
+    for (flag, spec) in from_variable
+        .into_iter()
+        .chain(given.iter().map(|spec| ("--forbid", spec.clone())))
+    {
         match spec.strip_prefix('@') {
             Some(path) => {
                 let text = Environment::read_file(path).map_err(|source| Failure::ForbidFile {
@@ -1330,15 +1334,15 @@ fn forbid(given: &[String], environment: &Environment) -> Result<Vec<(String, Re
                     text.trim_start_matches('\u{feff}')
                         .lines()
                         .filter(|line| !line.trim().is_empty())
-                        .map(str::to_owned),
+                        .map(|line| (flag, line.to_owned())),
                 );
             }
-            None => patterns.push(spec),
+            None => patterns.push((flag, spec)),
         }
     }
     patterns
         .into_iter()
-        .map(|pattern| match Regex::new(&pattern) {
+        .map(|(flag, pattern)| match Regex::new(&pattern) {
             Ok(regex) if regex.is_match("") => Err(Failure::ForbidEmpty { flag, pattern }),
             Ok(regex) => Ok((pattern, regex)),
             Err(source) => Err(Failure::Forbid {

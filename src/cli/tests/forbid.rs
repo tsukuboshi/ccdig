@@ -179,8 +179,19 @@ fn forbid_reads_patterns_from_a_file_and_from_ccdig_forbid() -> TestResult {
     let from_variable = run(&history, &variable, &[]);
     check_eq(&from_variable.code, &3, &from_variable.err)?;
     check_eq(&from_variable.out.is_empty(), &true, "from CCDIG_FORBID")?;
-    let replaced = run(&history, &variable, &["--forbid", "nobody"]);
-    check_eq(&replaced.code, &0, &replaced.err)?;
+    // The flag adds to the variable: either stops the run.
+    let added = run(&history, &variable, &["--forbid", "nobody"]);
+    check_eq(&added.code, &3, &added.err)?;
+    let both = run(&history, &variable, &["--forbid", "(?i)acme"]);
+    check_eq(
+        &both
+            .err
+            .lines()
+            .filter(|line| line.contains(" matches "))
+            .count(),
+        &2,
+        &both.err,
+    )?;
     let with_file = Environment {
         forbid: Some(from_file.into()),
         ..environment()

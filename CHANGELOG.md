@@ -205,6 +205,11 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   other filters keep, as a short ID can be, and no ID whole, is an error that lists the IDs, with status 2, as git does with
   a short hash, in place of reading every one of them. `--session '!1a2b'`
   still leaves out every session whose ID starts with `1a2b`.
+- `--mask`, `--mask-values`, and `--forbid` add to `CCDIG_MASK`,
+  `CCDIG_MASK_VALUES`, and `CCDIG_FORBID`, in place of replacing them, so
+  one `--mask ip` no longer drops the masks and patterns a variable
+  always holds without a word. Set a variable empty, as `CCDIG_MASK=`, to
+  leave it out for one run.
 
 ## [0.1.1] - 2026-12-06
 

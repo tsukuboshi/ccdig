@@ -741,7 +741,7 @@ pub struct Common {
     /// Also mask these, or with a leading !, leave out the built-in rule
     /// of this name as --mask-report counts it, such as
     /// '!credential-assignment'; the masks listed here are not built-in
-    /// rules (comma-separated, repeatable) [env: `CCDIG_MASK`].
+    /// rules (comma-separated, repeatable) [env: `CCDIG_MASK`, which it adds to].
     #[arg(
         long = "mask",
         value_name = "NAME",
@@ -754,7 +754,7 @@ pub struct Common {
     /// Also mask the values in this JSON object of labels to lists of
     /// values, or with a leading @, in this file (repeatable): a value
     /// under a label becomes the label and a number, as in ［repo1］, and
-    /// one under "" becomes ***REDACTED*** [env: `CCDIG_MASK_VALUES`].
+    /// one under "" becomes ***REDACTED*** [env: `CCDIG_MASK_VALUES`, which it adds to].
     #[arg(
         long = "mask-values",
         value_name = "JSON",
@@ -784,7 +784,7 @@ pub struct Common {
     /// Write nothing and end with status 3 when the masked output still
     /// matches this regular expression, as written or before its format
     /// escapes it, saying on stderr what matched; with a leading @, one
-    /// per line from this file (repeatable) [env: `CCDIG_FORBID`].
+    /// per line from this file (repeatable) [env: `CCDIG_FORBID`, which it adds to].
     #[arg(
         long,
         value_name = "REGEX",

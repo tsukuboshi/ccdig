@@ -809,7 +809,11 @@ Markdown と HTML は人が読むための時刻を書くので、`--time-format
 | `CCDIG_MASK_VALUES` | `--mask-values` | JSON オブジェクト 1 つ、または `@` とファイル |
 | `CCDIG_FORBID` | `--forbid` | 正規表現 1 つ、または `@` とファイル |
 
-- コマンドラインのフラグは、対応する変数を置き換えます。
+- `--mask`・`--mask-values`・`--forbid` は、いつもマスクするものや探すものを
+  入れておく `CCDIG_MASK`・`CCDIG_MASK_VALUES`・`CCDIG_FORBID` に足します。
+  `--mask ip` を 1 回付けても変数の分は残ります。1 回だけ外すときは
+  `CCDIG_MASK= ccdig ...` のように変数を空にします。
+- ほかのフラグは、対応する変数を置き換えます。
 - `--no-mask` はマスクの変数を無視します。
 - 空の変数は未設定と同じに扱います。
 

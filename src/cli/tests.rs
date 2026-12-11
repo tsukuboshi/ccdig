@@ -2022,7 +2022,7 @@ fn limit_prints_the_first_records() -> TestResult {
 }
 
 #[test]
-fn ccdig_variables_give_the_masks_and_the_command_line_replaces_them() -> TestResult {
+fn ccdig_variables_give_the_masks_and_the_command_line_adds_to_them() -> TestResult {
     let (history, _) = history_with_personal_data()?;
     let both = r#"{"": ["corp-hidden", "bob@example.com"]}"#;
     let emails = r#"{"": ["bob@example.com"]}"#;
@@ -2044,11 +2044,11 @@ fn ccdig_variables_give_the_masks_and_the_command_line_replaces_them() -> TestRe
             &["corp-hidden"][..],
         ),
         (
-            "--mask replaces it",
+            "--mask adds to it",
             mask("email"),
             &["--mask", "ip"][..],
-            &["10.1.2.3"][..],
-            &["bob@"][..],
+            &["10.1.2.3", "bob@"][..],
+            &["corp-hidden"][..],
         ),
         (
             "--no-mask ignores it",
@@ -2065,11 +2065,11 @@ fn ccdig_variables_give_the_masks_and_the_command_line_replaces_them() -> TestRe
             &["10.1.2.3"][..],
         ),
         (
-            "--mask-values replaces them",
-            mask_values(both),
-            &["--mask-values", emails][..],
-            &["bob@"][..],
-            &["corp-hidden"][..],
+            "--mask-values adds to them",
+            mask_values(emails),
+            &["--mask-values", r#"{"": ["corp-hidden"]}"#][..],
+            &["corp-hidden", "bob@"][..],
+            &["10.1.2.3"][..],
         ),
     ] {
         let mut args = vec!["records", "--type", "prompt", "--session", "mmmm"];
