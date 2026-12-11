@@ -1032,8 +1032,9 @@ Markdown と HTML の見出しは、最初の 4 つが `Prompt`、`answer` が `
   ファイルです。結果がエラーの `Write`（ユーザーが却下したときなど）は
   使いません。その後に同じファイルへの `Edit` か `MultiEdit` があったときも、
   中身が分からないので補いません。補えなかった呼び出しは
-  `plan_missing: true` を持ち、`input` は元のままです。ほかの呼び出しは
-  `plan_missing` を持ちません。種類が `plan` の依頼文の計画も、
+  `plan_missing: true` を持ち、`input` は元のままです。`ExitPlanMode` の
+  ほかの呼び出しは `plan_missing: false`、ほかのツールの呼び出しは
+  `plan_missing: null` です。種類が `plan` の依頼文の計画も、
   同じ入力から取ります。計画は次のように読めます。
 
   ```sh

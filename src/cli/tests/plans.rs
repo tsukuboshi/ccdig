@@ -125,9 +125,9 @@ fn an_empty_plan_call_takes_the_plan_file_written_before_it() -> TestResult {
     ]))?;
     let filled = json!({"plan": "# Plan\n\n- step one\n", "planFilePath": PLAN_FILE});
     let want = vec![
-        json!({"session": "pw01", "input": filled}),
-        json!({"session": "pw01", "input": {"plan": "# Plan\n\n- step two\n", "planFilePath": PLAN_FILE}}),
-        json!({"session": "pw02", "input": filled}),
+        json!({"session": "pw01", "input": filled, "plan_missing": false}),
+        json!({"session": "pw01", "input": {"plan": "# Plan\n\n- step two\n", "planFilePath": PLAN_FILE}, "plan_missing": false}),
+        json!({"session": "pw02", "input": filled, "plan_missing": false}),
         json!({"session": "pw03", "input": {}, "plan_missing": true}),
         json!({"session": "pw04", "input": {}, "plan_missing": true}),
     ];
@@ -246,11 +246,11 @@ fn a_plan_file_fills_only_the_call_it_was_written_for() -> TestResult {
     ]))?;
     let windows = r"C:\Users\alice\.claude\plans\blog.md";
     let want = vec![
-        json!({"session": "pw05", "input": {"plan": "# Windows", "planFilePath": windows}}),
+        json!({"session": "pw05", "input": {"plan": "# Windows", "planFilePath": windows}, "plan_missing": false}),
         json!({"session": "pw06", "input": {}, "plan_missing": true}),
-        json!({"session": "pw07", "input": {"plan": "# Blog", "planFilePath": PLAN_FILE}}),
-        json!({"session": "pw08", "input": {"plan": "# Blog", "planFilePath": PLAN_FILE}}),
-        json!({"session": "pw09", "input": {"plan": "# Blog"}}),
+        json!({"session": "pw07", "input": {"plan": "# Blog", "planFilePath": PLAN_FILE}, "plan_missing": false}),
+        json!({"session": "pw08", "input": {"plan": "# Blog", "planFilePath": PLAN_FILE}, "plan_missing": false}),
+        json!({"session": "pw09", "input": {"plan": "# Blog"}, "plan_missing": false}),
         json!({"session": "pw09", "input": {}, "plan_missing": true}),
     ];
     check_eq(&calls, &want, "the plans of the calls")?;

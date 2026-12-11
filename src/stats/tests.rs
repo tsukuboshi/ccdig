@@ -108,7 +108,7 @@ fn call(
 ) -> Result<Turn, String> {
     Ok(Turn::Call(ToolCall {
         head: head(session, time)?,
-        plan_missing: false,
+        plan_missing: None,
         tool: tool.to_owned(),
         input,
         tool_use_id: String::new(),

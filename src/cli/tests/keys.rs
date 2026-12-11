@@ -220,3 +220,17 @@ fn a_result_whose_call_is_not_found_has_no_tool() -> TestResult {
     )?;
     Ok(())
 }
+
+#[test]
+fn only_a_call_of_exit_plan_mode_says_whether_its_plan_is_missing() -> TestResult {
+    let calls = records(&["--type", "call", "--fields", "tool,plan_missing"])?;
+    check_eq(
+        &calls,
+        &vec![
+            json!({"tool": "Bash", "plan_missing": null}),
+            json!({"tool": "Read", "plan_missing": null}),
+        ],
+        "calls of other tools",
+    )?;
+    Ok(())
+}

@@ -821,9 +821,9 @@ pub struct ToolCall {
     pub input: Value,
     /// For `ExitPlanMode`: `true` when Claude Code wrote the input without
     /// the plan, and no plan file written before the call in the
-    /// transcript holds it; left out otherwise.
-    #[serde(skip_serializing_if = "core::ops::Not::not")]
-    pub plan_missing: bool,
+    /// transcript holds it, and `false` when the input has the plan;
+    /// `None`, written as `null`, for the other tools.
+    pub plan_missing: Option<bool>,
     /// The call's ID, which its result refers to.
     pub tool_use_id: String,
     /// What the call came to, as its result in the same file says, masked;

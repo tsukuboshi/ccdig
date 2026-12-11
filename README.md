@@ -1096,8 +1096,9 @@ the first four `Prompt`, an `answer` `Answer`, and a `plan` `Plan`.
   error, as when the user turned it down, does not count, nor does one
   followed by an `Edit` or a `MultiEdit` of that file, as what the file
   then held is not known. Without one, the call has `plan_missing: true`
-  and `input` stays as it was; the other calls leave `plan_missing`
-  out. The plan of a
+  and `input` stays as it was; the other calls of `ExitPlanMode` have
+  `plan_missing: false`, and the calls of the other tools
+  `plan_missing: null`. The plan of a
   prompt of kind `plan` comes from the same input. Read the plans with:
 
   ```sh

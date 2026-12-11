@@ -164,6 +164,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   the call ran, in place of an empty string.
 - A result whose call is not found writes `tool` as `null`, as its
   `input` is, in place of an empty string.
+- A call writes `plan_missing` always: `true` or `false` for a call of
+  `ExitPlanMode`, and `null` for the other tools, in place of leaving it
+  out unless it was `true`.
 
 ## [0.1.1] - 2026-12-06
 
