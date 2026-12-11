@@ -25,11 +25,11 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - The top help has a recipe to pick up another session, with
   `--type prompt,reply --final true --superseded false`.
 - `sessions` gives `first_match` the `turn` it is in, and writes
-  `read_match`, the `ccdig records` command that lists the records of
+  `read_match_command`, the `ccdig records` command that lists the records of
   that turn, with `--type` for a match in a tool call and `--subagents`
   for one in a sub-agent, so a session found reads on in one step.
   Markdown and HTML put the turn before the first match, and show
-  `read_match` as a column when `--fields` names it. The schema is now
+  `read_match_command` as a column when `--fields` names it. The schema is now
   23.
 - `sessions` writes `commits`, the hash and the subject of each commit
   the session's `git commit` calls made, read from the lines they
@@ -146,6 +146,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - The JSON envelope and `version --format json` write `schema_version`
   and `filter_version`, in place of `schema` and `filter`, which read as
   versions next to `version` and not as the filters of a run.
+- `sessions` writes `resume_command` and `read_match_command`, in place
+  of `resume` and `read_match`, so their names say the values are
+  commands to run. `resume_unavailable` stays.
 
 ## [0.1.1] - 2026-12-06
 

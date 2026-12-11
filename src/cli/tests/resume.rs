@@ -24,12 +24,15 @@ fn with_session_in(history: &History, cwd: &str) -> Result<(), Box<dyn Error>> {
     Ok(())
 }
 
-/// The `resume` and `resume_unavailable` of session `rrrr`, run with
+/// The `resume_command` and `resume_unavailable` of session `rrrr`, run with
 /// `extra` flags.
 fn resume_of(history: &History, extra: &[&str]) -> Result<(Value, Value), Box<dyn Error>> {
     let session = the_session(history, "rrrr", extra)?;
     Ok((
-        session.get("resume").cloned().unwrap_or(Value::Null),
+        session
+            .get("resume_command")
+            .cloned()
+            .unwrap_or(Value::Null),
         session
             .get("resume_unavailable")
             .cloned()

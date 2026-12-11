@@ -97,11 +97,11 @@ pub const SESSION_KEYS: [&str; 20] = [
     "first_prompt",
     "match_counts",
     "first_match",
-    "read_match",
+    "read_match_command",
     "usage",
     "models",
     "commits",
-    "resume",
+    "resume_command",
     "resume_unavailable",
 ];
 
@@ -514,6 +514,7 @@ pub struct Session {
     pub first_match: Option<FirstMatch>,
     /// With `--grep` or `--igrep`, the `ccdig records` command that lists
     /// the records of the turn of `first_match`; `null` otherwise.
+    #[serde(rename = "read_match_command")]
     pub read_match: Option<String>,
     /// The tokens of the session's responses in the range, each response
     /// once.
@@ -529,8 +530,9 @@ pub struct Session {
     /// The shell command that resumes the session in the directory its
     /// transcript starts in, or `null` when it cannot be built;
     /// `resume_unavailable` says why.
+    #[serde(rename = "resume_command")]
     pub resume: Option<String>,
-    /// Why `resume` is `null`, or `null` when it is not.
+    /// Why `resume_command` is `null`, or `null` when it is not.
     pub resume_unavailable: Option<&'static str>,
     /// What masking these keys counted, for `--mask-report`; not written.
     #[serde(skip)]

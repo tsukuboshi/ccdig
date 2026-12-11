@@ -562,13 +562,13 @@ the prompts. `--format` takes `jsonl` (default), `json`, `md`, or `html`.
   what matched in bold, or in a code span where the characters around it
   would keep CommonMark from reading the bold, as in `foo(bar)baz` with
   `(bar)` matched, after its turn, as in `turn 12: `; HTML marks it.
-- `read_match` is the command that reads on from the first match: the
+- `read_match_command` is the command that reads on from the first match: the
   records of its turn, as `ccdig records --session <id> --turn 12`, with
   `--type prompt,reply,call` for a match in a tool call, and with
   `--subagents --turn 0` in place of the turn for a match in a
   sub-agent's transcript; `null` without a search. Markdown and HTML show
   it as a column only when `--fields` names it, as in
-  `sessions --igrep deploy --fields session,first_match,read_match --format md`.
+  `sessions --igrep deploy --fields session,first_match,read_match_command --format md`.
 - `--sort prompt-matches` lists the sessions with the most prompts
   matched first, `--sort reply-matches` those with the most replies, and
   `--sort total-matches` those with the most matches of every type; as
@@ -578,12 +578,12 @@ the prompts. `--format` takes `jsonl` (default), `json`, `md`, or `html`.
   `--sort time`, lists them by their first selected prompt. A resumed
   copy repeats the prompts of the session it copied, so it is placed by
   the first of those, which can put it out of the order of `started_at`.
-- `resume` is the command that resumes the session in the directory its
+- `resume_command` is the command that resumes the session in the directory its
   transcript starts in, whatever the range and the filters keep, such as
   `cd /Users/alice/blog && claude --resume <session id>`, with each part
   quoted for a POSIX shell when it needs to be. Claude Code keeps a
   session under that directory, so the command runs there. When there is
-  no such command, `resume` is `null` and `resume_unavailable` says why:
+  no such command, `resume_command` is `null` and `resume_unavailable` says why:
   `no-cwd` when the transcript has no `cwd`, `cwd-masked` when a mask
   would change it, and `cwd-missing` when it is not a directory now, as
   after its worktree was removed. Markdown leaves both out.
@@ -599,10 +599,10 @@ A record has these keys, in this order:
 | `cwd`, `branch` | Those of the first selected prompt |
 | `file` | The transcript file |
 | `modified_at` | When the file was last written to |
-| `started_at`, `ended_at`, `prompt_count`, `first_prompt`, `match_counts`, `first_match`, `read_match` | As above |
+| `started_at`, `ended_at`, `prompt_count`, `first_prompt`, `match_counts`, `first_match`, `read_match_command` | As above |
 | `usage` | The tokens; see Tokens |
 | `models`, `commits` | As above |
-| `resume`, `resume_unavailable` | As above |
+| `resume_command`, `resume_unavailable` | As above |
 
 ### stats
 

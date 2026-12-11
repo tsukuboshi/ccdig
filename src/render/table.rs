@@ -114,7 +114,11 @@ pub fn sessions<'records>(
         .filter(|column| {
             fields.keeps(column.key)
                 && (!column.named || fields.names(column.key))
-                && (matches || !matches!(column.key, "match_counts" | "first_match" | "read_match"))
+                && (matches
+                    || !matches!(
+                        column.key,
+                        "match_counts" | "first_match" | "read_match_command"
+                    ))
         })
         .collect();
     let rows = records
@@ -137,7 +141,7 @@ pub fn sessions<'records>(
                     "first_match" => session.first_match.as_ref().map_or(Cell::Empty, |found| {
                         Cell::Marked(found.turn, &found.text, &found.spans)
                     }),
-                    "read_match" => session
+                    "read_match_command" => session
                         .read_match
                         .as_deref()
                         .map_or(Cell::Empty, Cell::Code),

@@ -3105,7 +3105,7 @@ fn usage_is_on_the_first_record_of_each_response_and_summed_per_session() -> Tes
     let sessions = history.run_week(&["sessions", "--session", "uuuu"]);
     check_eq(
         &sessions.out.contains(
-            r#""prompt_count":1,"first_prompt":"count the posts","match_counts":null,"first_match":null,"read_match":null,"usage":{"input":11,"output":7,"cache_read":103,"cache_creation":24},"models":[],"commits":[]"#,
+            r#""prompt_count":1,"first_prompt":"count the posts","match_counts":null,"first_match":null,"read_match_command":null,"usage":{"input":11,"output":7,"cache_read":103,"cache_creation":24},"models":[],"commits":[]"#,
         ),
         &true,
         &sessions.out,

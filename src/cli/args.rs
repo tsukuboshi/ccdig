@@ -433,7 +433,7 @@ pub enum Command {
                       \x20 ccdig sessions --igrep deploy --fields session,match_counts,first_match,session_titles --format md\n\
                       Keys for --fields: agent, session, session_titles, project, cwd, branch,\n\
                       file, modified_at, started_at, ended_at, prompt_count, first_prompt, match_counts,\n\
-                      first_match, read_match, usage, models, commits, resume, resume_unavailable."
+                      first_match, read_match_command, usage, models, commits, resume_command, resume_unavailable."
     )]
     Sessions {
         /// The shared flags.

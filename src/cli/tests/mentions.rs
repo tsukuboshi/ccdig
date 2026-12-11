@@ -1080,7 +1080,7 @@ fn match_counts_counts_the_matches_of_each_type_searched_zero_included() -> Test
     Ok(())
 }
 
-/// The `read_match` of each session `args` list, in the week of the
+/// The `read_match_command` of each session `args` list, in the week of the
 /// history.
 fn read_matches(history: &History, args: &[&str]) -> Result<Vec<Value>, Box<dyn Error>> {
     let ran = history.run_week(args);
@@ -1090,9 +1090,9 @@ fn read_matches(history: &History, args: &[&str]) -> Result<Vec<Value>, Box<dyn 
         .map(|line| {
             let session: Value = serde_json::from_str(line)?;
             Ok(session
-                .get("read_match")
+                .get("read_match_command")
                 .cloned()
-                .ok_or("no read_match key")?)
+                .ok_or("no read_match_command key")?)
         })
         .collect()
 }
@@ -1157,7 +1157,7 @@ fn the_read_match_column_shows_only_when_fields_names_it() -> TestResult {
     args.extend(["--igrep", "cloud", "--format", "md"]);
     let all = history.run_week(&args).out;
     check_eq(&all.contains("Read match"), &false, &all)?;
-    args.extend(["--fields", "session,read_match"]);
+    args.extend(["--fields", "session,read_match_command"]);
     let named = history.run_week(&args).out;
     check_eq(
         &named.contains("| Session | Read match |\n| --- | --- |\n| `kkkk` | `ccdig records --session kkkk --turn 1` |"),

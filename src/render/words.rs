@@ -26,7 +26,7 @@ pub const SESSION_COLUMNS: [Column; 14] = [
     Column::number("prompt_count", "Prompts", "プロンプト数"),
     Column::number("match_counts", "Matches", "一致数"),
     Column::text("first_match", "First match", "最初の一致"),
-    Column::named("read_match", "Read match", "続きを読むコマンド"),
+    Column::named("read_match_command", "Read match", "続きを読むコマンド"),
     Column::text("models", "Models", "モデル"),
     Column::named("commits", "Commits", "コミット"),
     Column::text("first_prompt", "First prompt", "最初のプロンプト"),

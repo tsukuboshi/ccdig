@@ -517,13 +517,13 @@ Claude Code は多くの思考ブロックで署名だけを残し、本文を�
   一致した部分を太字にします。`foo(bar)baz` の `(bar)` のように、前後の文字の
   せいで CommonMark が太字と読まない一致はコードスパンにします。`turn 12: `
   のようにターンを前に添えます。HTML は一致した部分に印を付けます。
-- `read_match` は、最初の一致から続きを読むコマンドです。
+- `read_match_command` は、最初の一致から続きを読むコマンドです。
   `ccdig records --session <id> --turn 12` のように、そのターンのレコードを
   出します。ツールの呼び出しでの一致には `--type prompt,reply,call` を付け、
   サブエージェントの履歴での一致にはターンの代わりに `--subagents --turn 0` を
   付けます。検索が無ければ `null` です。Markdown と HTML は、`--fields` で
   名指ししたときだけ列にします
-  （例: `sessions --igrep deploy --fields session,first_match,read_match --format md`）。
+  （例: `sessions --igrep deploy --fields session,first_match,read_match_command --format md`）。
 - `--sort prompt-matches` は依頼文の一致が多いセッションから、
   `--sort reply-matches` は返答の一致が多いセッションから、
   `--sort total-matches` はすべての種類の一致が多いセッションから並べます。
@@ -533,12 +533,12 @@ Claude Code は多くの思考ブロックで署名だけを残し、本文を�
   パターンが必要です。既定の `--sort time` は、選ばれた最初の依頼文の
   時刻順に並べます。再開で作られたコピーはコピー元の依頼文を繰り返すので、
   その最初の依頼文の位置に並び、`started_at` の順からずれることがあります。
-- `resume` は、そのセッションを transcript が始まったディレクトリで再開する
+- `resume_command` は、そのセッションを transcript が始まったディレクトリで再開する
   コマンドです。範囲や絞り込みで何が残っても、そのディレクトリを使います。例えば
   `cd /Users/alice/blog && claude --resume <session id>` の形で、POSIX シェルで
   クォートが要る部分はクォートします。Claude Code はセッションをそのディレクトリ
   ごとに保存するため、そこで実行する形にしています。コマンドを
-  作れないときは `resume` が `null` になり、`resume_unavailable` が理由を示します。
+  作れないときは `resume_command` が `null` になり、`resume_unavailable` が理由を示します。
   transcript に `cwd` が無ければ `no-cwd`、マスクで書き換わるなら `cwd-masked`、
   worktree を消した後のように今はディレクトリが無ければ `cwd-missing` です。
   Markdown にはどちらも出しません。
@@ -554,10 +554,10 @@ Claude Code は多くの思考ブロックで署名だけを残し、本文を�
 | `cwd`, `branch` | 選ばれた最初の依頼文のもの |
 | `file` | transcript のファイル |
 | `modified_at` | ファイルの最終書き込み時刻 |
-| `started_at`, `ended_at`, `prompt_count`, `first_prompt`, `match_counts`, `first_match`, `read_match` | 上のとおり |
+| `started_at`, `ended_at`, `prompt_count`, `first_prompt`, `match_counts`, `first_match`, `read_match_command` | 上のとおり |
 | `usage` | トークン数。「トークン数」の節を参照 |
 | `models`, `commits` | 上のとおり |
-| `resume`, `resume_unavailable` | 上のとおり |
+| `resume_command`, `resume_unavailable` | 上のとおり |
 
 ### stats
 
