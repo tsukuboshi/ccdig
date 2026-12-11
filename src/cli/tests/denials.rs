@@ -73,10 +73,10 @@ fn a_result_names_why_its_call_did_not_run() -> TestResult {
     check_eq(
         &results
             .iter()
-            .map(|result| result.get("is_error").and_then(Value::as_bool))
+            .map(|result| result.get("status").and_then(Value::as_str))
             .collect::<Vec<_>>(),
-        &vec![Some(true), Some(true), Some(true), Some(false)],
-        "is_error stays",
+        &vec![Some("error"), Some("error"), Some("error"), Some("ok")],
+        "status stays",
     )?;
     Ok(())
 }

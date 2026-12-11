@@ -925,7 +925,7 @@ fn result_body<'records>(result: &'records ToolResult, fields: &Fields) -> Resul
     ResultBody {
         denial: (!result.denial.is_empty() && fields.keeps("denial"))
             .then_some(result.denial.as_str()),
-        failed: fields.keeps("is_error").then_some(result.is_error),
+        failed: fields.keeps("status").then_some(result.is_error),
         passage: passage(&result.text, &result.search.matches, fields),
         tool: fields.keeps("tool").then(|| tool(&result.tool)),
     }

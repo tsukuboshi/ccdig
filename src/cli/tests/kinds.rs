@@ -475,7 +475,7 @@ fn a_call_carries_its_result_masked_without_type_result() -> TestResult {
     check_eq(
         &result_of(0),
         &Some(&json!({
-            "is_error": true,
+            "status": "error",
             "denial": "",
             "text": "test failed: cart is empty",
         })),
@@ -1386,7 +1386,7 @@ fn a_call_carries_a_result_written_on_a_line_before_it() -> TestResult {
     check_eq(
         &calls,
         &vec![json!({
-            "result": {"is_error": false, "denial": "", "text": "the file"},
+            "result": {"status": "ok", "denial": "", "text": "the file"},
             "duration_ms": 19_u64,
         })],
         "the result and the time it took",

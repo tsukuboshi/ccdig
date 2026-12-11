@@ -112,6 +112,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   `--mask-report`, and `revealed`, the counts of each value by rule, with
   `json`, as in
   `{"masked":{"git-name":1},"revealed":{"git-name":{"alice":1}}}`.
+- `records` writes `status`, `error` or `ok`, the values `--status`
+  takes and the groups of `stats --by status`, in place of `is_error`,
+  in a result and in the `result` of a call. The schema is now 25.
 
 ## [0.1.1] - 2026-12-06
 

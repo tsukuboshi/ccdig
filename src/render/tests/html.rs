@@ -494,7 +494,7 @@ fn the_page_shows_each_part_fields_keeps() -> TestResult {
         ("parts-no-tool-input", fields(&[], &["tool", "input"])),
         (
             "parts-no-result",
-            fields(&[], &["result", "is_error", "denial"]),
+            fields(&[], &["result", "status", "denial"]),
         ),
         ("parts-no-text", fields(&[], &["text"])),
         ("parts-no-matches", fields(&[], &["matches"])),

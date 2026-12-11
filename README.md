@@ -736,7 +736,7 @@ prints the version together with `schema` and `filter`, described under
 JSON envelope:
 
 ```json
-{"version":"0.1.1","schema":24,"filter":"strict-v6"}
+{"version":"0.1.1","schema":25,"filter":"strict-v6"}
 ```
 
 ## Shared options
@@ -888,7 +888,7 @@ have the same keys from `type` to `turn`, and end with `redacted`,
 | --- | --- |
 | `reply`, `thinking` | `text`, `final`, `model`, `skill`, `subagent`, `subagent_type`, `subagent_description`, `parent_tool_use_id`, `usage` |
 | `call` | `tool`, `input`, `plan_missing`, `tool_use_id`, `result`, `result_timestamp`, `duration_ms`, `skill`, `subagent`, `subagent_type`, `subagent_description`, `parent_tool_use_id`, `usage` |
-| `result` | `tool`, `input`, `tool_use_id`, `is_error`, `denial`, `text`, `subagent`, `subagent_type`, `subagent_description`, `parent_tool_use_id` |
+| `result` | `tool`, `input`, `tool_use_id`, `status`, `denial`, `text`, `subagent`, `subagent_type`, `subagent_description`, `parent_tool_use_id` |
 | `summary` | `text` |
 
 `input` holds the arguments the tool was called with, under the tool's
@@ -917,7 +917,7 @@ the record type is `type`, which `--type` picks. Markdown and HTML head
 the first four `Prompt`, an `answer` `Answer`, and a `plan` `Plan`.
 
 - `result` of a call is what its result in the same file says, masked:
-  `is_error`, `denial`, and `text`, as a result has them, or `null` when
+  `status`, `denial`, and `text`, as a result has them, or `null` when
   the file has no result for it.
 - `result_timestamp` of a call is when that result was written, in the
   zone of `timestamp`, and `duration_ms` how many milliseconds after the
@@ -1049,7 +1049,7 @@ the first four `Prompt`, an `answer` `Answer`, and a `plan` `Plan`.
 - `denial` is Claude Code's name for why a call did not run, such as
   `user-rejected`, `permission-rule`, `automode-blocked`, or `cancelled`,
   and empty when it ran. Before Claude Code recorded it, only
-  `user-rejected` is read, from the result's text. `is_error` is `true` for
+  `user-rejected` is read, from the result's text. `status` is `error` for
   each of them too.
 - A prompt keeps pasted text where Claude Code put it, between
   `<pasted_content id="...">` tags; only `digest` and the `first_prompt`
@@ -1144,7 +1144,7 @@ the first four `Prompt`, an `answer` `Answer`, and a `plan` `Plan`.
 run:
 
 ```json
-{"schema":24,"filter":"strict-v6","ccdig":"0.1.1",
+{"schema":25,"filter":"strict-v6","ccdig":"0.1.1",
  "run":{"since":"2026-10-05","until":"2026-10-11","tz":"Asia/Tokyo",
         "mask":["email","user"],"mask_values":["repo","person"],
         "no_mask":false},

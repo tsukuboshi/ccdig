@@ -331,7 +331,7 @@ pub enum Command {
                       \x20 ccdig records --type call --tool-chars 2001-4000\n\
                       Main keys by type: prompt: text, kind, options; reply: text, final, model;\n\
                       call: tool, input, tool_use_id, result, result_timestamp, duration_ms;\n\
-                      result: tool, input, tool_use_id, is_error, denial, text. input holds the\n\
+                      result: tool, input, tool_use_id, status, denial, text. input holds the\n\
                       tool's own keys, such as file_path for Edit and command for Bash, which jq\n\
                       takes out, as in\n\
                       \x20 ccdig records --type call --tool Edit | jq -r '.input.file_path'\n\
@@ -340,7 +340,7 @@ pub enum Command {
                       it from the plan file written before it, or has plan_missing: true.\n\
                       Keys for --fields: type, agent, agent_version, session_id, session_title,\n\
                       session_title_then, project, cwd, git_branch, timestamp, turn, tool, input,\n\
-                      plan_missing, tool_use_id, result, result_timestamp, duration_ms, is_error, denial, text,\n\
+                      plan_missing, tool_use_id, result, result_timestamp, duration_ms, status, denial, text,\n\
                       kind, command, options, plan, approved, output, permission_mode, superseded,\n\
                       final, model, skill, subagent, subagent_type, subagent_description,\n\
                       parent_tool_use_id, usage, redacted, source, matched, matches."

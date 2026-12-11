@@ -633,7 +633,7 @@ fn a_result_shows_its_tool_failure_denial_and_text_as_fields_keeps() -> TestResu
         (
             "none of the parts",
             &result,
-            fields(&[], &["tool", "is_error", "denial", "text"]),
+            fields(&[], &["tool", "status", "denial", "text"]),
             Body::Result(ResultBody {
                 denial: None,
                 failed: None,

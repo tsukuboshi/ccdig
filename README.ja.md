@@ -686,7 +686,7 @@ ccdig digest --kind text --since 2026-11-16 --session '!current'
 この 2 つの意味は「JSON の包み」の節にあります。
 
 ```json
-{"version":"0.1.1","schema":24,"filter":"strict-v6"}
+{"version":"0.1.1","schema":25,"filter":"strict-v6"}
 ```
 
 ## 共通オプション
@@ -839,7 +839,7 @@ Markdown と HTML は人が読むための時刻を書くので、`--time-format
 | --- | --- |
 | `reply`, `thinking` | `text`, `final`, `model`, `skill`, `subagent`, `subagent_type`, `subagent_description`, `parent_tool_use_id`, `usage` |
 | `call` | `tool`, `input`, `plan_missing`, `tool_use_id`, `result`, `result_timestamp`, `duration_ms`, `skill`, `subagent`, `subagent_type`, `subagent_description`, `parent_tool_use_id`, `usage` |
-| `result` | `tool`, `input`, `tool_use_id`, `is_error`, `denial`, `text`, `subagent`, `subagent_type`, `subagent_description`, `parent_tool_use_id` |
+| `result` | `tool`, `input`, `tool_use_id`, `status`, `denial`, `text`, `subagent`, `subagent_type`, `subagent_description`, `parent_tool_use_id` |
 | `summary` | `text` |
 
 `input` は、ツールを呼び出したときの引数を、ツールごとのキーで持ちます。
@@ -867,7 +867,7 @@ Markdown と HTML の見出しは、最初の 4 つが `Prompt`、`answer` が `
 `plan` が `Plan` です。
 
 - 呼び出しの `result` は、同じファイルにあるその結果の内容（マスク後）で、
-  結果と同じ `is_error`・`denial`・`text` を持ちます。ファイルに結果が無ければ
+  結果と同じ `status`・`denial`・`text` を持ちます。ファイルに結果が無ければ
   `null` です。
 - 呼び出しの `result_timestamp` はその結果が書かれた時刻で、`timestamp` と同じ
   タイムゾーンで書きます。`duration_ms` は呼び出しから結果までのミリ秒数で、
@@ -988,7 +988,7 @@ Markdown と HTML の見出しは、最初の 4 つが `Prompt`、`answer` が `
   `user-rejected`・`permission-rule`・`automode-blocked`・`cancelled`
   などです。実行されたときは空です。Claude Code がこれを記録する前の
   セッションでは、結果のテキストから `user-rejected` だけを読みます。
-  どの理由でも `is_error` は `true` です。
+  どの理由でも `status` は `error` です。
 - 依頼文は、貼り付けたテキストを Claude Code が書いた位置に
   `<pasted_content id="...">` タグで囲んだまま持ちます。縮めるのは
   `digest` と、`sessions` の `first_prompt` だけです。打った文だけを読むときは、jq でタグごと除きます。
@@ -1080,7 +1080,7 @@ Markdown と HTML の見出しは、最初の 4 つが `Prompt`、`answer` が `
 `--format json` は、レコードをバージョンと実行時のフラグで包みます。
 
 ```json
-{"schema":24,"filter":"strict-v6","ccdig":"0.1.1",
+{"schema":25,"filter":"strict-v6","ccdig":"0.1.1",
  "run":{"since":"2026-10-05","until":"2026-10-11","tz":"Asia/Tokyo",
         "mask":["email","user"],"mask_values":["repo","person"],
         "no_mask":false},

@@ -56,7 +56,7 @@ pub const RECORD_KEYS: [&str; 41] = [
     "result",
     "result_timestamp",
     "duration_ms",
-    "is_error",
+    "status",
     "denial",
     "text",
     "kind",
@@ -859,7 +859,9 @@ pub enum Touch {
     reason = "the JSON keys follow the declaration order"
 )]
 pub struct Outcome {
-    /// Whether the tool reported a failure.
+    /// Whether the tool reported a failure, written as `status`, `error`
+    /// or `ok`, the values `--status` takes.
+    #[serde(rename = "status", serialize_with = "status")]
     pub is_error: bool,
     /// Why the call did not run, as for a result; empty when it ran.
     pub denial: String,
@@ -884,7 +886,9 @@ pub struct ToolResult {
     pub input: Value,
     /// The call this answers.
     pub tool_use_id: String,
-    /// Whether the tool reported a failure.
+    /// Whether the tool reported a failure, written as `status`, `error`
+    /// or `ok`, the values `--status` takes.
+    #[serde(rename = "status", serialize_with = "status")]
     pub is_error: bool,
     /// Claude Code's name for why the call did not run, such as
     /// `user-rejected` or `permission-rule`; empty when it ran.
@@ -1487,4 +1491,20 @@ fn preview_end(preview: &str) -> usize {
         .flatten()
         .min()
         .unwrap_or(preview.len())
+}
+
+/// Writes `is_error` as the status `--status` takes: `error` or `ok`.
+///
+/// # Errors
+///
+/// When `serializer` fails.
+#[expect(
+    clippy::trivially_copy_pass_by_ref,
+    reason = "serde passes the field by reference"
+)]
+fn status<S>(is_error: &bool, serializer: S) -> Result<S::Ok, S::Error>
+where
+    S: Serializer,
+{
+    serializer.serialize_str(if *is_error { "error" } else { "ok" })
 }
