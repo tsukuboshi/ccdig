@@ -143,6 +143,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   `usage`.
 - Each line of `matches` writes whether a pattern matched it as
   `matched`, in place of `hit`, as a record does.
+- The JSON envelope and `version --format json` write `schema_version`
+  and `filter_version`, in place of `schema` and `filter`, which read as
+  versions next to `version` and not as the filters of a run.
 
 ## [0.1.1] - 2026-12-06
 

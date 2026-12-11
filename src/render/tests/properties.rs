@@ -264,7 +264,7 @@ fn a_json_document_reads_back_its_records() -> TestResult {
             let read: Value = serde_json::from_str(&out)?;
             check_eq(&read.get("items"), &Some(&Value::Array(items)), "items")?;
             check_eq(
-                &read.get("filter").and_then(Value::as_str),
+                &read.get("filter_version").and_then(Value::as_str),
                 &Some(filter.as_str()),
                 "filter",
             )?;

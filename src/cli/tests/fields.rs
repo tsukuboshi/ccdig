@@ -140,7 +140,11 @@ fn fields_applies_to_the_items_of_a_json_document_only() -> TestResult {
     ]);
     check_eq(&ran.code, &0, &ran.err)?;
     let document: Value = serde_json::from_str(&ran.out)?;
-    check_eq(&document.get("schema").is_some(), &true, "the envelope")?;
+    check_eq(
+        &document.get("schema_version").is_some(),
+        &true,
+        "the envelope",
+    )?;
     check_eq(
         &document
             .pointer("/items/0")

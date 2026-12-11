@@ -1192,7 +1192,9 @@ fn version_and_help() -> TestResult {
     check_eq(&json.code, &0, &json.err)?;
     check_eq(
         &json.out,
-        &format!("{{\"version\":\"{VERSION}\",\"schema\":25,\"filter\":\"strict-v6\"}}\n"),
+        &format!(
+            "{{\"version\":\"{VERSION}\",\"schema_version\":25,\"filter_version\":\"strict-v6\"}}\n"
+        ),
         "version --format json",
     )?;
     for flag in ["--version", "-V"] {
@@ -2990,11 +2992,17 @@ fn the_json_envelope_records_how_the_output_was_made() -> TestResult {
         .collect();
     check_eq(
         &keys,
-        &vec!["schema", "filter", "version", "run", "items"],
+        &vec![
+            "schema_version",
+            "filter_version",
+            "version",
+            "run",
+            "items",
+        ],
         "keys in order",
     )?;
     check_eq(
-        &document.get("schema"),
+        &document.get("schema_version"),
         &Some(&serde_json::json!(25_i32)),
         "schema",
     )?;

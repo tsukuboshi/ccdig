@@ -732,11 +732,11 @@ ccdig digest --kind text --since 2026-11-16 --session '!current'
 
 `ccdig version` prints the installed version, and so do `ccdig --version`
 and `ccdig -V`. With `--format json` it
-prints the version together with `schema` and `filter`, described under
+prints the version together with `schema_version` and `filter_version`, described under
 JSON envelope:
 
 ```json
-{"version":"0.1.1","schema":25,"filter":"strict-v6"}
+{"version":"0.1.1","schema_version":25,"filter_version":"strict-v6"}
 ```
 
 ## Shared options
@@ -1144,7 +1144,7 @@ the first four `Prompt`, an `answer` `Answer`, and a `plan` `Plan`.
 run:
 
 ```json
-{"schema":25,"filter":"strict-v6","version":"0.1.1",
+{"schema_version":25,"filter_version":"strict-v6","version":"0.1.1",
  "run":{"since":"2026-10-05","until":"2026-10-11","tz":"Asia/Tokyo",
         "mask":["email","user"],"mask_values":["repo","person"],
         "no_mask":false},
@@ -1153,13 +1153,13 @@ run:
 
 | Key | Holds |
 | --- | --- |
-| `schema` | A number that goes up whenever a key of the records or the envelope is added, removed, or changes meaning |
-| `filter` | The name of the rule set under Typed prompts, which changes whenever a rule change can change which prompts are kept |
+| `schema_version` | A number that goes up whenever a key of the records or the envelope is added, removed, or changes meaning |
+| `filter_version` | The name of the rule set under Typed prompts, which changes whenever a rule change can change which prompts are kept |
 | `version` | The version that wrote the document, as `ccdig version --format json` writes it |
 | `run` | `--since`, `--until`, and `--tz` as given, `null` when not given, the `--mask` names, those of the rules left out with their `!`, the labels of `--mask-values` without their values, and `--no-mask`, so a gap in the records can be told apart from a narrower run |
 | `items` | The records |
 
-A script can check `schema` and `filter` with
+A script can check `schema_version` and `filter_version` with
 `ccdig version --format json` before it reads the output.
 
 ### Markdown
