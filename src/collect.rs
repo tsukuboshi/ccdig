@@ -495,7 +495,7 @@ impl Elsewhere {
 pub fn collect<P, F>(
     root: &Path,
     reading: Reading,
-    query: &Query,
+    given: &Query,
     mask: &Mask,
     new_picker: F,
 ) -> Result<Corpus<P::Record>, Failure>
@@ -504,6 +504,10 @@ where
     F: Fn() -> P,
 {
     let found = walk::find_sessions(root, reading.subagents).map_err(Failure::ListProjects)?;
+    let query = &Query {
+        whole_sessions: whole_sessions(&found.sessions, given),
+        ..given.clone()
+    };
     let mut warnings: Vec<String> = found
         .warnings
         .iter()
@@ -591,6 +595,13 @@ where
         .collect();
     let mut corpus = gather(sessions, shown, mask, &query.grep, &reading);
     corpus.elsewhere = elsewhere.count();
+    let kept: BTreeSet<&str> = corpus
+        .records
+        .iter()
+        .map(|record| record.head().session_id.as_str())
+        .chain(corpus.sessions.iter().map(|session| session.id.as_str()))
+        .collect();
+    check_session_prefixes(&kept, query)?;
     Ok(corpus)
 }
 
@@ -627,6 +638,51 @@ fn warning_line(path: &Path, error: &str) -> String {
         "ccdig: warning: skipping {}: {error}",
         path.display()
     ))
+}
+
+/// The values of `--session` without a leading `!` that are a whole ID of
+/// a session of `files`, which name that one.
+fn whole_sessions(files: &[SessionFile], query: &Query) -> Vec<String> {
+    let ids: BTreeSet<String> = files
+        .iter()
+        .filter(|file| file.parent.is_none())
+        .filter_map(|file| file.path.file_stem())
+        .map(|stem| stem.to_string_lossy().into_owned())
+        .collect();
+    query
+        .sessions
+        .include
+        .iter()
+        .filter(|value| ids.contains(*value))
+        .cloned()
+        .collect()
+}
+
+/// Checks that each `--session` value without a leading `!` that is no
+/// whole ID starts one of the sessions the other filters `kept` at most,
+/// as a short ID is typed to read one session.
+///
+/// # Errors
+///
+/// When a value starts more than one of them.
+fn check_session_prefixes(kept: &BTreeSet<&str>, query: &Query) -> Result<(), Failure> {
+    for prefix in &query.sessions.include {
+        if query.whole_sessions.contains(prefix) {
+            continue;
+        }
+        let named: Vec<String> = kept
+            .iter()
+            .filter(|id| id.starts_with(prefix.as_str()))
+            .map(|id| (*id).to_owned())
+            .collect();
+        if named.len() > 1 {
+            return Err(Failure::AmbiguousSession {
+                ids: named,
+                prefix: prefix.clone(),
+            });
+        }
+    }
+    Ok(())
 }
 
 #[cfg(test)]

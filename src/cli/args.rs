@@ -666,9 +666,12 @@ pub struct Common {
         display_order = 23
     )]
     pub projects: Vec<String>,
-    /// Keep sessions whose ID starts with this, or with a leading !, leave
-    /// them out (repeatable); `current` is the session Claude Code runs
-    /// ccdig in [env: `CLAUDE_CODE_SESSION_ID`].
+    /// Keep the session whose ID is this or starts with it, an error when
+    /// it is no ID whole and starts more than one of the sessions the
+    /// other filters keep, or with a leading !,
+    /// leave out every one that starts with it
+    /// (repeatable); `current` is the session Claude Code runs ccdig in
+    /// [env: `CLAUDE_CODE_SESSION_ID`].
     #[arg(
         long = "session",
         value_name = "PREFIX",

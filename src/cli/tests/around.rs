@@ -384,7 +384,11 @@ fn context_a_copy_dropped_still_comes_back_for_a_later_match() -> TestResult {
             &[
                 "records",
                 "--session",
-                "cdf",
+                "cdf-c",
+                "--session",
+                "cdf-d",
+                "--session",
+                "cdf-f",
                 "--type",
                 "prompt",
                 "--grep",

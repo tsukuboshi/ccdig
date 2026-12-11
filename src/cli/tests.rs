@@ -376,19 +376,19 @@ fn mask_hides_emails_the_user_name_and_ips_and_mask_values_hides_its_values() ->
 fn mask_user_hides_the_user_name_in_colored_tool_output_in_every_format() -> TestResult {
     let history = History::new("root")?;
     history.write(
-        "-Users-alice-blog/cccc.jsonl",
+        "-Users-alice-blog/c0c0.jsonl",
         fixture_time()?,
         &[
-            r#"{"type":"user","uuid":"c-1","sessionId":"cccc","timestamp":"2026-10-15T00:00:00Z","message":{"role":"user","content":"run the tests"}}"#,
-            r#"{"type":"assistant","uuid":"c-2","sessionId":"cccc","timestamp":"2026-10-15T00:00:01Z","message":{"model":"claude-fable-5-2","content":[{"type":"tool_use","id":"t-c1","name":"Bash","input":{"command":"cargo test"}}]}}"#,
-            r#"{"type":"user","uuid":"c-3","sessionId":"cccc","timestamp":"2026-10-15T00:00:02Z","message":{"role":"user","content":[{"type":"tool_result","tool_use_id":"t-c1","content":"got '\u001b[31m\u001b[1m\u001b[31mtester\u001b[0m' in -rw-r--r-- tester staff"}]}}"#,
+            r#"{"type":"user","uuid":"c-1","sessionId":"c0c0","timestamp":"2026-10-15T00:00:00Z","message":{"role":"user","content":"run the tests"}}"#,
+            r#"{"type":"assistant","uuid":"c-2","sessionId":"c0c0","timestamp":"2026-10-15T00:00:01Z","message":{"model":"claude-fable-5-2","content":[{"type":"tool_use","id":"t-c1","name":"Bash","input":{"command":"cargo test"}}]}}"#,
+            r#"{"type":"user","uuid":"c-3","sessionId":"c0c0","timestamp":"2026-10-15T00:00:02Z","message":{"role":"user","content":[{"type":"tool_result","tool_use_id":"t-c1","content":"got '\u001b[31m\u001b[1m\u001b[31mtester\u001b[0m' in -rw-r--r-- tester staff"}]}}"#,
         ],
     )?;
     for format in ["jsonl", "md", "html"] {
         let ran = history.run_week(&[
             "records",
             "--session",
-            "cccc",
+            "c0c0",
             "--type",
             "call,result",
             "--mask",
@@ -682,14 +682,14 @@ fn mask_with_a_leading_bang_and_an_unknown_rule_is_an_error() -> TestResult {
 fn history_with_a_conversation() -> Result<History, Box<dyn Error>> {
     let history = History::new("root")?;
     history.write(
-        "-Users-alice-blog/cccc.jsonl",
+        "-Users-alice-blog/c0c0.jsonl",
         fixture_time()?,
         &[
-            r#"{"type":"user","uuid":"c-1","sessionId":"cccc","timestamp":"2026-10-15T00:00:00Z","message":{"role":"user","content":"list the posts"}}"#,
-            r#"{"type":"assistant","uuid":"c-2","sessionId":"cccc","timestamp":"2026-10-15T00:00:10Z","message":{"content":[{"type":"thinking","thinking":"private musing"},{"type":"text","text":"Listing them."},{"type":"tool_use","id":"toolu_c1","name":"Bash","input":{"command":"ls posts"}}]}}"#,
-            r#"{"type":"user","uuid":"c-3","sessionId":"cccc","timestamp":"2026-10-15T00:00:20Z","message":{"role":"user","content":[{"type":"tool_result","tool_use_id":"toolu_c1","content":"a.md"}]}}"#,
-            r#"{"type":"user","uuid":"c-4","sessionId":"cccc","timestamp":"2026-10-15T00:01:00Z","message":{"role":"user","content":"thanks"}}"#,
-            r#"{"type":"ai-title","sessionId":"cccc","aiTitle":"List posts"}"#,
+            r#"{"type":"user","uuid":"c-1","sessionId":"c0c0","timestamp":"2026-10-15T00:00:00Z","message":{"role":"user","content":"list the posts"}}"#,
+            r#"{"type":"assistant","uuid":"c-2","sessionId":"c0c0","timestamp":"2026-10-15T00:00:10Z","message":{"content":[{"type":"thinking","thinking":"private musing"},{"type":"text","text":"Listing them."},{"type":"tool_use","id":"toolu_c1","name":"Bash","input":{"command":"ls posts"}}]}}"#,
+            r#"{"type":"user","uuid":"c-3","sessionId":"c0c0","timestamp":"2026-10-15T00:00:20Z","message":{"role":"user","content":[{"type":"tool_result","tool_use_id":"toolu_c1","content":"a.md"}]}}"#,
+            r#"{"type":"user","uuid":"c-4","sessionId":"c0c0","timestamp":"2026-10-15T00:01:00Z","message":{"role":"user","content":"thanks"}}"#,
+            r#"{"type":"ai-title","sessionId":"c0c0","aiTitle":"List posts"}"#,
         ],
     )?;
     Ok(history)
@@ -705,7 +705,7 @@ fn types(out: &str) -> Vec<&str> {
 
 #[test]
 fn records_list_prompts_and_replies_in_order_by_default() -> TestResult {
-    let ran = history_with_a_conversation()?.run_week(&["records", "--session", "cccc"]);
+    let ran = history_with_a_conversation()?.run_week(&["records", "--session", "c0c0"]);
     check_eq(&ran.code, &0, "exit")?;
     check_eq(
         &types(&ran.out),
@@ -739,7 +739,7 @@ fn type_picks_the_kinds_of_record() -> TestResult {
         (&["--type", "thinking"][..], vec!["thinking"]),
         (&["--type", "reply,thinking"][..], vec!["thinking", "reply"]),
     ] {
-        let mut full = vec!["records", "--session", "cccc"];
+        let mut full = vec!["records", "--session", "c0c0"];
         full.extend_from_slice(args);
         let ran = history.run_week(&full);
         check_eq(&ran.code, &0, &ran.err)?;
@@ -763,7 +763,7 @@ fn records_in_markdown_read_as_one_thread() -> TestResult {
         .run_week(&[
             "records",
             "--session",
-            "cccc",
+            "c0c0",
             "--type",
             "prompt,reply,call",
             "--format",
@@ -864,7 +864,9 @@ fn project_with_a_leading_equals_sign_or_a_dot_matches_one_project_whole() -> Te
             &[
                 "sessions",
                 "--session",
-                "p",
+                "pa01",
+                "--session",
+                "pb02",
                 "--project",
                 project,
                 "--fields",
@@ -1519,7 +1521,15 @@ fn digest_heads_a_session_without_a_title_with_the_start_of_its_first_prompt() -
         )?;
     }
     let digest = history
-        .run(&["digest", "--session", "ut0", "--tz", "UTC"])
+        .run(&[
+            "digest",
+            "--session",
+            "ut01",
+            "--session",
+            "ut02",
+            "--tz",
+            "UTC",
+        ])
         .out;
     let headings: Vec<&str> = digest
         .lines()
@@ -2511,15 +2521,15 @@ fn the_old_names_of_the_char_flags_point_at_the_new_ones() -> TestResult {
 #[test]
 fn type_summary_lists_the_compaction_summaries_only_when_asked_for() -> TestResult {
     let history = history_with_a_conversation()?;
-    let before = history.run_week(&["records", "--session", "cccc", "--type", "prompt"]);
+    let before = history.run_week(&["records", "--session", "c0c0", "--type", "prompt"]);
     history.write(
-        "-Users-alice-blog/cccc.jsonl",
+        "-Users-alice-blog/c0c0.jsonl",
         fixture_time()?,
         &[
-            r#"{"type":"user","uuid":"c-1","sessionId":"cccc","timestamp":"2026-10-15T00:00:00Z","message":{"role":"user","content":"list the posts"}}"#,
-            r#"{"type":"user","uuid":"c-5","sessionId":"cccc","timestamp":"2026-10-15T00:00:30Z","isCompactSummary":true,"message":{"role":"user","content":"Summary: listed the posts for bob@example.com."}}"#,
-            r#"{"type":"user","uuid":"c-4","sessionId":"cccc","timestamp":"2026-10-15T00:01:00Z","message":{"role":"user","content":"thanks"}}"#,
-            r#"{"type":"ai-title","sessionId":"cccc","aiTitle":"List posts"}"#,
+            r#"{"type":"user","uuid":"c-1","sessionId":"c0c0","timestamp":"2026-10-15T00:00:00Z","message":{"role":"user","content":"list the posts"}}"#,
+            r#"{"type":"user","uuid":"c-5","sessionId":"c0c0","timestamp":"2026-10-15T00:00:30Z","isCompactSummary":true,"message":{"role":"user","content":"Summary: listed the posts for bob@example.com."}}"#,
+            r#"{"type":"user","uuid":"c-4","sessionId":"c0c0","timestamp":"2026-10-15T00:01:00Z","message":{"role":"user","content":"thanks"}}"#,
+            r#"{"type":"ai-title","sessionId":"c0c0","aiTitle":"List posts"}"#,
         ],
     )?;
     for (args, want) in [
@@ -2530,13 +2540,13 @@ fn type_summary_lists_the_compaction_summaries_only_when_asked_for() -> TestResu
             vec!["prompt", "summary", "prompt"],
         ),
     ] {
-        let mut full = vec!["records", "--session", "cccc", "--mask", "email"];
+        let mut full = vec!["records", "--session", "c0c0", "--mask", "email"];
         full.extend_from_slice(args);
         let ran = history.run_week(&full);
         check_eq(&ran.code, &0, &ran.err)?;
         check_eq(&types(&ran.out), &want, &format!("{args:?}"))?;
     }
-    let prompts = history.run_week(&["records", "--session", "cccc", "--type", "prompt"]);
+    let prompts = history.run_week(&["records", "--session", "c0c0", "--type", "prompt"]);
     // The rewritten file has fewer lines, so the line numbers differ.
     let no_line = regex::Regex::new(r#""line":[0-9]+"#)?;
     check_eq(
@@ -2547,7 +2557,7 @@ fn type_summary_lists_the_compaction_summaries_only_when_asked_for() -> TestResu
     let summary = history.run_week(&[
         "records",
         "--session",
-        "cccc",
+        "c0c0",
         "--type",
         "summary",
         "--mask",
@@ -2563,7 +2573,7 @@ fn type_summary_lists_the_compaction_summaries_only_when_asked_for() -> TestResu
     let markdown = history.run_week(&[
         "records",
         "--session",
-        "cccc",
+        "c0c0",
         "--type",
         "summary",
         "--format",

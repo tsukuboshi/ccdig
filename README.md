@@ -755,7 +755,7 @@ of a repeatable flag on both sides add up.
 | `--since`, `--until` | Records from the first to the last day, `YYYY-MM-DD`, or minute or second, `YYYY-MM-DDTHH:MM[:SS]`, with a space for the `T` if you like. In `sessions`, they move `started_at` and `first_prompt` to the first prompt in the range |
 | `--tz` | Day boundaries and the times in the output, Markdown and JSON alike, in this IANA zone. Defaults to the system time zone (`TZ`, else `/etc/localtime`) |
 | `--project` | Projects whose directory name or cwd contains the value; with a leading `=`, those whose directory name is the value, or the name Claude Code gives the directory of a session started in that path, and `.` for `=` and the current directory, so a session started in a parent directory that moved under it is not one of them. `\=` starts a value that contains `=` |
-| `--session` | Sessions whose ID starts with the value, or with `current`, the session ccdig runs in |
+| `--session` | The session whose ID starts with the value, or with `current`, the session ccdig runs in. A whole ID names that session; a value that only starts more than one ID of the sessions the other filters keep, as a short ID can, is an error that lists them, as git does with a short hash; with a leading `!`, it leaves them all out |
 | `--branch` | Records on this git branch; comma-separated or repeated, as `--branch main,develop` |
 | `--grep` | Records whose text matches the regular expression; `sessions` searches the prompts and the replies unless `--type` names other types, such as `--type prompt,reply,call,result` |
 | `--igrep` | The same, ignoring case |

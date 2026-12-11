@@ -32,44 +32,44 @@ fn result(uuid: &str, session: &str, at: &str, id: &str, output: &str, failed: b
     .to_string()
 }
 
-/// The lines of session `cccc`: a prompt, then a commit, the same commit
+/// The lines of session `c0c0`: a prompt, then a commit, the same commit
 /// amended, a commit whose hook failed the call after it was made, and a
 /// command that printed a line like a commit's.
 fn committing() -> Vec<String> {
     let key = format!("AKIA{}", "Q".repeat(16));
     vec![
-        json!({"type": "user", "uuid": "c-1", "sessionId": "cccc", "timestamp": "2026-10-15T00:00:00Z", "message": {"role": "user", "content": "commit it"}}).to_string(),
-        call("c-2", "cccc", "2026-10-15T00:00:10Z", "toolu_c1", "git add . && git commit -m 'Add parser'"),
-        result("c-3", "cccc", "2026-10-15T00:00:20Z", "toolu_c1", "[main 1a2b3c4] Add parser\n 1 file changed", false),
-        call("c-4", "cccc", "2026-10-15T00:00:30Z", "toolu_c2", "git commit --amend -m 'Add the parser'"),
-        result("c-5", "cccc", "2026-10-15T00:00:40Z", "toolu_c2", "[main 5d6e7f8] Add the parser", false),
-        call("c-6", "cccc", "2026-10-15T00:00:50Z", "toolu_c3", "git commit -m 'Rotate the key'"),
+        json!({"type": "user", "uuid": "c-1", "sessionId": "c0c0", "timestamp": "2026-10-15T00:00:00Z", "message": {"role": "user", "content": "commit it"}}).to_string(),
+        call("c-2", "c0c0", "2026-10-15T00:00:10Z", "toolu_c1", "git add . && git commit -m 'Add parser'"),
+        result("c-3", "c0c0", "2026-10-15T00:00:20Z", "toolu_c1", "[main 1a2b3c4] Add parser\n 1 file changed", false),
+        call("c-4", "c0c0", "2026-10-15T00:00:30Z", "toolu_c2", "git commit --amend -m 'Add the parser'"),
+        result("c-5", "c0c0", "2026-10-15T00:00:40Z", "toolu_c2", "[main 5d6e7f8] Add the parser", false),
+        call("c-6", "c0c0", "2026-10-15T00:00:50Z", "toolu_c3", "git commit -m 'Rotate the key'"),
         result(
             "c-7",
-            "cccc",
+            "c0c0",
             "2026-10-15T00:01:00Z",
             "toolu_c3",
             &format!("[main 9a9a9a9] Rotate {key}\nhook failed"),
             true,
         ),
-        call("c-8", "cccc", "2026-10-15T00:01:10Z", "toolu_c4", "cat notes.txt"),
-        result("c-9", "cccc", "2026-10-15T00:01:20Z", "toolu_c4", "[main 0000000] not a commit", false),
+        call("c-8", "c0c0", "2026-10-15T00:01:10Z", "toolu_c4", "cat notes.txt"),
+        result("c-9", "c0c0", "2026-10-15T00:01:20Z", "toolu_c4", "[main 0000000] not a commit", false),
     ]
 }
 
-/// The history with session `cccc` added.
+/// The history with session `c0c0` added.
 fn history_with_commits() -> Result<History, Box<dyn Error>> {
     let history = History::new("root")?;
     let lines = committing();
     let refs: Vec<&str> = lines.iter().map(String::as_str).collect();
-    history.write("-Users-alice-blog/cccc.jsonl", fixture_time()?, &refs)?;
+    history.write("-Users-alice-blog/c0c0.jsonl", fixture_time()?, &refs)?;
     Ok(history)
 }
 
 #[test]
 fn commits_lists_each_commit_a_session_made_with_its_subject_masked() -> TestResult {
     let history = history_with_commits()?;
-    let session = the_session(&history, "cccc", &[])?;
+    let session = the_session(&history, "c0c0", &[])?;
     check_eq(
         &session.get("commits"),
         &Some(&json!([
@@ -79,7 +79,7 @@ fn commits_lists_each_commit_a_session_made_with_its_subject_masked() -> TestRes
         ])),
         &session.to_string(),
     )?;
-    let ran = history.run_week(&["sessions", "--session", "cccc", "--mask-report", "json"]);
+    let ran = history.run_week(&["sessions", "--session", "c0c0", "--mask-report", "json"]);
     check_eq(&ran.code, &0, &ran.err)?;
     check_eq(&ran.err.contains(r#""aws-key-id":1"#), &true, &ran.err)?;
     Ok(())
@@ -113,7 +113,7 @@ fn a_resumed_copy_does_not_list_the_commits_of_the_original_again() -> TestResul
     );
     let refs: Vec<&str> = copy.iter().map(String::as_str).collect();
     history.write("-Users-alice-blog/dddd.jsonl", fixture_time()?, &refs)?;
-    let ran = history.run_week(&["sessions", "--session", "cccc", "--session", "dddd"]);
+    let ran = history.run_week(&["sessions", "--session", "c0c0", "--session", "dddd"]);
     check_eq(&ran.code, &0, &ran.err)?;
     let counts: Vec<usize> = ran
         .out
@@ -195,14 +195,14 @@ fn a_copy_does_not_take_the_commits_of_an_original_a_search_leaves_out() -> Test
 fn the_commits_column_shows_only_when_fields_names_it() -> TestResult {
     let history = history_with_commits()?;
     let all = history
-        .run_week(&["sessions", "--session", "cccc", "--format", "md"])
+        .run_week(&["sessions", "--session", "c0c0", "--format", "md"])
         .out;
     check_eq(&all.contains("Commits"), &false, &all)?;
     let named = history
         .run_week(&[
             "sessions",
             "--session",
-            "cccc",
+            "c0c0",
             "--format",
             "md",
             "--fields",
@@ -211,7 +211,7 @@ fn the_commits_column_shows_only_when_fields_names_it() -> TestResult {
         .out;
     check_eq(
         &named.contains(
-            "| `cccc` | `1a2b3c4` Add parser, `5d6e7f8` Add the parser, `9a9a9a9` Rotate \\*\\*\\*REDACTED\\*\\*\\* |",
+            "| `c0c0` | `1a2b3c4` Add parser, `5d6e7f8` Add the parser, `9a9a9a9` Rotate \\*\\*\\*REDACTED\\*\\*\\* |",
         ),
         &true,
         &named,

@@ -201,6 +201,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   use up its size. `--superseded` takes `any`, which keeps both, the
   default of `records` and `stats`, and narrows nothing, so it neither
   needs `--type prompt` nor picks the prompts alone.
+- `--session` with the start of more than one ID of the sessions the
+  other filters keep, as a short ID can be, and no ID whole, is an error that lists the IDs, with status 2, as git does with
+  a short hash, in place of reading every one of them. `--session '!1a2b'`
+  still leaves out every session whose ID starts with `1a2b`.
 
 ## [0.1.1] - 2026-12-06
 

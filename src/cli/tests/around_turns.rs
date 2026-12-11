@@ -22,26 +22,26 @@ fn reply(uuid: &str, session: &str, at: &str, text: &str) -> String {
     )
 }
 
-/// A history with a session `aaaa` of five turns: the second mentions the
+/// A history with a session `a0a0` of five turns: the second mentions the
 /// deploy in a reply that is not its last, and the fourth in its last
 /// reply.
 fn history_with_turns() -> Result<History, Box<dyn Error>> {
     let history = History::new("root")?;
     let lines = [
-        prompt("a-1", "aaaa", "2026-10-15T00:00:00Z", "start"),
-        reply("a-2", "aaaa", "2026-10-15T00:00:10Z", "ok"),
-        prompt("a-3", "aaaa", "2026-10-15T00:01:00Z", "next"),
-        reply("a-4", "aaaa", "2026-10-15T00:01:10Z", "the deploy is near"),
-        reply("a-5", "aaaa", "2026-10-15T00:01:20Z", "done here"),
-        prompt("a-6", "aaaa", "2026-10-15T00:02:00Z", "and then"),
-        reply("a-7", "aaaa", "2026-10-15T00:02:10Z", "fine"),
-        prompt("a-8", "aaaa", "2026-10-15T00:03:00Z", "last"),
-        reply("a-9", "aaaa", "2026-10-15T00:03:10Z", "deploy shipped"),
-        prompt("a-10", "aaaa", "2026-10-15T00:04:00Z", "bye"),
-        reply("a-11", "aaaa", "2026-10-15T00:04:10Z", "see you"),
+        prompt("a-1", "a0a0", "2026-10-15T00:00:00Z", "start"),
+        reply("a-2", "a0a0", "2026-10-15T00:00:10Z", "ok"),
+        prompt("a-3", "a0a0", "2026-10-15T00:01:00Z", "next"),
+        reply("a-4", "a0a0", "2026-10-15T00:01:10Z", "the deploy is near"),
+        reply("a-5", "a0a0", "2026-10-15T00:01:20Z", "done here"),
+        prompt("a-6", "a0a0", "2026-10-15T00:02:00Z", "and then"),
+        reply("a-7", "a0a0", "2026-10-15T00:02:10Z", "fine"),
+        prompt("a-8", "a0a0", "2026-10-15T00:03:00Z", "last"),
+        reply("a-9", "a0a0", "2026-10-15T00:03:10Z", "deploy shipped"),
+        prompt("a-10", "a0a0", "2026-10-15T00:04:00Z", "bye"),
+        reply("a-11", "a0a0", "2026-10-15T00:04:10Z", "see you"),
     ];
     let refs: Vec<&str> = lines.iter().map(String::as_str).collect();
-    history.write("-Users-alice-blog/aaaa.jsonl", fixture_time()?, &refs)?;
+    history.write("-Users-alice-blog/a0a0.jsonl", fixture_time()?, &refs)?;
     Ok(history)
 }
 
@@ -78,13 +78,13 @@ fn pairs(want: &[(&str, bool)]) -> Vec<(String, bool)> {
         .collect()
 }
 
-/// The flags that search session `aaaa` for `pattern`, with `extra` after
+/// The flags that search session `a0a0` for `pattern`, with `extra` after
 /// them.
 fn search<'flag>(pattern: &'flag str, extra: &[&'flag str]) -> Vec<&'flag str> {
     let mut args = vec![
         "records",
         "--session",
-        "aaaa",
+        "a0a0",
         "--type",
         "prompt,reply",
         "--igrep",

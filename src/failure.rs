@@ -5,6 +5,17 @@ use std::io;
 /// An error that stops a command. The message is printed after `ccdig: `.
 #[derive(Debug, thiserror::Error)]
 pub enum Failure {
+    /// A value of `--session` is the start of more than one session ID.
+    #[error(
+        "--session {prefix} names more than one session: {}; give more of the ID",
+        either(ids)
+    )]
+    AmbiguousSession {
+        /// The session IDs it starts, in order.
+        ids: Vec<String>,
+        /// The value as given.
+        prefix: String,
+    },
     /// `--around-records`, `--around-turns`, or `--around-lines` is given
     /// without a pattern for it to find.
     #[error("{flag} needs --grep or --igrep with a pattern that does not start with !")]
@@ -309,7 +320,8 @@ impl Failure {
     )]
     pub const fn is_usage(&self) -> bool {
         match *self {
-            Self::AroundNeedsGrep { flag: _ }
+            Self::AmbiguousSession { ids: _, prefix: _ }
+            | Self::AroundNeedsGrep { flag: _ }
             | Self::AroundRecordsWithTurns
             | Self::ByGrepNeedsGrep
             | Self::ByGrepTwice { pattern: _ }
@@ -380,5 +392,15 @@ impl Failure {
             | Self::Rules(_)
             | Self::TimeFormat(_) => false,
         }
+    }
+}
+
+/// `names` as a list for a message: `a, b, or c`.
+fn either(names: &[String]) -> String {
+    match names.split_last() {
+        Some((last, rest)) if rest.len() == 1 => format!("{} or {last}", rest.join(", ")),
+        Some((last, rest)) if !rest.is_empty() => format!("{}, or {last}", rest.join(", ")),
+        Some((last, _)) => last.clone(),
+        None => String::new(),
     }
 }
