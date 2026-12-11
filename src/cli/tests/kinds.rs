@@ -1341,7 +1341,7 @@ fn a_call_carries_when_its_result_came_and_how_long_it_took() -> TestResult {
             "--tz",
             "Asia/Tokyo",
             "--fields",
-            "tool_use_id,result_timestamp,duration_ms",
+            "tool_use_id,result_at,duration_ms",
         ],
     )?;
     check_eq(
@@ -1349,12 +1349,12 @@ fn a_call_carries_when_its_result_came_and_how_long_it_took() -> TestResult {
         &vec![
             json!({
                 "tool_use_id": "t-w1",
-                "result_timestamp": "2026-10-15T09:01:32.5+09:00",
+                "result_at": "2026-10-15T09:01:32.5+09:00",
                 "duration_ms": 90_500_u64,
             }),
             json!({
                 "tool_use_id": "t-w2",
-                "result_timestamp": null,
+                "result_at": null,
                 "duration_ms": null,
             }),
         ],

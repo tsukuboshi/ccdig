@@ -109,8 +109,8 @@ fn by_session_finds_the_sessions_with_two_plans_or_more() -> TestResult {
             "count": 2_u64,
             "chars": 24_u64,
             "weeks": 1_u64,
-            "first": "2026-10-15T09:00:10+09:00",
-            "last": "2026-10-15T09:02:00+09:00",
+            "first_at": "2026-10-15T09:00:10+09:00",
+            "last_at": "2026-10-15T09:02:00+09:00",
             "usage": {"input": 11_u64, "output": 150_u64, "cache_read": 1500_u64, "cache_creation": 0_u64},
             "duration_ms": {"count": 2_u64, "median": 50_000_u64, "p90": 60_000_u64, "p95": 60_000_u64, "max": 60_000_u64},
         })],
@@ -209,8 +209,8 @@ fn by_grep_counts_each_pattern_in_one_read() -> TestResult {
                 "chars": 20_u64,
                 "sessions": 2_u64,
                 "weeks": 1_u64,
-                "first": "2026-10-15T09:00:00+09:00",
-                "last": "2026-10-16T09:00:00+09:00",
+                "first_at": "2026-10-15T09:00:00+09:00",
+                "last_at": "2026-10-16T09:00:00+09:00",
             }),
             json!({
                 "grep": "PLAN",
@@ -218,8 +218,8 @@ fn by_grep_counts_each_pattern_in_one_read() -> TestResult {
                 "chars": 13_u64,
                 "sessions": 1_u64,
                 "weeks": 1_u64,
-                "first": "2026-10-15T09:00:00+09:00",
-                "last": "2026-10-15T09:00:00+09:00",
+                "first_at": "2026-10-15T09:00:00+09:00",
+                "last_at": "2026-10-15T09:00:00+09:00",
             }),
         ],
         "a prompt both patterns match is in both lines, and prompts carry no usage",
@@ -287,8 +287,8 @@ fn by_week_writes_its_monday_and_sunday() -> TestResult {
                 "count",
                 "chars",
                 "sessions",
-                "first",
-                "last",
+                "first_at",
+                "last_at",
             ]
             .map(str::to_owned)
             .to_vec(),
@@ -332,7 +332,7 @@ fn without_by_the_default_types_are_one_line() -> TestResult {
     let history = plans()?;
     let got = stats(&history, &[])?;
     check_eq(
-        &pick(&got, &["count", "sessions", "first", "last"]),
+        &pick(&got, &["count", "sessions", "first_at", "last_at"]),
         &vec![json!([
             5_u64,
             2_u64,
@@ -418,7 +418,7 @@ fn markdown_is_a_table() -> TestResult {
             "- Groups: 1",
             "- Chars: the characters of the text, and of a call's input as compact JSON, after masking",
             "",
-            "| Tool | Count | Chars | Sessions | Weeks | First | Last | Median ms | P90 ms | P95 ms | Max ms |",
+            "| Tool | Count | Chars | Sessions | Weeks | First at | Last at | Median ms | P90 ms | P95 ms | Max ms |",
             "| --- | ---: | ---: | ---: | ---: | --- | --- | ---: | ---: | ---: | ---: |",
             "| `ExitPlanMode` | 2 | 24 | 1 | 1 | 2026-10-15 09:00 JST | 2026-10-15 09:02 JST | 50000 | 60000 | 60000 | 60000 |",
         ],

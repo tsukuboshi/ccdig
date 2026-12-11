@@ -330,7 +330,7 @@ pub enum Command {
                       range the cut names, as in\n\
                       \x20 ccdig records --type call --tool-chars 2001-4000\n\
                       Main keys by type: prompt: text, kind, options; reply: text, final, model;\n\
-                      call: tool, input, tool_use_id, result, result_timestamp, duration_ms;\n\
+                      call: tool, input, tool_use_id, result, result_at, duration_ms;\n\
                       result: tool, input, tool_use_id, status, denial, text. input holds the\n\
                       tool's own keys, such as file_path for Edit and command for Bash, which jq\n\
                       takes out, as in\n\
@@ -340,7 +340,7 @@ pub enum Command {
                       it from the plan file written before it, or has plan_missing: true.\n\
                       Keys for --fields: type, agent, agent_version, session, session_title,\n\
                       session_title_then, project, cwd, branch, timestamp, turn, tool, input,\n\
-                      plan_missing, tool_use_id, result, result_timestamp, duration_ms, status, denial, text,\n\
+                      plan_missing, tool_use_id, result, result_at, duration_ms, status, denial, text,\n\
                       kind, command, options, plan, approved, output, permission_mode, superseded,\n\
                       final, model, skill, subagent, subagent_type, subagent_description,\n\
                       parent_tool_use_id, usage, redacted, source, matched, matches."
@@ -432,7 +432,7 @@ pub enum Command {
                       In Markdown and HTML, a table shows only the columns of the keys --fields names, as in\n\
                       \x20 ccdig sessions --igrep deploy --fields session,match_counts,first_match,session_titles --format md\n\
                       Keys for --fields: agent, session, session_titles, project, cwd, branch,\n\
-                      file, mtime, started_at, ended_at, prompt_count, first_prompt, match_counts,\n\
+                      file, modified_at, started_at, ended_at, prompt_count, first_prompt, match_counts,\n\
                       first_match, read_match, usage, models, commits, resume, resume_unavailable."
     )]
     Sessions {
@@ -547,7 +547,7 @@ pub enum Command {
                       Keys for --fields: session, project, branch, type, tool, command, skill,\n\
                       subagent, subagent_type, model, kind, denial, status, grep, day, week,\n\
                       week_start, week_end, month, session_title, file, count, empty, chars,\n\
-                      sessions, weeks, first, last, usage, duration_ms."
+                      sessions, weeks, first_at, last_at, usage, duration_ms."
     )]
     Stats {
         /// Group the records by these keys, in this order (comma-separated,

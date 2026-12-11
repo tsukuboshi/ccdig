@@ -54,7 +54,7 @@ pub const RECORD_KEYS: [&str; 41] = [
     "plan_missing",
     "tool_use_id",
     "result",
-    "result_timestamp",
+    "result_at",
     "duration_ms",
     "status",
     "denial",
@@ -90,7 +90,7 @@ pub const SESSION_KEYS: [&str; 20] = [
     "cwd",
     "branch",
     "file",
-    "mtime",
+    "modified_at",
     "started_at",
     "ended_at",
     "prompt_count",
@@ -134,8 +134,8 @@ pub const STATS_KEYS: [&str; 30] = [
     "chars",
     "sessions",
     "weeks",
-    "first",
-    "last",
+    "first_at",
+    "last_at",
     "usage",
     "duration_ms",
 ];
@@ -482,6 +482,7 @@ pub struct Session {
     pub file: String,
     /// The file's modification time, for tools that assign sessions to
     /// weeks by it.
+    #[serde(rename = "modified_at")]
     pub mtime: Stamp,
     /// The first prompt's time.
     pub started_at: Stamp,
@@ -660,8 +661,10 @@ pub struct Group {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub weeks: Option<usize>,
     /// The time of the first record.
+    #[serde(rename = "first_at")]
     pub first: Stamp,
     /// The time of the last record.
+    #[serde(rename = "last_at")]
     pub last: Stamp,
     /// The tokens of the responses the records carry, each response once;
     /// `null` when none carries any, and with a `--by` key that splits a
@@ -809,6 +812,7 @@ pub struct ToolCall {
     pub result: Option<Outcome>,
     /// When the result was written, in the output's zone; `null` without
     /// one.
+    #[serde(rename = "result_at")]
     pub result_timestamp: Option<Stamp>,
     /// How many milliseconds after the call its result was written: for a
     /// question, how long the user took to answer; `null` without one, or

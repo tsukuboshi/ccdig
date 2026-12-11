@@ -3315,7 +3315,7 @@ fn time_format_writes_every_time_as_epoch_milliseconds_or_seconds() -> TestResul
         ),
         (
             &["stats", "--time-format", "unix-ms", "--by", "session"][..],
-            "first",
+            "first_at",
             serde_json::json!(1_791_853_201_000_u64),
         ),
         (

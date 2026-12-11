@@ -598,7 +598,7 @@ A record has these keys, in this order:
 | `project` | The project directory's name |
 | `cwd`, `branch` | Those of the first selected prompt |
 | `file` | The transcript file |
-| `mtime` | When the file was last written to |
+| `modified_at` | When the file was last written to |
 | `started_at`, `ended_at`, `prompt_count`, `first_prompt`, `match_counts`, `first_match`, `read_match` | As above |
 | `usage` | The tokens; see Tokens |
 | `models`, `commits` | As above |
@@ -694,7 +694,7 @@ A record has these keys, in this order:
 | `chars` | How many characters of text they have, after masking: a tool call's input as compact JSON, and the text of the other kinds. Tokens depend on the model, so `usage` holds them instead. `--tool-chars` cuts each string in an input, so it measures something else |
 | `sessions` | How many sessions the records are in; not written with `--by session` |
 | `weeks` | How many ISO 8601 weeks the records are in, in the zone `--tz` names; not written with `--by week` or `--by day` |
-| `first`, `last` | The times of the first and the last record, written as `timestamp` is |
+| `first_at`, `last_at` | The times of the first and the last record, written as `timestamp` is |
 | `usage` | The tokens; see Tokens. Not written when `--type` picks none of `reply`, `call`, and `thinking` |
 | `duration_ms` | How long the calls took to their results, in milliseconds: `count`, `median`, `p90`, `p95`, and `max`, the percentiles by nearest rank; `null` when no call got a result, and not written when `--type` does not pick `call`, where `--fields duration_ms` is an error. Markdown and HTML show the last four as `Median ms`, `P90 ms`, `P95 ms`, and `Max ms` |
 
@@ -887,7 +887,7 @@ have the same keys from `type` to `turn`, and end with `redacted`,
 | Type | Keys in between |
 | --- | --- |
 | `reply`, `thinking` | `text`, `final`, `model`, `skill`, `subagent`, `subagent_type`, `subagent_description`, `parent_tool_use_id`, `usage` |
-| `call` | `tool`, `input`, `plan_missing`, `tool_use_id`, `result`, `result_timestamp`, `duration_ms`, `skill`, `subagent`, `subagent_type`, `subagent_description`, `parent_tool_use_id`, `usage` |
+| `call` | `tool`, `input`, `plan_missing`, `tool_use_id`, `result`, `result_at`, `duration_ms`, `skill`, `subagent`, `subagent_type`, `subagent_description`, `parent_tool_use_id`, `usage` |
 | `result` | `tool`, `input`, `tool_use_id`, `status`, `denial`, `text`, `subagent`, `subagent_type`, `subagent_description`, `parent_tool_use_id` |
 | `summary` | `text` |
 
@@ -919,7 +919,7 @@ the first four `Prompt`, an `answer` `Answer`, and a `plan` `Plan`.
 - `result` of a call is what its result in the same file says, masked:
   `status`, `denial`, and `text`, as a result has them, or `null` when
   the file has no result for it.
-- `result_timestamp` of a call is when that result was written, in the
+- `result_at` of a call is when that result was written, in the
   zone of `timestamp`, and `duration_ms` how many milliseconds after the
   call: for an `AskUserQuestion` call, how long the user took to answer,
   as in

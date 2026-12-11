@@ -119,6 +119,11 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   `branch` in place of `git_branch`, the names of `--session`,
   `--branch`, `--by session`, and `--by branch`, which `--fields` takes
   too.
+- The times are named with `_at`: `sessions` writes `modified_at` in
+  place of `mtime`, `stats` writes `first_at` and `last_at` in place of
+  `first` and `last`, and the columns of Markdown and HTML say
+  `First at` and `Last at`, and a call of `records` writes `result_at`
+  in place of `result_timestamp`.
 
 ## [0.1.1] - 2026-12-06
 

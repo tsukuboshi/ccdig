@@ -227,7 +227,7 @@ pub fn stats<'records>(
     if weeks {
         names.push("weeks");
     }
-    names.extend(["first", "last"]);
+    names.extend(["first_at", "last_at"]);
     if usage {
         names.extend(["input", "output", "cache_read", "cache_creation"]);
     }
@@ -250,7 +250,7 @@ pub fn stats<'records>(
         .enumerate()
         .filter(|&(index, _)| keep(index))
         .map(|(_, name)| Heading {
-            number: !columns.contains(name) && !matches!(*name, "first" | "last"),
+            number: !columns.contains(name) && !matches!(*name, "first_at" | "last_at"),
             text: words::stats_column(lang, name),
         })
         .collect();

@@ -64,3 +64,40 @@ fn records_and_sessions_name_the_session_and_the_branch_as_their_flags_do() -> T
     }
     Ok(())
 }
+
+#[test]
+fn the_times_are_named_with_at() -> TestResult {
+    let history = History::new("kinds/root")?;
+    // (the command, the keys it writes, the keys it no longer writes)
+    for (args, new, old) in [
+        (&["sessions"][..], &["/modified_at"][..], &["/mtime"][..]),
+        (
+            &["stats", "--by", "session"][..],
+            &["/first_at", "/last_at"][..],
+            &["/first", "/last"][..],
+        ),
+        (
+            &["records", "--type", "call", "--tool", "Bash"][..],
+            &["/result_at"][..],
+            &["/result_timestamp"][..],
+        ),
+    ] {
+        let lines = json_lines(history.run(args))?;
+        let label = args.join(" ");
+        for key in new {
+            check_eq(
+                &at(&lines, key).first().is_some_and(Value::is_string),
+                &true,
+                &format!("{label}: {key}"),
+            )?;
+        }
+        for key in old {
+            check_eq(
+                &at(&lines, key).first(),
+                &Some(&Value::Null),
+                &format!("{label}: {key}"),
+            )?;
+        }
+    }
+    Ok(())
+}

@@ -429,7 +429,7 @@ fn stats_by_week_without_usage_have_its_days_and_no_token_columns() -> TestResul
     )?;
     check_eq(
         &out.lines().nth(5),
-        &Some("| Week | Week start | Week end | Count | Chars | Sessions | First | Last |"),
+        &Some("| Week | Week start | Week end | Count | Chars | Sessions | First at | Last at |"),
         &out,
     )?;
     check_eq(
@@ -1310,8 +1310,8 @@ fn the_keys_fields_takes_are_the_keys_stats_writes() -> TestResult {
                 "chars",
                 "sessions",
                 "weeks",
-                "first",
-                "last",
+                "first_at",
+                "last_at",
                 "usage",
                 "duration_ms",
             ],
