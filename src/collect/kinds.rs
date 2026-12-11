@@ -1359,7 +1359,7 @@ fn drafted(
         command,
         options,
         plan,
-        approved: said.approved,
+        approved: (kind == Kind::Plan).then_some(said.approved),
         output: String::new(),
         permission_mode: entry.permission_mode.clone(),
         superseded: false,

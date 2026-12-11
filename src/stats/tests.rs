@@ -60,7 +60,7 @@ fn prompt(session: &str, time: &str, text: &str) -> Result<Turn, String> {
         command: String::new(),
         options: Vec::new(),
         plan: String::new(),
-        approved: false,
+        approved: None,
         output: String::new(),
         commented: false,
         permission_mode: String::new(),

@@ -157,8 +157,8 @@ fn a_plan_turned_down_with_an_empty_call_shows_the_plan_file() -> TestResult {
     let want = vec![
         json!({"session": "pw01", "plan": "# Plan\n\n- step one", "approved": false}),
         json!({"session": "pw02", "plan": "# Plan\n\n- step one", "approved": false}),
-        json!({"session": "pw03", "plan": "", "approved": false}),
-        json!({"session": "pw04", "plan": "", "approved": false}),
+        json!({"session": "pw03", "plan": null, "approved": false}),
+        json!({"session": "pw04", "plan": null, "approved": false}),
     ];
     check_eq(&prompts, &want, "the plans turned down")?;
     Ok(())

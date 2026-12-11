@@ -2953,10 +2953,14 @@ fn a_prompt_carries_the_permission_mode_recorded_on_its_line() -> TestResult {
             })
         })
         .collect::<Result<_, _>>()?;
-    check_eq(&modes, &vec!["plan".to_owned(), String::new()], &ran.out)?;
+    check_eq(
+        &modes,
+        &vec!["plan".to_owned(), "(missing)".to_owned()],
+        &ran.out,
+    )?;
     check_eq(
         &ran.out.contains(
-            r#""slash_command":"","questions":[],"plan":"","approved":false,"bash_output":"","permission_mode":"plan","superseded":false,"redacted""#,
+            r#""slash_command":null,"questions":[],"plan":null,"approved":null,"bash_output":null,"permission_mode":"plan","superseded":false,"redacted""#,
         ),
         &true,
         &ran.out,

@@ -120,3 +120,32 @@ fn a_slash_command_is_named_slash_command() -> TestResult {
     )?;
     Ok(())
 }
+
+#[test]
+fn a_prompt_writes_null_for_what_its_kind_has_not() -> TestResult {
+    let history = History::new("root")?;
+    let prompts = json_lines(history.run(&[
+        "records",
+        "--type",
+        "prompt",
+        "--kind",
+        "text",
+        "--fields",
+        "plan,approved,bash_output,slash_command,permission_mode,redacted",
+        "--limit",
+        "1",
+    ]))?;
+    check_eq(
+        &prompts,
+        &vec![json!({
+            "plan": null,
+            "approved": null,
+            "bash_output": null,
+            "slash_command": null,
+            "permission_mode": null,
+            "redacted": false,
+        })],
+        "a text prompt",
+    )?;
+    Ok(())
+}

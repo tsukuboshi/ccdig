@@ -77,7 +77,7 @@ fn bare_prompt(head: Head, file: &str, text: &str) -> Prompt {
         command: String::new(),
         options: Vec::new(),
         plan: String::new(),
-        approved: false,
+        approved: None,
         output: String::new(),
         commented: false,
         redacted: false,
@@ -111,7 +111,7 @@ fn sample_prompts() -> Result<Vec<Prompt>, String> {
             command: "/weekly-report".to_owned(),
             options: Vec::new(),
             plan: String::new(),
-            approved: false,
+            approved: None,
             output: String::new(),
             commented: false,
             redacted: false,
@@ -130,7 +130,7 @@ fn sample_prompts() -> Result<Vec<Prompt>, String> {
             command: String::new(),
             options: Vec::new(),
             plan: String::new(),
-            approved: false,
+            approved: None,
             output: String::new(),
             commented: false,
             redacted: true,
@@ -1036,7 +1036,7 @@ fn plan_approved() -> Result<Turn, String> {
     Ok(Turn::Prompt(Prompt {
         kind: Kind::Plan,
         plan: "# Plan\n\n- step one\n- keep <b> as is".to_owned(),
-        approved: true,
+        approved: Some(true),
         head: Head {
             turn: 1,
             ..blog_head("2026-10-13T01:23:00Z")?

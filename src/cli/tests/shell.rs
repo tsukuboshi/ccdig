@@ -43,7 +43,12 @@ fn a_command_typed_with_a_bang_is_a_bash_prompt_with_its_output() -> TestResult 
     )?;
     check_eq(
         &strings(&prompts, "bash_output"),
-        &vec!["", "To origin\n * main -> main\nwarning: <slow>", "", ""],
+        &vec![
+            "<missing>",
+            "To origin\n * main -> main\nwarning: <slow>",
+            "<missing>",
+            "<missing>",
+        ],
         "outputs",
     )?;
     let turns: Vec<Option<u64>> = prompts
@@ -162,7 +167,7 @@ fn a_command_keeps_its_characters_and_can_be_superseded() -> TestResult {
     )?;
     check_eq(
         &strings(&prompts, "bash_output"),
-        &vec!["partial", ""],
+        &vec!["partial", "<missing>"],
         "outputs",
     )?;
     let superseded: Vec<Option<bool>> = prompts

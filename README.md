@@ -874,7 +874,7 @@ is an error.
  "project":"-Users-alice-blog","cwd":"/Users/alice/blog","branch":"main",
  "timestamp":"2026-10-13T10:00:01+09:00","turn":1,
  "text":"/weekly-report last week","kind":"slash","slash_command":"/weekly-report",
- "questions":[],"plan":"","approved":false,"bash_output":"","permission_mode":"","superseded":false,"redacted":false,
+ "questions":[],"plan":null,"approved":null,"bash_output":null,"permission_mode":null,"superseded":false,"redacted":false,
  "source":{"file":"/Users/alice/.claude/projects/-Users-alice-blog/<uuid>.jsonl",
            "line":3,"uuid":"<entry uuid>"},
  "matched":true,"matches":[]}
@@ -1005,7 +1005,7 @@ the first four `Prompt`, an `answer` `Answer`, and a `plan` `Plan`.
   turned down with shows as what the user typed for the last of them.
   `questions` is empty for the other kinds.
 - `approved` of a `plan` is `true` when the user approved the plan, and
-  `false` when they turned it down; it is `false` for the other kinds.
+  `false` when they turned it down; it is `null` for the other kinds.
   Markdown and HTML show a `plan` in place of its text as a question with
   two options, `Approve` and `Reject`, the one the user took marked, and
   the comment it was turned down with as what the user typed, unless
@@ -1017,7 +1017,7 @@ the first four `Prompt`, an `answer` `Answer`, and a `plan` `Plan`.
   the plan in the call's input. It is masked as text is, and
   `--message-chars` cuts it as it cuts text, but `--grep` does not search
   it. Markdown shows it in a text block under the options, and HTML
-  folds it there, unless `--fields` leaves `plan` out. `plan` is empty
+  folds it there, unless `--fields` leaves `plan` out. `plan` is `null`
   for the other kinds.
 - A prompt of kind `bash` is a shell command the user typed with `!`,
   whose text is `!` and then the command, as typed; Claude Code records
@@ -1028,7 +1028,7 @@ the first four `Prompt`, an `answer` `Answer`, and a `plan` `Plan`.
   masked as text is and cut by `--tool-chars` as a tool's output is, but
   `--grep` does not search it. Markdown shows it in a text block under the
   command, and HTML folds it there, unless `--fields` leaves `bash_output` out.
-  `bash_output` is empty for the other kinds, and when the file has no output
+  `bash_output` is `null` for the other kinds, and when the file has no output
   for the command.
 - `final` is `true` for the last reply of its turn in the transcript
   file, what the turn came to after the replies on the way, such as one
@@ -1064,7 +1064,7 @@ the first four `Prompt`, an `answer` `Answer`, and a `plan` `Plan`.
 - `agent_version` is the version of Claude Code that wrote the line, such
   as `2.1.326`, and empty in transcripts older than the field.
 - `permission_mode` is the mode Claude Code recorded on the prompt's line,
-  such as `default`, `plan`, or `auto`. It is empty when the line does not
+  such as `default`, `plan`, or `auto`. It is `null` when the line does not
   say: Claude Code writes none for a slash command or in older sessions.
 - `subagent` is empty for the session itself and the file name, such as
   `agent-1a2b`, for a sub-agent. A sub-agent's record carries the

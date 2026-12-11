@@ -318,10 +318,6 @@ pub struct Search {
     clippy::arbitrary_source_item_ordering,
     reason = "the JSON keys follow the declaration order"
 )]
-#[expect(
-    clippy::struct_excessive_bools,
-    reason = "each bool is a key of the JSON, or what one is read from"
-)]
 pub struct Prompt {
     /// The shared keys.
     #[serde(flatten)]
@@ -333,7 +329,7 @@ pub struct Prompt {
     pub kind: Kind,
     /// The slash command's name, or empty for plain text; written as
     /// `slash_command`, apart from the command of a Bash call.
-    #[serde(rename = "slash_command")]
+    #[serde(rename = "slash_command", serialize_with = "null_if_empty")]
     pub command: String,
     /// For an answer, the questions Claude Code asked and the options it
     /// offered for each, masked, saying which the user picked and what
@@ -344,19 +340,22 @@ pub struct Prompt {
     pub options: Vec<Asked>,
     /// For a plan approved or turned down, the plan, masked: the one the
     /// user approved, as edited when they edited it, or the one they
-    /// turned down; empty for the other kinds.
+    /// turned down; empty, written as `null`, for the other kinds.
+    #[serde(serialize_with = "null_if_empty")]
     pub plan: String,
-    /// For a plan, whether the user approved it; `false` for the other
-    /// kinds.
-    pub approved: bool,
+    /// For a plan, whether the user approved it; `None`, written as
+    /// `null`, for the other kinds.
+    pub approved: Option<bool>,
     /// For a shell command, what it wrote, masked: its standard output,
     /// then its standard error; empty for the other kinds, and when Claude
     /// Code recorded nothing it wrote. Written as `bash_output`, apart from
     /// the `output` tokens of `usage`.
-    #[serde(rename = "bash_output")]
+    #[serde(rename = "bash_output", serialize_with = "null_if_empty")]
     pub output: String,
     /// The permission mode the line was written in, such as `plan` or
-    /// `auto`, or empty when the line does not say, as for slash commands.
+    /// `auto`, or empty, written as `null`, when the line does not say, as
+    /// for slash commands.
+    #[serde(serialize_with = "null_if_empty")]
     pub permission_mode: String,
     /// Whether the user sent another prompt in its place later in the
     /// file: one that follows the same line, as when they press Esc and
@@ -1532,4 +1531,21 @@ where
     S: Serializer,
 {
     serializer.serialize_str(if *is_error { "error" } else { "ok" })
+}
+
+/// Writes `text` as a string, or as `null` when it is empty: a value the
+/// record does not have.
+///
+/// # Errors
+///
+/// When `serializer` fails.
+fn null_if_empty<S>(text: &str, serializer: S) -> Result<S::Ok, S::Error>
+where
+    S: Serializer,
+{
+    if text.is_empty() {
+        serializer.serialize_none()
+    } else {
+        serializer.serialize_str(text)
+    }
 }

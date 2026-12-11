@@ -501,12 +501,13 @@ fn a_plan_turned_down_is_a_plan_with_or_without_a_comment() -> TestResult {
     )?;
     check_eq(
         &approved(&prompts),
-        &vec![Some(false), Some(false), Some(false)],
+        // The last is a prompt typed after the plan, which has no approval.
+        &vec![Some(false), Some(false), None],
         "approved",
     )?;
     check_eq(
         &strings(&prompts, "plan"),
-        &vec!["# First", "# Second", ""],
+        &vec!["# First", "# Second", "<missing>"],
         "plans",
     )?;
     Ok(())

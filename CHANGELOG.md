@@ -149,6 +149,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - `sessions` writes `resume_command` and `read_match_command`, in place
   of `resume` and `read_match`, so their names say the values are
   commands to run. `resume_unavailable` stays.
+- A prompt writes `null` for what its kind has not, in place of an empty
+  string or `false`: `slash_command`, `plan`, `bash_output`, and
+  `permission_mode` when they are empty, and `approved` for a prompt that
+  is not a plan.
 
 ## [0.1.1] - 2026-12-06
 

@@ -144,7 +144,7 @@ fn a_comment_on_a_turned_down_call_is_a_prompt() -> TestResult {
     check_eq(&strings(&prompts, "kind"), &vec!["plan"], "kind")?;
     check_eq(
         &strings(&prompts, "slash_command"),
-        &vec![""],
+        &vec!["<missing>"],
         "slash_command",
     )?;
     // The result of the same line stays.

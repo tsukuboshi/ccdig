@@ -722,7 +722,7 @@ fn said_of<'records>(prompt: &'records Prompt, fields: &Fields) -> Said<'records
         },
         Kind::Plan if fields.keeps("approved") => Said {
             comment,
-            verdict: Some(prompt.approved),
+            verdict: prompt.approved,
             ..said
         },
         Kind::Answer | Kind::Bash | Kind::Plan | Kind::Rejection | Kind::Slash | Kind::Text => said,

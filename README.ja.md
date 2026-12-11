@@ -825,7 +825,7 @@ Markdown と HTML は人が読むための時刻を書くので、`--time-format
  "project":"-Users-alice-blog","cwd":"/Users/alice/blog","branch":"main",
  "timestamp":"2026-10-13T10:00:01+09:00","turn":1,
  "text":"/weekly-report last week","kind":"slash","slash_command":"/weekly-report",
- "questions":[],"plan":"","approved":false,"bash_output":"","permission_mode":"","superseded":false,"redacted":false,
+ "questions":[],"plan":null,"approved":null,"bash_output":null,"permission_mode":null,"superseded":false,"redacted":false,
  "source":{"file":"/Users/alice/.claude/projects/-Users-alice-blog/<uuid>.jsonl",
            "line":3,"uuid":"<entry uuid>"},
  "matched":true,"matches":[]}
@@ -945,7 +945,7 @@ Markdown と HTML の見出しは、最初の 4 つが `Prompt`、`answer` が `
   折りたたみます。質問を却下したときのコメントは、最後の質問に自分で
   打った回答として示します。ほかの打ち方では `questions` は空です。
 - 打ち方が `plan` の依頼文の `approved` は、ユーザーがプランを承認したなら
-  `true`、差し戻したなら `false` です。ほかの打ち方では `false` です。
+  `true`、差し戻したなら `false` です。ほかの打ち方では `null` です。
   Markdown と HTML では、`--fields` で `approved` を除かない限り、`plan` を本文の
   代わりに `Approve` と `Reject`（日本語では承認と差し戻し）の 2 択の質問で
   示し、選んだ方に印を付けます。差し戻したときのコメントは、自分で打った
@@ -958,7 +958,7 @@ Markdown と HTML の見出しは、最初の 4 つが `Prompt`、`answer` が `
   `--message-chars` で本文と同じく切りますが、`--grep` の検索対象には
   入りません。Markdown では選択肢の下にテキストブロックで出し、HTML では
   そこに折りたたんで出します。`--fields` で `plan` を除くと出ません。
-  ほかの打ち方では `plan` は空です。
+  ほかの打ち方では `plan` は `null` です。
 - 打ち方が `bash` の依頼文は、`!` で打ったシェルコマンドです。本文は
   打ったとおり `!` の後にコマンドを続けたものです。Claude Code は `!` を
   除き、それ以外は打ったとおりに記録します。打った依頼文と同じく `turn` を進めます。`bash` の `bash_output` は、コマンドが
@@ -968,7 +968,7 @@ Markdown と HTML の見出しは、最初の 4 つが `Prompt`、`answer` が `
   `--grep` の検索対象には入りません。Markdown ではコマンドの下に
   テキストブロックで出し、HTML ではそこに折りたたんで出します。`--fields` で
   `bash_output` を除くと出ません。ほかの打ち方と、ファイルに出力が無い
-  コマンドでは、`bash_output` は空です。
+  コマンドでは、`bash_output` は `null` です。
 - `final` は、履歴ファイルでそのターンの最後にある返答で `true` です。
   調べる内容を予告するような途中の返答の後に、そのターンが行き着いた返答です。
   絞り込みで何が残るかに関わらずファイル全体で決まり、まだ続いている
@@ -1001,7 +1001,7 @@ Markdown と HTML の見出しは、最初の 4 つが `Prompt`、`answer` が `
 - `agent_version` は、その行を書いた Claude Code のバージョン（`2.1.326` など）です。
   このキーより古い履歴では空です。
 - `permission_mode` は、Claude Code が依頼文の行に記録したモード
-  （`default`・`plan`・`auto` など）です。行に記録が無ければ空で、
+  （`default`・`plan`・`auto` など）です。行に記録が無ければ `null` で、
   スラッシュコマンドや古いセッションでは Claude Code が書きません。
 - `subagent` は、セッション本体では空で、サブエージェントでは
   `agent-1a2b` のようなファイル名です。サブエージェントのレコードは、
