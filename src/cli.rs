@@ -63,7 +63,7 @@ where
                 }
                 return fail(
                     stderr,
-                    "failing as --fail-on found what it looks for; nothing was written",
+                    "failing as --forbid found what it looks for; nothing was written",
                 );
             }
             let code = write_out(stdout, stderr, &printed.out);

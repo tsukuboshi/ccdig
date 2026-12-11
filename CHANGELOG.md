@@ -88,6 +88,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   and writes the notes of a cut as `records` does, to read on where a cut
   left off; the previous reply is cut from its start to as many
   characters. The old name is an unknown flag.
+- `--fail-on` is now `--forbid`, and `CCDIG_FAIL_ON` is now
+  `CCDIG_FORBID`, so the flag is not read as a sibling of `--on-skip fail`.
+  The old names are an unknown flag and a variable ccdig does not read.
 
 ## [0.1.1] - 2026-12-06
 

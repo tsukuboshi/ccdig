@@ -132,7 +132,7 @@ where
 
 /// The keys and the string values of `items`, of the keys `fields` keeps,
 /// as JSON holds them before any format escapes or marks them up, one a
-/// line, for `--fail-on` to look in.
+/// line, for `--forbid` to look in.
 ///
 /// # Errors
 ///

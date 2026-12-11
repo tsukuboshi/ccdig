@@ -203,7 +203,7 @@ ran and changed, printed to a PDF for a report, or shared as an example of
 a session that went well. Before it goes to a customer, keep the turns to
 share with `--turn`, leave out the results of the calls with
 `--fields '!result'` and the previews of a question with `--no-preview`,
-and let `--fail-on` stop the run when a name listed in a file is left.
+and let `--forbid` stop the run when a name listed in a file is left.
 `--lang ja` writes its headings and labels in Japanese. See [HTML](#html)
 for what it shows and what to check before it goes out.
 
@@ -230,7 +230,7 @@ ccdig records --session 1a2b --format md --tz America/Los_Angeles
 # previews of a question, stopped before writing if a name listed in a file
 # is left in the page
 ccdig records --session 1a2b --turn 1-3,7 --type prompt,reply,call --fields '!result' \
-  --no-preview --fail-on @do-not-share.txt --format html --mask-report text > session.html
+  --no-preview --forbid @do-not-share.txt --format html --mask-report text > session.html
 
 # For a customer: the shell commands the agent ran, each input and output
 # cut to 2000 characters, with the headings and labels in Japanese
@@ -793,7 +793,7 @@ masked; the Masking section lists the rules.
 | `--mask-values` | Masks the values in a JSON object of labels to lists of values, or with a leading `@`, in a file. Repeatable |
 | `--mask-report` | Writes on stderr how many times each rule masked something, as `text` or `json`, or with `values`, each value masked too |
 | `--no-mask` | Turns all masking off. Cannot be combined with `--mask` or `--mask-values` |
-| `--fail-on` | Writes nothing and ends with status 1 when the masked output still matches this regular expression, as written or before its format escapes it, and says on stderr how often each pattern matched and its first match; repeatable, or with a leading `@`, one pattern a line from a file |
+| `--forbid` | Writes nothing and ends with status 1 when the masked output still matches this regular expression, as written or before its format escapes it, and says on stderr how often each pattern matched and its first match; repeatable, or with a leading `@`, one pattern a line from a file |
 
 ### Output
 
@@ -847,7 +847,7 @@ is an error.
 | `CCDIG_LANG` | `--lang` | `en` or `ja`. Formats that take no `--lang` leave it unused, though another value is an error there too |
 | `CCDIG_MASK` | `--mask` | A comma-separated list |
 | `CCDIG_MASK_VALUES` | `--mask-values` | One JSON object, or `@` and a file |
-| `CCDIG_FAIL_ON` | `--fail-on` | One regular expression, or `@` and a file |
+| `CCDIG_FORBID` | `--forbid` | One regular expression, or `@` and a file |
 
 - The flag on the command line replaces its variable.
 - `--no-mask` ignores the mask variables.
@@ -1508,7 +1508,7 @@ ccdig records --session 1a2b --format md --mask '!credential-assignment'
   such as the content of a `Write` call.
 
 Treat masking as a safety net and check the output yourself before you
-share it. `--fail-on` helps: list what must not go out, such as client
+share it. `--forbid` helps: list what must not go out, such as client
 and repository names, one regular expression a line, and the run stops
 with status 1, writing nothing, while any of them is left in the masked
 output. Add `(?i)` to a pattern to ignore case. It looks in the output as

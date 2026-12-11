@@ -72,10 +72,14 @@ pub enum Failure {
         /// The variable.
         variable: &'static str,
     },
-    /// A pattern of `--fail-on`, or of `CCDIG_FAIL_ON` as `flag` says, is
+    /// `--final` is given with `--around-records`, which keeps the records next
+    /// to a reply before its file tells whether it is the last of its turn.
+    #[error("--final cannot be used with --around-records")]
+    FinalWithAround,
+    /// A pattern of `--forbid`, or of `CCDIG_FORBID` as `flag` says, is
     /// not a valid regular expression.
     #[error("{flag}: parse {pattern:?}: {source}")]
-    FailOn {
+    Forbid {
         /// The flag or variable that gave it.
         flag: &'static str,
         /// The pattern.
@@ -84,19 +88,19 @@ pub enum Failure {
         #[source]
         source: regex::Error,
     },
-    /// A pattern of `--fail-on`, or of `CCDIG_FAIL_ON` as `flag` says,
+    /// A pattern of `--forbid`, or of `CCDIG_FORBID` as `flag` says,
     /// matches an empty string, which every output holds.
     #[error("{flag}: {pattern:?} matches an empty string, so it would stop every run")]
-    FailOnEmpty {
+    ForbidEmpty {
         /// The flag or variable that gave it.
         flag: &'static str,
         /// The pattern.
         pattern: String,
     },
-    /// The file after `@` in `--fail-on`, or in `CCDIG_FAIL_ON` as `flag`
+    /// The file after `@` in `--forbid`, or in `CCDIG_FORBID` as `flag`
     /// says, cannot be read.
     #[error("{flag}: read {path}: {source}")]
-    FailOnFile {
+    ForbidFile {
         /// The flag or variable that gave it.
         flag: &'static str,
         /// The file.
@@ -105,10 +109,6 @@ pub enum Failure {
         #[source]
         source: io::Error,
     },
-    /// `--final` is given with `--around-records`, which keeps the records next
-    /// to a reply before its file tells whether it is the last of its turn.
-    #[error("--final cannot be used with --around-records")]
-    FinalWithAround,
     /// `--grep` is not a valid regular expression.
     #[error("parse grep: {0}")]
     Grep(#[source] regex::Error),

@@ -26,8 +26,8 @@ pub struct Environment {
     /// The current directory, which `--project .` names; `None` when it
     /// cannot be read.
     pub cwd: Option<OsString>,
-    /// `CCDIG_FAIL_ON`, for `--fail-on`.
-    pub fail_on: Option<OsString>,
+    /// `CCDIG_FORBID`, for `--forbid`.
+    pub forbid: Option<OsString>,
     /// Looks up a git config value for `--mask git-user`; `None` runs
     /// `git config --get`.
     pub git_config: Option<fn(&str) -> Option<String>>,
@@ -73,7 +73,7 @@ impl Environment {
         Self {
             claude_config_dir: var("CLAUDE_CONFIG_DIR"),
             cwd: env::current_dir().ok().map(Into::into),
-            fail_on: var("CCDIG_FAIL_ON"),
+            forbid: var("CCDIG_FORBID"),
             git_config: None,
             home: var("HOME"),
             lang: var("CCDIG_LANG"),

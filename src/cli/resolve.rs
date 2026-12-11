@@ -275,7 +275,7 @@ impl Flags {
         let reading = reading(&narrowing, finds, sessions_all, lang);
         Ok(Shared {
             current,
-            fail_on: fail_on(&common.fail_on, environment)?,
+            forbid: forbid(&common.forbid, environment)?,
             lang,
             limit: common.limit,
             mask,
@@ -1313,22 +1313,22 @@ pub fn user_name(home: &str) -> Option<String> {
         .map(str::to_owned)
 }
 
-/// The patterns of `--fail-on`, or when it is not given, of
-/// `CCDIG_FAIL_ON`: each value, or with a leading `@`, each line of the
+/// The patterns of `--forbid`, or when it is not given, of
+/// `CCDIG_FORBID`: each value, or with a leading `@`, each line of the
 /// file it names but the blank ones, compiled as typed. A pattern that
 /// matches an empty string is refused, as every output would stop.
-fn fail_on(given: &[String], environment: &Environment) -> Result<Vec<(String, Regex)>, Failure> {
-    let (flag, specs) = match environment.fail_on {
+fn forbid(given: &[String], environment: &Environment) -> Result<Vec<(String, Regex)>, Failure> {
+    let (flag, specs) = match environment.forbid {
         Some(ref value) if given.is_empty() => {
-            ("CCDIG_FAIL_ON", vec![value.to_string_lossy().into_owned()])
+            ("CCDIG_FORBID", vec![value.to_string_lossy().into_owned()])
         }
-        _ => ("--fail-on", given.to_vec()),
+        _ => ("--forbid", given.to_vec()),
     };
     let mut patterns = Vec::new();
     for spec in specs {
         match spec.strip_prefix('@') {
             Some(path) => {
-                let text = Environment::read_file(path).map_err(|source| Failure::FailOnFile {
+                let text = Environment::read_file(path).map_err(|source| Failure::ForbidFile {
                     flag,
                     path: path.to_owned(),
                     source,
@@ -1346,9 +1346,9 @@ fn fail_on(given: &[String], environment: &Environment) -> Result<Vec<(String, R
     patterns
         .into_iter()
         .map(|pattern| match Regex::new(&pattern) {
-            Ok(regex) if regex.is_match("") => Err(Failure::FailOnEmpty { flag, pattern }),
+            Ok(regex) if regex.is_match("") => Err(Failure::ForbidEmpty { flag, pattern }),
             Ok(regex) => Ok((pattern, regex)),
-            Err(source) => Err(Failure::FailOn {
+            Err(source) => Err(Failure::Forbid {
                 flag,
                 pattern,
                 source,

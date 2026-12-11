@@ -24,12 +24,12 @@ use regex::Regex;
 /// The version of this build.
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 
-/// The most characters of a match `--fail-on` quotes on stderr.
+/// The most characters of a match `--forbid` quotes on stderr.
 const MAX_FOUND_CHARS: usize = 80;
 
 /// What a subcommand produced.
 pub struct Printed {
-    /// The lines for stderr that say what `--fail-on` found in the output,
+    /// The lines for stderr that say what `--forbid` found in the output,
     /// which is then not written; empty when it found nothing.
     pub found: Vec<String>,
     /// The lines for stderr after the output that tell the user something
@@ -518,7 +518,7 @@ fn printed(
         )]
     };
     let found = shared
-        .fail_on
+        .forbid
         .iter()
         .filter_map(|given| found(given, &out, texts))
         .collect();
@@ -531,20 +531,20 @@ fn printed(
         warnings,
     })
 }
-/// The keys and the string values of `items` for `--fail-on` to look in,
+/// The keys and the string values of `items` for `--forbid` to look in,
 /// or nothing when it is not given, which saves encoding them.
 fn texts<T>(shared: &Shared, items: &[T], fields: &Fields) -> Result<String, Failure>
 where
     T: Serialize,
 {
-    if shared.fail_on.is_empty() {
+    if shared.forbid.is_empty() {
         Ok(String::new())
     } else {
         json::texts(items, fields)
     }
 }
 
-/// The stderr line that says what a `--fail-on` pattern, with the text it
+/// The stderr line that says what a `--forbid` pattern, with the text it
 /// was given as, found in `out`, or else in `texts`, the records' text
 /// before a format escapes or marks it up, as `&` in HTML: how many times,
 /// and the first match, with its line in `out`, quoted so no control
@@ -571,7 +571,7 @@ fn found(given: &(String, Regex), out: &str, texts: &str) -> Option<String> {
     };
     let text: String = first.as_str().chars().take(MAX_FOUND_CHARS).collect();
     Some(format!(
-        "ccdig: --fail-on {pattern:?} matches {times}{place}: {text:?}"
+        "ccdig: --forbid {pattern:?} matches {times}{place}: {text:?}"
     ))
 }
 
