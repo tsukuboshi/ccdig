@@ -500,8 +500,8 @@ fn stats_rejects_what_would_change_what_it_counts() -> TestResult {
             "ccdig: --tool needs --type call or result",
         ),
         (
-            &["--around", "1"][..],
-            "ccdig: unexpected argument '--around'",
+            &["--around-records", "1"][..],
+            "ccdig: unexpected argument '--around-records'",
         ),
         (
             &["--context", "1"][..],

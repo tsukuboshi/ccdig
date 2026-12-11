@@ -52,10 +52,10 @@ pub struct View<'records> {
 }
 
 /// How many records show: those a search matched, by type, and apart from
-/// them, those `--around` added as context.
+/// them, those `--around-records` added as context.
 #[derive(Debug, Eq, PartialEq)]
 pub struct Count {
-    /// How many records `--around` added as context.
+    /// How many records `--around-records` added as context.
     pub context: usize,
     /// How many records a search matched.
     pub matched: usize,
@@ -130,7 +130,7 @@ pub struct Item<'records> {
     pub is_final: bool,
     /// What kind of record it is.
     pub label: Label,
-    /// Whether a search matched the record, rather than `--around` adding
+    /// Whether a search matched the record, rather than `--around-records` adding
     /// it as context.
     pub matched: bool,
     /// The questions an answer was to, with the options offered, when

@@ -274,7 +274,7 @@ pub const fn records_title(lang: Lang) -> &'static str {
 }
 
 /// The count of `records`: how many records a search matched, with how
-/// many are each of `types` after the number, how many `--around` added
+/// many are each of `types` after the number, how many `--around-records` added
 /// as context, and how many calls show their results.
 pub fn record_count(
     lang: Lang,
@@ -502,7 +502,7 @@ pub const fn picked(lang: Lang) -> &'static str {
     }
 }
 
-/// What follows the heading of a record `--around` added as context.
+/// What follows the heading of a record `--around-records` added as context.
 pub const fn context(lang: Lang) -> &'static str {
     match lang {
         Lang::En => "(context)",

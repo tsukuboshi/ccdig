@@ -68,7 +68,7 @@ struct CallFlags {
 /// The kind-specific filters, empty for `sessions`.
 #[derive(Default)]
 struct Narrowing {
-    /// `--around`: how many records around each match to keep.
+    /// `--around-records`: how many records around each match to keep.
     around: Option<usize>,
     /// `--context`: how many lines around each matched line to list.
     context: Option<usize>,
@@ -114,7 +114,7 @@ struct Narrowing {
 struct RecordsFlags {
     /// `--skill` and `--subagents`.
     activity: Activity,
-    /// `--around`.
+    /// `--around-records`.
     around: Option<usize>,
     /// The shared flags, given before and after the subcommand.
     common: Common,

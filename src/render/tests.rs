@@ -888,7 +888,7 @@ fn found(lines: &[(&str, usize, &str, &[[usize; 2]])]) -> Search {
     }
 }
 
-/// A record `--around` added as context.
+/// A record `--around-records` added as context.
 fn context() -> Search {
     Search {
         hits: Vec::new(),

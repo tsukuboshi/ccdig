@@ -79,7 +79,7 @@ fn write_view(view: &View<'_>, zone: &TimeZone, lang: Lang) -> Result<String, Fa
 }
 
 /// The line that counts the records: those a search matched, by type, and
-/// apart from them, those `--around` added as context.
+/// apart from them, those `--around-records` added as context.
 fn record_count(count: &Count, lang: Lang) -> String {
     format!(
         "- {}\n",

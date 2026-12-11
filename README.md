@@ -89,7 +89,7 @@ keeps the tokens of reading the results down. `--igrep` ignores case,
 `--grep` does not, and a pattern with a leading `!` leaves out the
 records it matches.
 Find the sessions that matched most with `sessions` first, then read
-around each match with `records --around` to follow the prompts and
+around each match with `records --around-records` to follow the prompts and
 replies of the time as they went. `--started-since` and
 `--started-until` list the sessions started in a week by their first
 prompts, and `--project .` keeps those of the current directory.
@@ -111,7 +111,7 @@ ccdig sessions --project . --started-since 2026-10-05 --started-until 2026-10-11
   --pastes keep --format md
 
 # In the session found, the records that matched and 2 before and after
-ccdig records --session b799 --igrep deploy --around 2 --format md
+ccdig records --session b799 --igrep deploy --around-records 2 --format md
 
 # Of a long reply, only the lines that matched and 1 line around each
 ccdig records --type reply --igrep deploy --context 1 --format md
@@ -293,7 +293,7 @@ ccdig records --kind plan --fields session_title,approved,text | jq 'select(.app
 
 | Command | Lists | Own options |
 | --- | --- | --- |
-| `records` | One record per prompt, reply, tool call, tool result, summary, or thinking block, of the kinds `--type` picks, in the order they were written | `--type`, `--tool`, `--touched`, `--status`, `--denial`, `--skill`, `--kind`, `--superseded`, `--subagents`, `--turn`, `--around`, `--context`, `--format`, `--fields`, `--message-chars`, `--tool-chars`, `--no-preview` |
+| `records` | One record per prompt, reply, tool call, tool result, summary, or thinking block, of the kinds `--type` picks, in the order they were written | `--type`, `--tool`, `--touched`, `--status`, `--denial`, `--skill`, `--kind`, `--superseded`, `--subagents`, `--turn`, `--around-records`, `--context`, `--format`, `--fields`, `--message-chars`, `--tool-chars`, `--no-preview` |
 | `sessions` | One record per session with a selected prompt | `--type`, `--subagents`, `--touched`, `--tool`, `--started-since`, `--started-until`, `--format`, `--fields`, `--sort`, `--pastes` |
 | `stats` | One record per group of the records `records` would list, by the keys `--by` names | `--by`, `--min-count`, `--type`, `--tool`, `--touched`, `--status`, `--denial`, `--skill`, `--kind`, `--superseded`, `--subagents`, `--format`, `--fields`, `--sort` |
 | `digest` | A size-capped Markdown digest of the prompts | `--kind`, `--superseded`, `--max-prompt-chars`, `--max-session-chars` |
@@ -398,8 +398,8 @@ Nine options apply to some kinds only:
   `--tool '!Bash'`. The paths are matched before masking, as
   `--project` is.
 - `--superseded` is known only once a transcript is read to the end, so
-  it cannot be used with `--around` above 0.
-- `--around N` also lists the N records before and after each record
+  it cannot be used with `--around-records` above 0.
+- `--around-records N` also lists the N records before and after each record
   `--grep` or `--igrep` matched, such as the prompt a matched reply
   answered: records of the types `--type` picks that pass every other
   filter, from the same file. They have `matched` false, and in Markdown
@@ -607,7 +607,7 @@ ccdig stats --type prompt --kind text --igrep 'commit' --igrep '^continue' --by 
   out the columns of `usage` and `duration_ms` when they are `null` on
   every line, as `usage` is with `--by tool`. JSON and JSON Lines write
   them all the same.
-- `--around`, `--context`, `--message-chars`, and `--tool-chars`
+- `--around-records`, `--context`, `--message-chars`, and `--tool-chars`
   are errors, as they would change what is counted. So are `--by subagent`
   and `--by subagent_type` without `--subagents`, which leaves out every
   sub-agent's record.
@@ -733,7 +733,7 @@ masked; the Masking section lists the rules.
 
 ### Output
 
-`--limit N` prints the first N records. With `--around`, it counts the
+`--limit N` prints the first N records. With `--around-records`, it counts the
 records that matched and keeps the context after the last of them. With
 `stats`, it keeps the first N groups.
 `--format` belongs to each command; see Commands.
@@ -873,7 +873,7 @@ the first four `Prompt`, an `answer` `Answer`, and a `plan` `Plan`.
   prompt and a sub-agent's, and a leading `!` leaves turns out.
 - A reply that is only `No response requested.`, which Claude Code writes
   with the model `<synthetic>` when a turn wants no reply, is left out.
-- `matched` is `false` for a record `--around` lists next to a match, and
+- `matched` is `false` for a record `--around-records` lists next to a match, and
   `true` for every other record.
 - `matches` lists, with `--context`, the lines `--grep` or `--igrep`
   matched and those around them, in order: `field` is the text the line is
@@ -964,7 +964,7 @@ the first four `Prompt`, an `answer` `Answer`, and a `plan` `Plan`.
   such a reply, and
   `records --type prompt,reply --final true --format md` reads a session
   as its prompts and what each came to. `--final` cannot go with
-  `--around`, as `--superseded` cannot. The `usage` of a response whose
+  `--around-records`, as `--superseded` cannot. The `usage` of a response whose
   first record `--final true` leaves out moves to the next record of that
   response that is kept, and shows nowhere when none is.
 - `superseded` is `true` for a prompt the user sent another prompt in
@@ -1090,7 +1090,7 @@ A script can check `schema` and `filter` with
 ### Markdown
 
 `records --format md` starts with how many records it lists, by type,
-how many `--around` added as context, and how many calls show their
+how many `--around-records` added as context, and how many calls show their
 results, as in
 `- Records: 7 (prompt 4, call 3) + 2 context, 3 calls with their results`,
 so an empty list reads
@@ -1170,7 +1170,7 @@ keep. A record whose line has no ID gets its place on the page, such as
   put in colored, and their `-` and `+` kept for copying.
 - Replies, thinking, and summaries are Markdown and are rendered, with
   tables and struck-through text. Prompts, inputs, and outputs show as
-  written. A record `--around` added is faded, and the lines `--context`
+  written. A record `--around-records` added is faded, and the lines `--context`
   lists have the matched ones marked.
 - A long output is not cut but scrolls in its box; `--tool-chars` cuts it.
 - The page follows the system's dark mode. Printing it, or saving it as a

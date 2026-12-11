@@ -51,7 +51,7 @@ pub struct Corpus<T> {
     reason = "each bool turns on one thing to read, apart from the others"
 )]
 pub struct Reading {
-    /// With `--around`, how many records before and after a record
+    /// With `--around-records`, how many records before and after a record
     /// `--grep` matched to keep as context.
     pub around: Option<usize>,
     /// The kinds of record, besides those picked, whose matches of the
@@ -206,7 +206,7 @@ pub trait Select: Record {
         None
     }
 
-    /// What the search made of the record, which `--around` and
+    /// What the search made of the record, which `--around-records` and
     /// `--context` fill in.
     fn search_mut(&mut self) -> &mut Search;
 

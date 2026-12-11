@@ -61,7 +61,7 @@ const KIND_FLAGS: [&str; 2] = ["--kind", "--kinds"];
                   \x20 # Review how you use Claude Code\n\
                   \x20 ccdig records --type result --tool Bash --status error --subagents --format md\n\
                   \n\
-                  ccdig records --help lists --type, --tool, --status, --skill, --subagents, --around, and --context,\n\
+                  ccdig records --help lists --type, --tool, --status, --skill, --subagents, --around-records, and --context,\n\
                   and the flags the commands share: the filters, --mask, --limit, and --format, which digest does not take.",
     disable_help_subcommand = true,
     version = concat!("v", env!("CARGO_PKG_VERSION"))
@@ -242,8 +242,8 @@ pub enum Command {
                       question are not left out; --type result lists the results alone.\n\
                       Leave the results out, as before sharing the output, with\n\
                       \x20 ccdig records --type prompt,reply,call --fields '!result' --format html\n\
-                      List the records around each match with --around, as in\n\
-                      \x20 ccdig records --type prompt,reply,call --igrep deploy --around 2 --format md\n\
+                      List the records around each match with --around-records, as in\n\
+                      \x20 ccdig records --type prompt,reply,call --igrep deploy --around-records 2 --format md\n\
                       or the lines around it in each record with --context, as in\n\
                       \x20 ccdig records --type call --tool Bash --igrep error --context 3 --format md\n\
                       Read on where --tool-chars or --message-chars cut a text off with the\n\
@@ -278,7 +278,12 @@ pub enum Command {
         /// Also list this many records before and after each record --grep
         /// or --igrep matched, of the types --type picks and in the same
         /// file, with `matched` false.
-        #[arg(long, value_name = "N", help_heading = "Records", display_order = 11)]
+        #[arg(
+            long = "around-records",
+            value_name = "N",
+            help_heading = "Records",
+            display_order = 11
+        )]
         around: Option<usize>,
         /// The shared flags.
         #[command(flatten)]
@@ -615,9 +620,9 @@ pub struct Common {
     /// Keep records whose text matches this regular expression, after
     /// masking, or with a leading !, leave them out (repeatable): given
     /// more than once, a record matches one of those without a !, or with
-    /// --grep-mode all, every one; in records, --around lists the records
-    /// and --context the lines around a match, and in sessions, they search
-    /// the records of the types --type picks.
+    /// --grep-mode all, every one; in records, --around-records lists the
+    /// records and --context the lines around a match, and in sessions, they
+    /// search the records of the types --type picks.
     #[arg(
         long = "grep",
         value_name = "REGEX",

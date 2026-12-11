@@ -76,7 +76,7 @@ where
         Draft(wrap(self.0))
     }
 
-    /// Marks the record as one `--around` keeps as context.
+    /// Marks the record as one `--around-records` keeps as context.
     pub fn mark_context(&mut self) {
         self.0.search_mut().matched = false;
     }

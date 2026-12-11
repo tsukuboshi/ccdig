@@ -5,8 +5,8 @@ use std::io;
 /// An error that stops a command. The message is printed after `ccdig: `.
 #[derive(Debug, thiserror::Error)]
 pub enum Failure {
-    /// `--around` is given without a pattern for it to find.
-    #[error("--around needs --grep or --igrep with a pattern that does not start with !")]
+    /// `--around-records` is given without a pattern for it to find.
+    #[error("--around-records needs --grep or --igrep with a pattern that does not start with !")]
     AroundNeedsGrep,
     /// `stats --by grep` is given without a pattern to group by.
     #[error("--by grep needs --grep or --igrep with a pattern that does not start with !")]
@@ -100,9 +100,9 @@ pub enum Failure {
         #[source]
         source: io::Error,
     },
-    /// `--final` is given with `--around`, which keeps the records next
+    /// `--final` is given with `--around-records`, which keeps the records next
     /// to a reply before its file tells whether it is the last of its turn.
-    #[error("--final cannot be used with --around")]
+    #[error("--final cannot be used with --around-records")]
     FinalWithAround,
     /// `--grep` is not a valid regular expression.
     #[error("parse grep: {0}")]
@@ -219,9 +219,9 @@ pub enum Failure {
     /// or the two describe an empty range: the message, which names them.
     #[error("{0}")]
     Started(String),
-    /// `--superseded` is given with `--around`, which keeps the records
+    /// `--superseded` is given with `--around-records`, which keeps the records
     /// next to a prompt before its file tells whether it was sent again.
-    #[error("--superseded cannot be used with --around")]
+    #[error("--superseded cannot be used with --around-records")]
     SupersededWithAround,
     /// A time cannot be formatted, such as one outside the supported years.
     #[error("format time: {0}")]

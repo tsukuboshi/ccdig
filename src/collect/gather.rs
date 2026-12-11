@@ -49,7 +49,7 @@ pub struct FileRecords<'file, T> {
 /// Keeps each record once across sessions, in session order, and builds
 /// the session records. A resumed or forked session starts with a copy of
 /// earlier entries, IDs included; the first session in order wins. A
-/// record `--around` kept as context goes too when no match it is within
+/// record `--around-records` kept as context goes too when no match it is within
 /// `reading.around` records of is left in its file. The note of a cut
 /// first match is in `reading.lang`, and `first_prompt` folds each paste
 /// unless `reading.keep_pastes`.

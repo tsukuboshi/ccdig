@@ -342,7 +342,7 @@ where
 
 /// How many of `records` `--limit` keeps: those up to the `limit`-th that
 /// matched, and after it, up to `around` records of context from its file,
-/// which `--around` added after it. Without `--around` every record
+/// which `--around-records` added after it. Without `--around-records` every record
 /// matched, so this is `limit`.
 fn limit_end<T>(records: &[T], limit: usize, around: usize) -> usize
 where

@@ -265,7 +265,7 @@ impl Response {
     }
 }
 
-/// With `--around`, the records waiting to be kept as context before the
+/// With `--around-records`, the records waiting to be kept as context before the
 /// next match, and how many more to keep after the last one.
 struct Window<T> {
     /// How many more records to keep after the last match.
@@ -281,7 +281,7 @@ enum Keeper<T> {
     /// For `sessions --grep`: every record the other filters let through,
     /// and each the including patterns matched.
     Tally(Vec<Mention>),
-    /// Each match, and with `--around`, the records next to it.
+    /// Each match, and with `--around-records`, the records next to it.
     Window(Window<T>),
 }
 
@@ -369,7 +369,7 @@ where
     /// Keeps `draft` at `at` in file order, the end when `None`. A
     /// response's lines repeat its tokens, so only the first record kept
     /// from it that carries tokens gets them; a match is kept before the
-    /// context `--around` puts ahead of it, so it gets them first.
+    /// context `--around-records` puts ahead of it, so it gets them first.
     fn keep(
         &mut self,
         at: Option<usize>,
