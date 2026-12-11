@@ -108,7 +108,7 @@ pub struct Reading {
     /// including patterns matched it, testing every one rather than
     /// stopping at the first.
     pub hits: bool,
-    /// For `sessions --pastes keep`: whether `first_prompt` keeps each
+    /// For `sessions --keep-pastes`: whether `first_prompt` keeps each
     /// paste and its tags, in place of a count of what was pasted.
     pub keep_pastes: bool,
     /// The language of the note that marks a cut, as in `first_match`:

@@ -91,6 +91,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - `--fail-on` is now `--forbid`, and `CCDIG_FAIL_ON` is now
   `CCDIG_FORBID`, so the flag is not read as a sibling of `--on-skip fail`.
   The old names are an unknown flag and a variable ccdig does not read.
+- `sessions --pastes fold|keep` is now the switch `--keep-pastes`, in the
+  form of `--no-preview` and `--no-mask`. The old flag is unknown.
 
 ## [0.1.1] - 2026-12-06
 

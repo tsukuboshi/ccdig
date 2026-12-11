@@ -132,7 +132,7 @@ fn first_prompt_folds_each_paste_so_the_words_typed_after_it_show() -> TestResul
         )),
         &session.to_string(),
     )?;
-    let kept = the_session(&history, "ffff", &["--pastes", "keep"])?;
+    let kept = the_session(&history, "ffff", &["--keep-pastes"])?;
     let first = kept
         .get("first_prompt")
         .and_then(Value::as_str)
@@ -144,7 +144,7 @@ fn first_prompt_folds_each_paste_so_the_words_typed_after_it_show() -> TestResul
     )?;
     check_eq(&first.contains("make a plan"), &false, first)?;
     let help = history.run(&["sessions", "-h"]).out;
-    check_eq(&help.contains("--pastes <PASTES>"), &true, &help)?;
+    check_eq(&help.contains("--keep-pastes "), &true, &help)?;
     let table = history
         .run(&[
             "sessions",

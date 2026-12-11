@@ -125,7 +125,7 @@ ccdig sessions --igrep '\bbox\b' --format md
 # The sessions of the current directory started in a week, with the pastes
 # in their first prompts kept as written
 ccdig sessions --project . --started-since 2026-10-05 --started-until 2026-10-11 \
-  --pastes keep --format md
+  --keep-pastes --format md
 
 # In the session found, the records that matched and 2 before and after
 ccdig records --session b799 --igrep deploy --around-records 2 --format md
@@ -319,7 +319,7 @@ ccdig records --kind plan --fields session_title,approved,text | jq 'select(.app
 | Command | Lists | Own options |
 | --- | --- | --- |
 | `records` | One record per prompt, reply, tool call, tool result, summary, or thinking block, of the kinds `--type` picks, in the order they were written | `--type`, `--tool`, `--touched`, `--status`, `--denial`, `--skill`, `--kind`, `--superseded`, `--subagents`, `--turn`, `--around-records`, `--around-turns`, `--around-lines`, `--format`, `--fields`, `--max-chars`, `--message-chars`, `--tool-chars`, `--no-preview` |
-| `sessions` | One record per session with a selected prompt | `--type`, `--subagents`, `--touched`, `--tool`, `--started-since`, `--started-until`, `--format`, `--fields`, `--sort`, `--pastes` |
+| `sessions` | One record per session with a selected prompt | `--type`, `--subagents`, `--touched`, `--tool`, `--started-since`, `--started-until`, `--format`, `--fields`, `--sort`, `--keep-pastes` |
 | `stats` | One record per group of the records `records` would list, by the keys `--by` names | `--by`, `--min-count`, `--type`, `--tool`, `--touched`, `--status`, `--denial`, `--skill`, `--kind`, `--superseded`, `--final`, `--turn`, `--subagents`, `--format`, `--fields`, `--sort` |
 | `digest` | A size-capped Markdown digest of the prompts | `--kind`, `--superseded`, `--message-chars`, `--max-session-chars` |
 | `version` | The installed version | `--format` |
@@ -491,7 +491,7 @@ the prompts. `--format` takes `jsonl` (default), `json`, `md`, or `html`.
   tags become `[pasted N chars: line…]`, with the first line of the paste
   that is not blank cut to 40 characters, so the words typed after a
   paste show and what was pasted can be told; `digest` writes
-  `[pasted N chars]` alone. `--pastes keep` keeps them as Claude Code
+  `[pasted N chars]` alone. `--keep-pastes` keeps them as Claude Code
   wrote them.
 - As they come from the selected prompts, `--since` and the other
   filters move `started_at`, `prompt_count`, and `first_prompt`: a

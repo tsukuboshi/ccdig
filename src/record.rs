@@ -485,7 +485,7 @@ pub struct Session {
     /// How many prompts were selected.
     pub prompt_count: usize,
     /// The first selected prompt, masked, on one line, each paste folded
-    /// into a count of what was pasted unless `--pastes keep`, and cut to
+    /// into a count of what was pasted unless `--keep-pastes`, and cut to
     /// `FIRST_MATCH_CHARS` characters, so a session without a title can be
     /// told apart.
     pub first_prompt: String,

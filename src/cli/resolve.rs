@@ -5,9 +5,9 @@
 use std::path::{Path, PathBuf};
 
 use super::args::{
-    Activity, Command, Common, GrepMode as ArgGrepMode, MaskKind, MaskValue, Output, Pastes,
-    Prompted, RecordType, Selection, Status, Surroundings, TimeFormat as TimeFormatArg, Turned,
-    env_value, listed, mask_kinds, value_names,
+    Activity, Command, Common, GrepMode as ArgGrepMode, MaskKind, MaskValue, Output, Prompted,
+    RecordType, Selection, Status, Surroundings, TimeFormat as TimeFormatArg, Turned, env_value,
+    listed, mask_kinds, value_names,
 };
 use super::environment::Environment;
 use super::values::{self, Values};
@@ -141,10 +141,10 @@ struct RecordsFlags {
 struct SessionsFlags {
     /// The shared flags.
     common: Common,
+    /// `--keep-pastes`.
+    keep_pastes: bool,
     /// `--fields` and `--format`.
     output: Output,
-    /// `--pastes`.
-    pastes: Pastes,
     /// `--sort`.
     sort: SessionSort,
     /// `--started-since`.
@@ -881,8 +881,8 @@ pub fn resolve(
         ),
         Command::Sessions {
             common: later,
+            keep_pastes,
             output,
-            pastes,
             sort,
             started_since,
             started_until,
@@ -893,8 +893,8 @@ pub fn resolve(
         } => sessions_config(
             SessionsFlags {
                 common: earlier.merged(later),
+                keep_pastes,
                 output,
-                pastes,
                 sort: sort.into(),
                 started_since,
                 started_until,
@@ -1123,7 +1123,7 @@ fn sessions_config(given: SessionsFlags, environment: &Environment) -> Result<Co
     shared.query.session_tools = Filter::names(given.tools);
     shared.query.session_touched = Filter::names(given.touched);
     shared.reading.touches = touches;
-    shared.reading.keep_pastes = given.pastes == Pastes::Keep;
+    shared.reading.keep_pastes = given.keep_pastes;
     shared.reading.commits = true;
     let counts = shared.reading.mentions.is_some();
     for (flagged, flag) in [

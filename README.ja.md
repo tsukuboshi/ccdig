@@ -119,7 +119,7 @@ ccdig sessions --igrep '\bbox\b' --format md
 # 今のディレクトリで 1 週間に始めたセッションを、最初の依頼文の貼り付けを
 # 縮めずに出す
 ccdig sessions --project . --started-since 2026-10-05 --started-until 2026-10-11 \
-  --pastes keep --format md
+  --keep-pastes --format md
 
 # 当たりを付けたセッションで、一致したレコードと前後 2 件を読む
 ccdig records --session b799 --igrep deploy --around-records 2 --format md
@@ -291,7 +291,7 @@ ccdig records --kind plan --fields session_title,approved,text | jq 'select(.app
 | コマンド | 出すもの | 専用のオプション |
 | --- | --- | --- |
 | `records` | `--type` で選んだ種類の依頼文・返答・ツールの呼び出し・ツールの結果・要約・思考ブロック 1 件につき 1 レコード。書かれた順に並ぶ | `--type`, `--tool`, `--touched`, `--status`, `--denial`, `--skill`, `--kind`, `--superseded`, `--subagents`, `--turn`, `--around-records`, `--around-turns`, `--around-lines`, `--format`, `--fields`, `--max-chars`, `--message-chars`, `--tool-chars`, `--no-preview` |
-| `sessions` | 選ばれた依頼文を含むセッション 1 つにつき 1 レコード | `--type`, `--subagents`, `--touched`, `--tool`, `--started-since`, `--started-until`, `--format`, `--fields`, `--sort`, `--pastes` |
+| `sessions` | 選ばれた依頼文を含むセッション 1 つにつき 1 レコード | `--type`, `--subagents`, `--touched`, `--tool`, `--started-since`, `--started-until`, `--format`, `--fields`, `--sort`, `--keep-pastes` |
 | `stats` | `records` が出すレコードを `--by` のキーでまとめたグループ 1 つにつき 1 レコード | `--by`, `--min-count`, `--type`, `--tool`, `--touched`, `--status`, `--denial`, `--skill`, `--kind`, `--superseded`, `--final`, `--turn`, `--subagents`, `--format`, `--fields`, `--sort` |
 | `digest` | サイズ上限付きの、依頼文の Markdown ダイジェスト | `--kind`, `--superseded`, `--message-chars`, `--max-session-chars` |
 | `version` | インストールされているバージョン | `--format` |
@@ -451,7 +451,7 @@ Claude Code は多くの思考ブロックで署名だけを残し、本文を�
   セッションも見分けられます。貼り付けは `<pasted_content>` タグごと
   `[pasted N chars: line…]` に縮め、空でない最初の行を 40 文字まで添えます。
   貼り付けの後に打った文が見え、何を貼り付けたかも分かります。`digest` は
-  `[pasted N chars]` だけを書きます。`--pastes keep` を付けると、Claude Code が
+  `[pasted N chars]` だけを書きます。`--keep-pastes` を付けると、Claude Code が
   書いたまま残します。
 - `started_at`、`prompt_count`、`first_prompt` は選ばれた依頼文から作るので、
   `--since` などのフィルタで変わります。範囲内で再開したセッションは、

@@ -1020,6 +1020,26 @@ fn a_flag_named_after_the_kind_key_points_at_type() -> TestResult {
 }
 
 #[test]
+fn the_old_names_of_renamed_flags_are_unknown_flags() -> TestResult {
+    let history = History::new("root")?;
+    for args in [
+        &["digest", "--max-prompt-chars", "10"][..],
+        &["records", "--fail-on", "x"][..],
+        &["sessions", "--pastes", "keep"][..],
+    ] {
+        let ran = history.run(args);
+        let label = args.join(" ");
+        let flag = args.get(1).copied().unwrap_or_default();
+        check_eq(
+            &ran.err,
+            &format!("ccdig: unexpected argument '{flag}' found\n"),
+            &label,
+        )?;
+    }
+    Ok(())
+}
+
+#[test]
 fn the_digest_rejects_a_prompt_limit_not_below_the_session_limit() -> TestResult {
     let history = History::new("root")?;
     for (prompt, session) in [("300", "100"), ("100", "100"), ("201-300", "100")] {
