@@ -118,18 +118,18 @@ fn sessions_grep_reads_the_prompts_and_the_replies_and_counts_the_matches() -> T
         &rows(&history, &args)?,
         &vec![
             json!([
-                "kkkk",
-                2_u64,
-                2_u64,
-                "2026-10-15T09:00:00+09:00",
-                "2026-10-15T09:05:10+09:00"
-            ]),
-            json!([
                 "llll",
                 1_u64,
                 1_u64,
                 "2026-10-16T09:00:00+09:00",
                 "2026-10-16T09:00:10+09:00"
+            ]),
+            json!([
+                "kkkk",
+                2_u64,
+                2_u64,
+                "2026-10-15T09:00:00+09:00",
+                "2026-10-15T09:05:10+09:00"
             ]),
         ],
         "rows",
@@ -151,12 +151,12 @@ fn grep_mode_all_keeps_the_sessions_that_match_every_pattern_in_any_records() ->
     };
     check_eq(
         &ids(&[])?,
-        &vec![json!(["kkkk", 3_u64]), json!(["llll", 1_u64])],
+        &vec![json!(["llll", 1_u64]), json!(["kkkk", 3_u64])],
         "one of the patterns, by default",
     )?;
     check_eq(
         &ids(&["--grep-mode", "any"])?,
-        &vec![json!(["kkkk", 3_u64]), json!(["llll", 1_u64])],
+        &vec![json!(["llll", 1_u64]), json!(["kkkk", 3_u64])],
         "one of the patterns",
     )?;
     check_eq(
@@ -369,11 +369,11 @@ fn sessions_without_grep_have_no_match_count_and_the_same_rows() -> TestResult {
         &plain,
         &vec![
             json!([
-                "kkkk",
-                2_u64,
+                "mmmm",
+                1_u64,
                 null,
-                "2026-10-15T09:00:00+09:00",
-                "2026-10-15T09:05:10+09:00"
+                "2026-10-16T10:00:00+09:00",
+                "2026-10-16T10:00:10+09:00"
             ]),
             json!([
                 "llll",
@@ -383,11 +383,11 @@ fn sessions_without_grep_have_no_match_count_and_the_same_rows() -> TestResult {
                 "2026-10-16T09:00:10+09:00"
             ]),
             json!([
-                "mmmm",
-                1_u64,
+                "kkkk",
+                2_u64,
                 null,
-                "2026-10-16T10:00:00+09:00",
-                "2026-10-16T10:00:10+09:00"
+                "2026-10-15T09:00:00+09:00",
+                "2026-10-15T09:05:10+09:00"
             ]),
         ],
         "rows",
@@ -396,7 +396,7 @@ fn sessions_without_grep_have_no_match_count_and_the_same_rows() -> TestResult {
     excluding.extend(["--grep", "!typo"]);
     check_eq(
         &rows(&history, &excluding)?,
-        &plain.get(..2).map_or_default(<[Value]>::to_vec),
+        &plain.get(1..).map_or_default(<[Value]>::to_vec),
         "a pattern with a leading ! still leaves out the prompts it matches",
     )?;
     Ok(())
@@ -458,18 +458,18 @@ fn a_session_ends_at_its_last_record_in_the_range() -> TestResult {
         )?,
         &vec![
             json!([
-                "nnnn",
-                1_u64,
-                null,
-                "2026-10-17T09:00:00+09:00",
-                "2026-10-17T09:23:00+09:00"
-            ]),
-            json!([
                 "oooo",
                 1_u64,
                 null,
                 "2026-10-19T23:59:00+09:00",
                 "2026-10-19T23:59:00+09:00"
+            ]),
+            json!([
+                "nnnn",
+                1_u64,
+                null,
+                "2026-10-17T09:00:00+09:00",
+                "2026-10-17T09:23:00+09:00"
             ]),
         ],
         "a tool result counts, and a reply after --until does not",
@@ -505,17 +505,6 @@ fn a_search_gives_each_session_the_first_line_it_matched() -> TestResult {
         &first_matches(&history, &args)?,
         &vec![
             json!([
-                "kkkk",
-                {
-                    "type": "prompt",
-                    "timestamp": "2026-10-15T09:00:00+09:00",
-                    "turn": 1_u64,
-                    "line": 1_u64,
-                    "text": "move the blog to the cloud",
-                    "spans": [[21_u64, 26_u64]]
-                }
-            ]),
-            json!([
                 "llll",
                 {
                     "type": "reply",
@@ -526,15 +515,26 @@ fn a_search_gives_each_session_the_first_line_it_matched() -> TestResult {
                     "spans": [[4_u64, 9_u64]]
                 }
             ]),
+            json!([
+                "kkkk",
+                {
+                    "type": "prompt",
+                    "timestamp": "2026-10-15T09:00:00+09:00",
+                    "turn": 1_u64,
+                    "line": 1_u64,
+                    "text": "move the blog to the cloud",
+                    "spans": [[21_u64, 26_u64]]
+                }
+            ]),
         ],
         "first matches",
     )?;
     check_eq(
         &first_matches(&history, &SESSIONS)?,
         &vec![
-            json!(["kkkk", null]),
-            json!(["llll", null]),
             json!(["mmmm", null]),
+            json!(["llll", null]),
+            json!(["kkkk", null]),
         ],
         "without a search",
     )?;
@@ -572,20 +572,20 @@ fn the_first_match_is_the_matched_line_on_one_line_and_cut() -> TestResult {
         ],
     )?;
     check_eq(
-        &got.first().and_then(|row| row.pointer("/1/line")),
+        &got.last().and_then(|row| row.pointer("/1/line")),
         &Some(&json!(2_u64)),
         "the line in the text",
     )?;
     check_eq(
-        &got.first().and_then(|row| row.pointer("/1/text")),
+        &got.last().and_then(|row| row.pointer("/1/text")),
         &Some(&json!("the cloud bucket")),
         "one line",
     )?;
     let cut = got
-        .get(1)
+        .first()
         .and_then(|row| row.pointer("/1/text"))
         .and_then(Value::as_str)
-        .ok_or("no second session")?;
+        .ok_or("no newer session")?;
     check_eq(&cut.ends_with("\u{2026} (99 more characters)"), &true, cut)?;
     Ok(())
 }
@@ -637,9 +637,9 @@ fn sort_total_matches_lists_the_sessions_that_mention_it_most_first() -> TestRes
     check_eq(
         &ids(&[])?,
         &vec![
-            json!(["kkkk", 2_u64]),
-            json!(["llll", 1_u64]),
             json!(["rrrr", 3_u64]),
+            json!(["llll", 1_u64]),
+            json!(["kkkk", 2_u64]),
         ],
         "by time",
     )?;
@@ -1064,8 +1064,8 @@ fn match_counts_counts_the_matches_of_each_type_searched_zero_included() -> Test
     check_eq(
         &counts,
         &vec![
-            json!({"prompt": 1_u64, "reply": 1_u64}),
             json!({"prompt": 0_u64, "reply": 1_u64}),
+            json!({"prompt": 1_u64, "reply": 1_u64}),
         ],
         "counts",
     )?;
@@ -1105,8 +1105,8 @@ fn read_match_reads_on_from_the_turn_of_the_first_match() -> TestResult {
     check_eq(
         &read_matches(&history, &args)?,
         &vec![
-            json!("ccdig records --session kkkk --turn 1"),
             json!("ccdig records --session llll --turn 1"),
+            json!("ccdig records --session kkkk --turn 1"),
         ],
         "a prompt and a reply",
     )?;
@@ -1160,7 +1160,7 @@ fn the_read_match_column_shows_only_when_fields_names_it() -> TestResult {
     args.extend(["--fields", "session,read_match_command"]);
     let named = history.run_week(&args).out;
     check_eq(
-        &named.contains("| Session | Read match |\n| --- | --- |\n| `kkkk` | `ccdig records --session kkkk --turn 1` |"),
+        &named.contains("| Session | Read match |\n| --- | --- |\n| `llll` | `ccdig records --session llll --turn 1` |\n| `kkkk` | `ccdig records --session kkkk --turn 1` |"),
         &true,
         &named,
     )?;

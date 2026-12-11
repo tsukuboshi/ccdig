@@ -99,14 +99,14 @@ impl Format {
 /// The order `sessions --sort` asks for.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub enum SessionSort {
-    /// Most prompts matched first, then most matches, then by time.
+    /// Most prompts matched first, then most matches, then newest first.
     PromptMatches,
-    /// Most replies matched first, then most matches, then by time.
+    /// Most replies matched first, then most matches, then newest first.
     ReplyMatches,
-    /// By the time of the first prompt.
+    /// Newest first, by the time of the first prompt.
     #[default]
     Time,
-    /// Most matches of every type first, then by time.
+    /// Most matches of every type first, then newest first.
     TotalMatches,
 }
 

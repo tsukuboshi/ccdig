@@ -289,8 +289,8 @@ fn sessions_keeps_those_that_touched_a_path_or_never_did() -> TestResult {
     let history = sessions_history()?;
     for (args, want) in [
         // A resumed copy lists by the first prompt it copied.
-        (&[][..], vec!["sa01", "sd04", "sb02", "sc03"]),
-        (&["--touched", "lint/rules"][..], vec!["sa01", "sc03"]),
+        (&[][..], vec!["sc03", "sb02", "sd04", "sa01"]),
+        (&["--touched", "lint/rules"][..], vec!["sc03", "sa01"]),
         (
             &[
                 "--touched",
@@ -313,9 +313,9 @@ fn sessions_keeps_those_that_touched_a_path_or_never_did() -> TestResult {
                 "--touched-tool",
                 "Write",
             ][..],
-            vec!["sd04", "sb02", "sc03"],
+            vec!["sc03", "sb02", "sd04"],
         ),
-        (&["--touched", "!lint/rules"][..], vec!["sd04", "sb02"]),
+        (&["--touched", "!lint/rules"][..], vec!["sb02", "sd04"]),
         (
             &["--touched", "src", "--touched", "!lint/rules"][..],
             vec!["sb02"],
@@ -357,6 +357,8 @@ fn sessions_touched_lists_the_sessions_records_touched_lists_calls_of() -> TestR
             .map(str::to_owned)
             .collect();
         from_records.dedup();
+        // The sessions list newest first.
+        from_records.reverse();
         check_eq(&listed(&history, &session_args)?, &from_records, touched)?;
     }
     Ok(())

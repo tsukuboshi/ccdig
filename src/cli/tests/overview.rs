@@ -391,16 +391,16 @@ fn a_copy_lists_its_own_titles_and_not_those_it_inherits() -> TestResult {
         &listed,
         &vec![
             (
-                Some(&serde_json::json!("kkkk")),
-                Some(&serde_json::json!(["A", "B"])),
+                Some(&serde_json::json!("nnnn")),
+                Some(&serde_json::json!(["B"])),
             ),
             (
                 Some(&serde_json::json!("mmmm")),
                 Some(&serde_json::json!(["C"])),
             ),
             (
-                Some(&serde_json::json!("nnnn")),
-                Some(&serde_json::json!(["B"])),
+                Some(&serde_json::json!("kkkk")),
+                Some(&serde_json::json!(["A", "B"])),
             ),
         ],
         &ran.out,

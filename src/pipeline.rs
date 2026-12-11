@@ -348,8 +348,11 @@ where
         &shared.mask,
         new_picker,
     )?;
+    // Newest first, as `git log` lists commits: the sessions come in the
+    // order of their first selected prompts.
+    corpus.sessions.reverse();
     if let Some((_, first)) = sort.by_matches() {
-        // A stable sort keeps sessions with as many matches in time order.
+        // A stable sort keeps sessions with as many matches newest first.
         corpus.sessions.sort_by_key(|session| {
             let counts = session.match_counts.as_ref();
             let total = counts.map_or(0, MatchCounts::total);

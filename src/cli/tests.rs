@@ -850,8 +850,9 @@ fn project_with_a_leading_equals_sign_or_a_dot_matches_one_project_whole() -> Te
         ..environment()
     };
     for (project, want) in [
-        // Started at the same time, they list in the order of their paths.
-        ("speakerdeck", vec!["pb02", "pa01"]),
+        // Started at the same time, they list in the reverse order of their
+        // paths.
+        ("speakerdeck", vec!["pa01", "pb02"]),
         ("=/Users/tester/blog/speakerdeck", vec!["pb02"]),
         ("=-Users-tester-blog-speakerdeck", vec!["pb02"]),
         ("=/Users/tester/blog", vec!["pa01"]),
@@ -3191,8 +3192,8 @@ fn session_current_takes_the_variable_as_an_id_even_with_a_leading_bang() -> Tes
         (
             "!current",
             vec![
-                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa".to_owned(),
                 "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb".to_owned(),
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa".to_owned(),
             ],
         ),
     ] {
@@ -3375,8 +3376,8 @@ fn sessions_help_shows_how_project_finds_a_repository_that_moved() -> TestResult
     check_eq(
         &projects,
         &vec![
-            "-Users-alice-blog".to_owned(),
             "-Users-alice-src-blog".to_owned(),
+            "-Users-alice-blog".to_owned(),
         ],
         "both places",
     )?;

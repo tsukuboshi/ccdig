@@ -449,11 +449,12 @@ pub enum Command {
         /// The output format.
         #[command(flatten)]
         output: Output,
-        /// The order of the sessions: by the time of their first selected
-        /// prompt, a resumed copy by the first it repeats from the session
-        /// it copied, or by how many prompts, replies, or records of every
-        /// type --type picks --grep or --igrep matched, most first, then by
-        /// the matches of every type, then by time.
+        /// The order of the sessions: newest first by the time of their
+        /// first selected prompt, a resumed copy by the first it repeats
+        /// from the session it copied, so --limit keeps the latest, or by
+        /// how many prompts, replies, or records of every type --type picks
+        /// --grep or --igrep matched, most first, then by the matches of
+        /// every type, then newest first.
         #[arg(
             long,
             default_value = "time",
@@ -955,13 +956,13 @@ pub enum Format {
 /// The orders of `sessions --sort`.
 #[derive(Clone, Copy, ValueEnum)]
 pub enum SessionSort {
-    /// Most prompts matched first, then most matches, then by time.
+    /// Most prompts matched first, then most matches, then newest first.
     PromptMatches,
-    /// Most replies matched first, then most matches, then by time.
+    /// Most replies matched first, then most matches, then newest first.
     ReplyMatches,
-    /// By the time of the first prompt.
+    /// Newest first, by the time of the first prompt.
     Time,
-    /// Most matches of every type first, then by time.
+    /// Most matches of every type first, then newest first.
     TotalMatches,
 }
 

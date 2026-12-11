@@ -126,7 +126,7 @@ fn a_resumed_copy_does_not_list_the_commits_of_the_original_again() -> TestResul
                 .map_or(0, Vec::len))
         })
         .collect::<Result<_, _>>()?;
-    check_eq(&counts, &vec![3, 0], &ran.out)?;
+    check_eq(&counts, &vec![0, 3], &ran.out)?;
     Ok(())
 }
 

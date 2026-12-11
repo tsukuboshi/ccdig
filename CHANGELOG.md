@@ -57,7 +57,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   `--sort reply-matches` put the sessions with the most prompts or
   replies matched first, so one that only quoted a word in a reply comes
   later, and `--sort total-matches` counts every type, as `matches` did;
-  as many are ordered by the matches of every type, then by time.
+  as many are ordered by the matches of every type, then newest first.
 - `sessions` writes `session_titles`, every title a session had, each
   once each time it changed, in place of `session_title`, the last one,
   so a long session shows each of its topics. The Title column of
@@ -187,6 +187,11 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   found what it looks for, and 4 when `--on-skip fail` skipped input,
   in place of 1 for every one of them. The top help and the README list
   them.
+- `sessions` lists the sessions newest first, as `git log` does, so
+  `--limit N` keeps the latest N, in place of the oldest; sessions with as
+  many matches under `--sort prompt-matches`, `reply-matches`, or
+  `total-matches` are newest first too. `records` still lists the records
+  in the order they were written.
 
 ## [0.1.1] - 2026-12-06
 

@@ -572,10 +572,11 @@ the prompts. `--format` takes `jsonl` (default), `json`, `md`, or `html`.
 - `--sort prompt-matches` lists the sessions with the most prompts
   matched first, `--sort reply-matches` those with the most replies, and
   `--sort total-matches` those with the most matches of every type; as
-  many of the type are ordered by the matches of every type, then by
-  time, and `--limit` then keeps the first N of them. A sort by a type
+  many of the type are ordered by the matches of every type, then newest
+  first, and `--limit` then keeps the first N of them. A sort by a type
   `--type` leaves out is an error. It needs a pattern that does not start with `!`. The default,
-  `--sort time`, lists them by their first selected prompt. A resumed
+  `--sort time`, lists them newest first by their first selected prompt,
+  so `--limit N` keeps the latest N, as `git log` does. A resumed
   copy repeats the prompts of the session it copied, so it is placed by
   the first of those, which can put it out of the order of `started_at`.
 - `resume_command` is the command that resumes the session in the directory its
