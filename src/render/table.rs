@@ -56,9 +56,8 @@ pub enum Cell<'records> {
     Time(Stamp),
     /// A session's title, or the words for one without one.
     Title(&'records str),
-    /// A session's titles: the first and the last, or with `true`, every
-    /// one.
-    Titles(&'records [String], bool),
+    /// A session's titles: the first and the last.
+    Titles(&'records [String]),
     /// A number of tokens.
     Tokens(u64),
 }
@@ -149,7 +148,7 @@ pub fn sessions<'records>(
                     "models" if session.models.is_empty() => Cell::Empty,
                     "models" => Cell::Codes(&session.models),
                     "first_prompt" => Cell::Text(&session.first_prompt),
-                    _ => Cell::Titles(&session.titles, fields.names("session_titles")),
+                    _ => Cell::Titles(&session.titles),
                 })
                 .collect()
         })

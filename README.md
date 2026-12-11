@@ -545,8 +545,10 @@ the prompts. `--format` takes `jsonl` (default), `json`, `md`, or `html`.
   `match_counts` and `first_match` after `prompt_count` when there are
   matches. `--fields` leaves out the columns of the keys it leaves out.
   The Title column shows the first title and the last, as
-  `Plan the move → Move the blog`, or one when they are the same, and
-  every title when `--fields` names `session_titles`.
+  `Plan the move → Move the blog`, or one when they are the same, whether
+  `--fields` names `session_titles` or not, as `--fields` picks the
+  columns and not what is in them; every title is in `session_titles` of
+  JSON and JSON Lines.
 - `first_match` holds the first record a search matched in the
   session, so it can be judged without reading its records: its `type`,
   `timestamp`, the `turn` of its file it is in, as `records --turn` takes

@@ -62,8 +62,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   once each time it changed, in place of `session_title`, the last one,
   so a long session shows each of its topics. The Title column of
   Markdown and HTML shows the first title and the last, as
-  `Plan the move → Move the blog`, and every title when `--fields` names
-  `session_titles`. `records` and `stats --by session` still write
+  `Plan the move → Move the blog`. `records` and `stats --by session` still write
   `session_title`. The schema is now 22.
 - `sessions` folds a paste in `first_prompt` into
   `[pasted N chars: line…]`, adding the first line of the paste that is
@@ -210,6 +209,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   one `--mask ip` no longer drops the masks and patterns a variable
   always holds without a word. Set a variable empty, as `CCDIG_MASK=`, to
   leave it out for one run.
+- The Title column of `sessions` in Markdown and HTML shows the first
+  title and the last whether `--fields` names `session_titles` or not,
+  in place of every title when it does, as `--fields` picks the columns
+  and not what is in them.
 
 ## [0.1.1] - 2026-12-06
 

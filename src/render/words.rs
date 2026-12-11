@@ -163,22 +163,19 @@ pub fn title(lang: Lang, title: &str) -> String {
 }
 
 /// `titles` made safe for a table cell, as `title` makes one.
-pub fn titles(lang: Lang, titles: &[String], all: bool) -> String {
-    escape_inline(&plain_titles(lang, titles, all))
+pub fn titles(lang: Lang, titles: &[String]) -> String {
+    escape_inline(&plain_titles(lang, titles))
 }
 
 /// `titles` as the Title column of `sessions` shows them, each as
 /// `plain_title` writes it: the first and the last, the one when they are
-/// the same, or with `all`, every one, joined by arrows.
-pub fn plain_titles(lang: Lang, titles: &[String], all: bool) -> String {
-    let shown: Vec<&String> = if all {
-        titles.iter().collect()
-    } else {
-        match (titles.first(), titles.last()) {
-            (Some(first), Some(last)) if first != last => vec![first, last],
-            (Some(first), _) => vec![first],
-            (None, _) => Vec::new(),
-        }
+/// the same, joined by an arrow. Every title is in `session_titles` of
+/// JSON and JSON Lines.
+pub fn plain_titles(lang: Lang, titles: &[String]) -> String {
+    let shown: Vec<&String> = match (titles.first(), titles.last()) {
+        (Some(first), Some(last)) if first != last => vec![first, last],
+        (Some(first), _) => vec![first],
+        (None, _) => Vec::new(),
     };
     if shown.is_empty() {
         return plain_title(lang, "");

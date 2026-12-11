@@ -499,8 +499,9 @@ Claude Code は多くの思考ブロックで署名だけを残し、本文を�
   `match_counts` と `first_match` を `prompt_count` の後に加えます。
   `--fields` で除いたキーの列は出しません。
   Title 列は `Plan the move → Move the blog` のように最初と最後のタイトルを
-  出し、同じなら 1 つだけ出します。`--fields` で `session_titles` を指定すると
-  すべてのタイトルを出します。
+  出し、同じなら 1 つだけ出します。`--fields` で `session_titles` を指定しても
+  同じです。`--fields` は列を選ぶだけで、中身は変えません。すべてのタイトルは JSON と JSON Lines の
+  `session_titles` にあります。
 - `first_match` は、そのセッションで検索が最初に一致したレコードです。
   レコードを読まずにセッションを見極められます。中身は `type`・`timestamp`・
   そのファイルでのターン `turn`（`records --turn` が取る番号。サブエージェントの

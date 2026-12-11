@@ -257,7 +257,7 @@ fn session_titles_lists_every_title_once_each_time_it_changes() -> TestResult {
 }
 
 #[test]
-fn the_title_column_shows_the_first_and_the_last_title_or_every_one_when_named() -> TestResult {
+fn the_title_column_shows_the_first_and_the_last_title_even_when_named() -> TestResult {
     let history = History::new("root")?;
     with_titles(
         &history,
@@ -274,9 +274,10 @@ fn the_title_column_shows_the_first_and_the_last_title_or_every_one_when_named()
         &true,
         &default,
     )?;
+    // --fields picks the columns, not what is in them.
     let named = table(&["--fields", "session,session_titles"]);
     check_eq(
-        &named.contains(" | Plan the move \u{2192} Fix the links \u{2192} Move the blog |"),
+        &named.contains(" | Plan the move \u{2192} Move the blog |"),
         &true,
         &named,
     )?;

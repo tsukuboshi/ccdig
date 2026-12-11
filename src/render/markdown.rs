@@ -382,7 +382,7 @@ fn cell(value: Cell<'_>, zone: &TimeZone, lang: Lang) -> Result<String, Failure>
         Cell::Text(text) => escape_inline(&one_line(text)),
         Cell::Time(stamp) => stamp.minute_label(zone)?,
         Cell::Title(title) => words::title(lang, title),
-        Cell::Titles(titles, all) => words::titles(lang, titles, all),
+        Cell::Titles(titles) => words::titles(lang, titles),
         Cell::Tokens(count) => count.to_string(),
     })
 }
