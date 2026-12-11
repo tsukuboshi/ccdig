@@ -128,6 +128,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   `sessions`, `week_count` in place of `weeks`, and
   `empty_thinking_count`, how many thinking blocks kept no text, in place
   of `empty`, and Markdown and HTML head their columns so.
+- The JSON envelope of `--format json` writes the ccdig version as
+  `version`, in place of `ccdig`, as `ccdig version --format json` does.
 
 ## [0.1.1] - 2026-12-06
 

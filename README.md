@@ -1144,7 +1144,7 @@ the first four `Prompt`, an `answer` `Answer`, and a `plan` `Plan`.
 run:
 
 ```json
-{"schema":25,"filter":"strict-v6","ccdig":"0.1.1",
+{"schema":25,"filter":"strict-v6","version":"0.1.1",
  "run":{"since":"2026-10-05","until":"2026-10-11","tz":"Asia/Tokyo",
         "mask":["email","user"],"mask_values":["repo","person"],
         "no_mask":false},
@@ -1155,7 +1155,7 @@ run:
 | --- | --- |
 | `schema` | A number that goes up whenever a key of the records or the envelope is added, removed, or changes meaning |
 | `filter` | The name of the rule set under Typed prompts, which changes whenever a rule change can change which prompts are kept |
-| `ccdig` | The version that wrote the document |
+| `version` | The version that wrote the document, as `ccdig version --format json` writes it |
 | `run` | `--since`, `--until`, and `--tz` as given, `null` when not given, the `--mask` names, those of the rules left out with their `!`, the labels of `--mask-values` without their values, and `--no-mask`, so a gap in the records can be told apart from a narrower run |
 | `items` | The records |
 

@@ -20,8 +20,9 @@ struct Envelope<'items, T> {
     schema: u32,
     /// The name of the rules that selected the prompts.
     filter: &'items str,
-    /// The ccdig version that wrote the document.
-    ccdig: &'items str,
+    /// The ccdig version that wrote the document, as `version --format
+    /// json` writes it.
+    version: &'items str,
     /// The flags that decide what the records hold.
     run: &'items Run,
     /// The records; an empty list is `[]`, not `null`.
@@ -226,7 +227,7 @@ where
     serde_json::to_string_pretty(&Envelope {
         schema: SCHEMA_VERSION,
         filter,
-        ccdig: version,
+        version,
         run,
         items,
     })

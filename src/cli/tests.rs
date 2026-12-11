@@ -2990,7 +2990,7 @@ fn the_json_envelope_records_how_the_output_was_made() -> TestResult {
         .collect();
     check_eq(
         &keys,
-        &vec!["schema", "filter", "ccdig", "run", "items"],
+        &vec!["schema", "filter", "version", "run", "items"],
         "keys in order",
     )?;
     check_eq(
@@ -2999,7 +2999,7 @@ fn the_json_envelope_records_how_the_output_was_made() -> TestResult {
         "schema",
     )?;
     check_eq(
-        &document.get("ccdig"),
+        &document.get("version"),
         &Some(&serde_json::json!(VERSION)),
         "version",
     )?;

@@ -1080,7 +1080,7 @@ Markdown と HTML の見出しは、最初の 4 つが `Prompt`、`answer` が `
 `--format json` は、レコードをバージョンと実行時のフラグで包みます。
 
 ```json
-{"schema":25,"filter":"strict-v6","ccdig":"0.1.1",
+{"schema":25,"filter":"strict-v6","version":"0.1.1",
  "run":{"since":"2026-10-05","until":"2026-10-11","tz":"Asia/Tokyo",
         "mask":["email","user"],"mask_values":["repo","person"],
         "no_mask":false},
@@ -1091,7 +1091,7 @@ Markdown と HTML の見出しは、最初の 4 つが `Prompt`、`answer` が `
 | --- | --- |
 | `schema` | レコードや包みのキーが増えたり、減ったり、意味が変わったりするたびに上がる番号 |
 | `filter` | 「依頼文とみなすもの」の節のルールセットの名前。ルールの変更で残る依頼文が変わりうるときは必ず変わる |
-| `ccdig` | 文書を書いたバージョン |
+| `version` | 文書を書いたバージョン。`ccdig version --format json` と同じ |
 | `run` | 指定されたままの `--since`・`--until`・`--tz`（指定が無ければ `null`）、`--mask` の名前、`!` 付きの外したルールの名前、値を除いた `--mask-values` のラベル、`--no-mask`。レコードの欠けが履歴の欠落なのか、狭い条件で実行したためなのかを見分けられる |
 | `items` | レコード |
 

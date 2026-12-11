@@ -4,7 +4,7 @@ source: src/testing.rs
 {
   "schema": 25,
   "filter": "strict-v3",
-  "ccdig": "0.1.0",
+  "version": "0.1.0",
   "run": {
     "since": null,
     "until": null,
