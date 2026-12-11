@@ -216,6 +216,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   first line of the paste that is not blank, cut to 40 characters, as
   `first_prompt` of `sessions` does, in place of the count alone; the line
   counts toward `--max-session-chars`.
+- The help and the README call the record types picked by `--type`
+  types, and keep kind for how a prompt was typed, which `--kind` picks.
 
 ### Removed
 

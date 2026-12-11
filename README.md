@@ -323,7 +323,7 @@ ccdig records --kind plan --fields session_title,approved,text | jq 'select(.app
 
 | Command | Lists | Own options |
 | --- | --- | --- |
-| `records` | One record per prompt, reply, tool call, tool result, summary, or thinking block, of the kinds `--type` picks, in the order they were written | `--type`, `--tool`, `--touched`, `--status`, `--denial`, `--skill`, `--kind`, `--superseded`, `--subagents`, `--turn`, `--around-records`, `--around-turns`, `--around-lines`, `--format`, `--fields`, `--max-chars`, `--message-chars`, `--tool-chars`, `--no-preview` |
+| `records` | One record per prompt, reply, tool call, tool result, summary, or thinking block, of the types `--type` picks, in the order they were written | `--type`, `--tool`, `--touched`, `--status`, `--denial`, `--skill`, `--kind`, `--superseded`, `--subagents`, `--turn`, `--around-records`, `--around-turns`, `--around-lines`, `--format`, `--fields`, `--max-chars`, `--message-chars`, `--tool-chars`, `--no-preview` |
 | `sessions` | One record per session with a selected prompt | `--type`, `--subagents`, `--touched`, `--touched-tool`, `--started-since`, `--started-until`, `--format`, `--fields`, `--sort`, `--keep-pastes` |
 | `stats` | One record per group of the records `records` would list, by the keys `--by` names | `--by`, `--min-count`, `--type`, `--tool`, `--touched`, `--status`, `--denial`, `--skill`, `--kind`, `--superseded`, `--final`, `--turn`, `--subagents`, `--format`, `--fields`, `--sort` |
 | `digest` | A size-capped Markdown digest of the prompts | `--kind`, `--superseded`, `--message-chars`, `--max-session-chars` |
@@ -333,7 +333,7 @@ Every command also takes the options under Shared options.
 
 ### records
 
-`--type` picks the kinds of record, comma-separated or repeated, and
+`--type` picks the types of record, comma-separated or repeated, and
 defaults to `prompt,reply`:
 
 | Type | Record |
@@ -346,20 +346,20 @@ defaults to `prompt,reply`:
 | `thinking` | A thinking block of the assistant that kept its text |
 
 `thinking` lists the assistant's thinking blocks, masked as the other
-kinds are. Claude Code keeps only the signature of many of them, with no
+types are. Claude Code keeps only the signature of many of them, with no
 text; those are never listed, and `stats` counts them in `empty_thinking_count`. A
 pattern that does not start with `!` never matches one, as it has no
 text.
 
 When `--grep` or `--igrep` searches without `--type` or an option that
-picks the kinds, such as `--tool` or `--kind`, a line on stderr after the
+picks the types, such as `--tool` or `--kind`, a line on stderr after the
 output says how many tool calls match too, as in
 `ccdig: 2 tool calls also match; list them with --type prompt,reply,call`.
 Counting them takes about as long as listing them would; give `--type`
 to skip it. The line leaves the exit status as it is, under
 `--on-skip fail` too, and tool results are not counted.
 
-Nine options apply to some kinds only:
+Nine options apply to some types only:
 
 | Flag | Applies to | Keeps |
 | --- | --- | --- |
@@ -382,17 +382,17 @@ Nine options apply to some kinds only:
   repeated. `--final` takes `true` or `false`, and `--superseded` `any`
   too.
 - `--tool`, `--touched`, `--status`, `--denial`, `--skill`, `--kind`,
-  `--superseded`, and `--final` narrow only the kinds that have what
-  they test and let the other kinds through, so
+  `--superseded`, and `--final` narrow only the types that have what
+  they test and let the other types through, so
   `ccdig records --type prompt,reply,call --skill tdd` keeps every prompt
   along with the replies and calls written while `tdd` ran.
-- Without `--type`, `records` lists only the kinds that every one of
+- Without `--type`, `records` lists only the types that every one of
   `--tool`, `--status`, `--denial`, and `--skill` given applies to:
   `ccdig records --tool Bash` prints the `Bash` calls and their results.
   `--touched` lists the calls alone, as each result would list its call
   again, and `--kind` and `--superseded` list the prompts.
 - Each of the nine needs a `--type` it applies to, or the command fails.
-  `--kind` takes only the kinds above, so `--kind call` fails with a
+  `--kind` takes only the kinds of prompt above, so `--kind call` fails with a
   pointer to `--type`.
 - A search with no `--type` and none of the flags above but
   `--subagents` reads prompts and replies only: give
@@ -437,7 +437,7 @@ Nine options apply to some kinds only:
   `--grep` or `--igrep` matched, such as the prompt a matched reply
   answered: records of the types `--type` picks that pass every other
   filter, from the same file. They have `matched` false, and in Markdown
-  `(context)` after their kind. A record a `!` pattern leaves out is not
+  `(context)` after their type. A record a `!` pattern leaves out is not
   listed as context either. It needs a pattern without a leading `!`.
 - `--around-turns N` also lists the records of each turn with a record
   `--grep` or `--igrep` matched, and of the N turns before and after it,
@@ -696,7 +696,7 @@ A record has these keys, in this order:
 | `session_title`, `project`, `file` | With `--by session`, the session's last title, project, and transcript file, each `null` when empty, so it can be passed on to `records --session` |
 | `count` | How many records; with `--type thinking`, the thinking blocks that kept their text alone |
 | `empty_thinking_count` | With `--type thinking`, how many thinking blocks kept no text, which `count` and `chars` leave out; `null` otherwise |
-| `chars` | How many characters of text they have, after masking: a tool call's input as compact JSON, and the text of the other kinds. Tokens depend on the model, so `usage` holds them instead. `--tool-chars` cuts each string in an input, so it measures something else |
+| `chars` | How many characters of text they have, after masking: a tool call's input as compact JSON, and the text of the other types. Tokens depend on the model, so `usage` holds them instead. `--tool-chars` cuts each string in an input, so it measures something else |
 | `session_count` | How many sessions the records are in; 1 with `--by session`, where Markdown and HTML leave its column out unless `--fields` names it |
 | `week_count` | How many ISO 8601 weeks the records are in, in the zone `--tz` names; 1 with `--by week` or `--by day`, where Markdown and HTML leave its column out unless `--fields` names it |
 | `first_at`, `last_at` | The times of the first and the last record, written as `timestamp` is; `null` on the line of no records |
@@ -891,7 +891,7 @@ is an error.
  "matched":true,"matches":[]}
 ```
 
-Every record starts with `type`, the kind `--type` names. The other kinds
+Every record starts with `type`, the type `--type` names. The other types
 have the same keys from `type` to `turn`, and end with `redacted`,
 `source`, `matched`, and `matches`:
 
@@ -963,7 +963,7 @@ the first four `Prompt`, an `answer` `Answer`, and a `plan` `Plan`.
   `true` for every other record.
 - `matches` lists, with `--around-lines`, the lines `--grep` or `--igrep`
   matched and those around them, in order: `field` is the text the line is
-  in, `text` for every kind but a call, and for a call where the string is
+  in, `text` for every type but a call, and for a call where the string is
   in its input, such as `input.command` or `input.edits[0].new_string`,
   with a key other than letters, digits, `_`, and `-` quoted, as in
   `input["a.b"]`; `line` is the line's 1-based
@@ -1046,7 +1046,7 @@ the first four `Prompt`, an `answer` `Answer`, and a `plan` `Plan`.
   that says what it is about to look into. It is decided in the whole
   file, whatever the filters keep, and in a turn still running it is the
   last reply so far. A thinking block's is always `null`, and `--final` keeps the thinking blocks. Markdown and
-  HTML write `(final)`, or with `--lang ja` `(最終)`, after the kind of
+  HTML write `(final)`, or with `--lang ja` `(最終)`, after the type of
   such a reply, and
   `records --type prompt,reply --final true --format md` reads a session
   as its prompts and what each came to. `--final` cannot go with
@@ -1191,7 +1191,7 @@ heading with the project, the session, and the models, permission modes,
 and Claude Code versions of the records shown, each once in the order it
 first appears, and each record under a heading
 with its time to the second, its turn when it follows a prompt, and its
-kind. A string in a call's input that runs over lines, such as the plan
+type. A string in a call's input that runs over lines, such as the plan
 of `ExitPlanMode`, follows the rest of the input in a text block named
 for its key, such as `input.plan`, so it reads as written. An `Edit`
 shows its `old_string` and `new_string` as one `diff` block, each line
@@ -1238,7 +1238,7 @@ section with the project, the session, the models, permission modes, and
 Claude Code versions, as in Markdown, the branch, and when the earliest
 and the latest record shown were written: a filter can leave out records
 at either end, so this is not when the session started and ended. Each
-record is under its time, its turn, and its kind, with an `id` made of its
+record is under its time, its turn, and its type, with an `id` made of its
 type, its line's ID, and its block in the line, such as
 `reply-3f2a9c1e-…-0`, so a link to it stays the same whatever the filters
 keep. A record whose line has no ID gets its place on the page, such as

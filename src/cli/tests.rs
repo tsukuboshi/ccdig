@@ -1240,7 +1240,7 @@ fn help_shows_examples_and_where_the_record_flags_are() -> TestResult {
     }
     let records = history.run(&["records", "--help"]).out;
     for part in [
-        "Without --type or a flag for some kinds, such as --tool or --kind, a search\nreads prompts and replies",
+        "Without --type or a flag for some types, such as --tool or --kind, a search\nreads prompts and replies",
         "add the tool calls with --type prompt,reply,call.\nSuch a search says on stderr how many tool calls match too.\nA tool call's input can be long",
         "ccdig records --type prompt,reply,call --igrep deploy \\\n    --message-chars 500",
         "or cut the texts and, in JSON and JSON Lines, leave out the keys every\nrecord of a session repeats, as in",

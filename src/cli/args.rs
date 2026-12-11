@@ -215,7 +215,7 @@ pub struct Prompted {
 pub struct Selection {
     /// The record types to list (comma-separated, repeatable)
     /// [default: prompt,reply, or with --tool, --status, --denial,
-    /// --skill, --touched, --kind, or --superseded, the kinds they all
+    /// --skill, --touched, --kind, or --superseded, the types they all
     /// apply to, calls alone for --touched].
     #[arg(
         long = "type",
@@ -312,7 +312,7 @@ pub enum Command {
     /// they were written.
     #[command(
         display_order = 1,
-        after_help = "Without --type or a flag for some kinds, such as --tool or --kind, a search\n\
+        after_help = "Without --type or a flag for some types, such as --tool or --kind, a search\n\
                       reads prompts and replies; add the tool calls with --type prompt,reply,call.\n\
                       Such a search says on stderr how many tool calls match too.\n\
                       A tool call's input can be long: narrow it with --limit, as in\n\
