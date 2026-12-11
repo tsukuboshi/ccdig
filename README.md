@@ -119,6 +119,9 @@ ccdig sessions --project blog --format md
 # The sessions that mention both "deploy" and "rollback", each in any record
 ccdig sessions --igrep deploy --igrep rollback --grep-mode all --format md
 
+# The sessions that mention "box" as a word, not "inbox" or "sandbox"
+ccdig sessions --igrep '\bbox\b' --format md
+
 # The sessions of the current directory started in a week, with the pastes
 # in their first prompts kept as written
 ccdig sessions --project . --started-since 2026-10-05 --started-until 2026-10-11 \

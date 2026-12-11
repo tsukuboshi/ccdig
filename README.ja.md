@@ -113,6 +113,9 @@ ccdig sessions --project blog --format md
 # "deploy" と "rollback" の両方に、どこかのレコードで触れたセッションを出す
 ccdig sessions --igrep deploy --igrep rollback --grep-mode all --format md
 
+# "box" に単語として触れたセッションを出す（"inbox" や "sandbox" は含めない）
+ccdig sessions --igrep '\bbox\b' --format md
+
 # 今のディレクトリで 1 週間に始めたセッションを、最初の依頼文の貼り付けを
 # 縮めずに出す
 ccdig sessions --project . --started-since 2026-10-05 --started-until 2026-10-11 \

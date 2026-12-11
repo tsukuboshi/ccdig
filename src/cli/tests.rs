@@ -3218,3 +3218,32 @@ fn sessions_help_shows_how_project_finds_a_repository_that_moved() -> TestResult
     )?;
     Ok(())
 }
+
+#[test]
+fn the_help_of_grep_shows_how_to_match_a_whole_word() -> TestResult {
+    let history = History::new("root")?;
+    for command in ["records", "sessions", "stats"] {
+        let help = as_words(&history.run(&[command, "--help"]).out);
+        check_eq(
+            &help.contains(r"\b marks where a word starts or ends, so --igrep '\bbox\b' matches box but not inbox or sandbox"),
+            &true,
+            &help,
+        )?;
+    }
+    history.write(
+        "-Users-alice-blog/wwww.jsonl",
+        fixture_time()?,
+        &[
+            r#"{"type":"user","uuid":"w-1","sessionId":"wwww","timestamp":"2026-10-15T00:00:00Z","message":{"role":"user","content":"open the Box folder"}}"#,
+            r#"{"type":"user","uuid":"w-2","sessionId":"wwww","timestamp":"2026-10-15T00:01:00Z","message":{"role":"user","content":"check the inbox and the sandbox"}}"#,
+        ],
+    )?;
+    let found =
+        json_lines(history.run_week(&["records", "--session", "wwww", "--igrep", r"\bbox\b"]))?;
+    check_eq(
+        &strings(&found, "text"),
+        &vec!["open the Box folder"],
+        "one word",
+    )?;
+    Ok(())
+}

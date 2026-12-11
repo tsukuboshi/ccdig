@@ -43,6 +43,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   replies by default, and the other types with `--type`.
 - `sessions --help` shows how `--project` finds a repository that moved,
   in both places, by the part of the directory name they share.
+- The help of `--grep` shows how to match a whole word, as with
+  `--igrep '\bbox\b'`, which matches neither `inbox` nor `sandbox`.
 
 ### Changed
 

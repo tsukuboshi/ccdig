@@ -680,7 +680,8 @@ pub struct Common {
     /// records and --around-lines the lines around a match, and in sessions,
     /// they search the prompts and the replies by default, and with --type
     /// the records of the types it picks, such as --type
-    /// prompt,reply,call,result.
+    /// prompt,reply,call,result; \b marks where a word starts or ends, so
+    /// --igrep '\bbox\b' matches box but not inbox or sandbox.
     #[arg(
         long = "grep",
         value_name = "REGEX",
