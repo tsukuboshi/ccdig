@@ -106,6 +106,10 @@ ccdig sessions --session '!current' --igrep deploy --sort prompt-matches \
 ccdig sessions --igrep deploy --fields session_id,match_counts,first_match,session_titles \
   --format md
 
+# ~/work/blog から ~/src/blog へのように移動したリポジトリのセッションを、
+# ディレクトリ名に共通する部分で、移動前と移動後の両方から出す
+ccdig sessions --project blog --format md
+
 # "deploy" と "rollback" の両方に、どこかのレコードで触れたセッションを出す
 ccdig sessions --igrep deploy --igrep rollback --grep-mode all --format md
 

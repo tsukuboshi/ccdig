@@ -41,6 +41,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   each repeats.
 - The help of `--grep` says that `sessions` searches the prompts and the
   replies by default, and the other types with `--type`.
+- `sessions --help` shows how `--project` finds a repository that moved,
+  in both places, by the part of the directory name they share.
 
 ### Changed
 

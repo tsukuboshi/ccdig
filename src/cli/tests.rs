@@ -3185,3 +3185,36 @@ fn time_format_writes_every_time_as_epoch_milliseconds_or_seconds() -> TestResul
     )?;
     Ok(())
 }
+
+#[test]
+fn sessions_help_shows_how_project_finds_a_repository_that_moved() -> TestResult {
+    let history = History::new("root")?;
+    let help = history.run(&["sessions", "--help"]).out;
+    for part in [
+        "--project matches part of the directory name of a project, so a repository\nthat moved, as from ~/work/blog to ~/src/blog, is found in both places by the\npart they share, as in\n",
+        "  ccdig sessions --project blog --format md\n",
+    ] {
+        check_eq(&help.contains(part), &true, &help)?;
+    }
+    history.write(
+        "-Users-alice-src-blog/mmmm.jsonl",
+        fixture_time()?,
+        &[
+            r#"{"type":"user","uuid":"m-1","sessionId":"mmmm","timestamp":"2026-10-15T00:00:00Z","message":{"role":"user","content":"after the move"}}"#,
+        ],
+    )?;
+    let projects: Vec<String> = json_lines(history.run_week(&["sessions", "--project", "blog"]))?
+        .iter()
+        .filter_map(|session| session.get("project").and_then(Value::as_str))
+        .map(str::to_owned)
+        .collect();
+    check_eq(
+        &projects,
+        &vec![
+            "-Users-alice-blog".to_owned(),
+            "-Users-alice-src-blog".to_owned(),
+        ],
+        "both places",
+    )?;
+    Ok(())
+}

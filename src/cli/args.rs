@@ -412,6 +412,10 @@ pub enum Command {
                       session resumed in the range, --since lists it from the prompt it resumed with;\n\
                       keep the sessions that started in a week, from their first prompt, with\n\
                       \x20 ccdig sessions --started-since 2026-11-16 --started-until 2026-11-22\n\
+                      --project matches part of the directory name of a project, so a repository\n\
+                      that moved, as from ~/work/blog to ~/src/blog, is found in both places by the\n\
+                      part they share, as in\n\
+                      \x20 ccdig sessions --project blog --format md\n\
                       Each line holds every key, so for a tool that reads the output, as an AI\n\
                       agent, keep it small with --fields and --limit, or read a table, as in\n\
                       \x20 ccdig sessions --fields session_id,started_at,session_titles --limit 20\n\

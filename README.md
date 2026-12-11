@@ -112,6 +112,10 @@ ccdig sessions --session '!current' --igrep deploy --sort prompt-matches \
 ccdig sessions --igrep deploy --fields session_id,match_counts,first_match,session_titles \
   --format md
 
+# The sessions of a repository that moved, as from ~/work/blog to
+# ~/src/blog, in both places, by the part of the directory name they share
+ccdig sessions --project blog --format md
+
 # The sessions that mention both "deploy" and "rollback", each in any record
 ccdig sessions --igrep deploy --igrep rollback --grep-mode all --format md
 
