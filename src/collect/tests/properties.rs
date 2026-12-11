@@ -11,7 +11,7 @@ use serde_json::{Value, json};
 use super::{ALL, Root, masking};
 use crate::collect::kinds::{Prompts, Records, Types};
 use crate::collect::mask::Mask;
-use crate::collect::{Corpus, Reading, collect};
+use crate::collect::{Around, Corpus, Reading, collect};
 use crate::filter::{Query, patterns};
 use crate::record::{Record as _, Session, Turn};
 use crate::render::html::{self, Masking};
@@ -261,7 +261,7 @@ fn around_adds_only_context_and_lists_each_record_once() -> TestResult {
                 .collect()
         };
         let plain = run(None)?;
-        let wide = run(Some(around))?;
+        let wide = run(Some(Around::Records(around)))?;
         check_eq(
             &uuids(&wide.records, true),
             &uuids(&plain.records, true),

@@ -10,7 +10,7 @@ use std::collections::{HashMap, HashSet};
 use super::excerpt::excerpt;
 use super::kinds::{Records, touch};
 use super::mask::{Draft, Mask, Title};
-use super::{Pick, Reading, Select, Spot, Started};
+use super::{Around, Pick, Reading, Select, Spot, Started, TurnsNear};
 use jiff::Timestamp;
 use regex::Regex;
 
@@ -281,6 +281,10 @@ enum Keeper<T> {
     /// For `sessions --grep`: every record the other filters let through,
     /// and each the including patterns matched.
     Tally(Vec<Mention>),
+    /// With `--around-turns`, every record the other filters let through,
+    /// each match marked, for `seal_all` to keep the turns near a match
+    /// once `--final` and `--superseded` are known.
+    Turns,
     /// Each match, and with `--around-records`, the records next to it.
     Window(Window<T>),
 }
@@ -410,18 +414,23 @@ where
     fn mentions(self) -> Option<Vec<Mention>> {
         match self {
             Self::Tally(found) => Some(found),
-            Self::Window(_) => None,
+            Self::Window(_) | Self::Turns => None,
         }
     }
 
     /// The keeper `reading` asks for.
-    fn new(reading: Reading) -> Self {
+    const fn new(reading: Reading) -> Self {
         if reading.mentions.is_some() {
             return Self::Tally(Vec::new());
         }
+        let around = match reading.around {
+            Some(Around::Turns(_)) => return Self::Turns,
+            Some(Around::Records(records)) => records,
+            None => 0,
+        };
         Self::Window(Window {
             after: 0,
-            around: reading.around.unwrap_or_default(),
+            around,
             before: VecDeque::new(),
         })
     }
@@ -447,6 +456,20 @@ where
             Self::Window(ref mut window) => {
                 window.offer(kept, drafted, verdict, response, query, lines);
             }
+            Self::Turns => {
+                let (block, mut draft) = drafted;
+                match verdict {
+                    Verdict::Hit => {
+                        list_lines(&mut draft, query, lines);
+                        kept.keep(None, (block, draft), response);
+                    }
+                    Verdict::Near => {
+                        draft.mark_context();
+                        kept.keep(None, (block, draft), response);
+                    }
+                    Verdict::Out => {}
+                }
+            }
         }
     }
 }
@@ -470,10 +493,7 @@ where
     ) {
         match verdict {
             Verdict::Hit => {
-                if let Some(context) = lines {
-                    let found = excerpt(&draft.record().grep_fields(), &query.grep, context);
-                    *draft.matches_mut() = found;
-                }
+                list_lines(&mut draft, query, lines);
                 let at = kept.drafts.len();
                 kept.keep(None, (block, draft), response);
                 for (offset, (earlier, context, of)) in
@@ -501,6 +521,18 @@ where
             }
             Verdict::Near | Verdict::Out => {}
         }
+    }
+}
+
+/// Lists in `draft` the lines `--grep` in `query` matched, with `lines`
+/// around each, when `lines` asks for them.
+fn list_lines<T>(draft: &mut Draft<T>, query: &Query, lines: Option<usize>)
+where
+    T: Select,
+{
+    if let Some(context) = lines {
+        let found = excerpt(&draft.record().grep_fields(), &query.grep, context);
+        *draft.matches_mut() = found;
     }
 }
 
@@ -641,13 +673,16 @@ fn later(last: Option<Stamp>, entry: &Entry, query: &Query) -> Option<Stamp> {
 /// The records of `drafts`, given what their calls came to and marked
 /// superseded where `picker`, which has now seen the whole file, says so,
 /// then masked and given the title. A prompt `--superseded` in `query`
-/// leaves out is dropped here, as only now is it known.
+/// leaves out is dropped here, as only now is it known, and so is a reply
+/// `--final` leaves out. With `--around-turns` in `around`, only the
+/// records of the turns at most that many away from a match left after
+/// them stay.
 fn seal_all<P>(
     kept: Kept<P::Record>,
     picker: &P,
     query: &Query,
     mask: &Mask,
-    title: &Title<'_>,
+    (title, around): (&Title<'_>, Option<Around>),
 ) -> Vec<(usize, P::Record)>
 where
     P: Pick,
@@ -687,6 +722,16 @@ where
             continue;
         }
         sealed.push((block, mask.seal(draft, title)));
+    }
+    if let Some(Around::Turns(turns)) = around {
+        let near = TurnsNear::new(
+            sealed
+                .iter()
+                .filter(|pair| pair.1.matched())
+                .map(|pair| pair.1.head().turn),
+            turns,
+        );
+        sealed.retain(|pair| near.holds(pair.1.head().turn));
     }
     sealed
 }
@@ -842,7 +887,7 @@ where
         masked: file.parent.is_none().then_some(&title_masked),
         text: &masked_title,
     };
-    let records = seal_all(kept, &picker, query, mask, &sealing);
+    let records = seal_all(kept, &picker, query, mask, (&sealing, reading.around));
     let stats = lines.stats();
     Ok(Read {
         cwd,

@@ -14,7 +14,7 @@ use tempfile::TempDir;
 use super::excerpt::excerpt;
 use super::kinds::{Prompts, Records, Types};
 use super::mask::Mask;
-use super::{Reading, collect};
+use super::{Reading, TurnsNear, collect};
 use crate::filter::{Filter, Query, patterns};
 use crate::record::{FirstMatch, Record as _, Turn};
 use crate::redact::ExtraMasks;
@@ -585,6 +585,21 @@ fn a_resumed_copy_s_first_match_is_one_of_its_own() -> TestResult {
         ],
         "first matches",
     )?;
+    Ok(())
+}
+
+#[test]
+fn turns_near_holds_the_turns_at_most_that_far_from_a_match() -> TestResult {
+    for (matched, around, want) in [
+        (vec![3, 3, 7], 1, vec![2, 3, 4, 6, 7, 8]),
+        (vec![0], 2, vec![0, 1, 2]),
+        (vec![5], 0, vec![5]),
+        (Vec::new(), 3, Vec::new()),
+    ] {
+        let near = TurnsNear::new(matched.clone(), around);
+        let held: Vec<usize> = (0..10).filter(|&turn| near.holds(turn)).collect();
+        check_eq(&held, &want, &format!("{matched:?} {around}"))?;
+    }
     Ok(())
 }
 

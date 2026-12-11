@@ -285,8 +285,9 @@ pub struct Search {
     /// --by grep`; empty otherwise. Not written.
     #[serde(skip)]
     pub hits: Vec<usize>,
-    /// Whether `--grep` matched the record: `false` for one `--around-records`
-    /// adds next to a match, `true` otherwise.
+    /// Whether `--grep` matched the record: `false` for one
+    /// `--around-records` or `--around-turns` adds next to a match, `true`
+    /// otherwise.
     pub matched: bool,
     /// The lines `--grep` matched and, with `--around-lines`, those around
     /// them, in order: in JSON and JSON Lines whenever a pattern without a
@@ -378,8 +379,8 @@ pub trait Record {
         all.merge(self.own_masked());
         all
     }
-    /// Whether `--grep` matched the record, rather than `--around-records` adding
-    /// it as context.
+    /// Whether `--grep` matched the record, rather than `--around-records`
+    /// or `--around-turns` adding it as context.
     fn matched(&self) -> bool {
         self.search().matched
     }

@@ -8,6 +8,13 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- `records --around-turns N` lists the records of each turn with a match
+  of `--grep` or `--igrep`, and of the N turns before and after it, as
+  context. Unlike `--around-records`, it goes with `--final` and
+  `--superseded`, whose matches pick the turns, and with `--turn`.
+
 ### Changed
 
 - `records --around` is now `--around-records`, which names what it

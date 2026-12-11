@@ -8,7 +8,7 @@ use serde::Serialize;
 
 use crate::classify::human::FILTER_VERSION;
 use crate::collect::kinds::{Prompts, Records, Types};
-use crate::collect::{Corpus, Pick, Select as _, collect};
+use crate::collect::{Around, Corpus, Pick, Select as _, collect};
 use crate::config::{Config, Format, MaskReport, OnSkip, SessionSort, Shared, VersionFormat};
 use crate::failure::Failure;
 use crate::record::{Cuts, Group, Record, Session};
@@ -313,10 +313,9 @@ where
             .sort_by_key(|session| Reverse(session.match_count));
     }
     if let Some(limit) = shared.limit {
-        let around = shared.reading.around.unwrap_or_default();
         corpus
             .records
-            .truncate(limit_end(&corpus.records, limit, around));
+            .truncate(limit_end(&corpus.records, limit, shared.reading.around));
         corpus.sessions.truncate(limit);
     }
     // Sorting and joining compared instants; only the offset written, and
@@ -341,10 +340,11 @@ where
 }
 
 /// How many of `records` `--limit` keeps: those up to the `limit`-th that
-/// matched, and after it, up to `around` records of context from its file,
-/// which `--around-records` added after it. Without `--around-records` every record
-/// matched, so this is `limit`.
-fn limit_end<T>(records: &[T], limit: usize, around: usize) -> usize
+/// matched, and after it, the context from its file `around` added after
+/// it: up to that many records, or the rest of the turns near it. Without
+/// `--around-records` or `--around-turns` every record matched, so this is
+/// `limit`.
+fn limit_end<T>(records: &[T], limit: usize, around: Option<Around>) -> usize
 where
     T: Record,
 {
@@ -363,18 +363,32 @@ where
     records.len()
 }
 
-/// Where the context after `matched`, at `index`, ends: after up to
-/// `around` records that did not match, from the same file.
-fn context_end<T>(records: &[T], index: usize, matched: &T, around: usize) -> usize
+/// Where the context after `matched`, at `index`, ends: after the records
+/// from the same file that `around` keeps, those that did not match up to
+/// the next match with `--around-records`, and every record of the turns
+/// near `matched` with `--around-turns`.
+fn context_end<T>(records: &[T], index: usize, matched: &T, around: Option<Around>) -> usize
 where
     T: Record,
 {
-    let following = records
+    let same_file = records
         .iter()
         .skip(index.saturating_add(1))
-        .take(around)
-        .take_while(|record| !record.matched() && record.source().file == matched.source().file)
-        .count();
+        .take_while(|record| record.source().file == matched.source().file);
+    let following = match around {
+        // The turns kept are whole, a match in them too.
+        Some(Around::Turns(turns)) => {
+            let last = matched.head().turn.saturating_add(turns);
+            same_file
+                .take_while(|record| record.head().turn <= last)
+                .count()
+        }
+        Some(Around::Records(count)) => same_file
+            .take_while(|record| !record.matched())
+            .take(count)
+            .count(),
+        None => 0,
+    };
     index.saturating_add(1).saturating_add(following)
 }
 

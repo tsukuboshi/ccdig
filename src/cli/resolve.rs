@@ -11,9 +11,9 @@ use super::args::{
 };
 use super::environment::Environment;
 use super::values::{self, Values};
-use crate::collect::Reading;
 use crate::collect::kinds::Types;
 use crate::collect::mask::Mask;
+use crate::collect::{Around, Reading};
 use crate::config::{Config, Format, SessionSort, Shared};
 use crate::failure::Failure;
 use crate::filter::{Filter, GrepMode, Query, names_a_path, patterns, turn_ranges};
@@ -68,8 +68,9 @@ struct CallFlags {
 /// The kind-specific filters, empty for `sessions`.
 #[derive(Default)]
 struct Narrowing {
-    /// `--around-records`: how many records around each match to keep.
-    around: Option<usize>,
+    /// `--around-records` or `--around-turns`: what to keep around each
+    /// match.
+    around: Option<Around>,
     /// `--around-lines`: how many lines around each matched line to list.
     context: Option<usize>,
     /// How many lines around each matched line a search lists without
@@ -116,6 +117,8 @@ struct RecordsFlags {
     activity: Activity,
     /// `--around-records`.
     around: Option<usize>,
+    /// `--around-turns`.
+    around_turns: Option<usize>,
     /// The shared flags, given before and after the subcommand.
     common: Common,
     /// `--around-lines`.
@@ -222,9 +225,14 @@ impl Flags {
         let grep = patterns(&self.common.grep, &self.common.igrep)?;
         let finds = !grep.include.is_empty();
         let (record_mode, sessions_all) = grep_modes(self.common.grep_mode, &narrowing, finds)?;
-        if narrowing.around.is_some() && !finds {
+        if let Some(around) = narrowing.around
+            && !finds
+        {
             return Err(Failure::AroundNeedsGrep {
-                flag: "--around-records",
+                flag: match around {
+                    Around::Records(_) => "--around-records",
+                    Around::Turns(_) => "--around-turns",
+                },
             });
         }
         if narrowing.context.is_some() && !finds {
@@ -849,6 +857,7 @@ pub fn resolve(
         Command::Records {
             activity,
             around,
+            around_turns,
             common: later,
             context,
             final_reply,
@@ -863,6 +872,7 @@ pub fn resolve(
             RecordsFlags {
                 activity,
                 around,
+                around_turns,
                 common: earlier.merged(later),
                 context,
                 final_reply,
@@ -964,7 +974,8 @@ fn digest_config(
 fn records_config(given: RecordsFlags, environment: &Environment) -> Result<Config, Failure> {
     let RecordsFlags {
         activity,
-        around,
+        around: records_around,
+        around_turns,
         common,
         context,
         final_reply,
@@ -977,10 +988,20 @@ fn records_config(given: RecordsFlags, environment: &Environment) -> Result<Conf
         turns: turn_values,
     } = given;
     let turns = turn_ranges(turn_values)?;
-    if around.is_some_and(|records| records > 0) && prompted.superseded.is_some() {
+    let around = match (records_around, around_turns) {
+        (Some(_), Some(_)) => return Err(Failure::AroundRecordsWithTurns),
+        (Some(records), None) => Some(Around::Records(records)),
+        (None, Some(count)) => Some(Around::Turns(count)),
+        (None, None) => None,
+    };
+    let around_records = match around {
+        Some(Around::Records(records)) => records,
+        Some(Around::Turns(_)) | None => 0,
+    };
+    if around_records > 0 && prompted.superseded.is_some() {
         return Err(Failure::SupersededWithAround);
     }
-    if around.is_some_and(|records| records > 0) && final_reply.is_some() {
+    if around_records > 0 && final_reply.is_some() {
         return Err(Failure::FinalWithAround);
     }
     // Only when the kinds are the default, which a search may not

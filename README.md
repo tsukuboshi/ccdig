@@ -113,6 +113,10 @@ ccdig sessions --project . --started-since 2026-10-05 --started-until 2026-10-11
 # In the session found, the records that matched and 2 before and after
 ccdig records --session b799 --igrep deploy --around-records 2 --format md
 
+# The turns where the final replies mention "deploy", and 1 turn before and after
+ccdig records --session b799 --type prompt,reply --final true --igrep deploy \
+  --around-turns 1 --format md
+
 # Of a long reply, only the lines that matched and 1 line around each
 ccdig records --type reply --igrep deploy --around-lines 1 --format md
 
@@ -293,7 +297,7 @@ ccdig records --kind plan --fields session_title,approved,text | jq 'select(.app
 
 | Command | Lists | Own options |
 | --- | --- | --- |
-| `records` | One record per prompt, reply, tool call, tool result, summary, or thinking block, of the kinds `--type` picks, in the order they were written | `--type`, `--tool`, `--touched`, `--status`, `--denial`, `--skill`, `--kind`, `--superseded`, `--subagents`, `--turn`, `--around-records`, `--around-lines`, `--format`, `--fields`, `--message-chars`, `--tool-chars`, `--no-preview` |
+| `records` | One record per prompt, reply, tool call, tool result, summary, or thinking block, of the kinds `--type` picks, in the order they were written | `--type`, `--tool`, `--touched`, `--status`, `--denial`, `--skill`, `--kind`, `--superseded`, `--subagents`, `--turn`, `--around-records`, `--around-turns`, `--around-lines`, `--format`, `--fields`, `--message-chars`, `--tool-chars`, `--no-preview` |
 | `sessions` | One record per session with a selected prompt | `--type`, `--subagents`, `--touched`, `--tool`, `--started-since`, `--started-until`, `--format`, `--fields`, `--sort`, `--pastes` |
 | `stats` | One record per group of the records `records` would list, by the keys `--by` names | `--by`, `--min-count`, `--type`, `--tool`, `--touched`, `--status`, `--denial`, `--skill`, `--kind`, `--superseded`, `--subagents`, `--format`, `--fields`, `--sort` |
 | `digest` | A size-capped Markdown digest of the prompts | `--kind`, `--superseded`, `--max-prompt-chars`, `--max-session-chars` |
@@ -405,6 +409,12 @@ Nine options apply to some kinds only:
   filter, from the same file. They have `matched` false, and in Markdown
   `(context)` after their kind. A record a `!` pattern leaves out is not
   listed as context either. It needs a pattern without a leading `!`.
+- `--around-turns N` also lists the records of each turn with a record
+  `--grep` or `--igrep` matched, and of the N turns before and after it,
+  as `--around-records` does with records. The turns are those of the
+  matches `--final` and `--superseded` keep, and `--turn` still applies.
+  A sub-agent's records are all of turn 0, so a match there lists its
+  whole transcript. It cannot go with `--around-records`.
 
 Four options shape the output:
 
@@ -607,7 +617,7 @@ ccdig stats --type prompt --kind text --igrep 'commit' --igrep '^continue' --by 
   out the columns of `usage` and `duration_ms` when they are `null` on
   every line, as `usage` is with `--by tool`. JSON and JSON Lines write
   them all the same.
-- `--around-records`, `--around-lines`, `--message-chars`, and `--tool-chars`
+- `--around-records`, `--around-turns`, `--around-lines`, `--message-chars`, and `--tool-chars`
   are errors, as they would change what is counted. So are `--by subagent`
   and `--by subagent_type` without `--subagents`, which leaves out every
   sub-agent's record.
@@ -733,7 +743,7 @@ masked; the Masking section lists the rules.
 
 ### Output
 
-`--limit N` prints the first N records. With `--around-records`, it counts the
+`--limit N` prints the first N records. With `--around-records` or `--around-turns`, it counts the
 records that matched and keeps the context after the last of them. With
 `stats`, it keeps the first N groups.
 `--format` belongs to each command; see Commands.
@@ -873,7 +883,7 @@ the first four `Prompt`, an `answer` `Answer`, and a `plan` `Plan`.
   prompt and a sub-agent's, and a leading `!` leaves turns out.
 - A reply that is only `No response requested.`, which Claude Code writes
   with the model `<synthetic>` when a turn wants no reply, is left out.
-- `matched` is `false` for a record `--around-records` lists next to a match, and
+- `matched` is `false` for a record `--around-records` or `--around-turns` lists next to a match, and
   `true` for every other record.
 - `matches` lists, with `--around-lines`, the lines `--grep` or `--igrep`
   matched and those around them, in order: `field` is the text the line is

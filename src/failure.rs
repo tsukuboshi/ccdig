@@ -5,13 +5,17 @@ use std::io;
 /// An error that stops a command. The message is printed after `ccdig: `.
 #[derive(Debug, thiserror::Error)]
 pub enum Failure {
-    /// `--around-records` or `--around-lines` is given without a pattern
-    /// for it to find.
+    /// `--around-records`, `--around-turns`, or `--around-lines` is given
+    /// without a pattern for it to find.
     #[error("{flag} needs --grep or --igrep with a pattern that does not start with !")]
     AroundNeedsGrep {
         /// The flag.
         flag: &'static str,
     },
+    /// `--around-records` and `--around-turns` are both given, which keep
+    /// context in two ways.
+    #[error("--around-records cannot be used with --around-turns")]
+    AroundRecordsWithTurns,
     /// `stats --by grep` is given without a pattern to group by.
     #[error("--by grep needs --grep or --igrep with a pattern that does not start with !")]
     ByGrepNeedsGrep,

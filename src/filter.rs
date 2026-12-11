@@ -58,7 +58,8 @@ pub enum Verdict {
     /// was given without a leading `!`.
     Hit,
     /// It passes every filter but that no including pattern matched it,
-    /// so `--around-records` can keep it next to a match.
+    /// so `--around-records` or `--around-turns` can keep it next to a
+    /// match.
     Near,
     /// A filter other than the including patterns left it out.
     Out,

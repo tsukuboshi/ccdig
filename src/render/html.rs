@@ -307,8 +307,8 @@ impl Writer<'_> {
     }
 
     /// The record at `at` in an article named by its `id`, under a heading
-    /// with its time, its turn, and its label, faded when `--around-records` added
-    /// it as context. A call is folded under its heading.
+    /// with its time, its turn, and its label, faded when `--around-records`
+    /// or `--around-turns` added it as context. A call is folded under its heading.
     fn item(&self, page: &mut Page, at: (usize, usize)) -> Result<(), Failure> {
         let Some(item) = self
             .view

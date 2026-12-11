@@ -107,6 +107,10 @@ ccdig sessions --project . --started-since 2026-10-05 --started-until 2026-10-11
 # 当たりを付けたセッションで、一致したレコードと前後 2 件を読む
 ccdig records --session b799 --igrep deploy --around-records 2 --format md
 
+# 最後の返答が deploy に触れたターンと、その前後 1 ターンを読む
+ccdig records --session b799 --type prompt,reply --final true --igrep deploy \
+  --around-turns 1 --format md
+
 # 長い返答は、一致した行と前後 1 行だけを読む
 ccdig records --type reply --igrep deploy --around-lines 1 --format md
 
@@ -265,7 +269,7 @@ ccdig records --kind plan --fields session_title,approved,text | jq 'select(.app
 
 | コマンド | 出すもの | 専用のオプション |
 | --- | --- | --- |
-| `records` | `--type` で選んだ種類の依頼文・返答・ツールの呼び出し・ツールの結果・要約・思考ブロック 1 件につき 1 レコード。書かれた順に並ぶ | `--type`, `--tool`, `--touched`, `--status`, `--denial`, `--skill`, `--kind`, `--superseded`, `--subagents`, `--turn`, `--around-records`, `--around-lines`, `--format`, `--fields`, `--message-chars`, `--tool-chars`, `--no-preview` |
+| `records` | `--type` で選んだ種類の依頼文・返答・ツールの呼び出し・ツールの結果・要約・思考ブロック 1 件につき 1 レコード。書かれた順に並ぶ | `--type`, `--tool`, `--touched`, `--status`, `--denial`, `--skill`, `--kind`, `--superseded`, `--subagents`, `--turn`, `--around-records`, `--around-turns`, `--around-lines`, `--format`, `--fields`, `--message-chars`, `--tool-chars`, `--no-preview` |
 | `sessions` | 選ばれた依頼文を含むセッション 1 つにつき 1 レコード | `--type`, `--subagents`, `--touched`, `--tool`, `--started-since`, `--started-until`, `--format`, `--fields`, `--sort`, `--pastes` |
 | `stats` | `records` が出すレコードを `--by` のキーでまとめたグループ 1 つにつき 1 レコード | `--by`, `--min-count`, `--type`, `--tool`, `--touched`, `--status`, `--denial`, `--skill`, `--kind`, `--superseded`, `--subagents`, `--format`, `--fields`, `--sort` |
 | `digest` | サイズ上限付きの、依頼文の Markdown ダイジェスト | `--kind`, `--superseded`, `--max-prompt-chars`, `--max-session-chars` |
@@ -370,6 +374,12 @@ Claude Code は多くの思考ブロックで署名だけを残し、本文を�
   レコードです。これらは `matched` が false で、Markdown では種類の後に
   `(context)` が付きます。`!` 付きのパターンで除いたレコードは、前後の
   レコードとしても出ません。`!` で始まらないパターンが必要です。
+- `--around-turns N` は、`--grep` か `--igrep` に一致したレコードがある
+  ターンと、その前後 N ターンのレコードも出します。`--around-records` の
+  レコードの代わりにターンで数えます。ターンは `--final` と `--superseded`
+  が残した一致で決まり、`--turn` も効きます。サブエージェントのレコードは
+  すべてターン 0 なので、そこで一致すると記録全体が出ます。
+  `--around-records` とは併用できません。
 
 次の 4 つのオプションは出力の形を決めます。
 
@@ -564,7 +574,7 @@ ccdig stats --type prompt --kind text --igrep 'commit' --igrep '^continue' --by 
 - Markdown と HTML は、`Chars` が何を数えたかを表の上に書き、`usage` と
   `duration_ms` が全行 `null` のとき（`--by tool` の `usage` など）は、その列を
   省きます。JSON と JSON Lines は省かずに書きます。
-- `--around-records`・`--around-lines`・`--message-chars`・`--tool-chars` は、
+- `--around-records`・`--around-turns`・`--around-lines`・`--message-chars`・`--tool-chars` は、
   数える対象が変わってしまうのでエラーです。`--subagents` の無い
   `--by subagent` と `--by subagent_type` も、サブエージェントのレコードが
   すべて外れるのでエラーです。
@@ -689,7 +699,7 @@ ccdig digest --kind text --since 2026-11-16 --session '!current'
 
 ### 出力の指定
 
-`--limit N` は先頭 N 件のレコードを出します。`--around-records` を付けたときは、
+`--limit N` は先頭 N 件のレコードを出します。`--around-records` か `--around-turns` を付けたときは、
 一致したレコードを N 件数え、最後に一致したレコードの後ろの文脈も残します。
 `stats` では先頭 N グループを残します。
 `--format` はコマンドごとに違います。「コマンド」の節を参照してください。
@@ -823,7 +833,7 @@ Markdown と HTML の見出しは、最初の 4 つが `Prompt`、`answer` が `
   サブエージェントのレコードを残し、先頭の `!` はそのターンを除きます。
 - ターンが返答を求めないときに Claude Code がモデル `<synthetic>` として書く
   `No response requested.` だけの返答は除きます。
-- `matched` は、`--around-records` が一致の前後に出したレコードでは `false`、
+- `matched` は、`--around-records` か `--around-turns` が一致の前後に出したレコードでは `false`、
   それ以外のレコードでは `true` です。
 - `matches` は、`--around-lines` を付けたとき、`--grep` か `--igrep` に一致した
   行とその前後の行を順に並べます。`field` はその行がある文字列で、呼び出し

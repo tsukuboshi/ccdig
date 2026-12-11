@@ -285,6 +285,17 @@ pub enum Command {
             display_order = 11
         )]
         around: Option<usize>,
+        /// Also list the records of the turns of each record --grep or
+        /// --igrep matched, and of this many turns before and after them,
+        /// of the types --type picks and in the same file, with `matched`
+        /// false; the matches are those --final and --superseded keep.
+        #[arg(
+            long = "around-turns",
+            value_name = "N",
+            help_heading = "Records",
+            display_order = 13
+        )]
+        around_turns: Option<usize>,
         /// The shared flags.
         #[command(flatten)]
         common: Common,

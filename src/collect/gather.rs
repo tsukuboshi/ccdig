@@ -10,7 +10,7 @@ use super::mask::Mask;
 use regex::Regex;
 
 use super::read::{Mention, Opening, Spent, Touches};
-use super::{Corpus, Reading, Select};
+use super::{Around, Corpus, Reading, Select, TurnsNear};
 use crate::classify::human::HARNESS_MODEL;
 use crate::filter::Filter;
 use crate::record::{AGENT, FIRST_MATCH_CHARS, Record, Session};
@@ -49,8 +49,9 @@ pub struct FileRecords<'file, T> {
 /// Keeps each record once across sessions, in session order, and builds
 /// the session records. A resumed or forked session starts with a copy of
 /// earlier entries, IDs included; the first session in order wins. A
-/// record `--around-records` kept as context goes too when no match it is within
-/// `reading.around` records of is left in its file. The note of a cut
+/// record `--around-records` or `--around-turns` kept as context goes too
+/// when no match it is as near as `reading.around` keeps is left in its
+/// file. The note of a cut
 /// first match is in `reading.lang`, and `first_prompt` folds each paste
 /// unless `reading.keep_pastes`.
 pub fn gather<T>(
@@ -91,7 +92,7 @@ where
                 key.0.is_empty() || (!seen.contains(&key) && here.insert(key))
             })
             .collect();
-        let near = near_a_match(&session.records, &fresh, reading.around.unwrap_or_default());
+        let near = near_a_match(&session.records, &fresh, reading.around);
         let kept: Vec<T> = session
             .records
             .into_iter()
@@ -284,11 +285,12 @@ fn covers(mentions: &[Mention], patterns: usize) -> bool {
     })
 }
 
-/// For each of `records`, whether a match that is `fresh` is at most
-/// `around` records away, looking both ways in one pass each. The records
-/// of a file are its matches and the context `Window` kept around them, so
-/// a record of context is within `around` of the match it was kept for.
-fn near_a_match<T>(records: &[(usize, T)], fresh: &[bool], around: usize) -> Vec<bool>
+/// For each of `records`, whether a match that is `fresh` is as near as
+/// `around` keeps context: at most that many records away, or that many
+/// turns. The records of a file are its matches and the context kept
+/// around them, so a record of context is that near the match it was kept
+/// for.
+fn near_a_match<T>(records: &[(usize, T)], fresh: &[bool], around: Option<Around>) -> Vec<bool>
 where
     T: Record,
 {
@@ -297,6 +299,24 @@ where
         .zip(fresh)
         .map(|(pair, &is_fresh)| is_fresh && pair.1.matched())
         .collect();
+    let within = match around {
+        Some(Around::Turns(turns)) => {
+            let near = TurnsNear::new(
+                records
+                    .iter()
+                    .zip(&hits)
+                    .filter(|&(_, &hit)| hit)
+                    .map(|(pair, _)| pair.1.head().turn),
+                turns,
+            );
+            return records
+                .iter()
+                .map(|pair| near.holds(pair.1.head().turn))
+                .collect();
+        }
+        Some(Around::Records(count)) => count,
+        None => 0,
+    };
     let mut near = vec![false; hits.len()];
     // How far the last match is, in the direction of the pass.
     let mut pass = |index: usize, since: &mut Option<usize>| {
@@ -305,7 +325,7 @@ where
         } else {
             *since = since.map(|count| count.saturating_add(1));
         }
-        if since.is_some_and(|count| count <= around)
+        if since.is_some_and(|count| count <= within)
             && let Some(slot) = near.get_mut(index)
         {
             *slot = true;

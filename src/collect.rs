@@ -10,6 +10,7 @@ pub mod mask;
 mod read;
 
 use alloc::borrow::Cow;
+use alloc::collections::BTreeSet;
 use core::mem;
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
@@ -44,6 +45,46 @@ pub struct Corpus<T> {
     pub warnings: Vec<String>,
 }
 
+/// What a search keeps next to each match, as context.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum Around {
+    /// With `--around-records`, this many records before and after it.
+    Records(usize),
+    /// With `--around-turns`, the records of its turn and of this many
+    /// turns before and after it.
+    Turns(usize),
+}
+
+/// The turns `--around-turns` keeps: those at most `around` turns from a
+/// turn with a match.
+struct TurnsNear {
+    /// How many turns away from a match a turn is kept.
+    around: usize,
+    /// The turns with a match.
+    matched: BTreeSet<usize>,
+}
+
+impl TurnsNear {
+    /// Whether `turn` is at most `around` turns from a turn with a match.
+    fn holds(&self, turn: usize) -> bool {
+        self.matched
+            .range(turn.saturating_sub(self.around)..=turn.saturating_add(self.around))
+            .next()
+            .is_some()
+    }
+
+    /// The turns near those of `matched`, at most `around` turns away.
+    fn new<I>(matched: I, around: usize) -> Self
+    where
+        I: IntoIterator<Item = usize>,
+    {
+        Self {
+            around,
+            matched: matched.into_iter().collect(),
+        }
+    }
+}
+
 /// How to read the transcripts, besides which records to pick and keep.
 #[derive(Clone, Copy, Debug, Default)]
 #[expect(
@@ -51,9 +92,9 @@ pub struct Corpus<T> {
     reason = "each bool turns on one thing to read, apart from the others"
 )]
 pub struct Reading {
-    /// With `--around-records`, how many records before and after a record
-    /// `--grep` matched to keep as context.
-    pub around: Option<usize>,
+    /// With `--around-records` or `--around-turns`, what to keep next to
+    /// a record `--grep` matched, as context.
+    pub around: Option<Around>,
     /// The kinds of record, besides those picked, whose matches of the
     /// including patterns to count, for the note that says a search would
     /// find more with `--type`; `None` not to count any.

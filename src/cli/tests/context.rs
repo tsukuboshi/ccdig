@@ -165,7 +165,11 @@ fn around_lines_stands_under_records_next_to_around_records() -> TestResult {
         .take_while(|line| line.is_empty() || line.starts_with(' '))
         .collect();
     let records = lines.join("\n");
-    for flag in ["--around-records <N>", "--around-lines <N>"] {
+    for flag in [
+        "--around-records <N>",
+        "--around-turns <N>",
+        "--around-lines <N>",
+    ] {
         check_eq(&records.contains(flag), &true, &help)?;
     }
     Ok(())
