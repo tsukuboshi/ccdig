@@ -192,7 +192,7 @@ secrets masked by default. List the names of customers and repositories
 in a file, and they read as labels such as `［repo1］`, while
 `--mask-report` writes what was masked, and how many times, on stderr, so
 a log can be checked and shown outside the team as it is. `--no-mask`
-prints the log as it was written, and `--mask-report values` each value
+prints the log as it was written, and `--reveal-masked` each value
 masked, to compare on your own terminal with what masking hid; never
 pass either on, nor run them inside Claude Code, whose transcript would
 keep them. A PR can be given a digest of the prompts on its branch as
@@ -222,7 +222,7 @@ ccdig records --session 1a2b --format md --no-mask
 
 # Each value the masks hid, the git email too, on stderr alone; run it on
 # your own terminal, not inside Claude Code, and never pass it on
-ccdig records --session 1a2b --mask git-email --mask-report values > /dev/null
+ccdig records --session 1a2b --mask git-email --reveal-masked > /dev/null
 
 # The prompts on the branch feature/login, as a digest to attach to a PR
 ccdig digest --branch feature/login
@@ -798,7 +798,8 @@ masked; the Masking section lists the rules.
 | --- | --- |
 | `--mask` | Adds masks, comma-separated or repeated: `aws-account`, `aws-profile`, `email`, `git-name`, `git-email`, `git-user`, `ip`, and `user`; with a leading `!`, leaves out the built-in rule of that name, as in `'!credential-assignment'` |
 | `--mask-values` | Masks the values in a JSON object of labels to lists of values, or with a leading `@`, in a file. Repeatable |
-| `--mask-report` | Writes on stderr how many times each rule masked something, as `text` or `json`, or with `values`, each value masked too |
+| `--mask-report` | Writes on stderr how many times each rule masked something, as `text` or `json` |
+| `--reveal-masked` | Also writes on stderr each value masked, as `text` without `--mask-report`; it shows the secrets, so do not share it, nor run it inside Claude Code |
 | `--no-mask` | Turns all masking off. Cannot be combined with `--mask` or `--mask-values` |
 | `--forbid` | Writes nothing and ends with status 1 when the masked output still matches this regular expression, as written or before its format escapes it, and says on stderr how often each pattern matched and its first match; repeatable, or with a leading `@`, one pattern a line from a file |
 
@@ -1450,9 +1451,10 @@ ccdig: masked 3 by github-token, 2 by values/repo, 1 by email
 {"masked":{"github-token":3,"values/repo":2,"email":1}}
 ```
 
-`--mask-report values` writes the `text` line, then a line for each value
-masked, most first, so you can see on your own terminal whether a mask
-hides more than it should, such as `git-name` in repository URLs:
+`--reveal-masked` adds each value masked, most first, so you can see on
+your own terminal whether a mask hides more than it should, such as
+`git-name` in repository URLs. With `text`, the default without
+`--mask-report`, a line follows for each value:
 
 ```text
 ccdig: masked 2 by values/repo, 1 by git-name
@@ -1460,10 +1462,16 @@ ccdig: masked 2 by values/repo: "acme-billing"
 ccdig: masked 1 by git-name: "alice"
 ```
 
+With `json`, the object holds them under `revealed`:
+
+```json
+{"masked":{"values/repo":2,"git-name":1},"revealed":{"values/repo":{"acme-billing":2},"git-name":{"alice":1}}}
+```
+
 - Records left out by a filter or `--limit` are not counted.
-- Only `values` writes the values themselves, quoted, with control
-  characters escaped, and only on stderr: the output and the top of an
-  HTML page stay as with `text`. The values are the secrets that were
+- Only `--reveal-masked` writes the values themselves, quoted in `text`,
+  with control characters escaped, and only on stderr: the output and the
+  top of an HTML page stay as without it. The values are the secrets that were
   masked, so do not share or log that output, and run it on your own
   terminal rather than inside Claude Code, whose transcript would keep
   them, quoted so a later mask of the same value can miss them.

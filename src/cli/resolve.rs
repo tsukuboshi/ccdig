@@ -14,7 +14,7 @@ use super::values::{self, Values};
 use crate::collect::kinds::Types;
 use crate::collect::mask::Mask;
 use crate::collect::{Around, Reading};
-use crate::config::{Config, Format, SessionSort, Shared};
+use crate::config::{Config, Format, MaskReport, SessionSort, Shared};
 use crate::failure::Failure;
 use crate::filter::{Filter, GrepMode, Query, names_a_path, patterns, turn_ranges};
 use crate::record::{Cuts, Kind, RECORD_KEYS, SESSION_KEYS, STATS_KEYS};
@@ -279,7 +279,7 @@ impl Flags {
             lang,
             limit: common.limit,
             mask,
-            mask_report: common.mask_report.map(Into::into),
+            mask_report: mask_report(&common),
             on_skip: common.on_skip.map_or_default(Into::into),
             query: Query {
                 branches: Filter::names(common.branches),
@@ -300,6 +300,7 @@ impl Flags {
                 ..Query::default()
             },
             reading,
+            reveal_masked: common.reveal_masked,
             root,
             run: Run {
                 since: common.since,
@@ -722,6 +723,15 @@ where
             }
         })
         .collect()
+}
+
+/// How `--mask-report` writes, as text when only `--reveal-masked` asks
+/// for a report.
+fn mask_report(common: &Common) -> Option<MaskReport> {
+    common
+        .mask_report
+        .map(Into::into)
+        .or_else(|| common.reveal_masked.then_some(MaskReport::Text))
 }
 
 /// Checks the digest limits and converts them.

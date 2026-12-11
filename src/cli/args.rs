@@ -755,8 +755,7 @@ pub struct Common {
     pub no_mask: bool,
     /// After the output, write on stderr how many times each rule masked
     /// something in the records printed, in all their fields as JSONL holds
-    /// them, as text or as one JSON object, or with values, each value
-    /// masked too, which shows the secrets.
+    /// them, as text or as one JSON object.
     #[arg(
         long,
         value_name = "FORMAT",
@@ -764,6 +763,12 @@ pub struct Common {
         display_order = 53
     )]
     pub mask_report: Option<MaskReport>,
+    /// Also write on stderr each value masked, with --mask-report, or as
+    /// text without it, to check on your own terminal what was masked; it
+    /// shows the secrets, so do not share it, nor run it inside Claude
+    /// Code, whose transcript would keep them.
+    #[arg(long, help_heading = "Masking", display_order = 53)]
+    pub reveal_masked: bool,
     /// Write nothing and end with status 1 when the masked output still
     /// matches this regular expression, as written or before its format
     /// escapes it, saying on stderr what matched; with a leading @, one
@@ -866,11 +871,6 @@ pub enum MaskReport {
     Json,
     /// `ccdig: masked N by rule, ...`.
     Text,
-    /// The text line, then `ccdig: masked N by rule: "value"` for each
-    /// value masked, to check on your own terminal what was masked; it
-    /// shows the secrets, so do not share it, nor run it inside Claude
-    /// Code, whose transcript would keep them.
-    Values,
 }
 
 /// What `--on-skip` does when a file or line cannot be read.
@@ -1108,6 +1108,7 @@ impl Common {
             no_mask: self.no_mask || later.no_mask,
             on_skip: later.on_skip.or(self.on_skip),
             projects: self.projects,
+            reveal_masked: self.reveal_masked || later.reveal_masked,
             root: later.root.or(self.root),
             sessions: self.sessions,
             since: later.since.or(self.since),
@@ -1169,7 +1170,6 @@ impl From<MaskReport> for config::MaskReport {
         match report {
             MaskReport::Json => Self::Json,
             MaskReport::Text => Self::Text,
-            MaskReport::Values => Self::Values,
         }
     }
 }

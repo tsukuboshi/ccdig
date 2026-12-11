@@ -181,7 +181,7 @@ ccdig records --project . --session '!current' --type reply --final true \
 1 セッションを会話の流れのまま Markdown にし、秘密情報を既定でマスクして渡せます。
 顧客名やリポジトリ名もファイルに書いておけば `［repo1］` のような表記に置き換わり、
 `--mask-report` で何をいくつマスクしたかを渡す前に確かめられるので、社外や別チームに見せるログもそのまま作れます。
-`--no-mask` は書かれたままのログを、`--mask-report values` はマスクした値を 1 つずつ出すので、マスクで何が隠れたかを手元の端末で見比べられます。どちらの出力も人に渡さず、トランスクリプトに残る Claude Code の中では実行しないでください。
+`--no-mask` は書かれたままのログを、`--reveal-masked` はマスクした値を 1 つずつ出すので、マスクで何が隠れたかを手元の端末で見比べられます。どちらの出力も人に渡さず、トランスクリプトに残る Claude Code の中では実行しないでください。
 PR のレビュアーにはブランチで絞った依頼文のダイジェストを作業の経緯として添えられ、別のタイムゾーンの相手には `--tz` で時刻を現地の表記にそろえて渡せます。
 
 `records --format html` は、同じレコードを 1 枚のページにし、ツール呼び出しをツール名・何をしたか・成否の 1 行に折りたたみます。
@@ -201,7 +201,7 @@ ccdig records --session 1a2b --format md --no-mask
 
 # git のメールアドレスも含め、マスクした値を stderr にだけ出す。
 # Claude Code の中ではなく手元の端末で実行し、人に渡さない
-ccdig records --session 1a2b --mask git-email --mask-report values > /dev/null
+ccdig records --session 1a2b --mask git-email --reveal-masked > /dev/null
 
 # ブランチ feature/login での依頼文を、PR に添えるダイジェストにする
 ccdig digest --branch feature/login
@@ -750,7 +750,8 @@ ccdig digest --kind text --since 2026-11-16 --session '!current'
 | --- | --- |
 | `--mask` | マスクを足す。カンマ区切りか繰り返しで、`aws-account`・`aws-profile`・`email`・`git-name`・`git-email`・`git-user`・`ip`・`user`。先頭に `!` を付けると、その名前の組み込みのルールを外す（`'!credential-assignment'` など） |
 | `--mask-values` | ラベルから値の一覧への JSON オブジェクト（先頭が `@` ならそのファイル）にある値をマスクする。繰り返し指定できる |
-| `--mask-report` | 各ルールが何回マスクしたかを、`text` か `json` で stderr に書く。`values` は伏せた値ごとの件数も書く |
+| `--mask-report` | 各ルールが何回マスクしたかを、`text` か `json` で stderr に書く |
+| `--reveal-masked` | 伏せた値ごとの件数も stderr に書く。`--mask-report` がなければ `text` で書く。秘密そのものを出すので、共有せず、Claude Code の中では実行しない |
 | `--no-mask` | マスクをすべて切る。`--mask` や `--mask-values` とは一緒に使えない |
 | `--forbid` | マスクした後の出力に、書き出す形のままか形式がエスケープする前の形でこの正規表現が一致すれば、何も書かずに終了コード 1 で止まり、パターンごとの一致数と最初の一致を stderr に書く。繰り返し指定でき、先頭が `@` ならファイルから 1 行 1 パターンで読む |
 
@@ -1370,9 +1371,10 @@ ccdig: masked 3 by github-token, 2 by values/repo, 1 by email
 {"masked":{"github-token":3,"values/repo":2,"email":1}}
 ```
 
-`--mask-report values` は、`text` の行に続けて、伏せた値ごとの件数を多い順に
-1 行ずつ書きます。リポジトリの URL の中の `git-name` のように、マスクが
-伏せすぎていないかを手元の端末で確かめられます。
+`--reveal-masked` は、伏せた値ごとの件数を多い順に書き足します。リポジトリの
+URL の中の `git-name` のように、マスクが伏せすぎていないかを手元の端末で
+確かめられます。`--mask-report` がないときの既定の `text` では、件数の行に
+続けて値ごとに 1 行書きます。
 
 ```text
 ccdig: masked 2 by values/repo, 1 by git-name
@@ -1380,10 +1382,16 @@ ccdig: masked 2 by values/repo: "acme-billing"
 ccdig: masked 1 by git-name: "alice"
 ```
 
+`json` では、同じオブジェクトの `revealed` に入れます。
+
+```json
+{"masked":{"values/repo":2,"git-name":1},"revealed":{"values/repo":{"acme-billing":2},"git-name":{"alice":1}}}
+```
+
 - 絞り込みや `--limit` で出力しなかったレコードは数えません。
-- 値そのものを書くのは `values` だけで、引用符で囲み、制御文字は
-  エスケープして stderr にだけ書きます。出力と HTML のページの先頭は
-  `text` のときと同じです。値は伏せた秘密そのものなので、この出力は
+- 値そのものを書くのは `--reveal-masked` だけで、`text` では引用符で囲み、
+  制御文字はエスケープして stderr にだけ書きます。出力と HTML のページの
+  先頭は付けないときと同じです。値は伏せた秘密そのものなので、この出力は
   共有したりログに残したりしないでください。また、Claude Code の中ではなく
   自分の端末で実行してください。Claude Code の中で実行すると値がトランスクリプトに
   引用された形で残り、後で同じ値をマスクしても一致しないことがあります。

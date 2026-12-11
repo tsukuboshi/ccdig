@@ -106,6 +106,12 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - `sessions --tool` is now `--touched-tool`, since it only narrows the
   calls `--touched` counts, unlike `records --tool`, which keeps the
   records of a tool. The old flag is unknown to `sessions`.
+- `--mask-report values` is gone. `--mask-report` takes `text` or
+  `json`, how to write, and the switch `--reveal-masked` adds each value
+  masked, the lines `values` wrote with `text`, which it is without
+  `--mask-report`, and `revealed`, the counts of each value by rule, with
+  `json`, as in
+  `{"masked":{"git-name":1},"revealed":{"git-name":{"alice":1}}}`.
 
 ## [0.1.1] - 2026-12-06
 

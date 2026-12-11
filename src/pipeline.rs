@@ -437,33 +437,52 @@ where
     index.saturating_add(1).saturating_add(following)
 }
 
-/// The `--mask-report` line for `total` in `format`, without a newline.
-fn mask_report(format: MaskReport, total: &Counts) -> Result<String, Failure> {
+/// The `--mask-report` lines for `total` in `format`, without a newline
+/// at the end, and with `reveal`, each value masked too.
+fn mask_report(format: MaskReport, reveal: bool, total: &Counts) -> Result<String, Failure> {
     let ranked = total.ranked();
     match format {
         MaskReport::Json => {
+            let mut report = serde_json::Map::new();
             let counts: serde_json::Map<String, serde_json::Value> = ranked
-                .into_iter()
-                .map(|(rule, count)| (rule, count.into()))
-                .collect();
-            serde_json::to_string(&serde_json::json!({ "masked": counts })).map_err(Failure::Json)
-        }
-        MaskReport::Values => {
-            let mut lines = vec![mask_report(MaskReport::Text, total)?];
-            lines.extend(
-                total.by_value().into_iter().map(|(rule, value, count)| {
-                    format!("ccdig: masked {count} by {rule}: {value:?}")
-                }),
-            );
-            Ok(lines.join("\n"))
-        }
-        MaskReport::Text if ranked.is_empty() => Ok("ccdig: masked nothing".to_owned()),
-        MaskReport::Text => {
-            let parts: Vec<String> = ranked
                 .iter()
-                .map(|&(ref rule, count)| format!("{count} by {rule}"))
+                .map(|&(ref rule, count)| (rule.clone(), count.into()))
                 .collect();
-            Ok(format!("ccdig: masked {}", parts.join(", ")))
+            report.insert("masked".to_owned(), counts.into());
+            if reveal {
+                let by_value = total.by_value();
+                let revealed: serde_json::Map<String, serde_json::Value> = ranked
+                    .iter()
+                    .map(|ranked_rule| {
+                        let rule = &ranked_rule.0;
+                        let values: serde_json::Map<String, serde_json::Value> = by_value
+                            .iter()
+                            .filter(|entry| entry.0 == *rule)
+                            .map(|&(_, ref value, times)| (value.clone(), times.into()))
+                            .collect();
+                        (rule.clone(), values.into())
+                    })
+                    .collect();
+                report.insert("revealed".to_owned(), revealed.into());
+            }
+            serde_json::to_string(&report).map_err(Failure::Json)
+        }
+        MaskReport::Text => {
+            let mut lines = vec![if ranked.is_empty() {
+                "ccdig: masked nothing".to_owned()
+            } else {
+                let parts: Vec<String> = ranked
+                    .iter()
+                    .map(|&(ref rule, count)| format!("{count} by {rule}"))
+                    .collect();
+                format!("ccdig: masked {}", parts.join(", "))
+            }];
+            if reveal {
+                lines.extend(total.by_value().into_iter().map(|(rule, value, count)| {
+                    format!("ccdig: masked {count} by {rule}: {value:?}")
+                }));
+            }
+            Ok(lines.join("\n"))
         }
     }
 }
@@ -498,7 +517,7 @@ fn printed(
     masked: impl Iterator<Item = Counts>,
 ) -> Result<Printed, Failure> {
     let report = match shared.mask_report {
-        Some(format) => Some(mask_report(format, &total(masked))?),
+        Some(format) => Some(mask_report(format, shared.reveal_masked, &total(masked))?),
         None => None,
     };
     // A rule left out shows only in the run of JSON, so a page or a file

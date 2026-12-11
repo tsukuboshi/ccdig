@@ -130,9 +130,6 @@ pub enum MaskReport {
     Json,
     /// `ccdig: masked N by rule, ...`.
     Text,
-    /// The `Text` line, then a line for each value masked, which shows
-    /// the secrets themselves.
-    Values,
 }
 
 /// What to do when a file or line cannot be read.
@@ -170,6 +167,9 @@ pub struct Shared {
     pub query: Query,
     /// How to read the transcripts.
     pub reading: Reading,
+    /// Whether the report also says each value masked, which shows the
+    /// secrets themselves.
+    pub reveal_masked: bool,
     /// The transcript root.
     pub root: PathBuf,
     /// The flags that decide what the records hold, for the JSON envelope.

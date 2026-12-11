@@ -1069,6 +1069,10 @@ fn the_old_names_of_renamed_flags_are_unknown_flags() -> TestResult {
     }
     for (args, want) in [
         (
+            &["records", "--mask-report", "values"][..],
+            "ccdig: invalid value 'values' for '--mask-report <FORMAT>'\n",
+        ),
+        (
             &["stats", "--sort", "cache_read"][..],
             "ccdig: invalid value 'cache_read' for '--sort <SORT>'\n",
         ),
@@ -2808,23 +2812,33 @@ fn history_with_values_to_mask() -> Result<(History, String), Box<dyn Error>> {
 }
 
 #[test]
-fn mask_report_values_lists_each_value_on_stderr_alone() -> TestResult {
+fn reveal_masked_lists_each_value_on_stderr_alone() -> TestResult {
     let (history, secret) = history_with_values_to_mask()?;
+    let text = format!(
+        "ccdig: masked 2 by email, 1 by credential-assignment, 1 by values/repo\n\
+         ccdig: masked 1 by credential-assignment: \"{secret}\"\n\
+         ccdig: masked 1 by email: \"bob@example.com\"\n\
+         ccdig: masked 1 by email: \"carol@example.com\"\n\
+         ccdig: masked 1 by values/repo: \"acme-billing\"\n"
+    );
+    let json = format!(
+        "{{\"masked\":{{\"email\":2,\"credential-assignment\":1,\"values/repo\":1}},\
+         \"revealed\":{{\"email\":{{\"bob@example.com\":1,\"carol@example.com\":1}},\
+         \"credential-assignment\":{{\"{secret}\":1}},\"values/repo\":{{\"acme-billing\":1}}}}}}\n"
+    );
+    for (extra, want) in [
+        (&["--reveal-masked"][..], &text),
+        (&["--reveal-masked", "--mask-report", "text"][..], &text),
+        (&["--mask-report", "json", "--reveal-masked"][..], &json),
+    ] {
+        let mut args = MASKED_PROMPTS.to_vec();
+        args.extend_from_slice(extra);
+        let ran = history.run_week(&args);
+        check_eq(&ran.code, &0, &ran.err)?;
+        check_eq(&ran.err, want, &extra.join(" "))?;
+    }
     let mut args = MASKED_PROMPTS.to_vec();
-    args.extend(["--mask-report", "values"]);
-    let ran = history.run_week(&args);
-    check_eq(&ran.code, &0, &ran.err)?;
-    check_eq(
-        &ran.err,
-        &format!(
-            "ccdig: masked 2 by email, 1 by credential-assignment, 1 by values/repo\n\
-             ccdig: masked 1 by credential-assignment: \"{secret}\"\n\
-             ccdig: masked 1 by email: \"bob@example.com\"\n\
-             ccdig: masked 1 by email: \"carol@example.com\"\n\
-             ccdig: masked 1 by values/repo: \"acme-billing\"\n"
-        ),
-        "values",
-    )?;
+    args.push("--reveal-masked");
     let mut page = args.clone();
     page.extend(["--format", "html"]);
     let mut counted = MASKED_PROMPTS.to_vec();
@@ -2849,8 +2863,7 @@ fn mask_report_values_lists_each_value_on_stderr_alone() -> TestResult {
         "ssss",
         "--mask-values",
         r#"{"": ["bob\u001b[31m"]}"#,
-        "--mask-report",
-        "values",
+        "--reveal-masked",
     ]);
     check_eq(
         &(quoted.err.contains("\"bob\\u{1b}[31m\"") && !quoted.err.contains('\u{1b}')),
