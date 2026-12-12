@@ -542,8 +542,8 @@ Claude Code は多くの思考ブロックで署名だけを残し、本文を�
   `!` で始まらないパターンが無ければ、`first_match` は
   `null` です。Markdown には `Matches` の隣に `First match` 列が加わり、
   一致した部分を太字にします。`foo(bar)baz` の `(bar)` のように、前後の文字の
-  せいで CommonMark が太字と読まない一致はコードスパンにします。`turn 12: `
-  のようにターンを前に添えます。HTML は一致した部分に印を付けます。
+  せいで CommonMark が太字と読まない一致はコードスパンにします。
+  ターンを前に添えます（例: `turn 12: `）。HTML は一致した部分に印を付けます。
 - `read_match_command` は、最初の一致から続きを読むコマンドです。
   `ccdig records --session <id> --turn 12` のように、そのターンのレコードを
   出します。ツールの呼び出しでの一致には `--type prompt,reply,call` を付け、
