@@ -50,11 +50,12 @@ jobs:
       # files, so extracting does not bring back a quarantine flag. The
       # formula in tsukuboshi/homebrew-tap downloads this tarball by name
       # and installs ccdig from the one directory in it, so keep both.
+      # GUIDE.md goes next to README.md, whose links point to it.
       - name: Package
         run: |
           name="ccdig-$TARGET"
           mkdir "$name"
-          cp "target/$TARGET/release/ccdig" LICENSE README.md "$name/"
+          cp "target/$TARGET/release/ccdig" LICENSE README.md GUIDE.md "$name/"
           COPYFILE_DISABLE=1 tar --no-xattrs --no-mac-metadata \
             -czf "$name.tar.gz" "$name"
           shasum -a 256 "$name.tar.gz" > "$name.tar.gz.sha256"

@@ -155,11 +155,11 @@ jobs:
           persist-credentials: false
       - run: .github/scripts/test-install.sh
 
-  check-readme-sync:
-    name: check-readme-sync
+  check-translation-sync:
+    name: check-translation-sync
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           persist-credentials: false
-      - run: .github/scripts/check-readme-sync.sh
+      - run: .github/scripts/check-translation-sync.sh
