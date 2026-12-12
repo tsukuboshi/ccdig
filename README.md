@@ -209,8 +209,7 @@ a session that went well. Before it goes to a customer, keep the turns to
 share with `--turn`, leave out the results of the calls with
 `--fields '!result'` and the previews of a question with `--no-preview`,
 and let `--forbid` stop the run when a name listed in a file is left.
-`--lang ja` writes its headings and labels in Japanese. See [HTML](GUIDE.md#html)
-for what it shows and what to check before it goes out.
+`--lang ja` writes its headings and labels in Japanese.
 
 ```sh
 # One session, also masking emails, IPs, the user name, and a file's values
