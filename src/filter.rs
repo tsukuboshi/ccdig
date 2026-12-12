@@ -102,7 +102,7 @@ pub struct Query {
     pub projects: Filter<String>,
     /// `--since` and `--until`.
     pub range: DayRange,
-    /// `sessions --tool`: exact tool names, for the calls `sessions
+    /// `sessions --touched-tool`: exact tool names, for the calls `sessions
     /// --touched` counts alone.
     pub session_tools: Filter<String>,
     /// `sessions --touched`: paths, matched part by part by `touches`, for
@@ -122,6 +122,9 @@ pub struct Query {
     pub touched: Filter<String>,
     /// `--turn`: the first and the last turn of each range.
     pub turns: Filter<(usize, usize)>,
+    /// The values of `--session` without a leading `!` that are a whole
+    /// session ID, which name that session alone.
+    pub whole_sessions: Vec<String>,
 }
 
 impl<T> Default for Filter<T> {
@@ -271,9 +274,7 @@ impl Query {
     pub fn admits(&self, facts: &Facts<'_>) -> bool {
         self.range.contains(facts.timestamp)
             && self.matches_project(facts.project, facts.cwd)
-            && self
-                .sessions
-                .allows(|id| facts.session_id.starts_with(id.as_str()))
+            && self.allows_session(facts.session_id)
             && self.branches.allows(|branch| branch == facts.branch)
             && self.skills.allows_name(facts.skill)
             && self.tools.allows_name(facts.tool)
@@ -294,6 +295,22 @@ impl Query {
     fn admits_touch(&self, touch: &Touch) -> bool {
         self.touched.is_empty()
             || (*touch != Touch::Nothing && self.touched.allows(|want| touch_matches(touch, want)))
+    }
+
+    /// Whether `--session` keeps the records of the session `id`: a value
+    /// without a leading `!` names it, and none with one starts it.
+    fn allows_session(&self, id: &str) -> bool {
+        (self.sessions.include.is_empty()
+            || self
+                .sessions
+                .include
+                .iter()
+                .any(|want| self.names_session(want, id)))
+            && !self
+                .sessions
+                .exclude
+                .iter()
+                .any(|unwanted| id.starts_with(unwanted.as_str()))
     }
 
     /// Whether a filter other than the including patterns leaves a record
@@ -348,12 +365,22 @@ impl Query {
                 .sessions
                 .include
                 .iter()
-                .any(|want| id.starts_with(want.as_str()))
+                .any(|want| self.names_session(want, id))
+    }
+
+    /// Whether `want`, a value of `--session` without a leading `!`, names
+    /// the session `id`: as that whole ID, or as the start of it.
+    fn names_session(&self, want: &str, id: &str) -> bool {
+        if self.whole_sessions.iter().any(|whole| whole == want) {
+            id == want
+        } else {
+            id.starts_with(want)
+        }
     }
 
     /// Whether a call of `tool` that `touch` tells of counts for `sessions
     /// --touched`: whether it matches a value given without a leading `!`,
-    /// and one given with it, of the calls `sessions --tool` lets through.
+    /// and one given with it, of the calls `sessions --touched-tool` lets through.
     pub fn touch_sides(&self, tool: &str, touch: &Touch) -> (bool, bool) {
         if !self.session_tools.allows_name(Some(tool)) {
             return (false, false);

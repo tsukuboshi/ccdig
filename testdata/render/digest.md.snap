@@ -3,9 +3,9 @@ source: src/testing.rs
 ---
 ## 2026-10-13 | ~/blog | Weekly report
 - `short one`
-- `this is a …`
+- `this is a … (11 more characters, next: 11-20)`
 - `third`
 - (2 more prompts omitted; raise --max-session-chars or narrow with --kind)
 
 ## 2026-10-14 | -Users-alice-notes | (untitled) 日本語のとても長い依頼文です
-- `日本語のとても長い依…`
+- `日本語のとても長い依… (4 more characters, next: 11-14)`

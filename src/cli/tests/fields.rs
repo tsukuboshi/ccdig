@@ -70,7 +70,7 @@ fn fields_with_a_leading_bang_leaves_the_keys_out() -> TestResult {
             "--type",
             "prompt",
             "--fields",
-            "!agent,!session_title,!project,!cwd,!git_branch,!source",
+            "!agent,!session_title,!project,!cwd,!branch,!source",
         ],
     )?;
     check_eq(
@@ -78,17 +78,17 @@ fn fields_with_a_leading_bang_leaves_the_keys_out() -> TestResult {
         &Some(&owned(&[
             "type",
             "agent_version",
-            "session_id",
+            "session",
             "session_title_then",
             "timestamp",
             "turn",
             "text",
             "kind",
-            "command",
-            "options",
+            "slash_command",
+            "questions",
             "plan",
             "approved",
-            "output",
+            "bash_output",
             "permission_mode",
             "superseded",
             "redacted",
@@ -136,17 +136,21 @@ fn fields_applies_to_the_items_of_a_json_document_only() -> TestResult {
         "--format",
         "json",
         "--fields",
-        "session_id",
+        "session",
     ]);
     check_eq(&ran.code, &0, &ran.err)?;
     let document: Value = serde_json::from_str(&ran.out)?;
-    check_eq(&document.get("schema").is_some(), &true, "the envelope")?;
+    check_eq(
+        &document.get("schema_version").is_some(),
+        &true,
+        "the envelope",
+    )?;
     check_eq(
         &document
             .pointer("/items/0")
             .and_then(Value::as_object)
             .map(|item| item.keys().cloned().collect::<Vec<_>>()),
-        &Some(owned(&["session_id"])),
+        &Some(owned(&["session"])),
         "items",
     )?;
     Ok(())
@@ -158,11 +162,11 @@ fn fields_names_an_unknown_key() -> TestResult {
     for (args, want) in [
         (
             &["sessions", "--fields", "txt"][..],
-            "ccdig: --fields: unknown key \"txt\": use agent, session_id, session_titles, project, cwd, git_branch, file, mtime, started_at, ended_at, prompt_count, first_prompt, match_counts, first_match, read_match, usage, models, commits, resume, or resume_unavailable\n",
+            "ccdig: --fields: unknown key \"txt\": use agent, session, session_titles, project, cwd, branch, file, modified_at, started_at, ended_at, prompt_count, first_prompt, match_counts, first_match, read_match_command, usage, models, commits, resume_command, or resume_unavailable\n",
         ),
         (
             &["sessions", "--fields", "!session_titles,!txt"][..],
-            "ccdig: --fields: unknown key \"txt\": use agent, session_id, session_titles, project, cwd, git_branch, file, mtime, started_at, ended_at, prompt_count, first_prompt, match_counts, first_match, read_match, usage, models, commits, resume, or resume_unavailable\n",
+            "ccdig: --fields: unknown key \"txt\": use agent, session, session_titles, project, cwd, branch, file, modified_at, started_at, ended_at, prompt_count, first_prompt, match_counts, first_match, read_match_command, usage, models, commits, resume_command, or resume_unavailable\n",
         ),
         (
             &["records", "--fields", "text,title"][..],
@@ -170,12 +174,12 @@ fn fields_names_an_unknown_key() -> TestResult {
         ),
         (
             &["records", "--fields", "txt", "--format", "md"][..],
-            "ccdig: --fields: unknown key \"txt\": use type, agent, agent_version, session_id, session_title, session_title_then, project, cwd, git_branch, timestamp, turn, tool, input, plan_missing, tool_use_id, result, result_timestamp, duration_ms, is_error, denial, text, kind, command, options, plan, approved, output, permission_mode, superseded, final, model, skill, subagent, subagent_type, subagent_description, parent_tool_use_id, usage, redacted, source, matched, or matches\n",
+            "ccdig: --fields: unknown key \"txt\": use type, agent, agent_version, session, session_title, session_title_then, project, cwd, branch, timestamp, turn, tool, input, plan_missing, tool_use_id, result, result_at, duration_ms, status, denial, text, kind, slash_command, questions, plan, approved, bash_output, permission_mode, superseded, final, model, skill, subagent, subagent_type, subagent_description, parent_tool_use_id, usage, redacted, source, matched, or matches\n",
         ),
     ] {
         let ran = history.run(args);
         let name = args.join(" ");
-        check_eq(&ran.code, &1, &name)?;
+        check_eq(&ran.code, &2, &name)?;
         check_eq(ran.out.as_str(), "", &name)?;
         check_eq(ran.err.as_str(), want, &name)?;
     }
@@ -252,7 +256,7 @@ fn fields_picks_what_markdown_shows_by_the_same_keys() -> TestResult {
         "--format",
         "md",
         "--fields",
-        "session_id,session_titles",
+        "session,session_titles",
     ]);
     check_eq(&sessions.code, &0, &sessions.err)?;
     check_eq(
@@ -343,7 +347,7 @@ fn records_carry_the_claude_code_version_unless_fields_leaves_it_out() -> TestRe
     let records = json_lines(history.run_week(&["records", "--session", "vvvv"]))?;
     check_eq(
         &strings(&records, "agent_version"),
-        &vec!["2.1.326", ""],
+        &vec!["2.1.326", "<missing>"],
         "versions",
     )?;
     let left_out = keys(

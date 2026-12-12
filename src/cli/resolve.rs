@@ -5,8 +5,8 @@
 use std::path::{Path, PathBuf};
 
 use super::args::{
-    Activity, Command, Common, GrepMode as ArgGrepMode, MaskKind, MaskValue, Output, Pastes,
-    Prompted, RecordType, Selection, Status, Surroundings, TimeFormat as TimeFormatArg, Turned,
+    Activity, Command, Common, GrepMode as ArgGrepMode, MaskKind, MaskValue, Output, Prompted,
+    RecordType, Selection, Status, Superseded, Surroundings, TimeFormat as TimeFormatArg, Turned,
     env_value, listed, mask_kinds, value_names,
 };
 use super::environment::Environment;
@@ -14,7 +14,7 @@ use super::values::{self, Values};
 use crate::collect::kinds::Types;
 use crate::collect::mask::Mask;
 use crate::collect::{Around, Reading};
-use crate::config::{Config, Format, SessionSort, Shared};
+use crate::config::{Config, Format, MaskReport, SessionSort, Shared};
 use crate::failure::Failure;
 use crate::filter::{Filter, GrepMode, Query, names_a_path, patterns, turn_ranges};
 use crate::record::{Cuts, Kind, RECORD_KEYS, SESSION_KEYS, STATS_KEYS};
@@ -63,6 +63,23 @@ struct CallFlags {
     tool: bool,
     /// `--touched`.
     touched: bool,
+}
+
+/// The type-specific flags given, by the types they apply to.
+#[derive(Clone, Copy)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "each says whether a flag of some types is given"
+)]
+struct Given {
+    /// `--kind` or `--superseded`: prompts.
+    prompt: bool,
+    /// `--skill`: replies, calls, and results.
+    skill: bool,
+    /// `--status` or `--denial`: results.
+    status: bool,
+    /// `--tool` or `--touched`: calls and results.
+    tool: bool,
 }
 
 /// The kind-specific filters, empty for `sessions`.
@@ -141,10 +158,10 @@ struct RecordsFlags {
 struct SessionsFlags {
     /// The shared flags.
     common: Common,
+    /// `--keep-pastes`.
+    keep_pastes: bool,
     /// `--fields` and `--format`.
     output: Output,
-    /// `--pastes`.
-    pastes: Pastes,
     /// `--sort`.
     sort: SessionSort,
     /// `--started-since`.
@@ -275,11 +292,11 @@ impl Flags {
         let reading = reading(&narrowing, finds, sessions_all, lang);
         Ok(Shared {
             current,
-            fail_on: fail_on(&common.fail_on, environment)?,
+            forbid: forbid(&common.forbid, environment)?,
             lang,
             limit: common.limit,
             mask,
-            mask_report: common.mask_report.map(Into::into),
+            mask_report: mask_report(&common),
             on_skip: common.on_skip.map_or_default(Into::into),
             query: Query {
                 branches: Filter::names(common.branches),
@@ -300,6 +317,7 @@ impl Flags {
                 ..Query::default()
             },
             reading,
+            reveal_masked: common.reveal_masked,
             root,
             run: Run {
                 since: common.since,
@@ -367,16 +385,19 @@ impl Flags {
         if flags.common.no_mask {
             return Ok(flags);
         }
-        if flags.common.masks.is_empty()
-            && let Some(ref value) = environment.mask
-        {
-            flags.common.masks = mask_kinds(value)?;
-            skipped_rules(&flags.common.masks, "CCDIG_MASK")?;
+        // The flags add to the variables, which hold what is always masked;
+        // an empty variable is unset, which leaves its masks out for once.
+        if let Some(ref value) = environment.mask {
+            let mut masks = mask_kinds(value)?;
+            skipped_rules(&masks, "CCDIG_MASK")?;
+            masks.append(&mut flags.common.masks);
+            flags.common.masks = masks;
         }
-        if flags.common.mask_values.is_empty()
-            && let Some(ref value) = environment.mask_values
-        {
-            flags.common.mask_values = vec![value.to_string_lossy().into_owned()];
+        if let Some(ref value) = environment.mask_values {
+            flags
+                .common
+                .mask_values
+                .insert(0, value.to_string_lossy().into_owned());
         }
         flags.values = values::parse(&flags.common.mask_values, Environment::read_file)?;
         let has = |kind| flags.common.masks.contains(&MaskValue::Add(kind));
@@ -433,7 +454,7 @@ fn check_kinds(
             "prompt",
         ),
         (
-            prompted.superseded.is_some(),
+            prompted.superseded.and_then(Superseded::keeps).is_some(),
             kinds.prompts,
             "--superseded",
             "prompt",
@@ -521,24 +542,20 @@ fn picked(
         denial: !denials.is_empty(),
         status: !statuses.is_empty(),
     };
-    // No other kind-specific flag applies to prompts, so one given with
-    // --kind or --superseded is reported as needing its own --type.
-    let kinds = if types.is_empty() && (!prompted.kinds.is_empty() || prompted.superseded.is_some())
-    {
-        Types::PROMPTS
-    } else {
-        let mut picks = record_types(
-            &types,
-            !tools.is_empty() || !touched.is_empty(),
-            results_only.any(),
-            !activity.skills.is_empty(),
-        );
-        // A result would list each call --touched picks a second time.
-        if types.is_empty() && !touched.is_empty() && !results_only.any() {
-            picks.results = false;
-        }
-        picks
-    };
+    let mut kinds = record_types(
+        &types,
+        Given {
+            prompt: !prompted.kinds.is_empty()
+                || prompted.superseded.and_then(Superseded::keeps).is_some(),
+            skill: !activity.skills.is_empty(),
+            status: results_only.any(),
+            tool: !tools.is_empty() || !touched.is_empty(),
+        },
+    );
+    // A result would list each call --touched picks a second time.
+    if types.is_empty() && !touched.is_empty() && !results_only.any() {
+        kinds.results = false;
+    }
     check_kinds(
         kinds,
         &activity,
@@ -553,7 +570,7 @@ fn picked(
         is_error: status_filter(&statuses),
         denials,
         kinds: prompted.kinds,
-        superseded: prompted.superseded,
+        superseded: prompted.superseded.and_then(Superseded::keeps),
         tools,
         touched,
         ..activity.into()
@@ -724,22 +741,27 @@ where
         .collect()
 }
 
+/// How `--mask-report` writes, as text when only `--reveal-masked` asks
+/// for a report.
+fn mask_report(common: &Common) -> Option<MaskReport> {
+    common
+        .mask_report
+        .map(Into::into)
+        .or_else(|| common.reveal_masked.then_some(MaskReport::Text))
+}
+
 /// Checks the digest limits and converts them.
-fn digest_limits(prompt_chars: i64, session_chars: i64) -> Result<Limits, Failure> {
-    let (Ok(prompt), Ok(session)) = (
-        usize::try_from(prompt_chars),
-        usize::try_from(session_chars),
-    ) else {
-        return Err(Failure::DigestLimitNotPositive);
-    };
-    if prompt == 0 || session == 0 {
-        return Err(Failure::DigestLimitNotPositive);
-    }
-    if prompt >= session {
+fn digest_limits(message_chars: String, session_chars: i64) -> Result<Limits, Failure> {
+    let prompt = span_of(message_chars, "--message-chars")?;
+    let session = usize::try_from(session_chars)
+        .ok()
+        .filter(|&session| session > 0)
+        .ok_or(Failure::DigestLimitNotPositive)?;
+    if prompt.take >= session {
         return Err(Failure::DigestPromptLimitTooLarge);
     }
     Ok(Limits {
-        prompt_chars: prompt,
+        prompt,
         session_chars: session,
     })
 }
@@ -783,36 +805,61 @@ fn fields(names: Vec<String>, known: &[&str]) -> Result<Fields, Failure> {
 /// The characters `flag` keeps: `N`, the first N, or `FROM-TO`, those
 /// from FROM to TO, both counted from 1 as `cut -c` counts.
 fn char_span(chars: Option<String>, flag: &'static str) -> Result<Option<Span>, Failure> {
-    let Some(given) = chars else {
-        return Ok(None);
-    };
+    chars.map(|given| span_of(given, flag)).transpose()
+}
+
+/// The characters `given`, a value of `flag`, keeps, as `char_span`
+/// reads them.
+fn span_of(given: String, flag: &'static str) -> Result<Span, Failure> {
     let ends = match given.split_once('-') {
         Some((from, to)) => from.parse::<usize>().ok().zip(to.parse::<usize>().ok()),
         None => given.parse::<usize>().ok().map(|to| (1, to)),
     };
     match ends {
-        Some((from, to)) if from >= 1 && to >= from => Ok(Some(Span {
+        Some((from, to)) if from >= 1 && to >= from => Ok(Span {
             skip: from.saturating_sub(1),
             take: to.saturating_sub(from).saturating_add(1),
-        })),
+        }),
         Some(_) | None => Err(Failure::CharRange { flag, given }),
     }
 }
 
-/// The kinds `--type` picks. Without it: the kinds every one of `--tool`,
-/// `--status` or `--denial` (`status`), and `--skill` given applies to, or
-/// prompts and replies when none is.
-fn record_types(types: &[RecordType], tool: bool, status: bool, skill: bool) -> Types {
+/// The types `--type` picks. Without it: the types every flag `given`
+/// applies to, or when they share none, every type one of them applies to,
+/// or prompts and replies when none is given.
+fn record_types(types: &[RecordType], given: Given) -> Types {
     if types.is_empty() {
-        if !(tool || status || skill) {
+        // (whether given, prompts, replies, calls, results)
+        let applies = [
+            (given.prompt, [true, false, false, false]),
+            (given.skill, [false, true, true, true]),
+            (given.status, [false, false, false, true]),
+            (given.tool, [false, false, true, true]),
+        ];
+        let flags: Vec<[bool; 4]> = applies
+            .iter()
+            .filter(|&&(on, _)| on)
+            .map(|&(_, kinds)| kinds)
+            .collect();
+        if flags.is_empty() {
             return Types::CONVERSATION;
         }
-        // Every one of them applies to results.
+        let shared = flags.iter().fold([true; 4], |all, kinds| {
+            [0, 1, 2, 3].map(|at| all.get(at) == Some(&true) && kinds.get(at) == Some(&true))
+        });
+        let picked = if shared.contains(&true) {
+            shared
+        } else {
+            flags.iter().fold([false; 4], |any, kinds| {
+                [0, 1, 2, 3].map(|at| any.get(at) == Some(&true) || kinds.get(at) == Some(&true))
+            })
+        };
+        let [prompts, replies, calls, results] = picked;
         return Types {
-            calls: !status,
-            prompts: false,
-            replies: !(tool || status),
-            results: true,
+            calls,
+            prompts,
+            replies,
+            results,
             summaries: false,
             thinking: false,
         };
@@ -843,13 +890,13 @@ pub fn resolve(
     match command {
         Command::Digest {
             common: later,
-            max_prompt_chars,
             max_session_chars,
+            message_chars,
             prompted,
         } => digest_config(
             earlier.merged(later),
             prompted,
-            (max_prompt_chars, max_session_chars),
+            (message_chars, max_session_chars),
             environment,
         ),
         Command::Records {
@@ -882,8 +929,8 @@ pub fn resolve(
         ),
         Command::Sessions {
             common: later,
+            keep_pastes,
             output,
-            pastes,
             sort,
             started_since,
             started_until,
@@ -894,8 +941,8 @@ pub fn resolve(
         } => sessions_config(
             SessionsFlags {
                 common: earlier.merged(later),
+                keep_pastes,
                 output,
-                pastes,
                 sort: sort.into(),
                 started_since,
                 started_until,
@@ -944,13 +991,14 @@ pub fn resolve(
 fn digest_config(
     common: Common,
     prompted: Prompted,
-    given: (i64, i64),
+    given: (String, i64),
     environment: &Environment,
 ) -> Result<Config, Failure> {
     check_prompt_kinds(&prompted.kinds)?;
     let narrowing = Narrowing {
         kinds: prompted.kinds,
-        superseded: prompted.superseded,
+        // The digest leaves out a prompt sent again unless asked to keep it.
+        superseded: prompted.superseded.map_or(Some(false), Superseded::keeps),
         ..Narrowing::default()
     };
     let flags = Flags::with_env(common, environment)?;
@@ -1015,7 +1063,7 @@ fn records_config(given: RecordsFlags, environment: &Environment) -> Result<Conf
         Some(Around::Records(records)) => records,
         Some(Around::Turns(_)) | None => 0,
     };
-    if around_records > 0 && prompted.superseded.is_some() {
+    if around_records > 0 && prompted.superseded.and_then(Superseded::keeps).is_some() {
         return Err(Failure::SupersededWithAround);
     }
     if around_records > 0 && turned.final_reply.is_some() {
@@ -1104,7 +1152,15 @@ fn sessions_config(given: SessionsFlags, environment: &Environment) -> Result<Co
     }
     let touches = !given.touched.is_empty();
     let narrowing = Narrowing {
-        mentions: Some(record_types(&given.types, false, false, false)),
+        mentions: Some(record_types(
+            &given.types,
+            Given {
+                prompt: false,
+                skill: false,
+                status: false,
+                tool: false,
+            },
+        )),
         subagents: given.subagents,
         usage: true,
         ..Narrowing::default()
@@ -1124,7 +1180,7 @@ fn sessions_config(given: SessionsFlags, environment: &Environment) -> Result<Co
     shared.query.session_tools = Filter::names(given.tools);
     shared.query.session_touched = Filter::names(given.touched);
     shared.reading.touches = touches;
-    shared.reading.keep_pastes = given.pastes == Pastes::Keep;
+    shared.reading.keep_pastes = given.keep_pastes;
     shared.reading.commits = true;
     let counts = shared.reading.mentions.is_some();
     for (flagged, flag) in [
@@ -1211,30 +1267,11 @@ fn stats_config(given: StatsFlags, environment: &Environment) -> Result<Config, 
     }
     // A sub-agent's kind is in its meta file, read only when asked for.
     narrowing.spawns = keys.contains(&By::SubagentType);
-    // Only a call carries the time it took to its result.
-    if !kinds.calls
-        && picked_fields
-            .include
-            .iter()
-            .any(|name| name == "duration_ms")
-    {
-        return Err(Failure::TypeForFlag {
-            flag: "--fields duration_ms",
-            kinds: "call",
-        });
-    }
-    // Only a reply, a call, or a thinking block carries tokens.
+    // Only a reply, a call, or a thinking block carries tokens, so the
+    // lines of the others write `usage` as null, which no order sorts by.
     let usage = kinds.replies || kinds.calls || kinds.thinking;
-    if !usage {
-        if picked_fields.include.iter().any(|name| name == "usage") {
-            return Err(Failure::TypeForFlag {
-                flag: "--fields usage",
-                kinds: "reply, call, or thinking",
-            });
-        }
-        if let Some(sort) = given.sort.tokens() {
-            return Err(Failure::SortWithoutTokens { sort });
-        }
+    if !usage && let Some(sort) = given.sort.tokens() {
+        return Err(Failure::SortWithoutTokens { sort });
     }
     if keys.contains(&By::Grep) {
         // `--by grep` names a group by its pattern's text, so the same
@@ -1270,9 +1307,9 @@ fn stats_config(given: StatsFlags, environment: &Environment) -> Result<Config, 
         }
         shared.reading.hits = true;
     }
-    let weeks = picked_fields.keeps("weeks");
+    let weeks = picked_fields.keeps("week_count");
     // The results are read for the times only when the lines write them.
-    let durations = kinds.calls && picked_fields.keeps("duration_ms");
+    let durations = kinds.calls && picked_fields.keeps("call_durations_ms");
     Ok(Config::Stats {
         fields: picked_fields,
         format,
@@ -1314,22 +1351,23 @@ pub fn user_name(home: &str) -> Option<String> {
         .map(str::to_owned)
 }
 
-/// The patterns of `--fail-on`, or when it is not given, of
-/// `CCDIG_FAIL_ON`: each value, or with a leading `@`, each line of the
+/// The patterns of `CCDIG_FORBID` and then of `--forbid`, which adds to
+/// it: each value, or with a leading `@`, each line of the
 /// file it names but the blank ones, compiled as typed. A pattern that
 /// matches an empty string is refused, as every output would stop.
-fn fail_on(given: &[String], environment: &Environment) -> Result<Vec<(String, Regex)>, Failure> {
-    let (flag, specs) = match environment.fail_on {
-        Some(ref value) if given.is_empty() => {
-            ("CCDIG_FAIL_ON", vec![value.to_string_lossy().into_owned()])
-        }
-        _ => ("--fail-on", given.to_vec()),
-    };
+fn forbid(given: &[String], environment: &Environment) -> Result<Vec<(String, Regex)>, Failure> {
+    let from_variable = environment
+        .forbid
+        .as_ref()
+        .map(|value| ("CCDIG_FORBID", value.to_string_lossy().into_owned()));
     let mut patterns = Vec::new();
-    for spec in specs {
+    for (flag, spec) in from_variable
+        .into_iter()
+        .chain(given.iter().map(|spec| ("--forbid", spec.clone())))
+    {
         match spec.strip_prefix('@') {
             Some(path) => {
-                let text = Environment::read_file(path).map_err(|source| Failure::FailOnFile {
+                let text = Environment::read_file(path).map_err(|source| Failure::ForbidFile {
                     flag,
                     path: path.to_owned(),
                     source,
@@ -1338,18 +1376,18 @@ fn fail_on(given: &[String], environment: &Environment) -> Result<Vec<(String, R
                     text.trim_start_matches('\u{feff}')
                         .lines()
                         .filter(|line| !line.trim().is_empty())
-                        .map(str::to_owned),
+                        .map(|line| (flag, line.to_owned())),
                 );
             }
-            None => patterns.push(spec),
+            None => patterns.push((flag, spec)),
         }
     }
     patterns
         .into_iter()
-        .map(|pattern| match Regex::new(&pattern) {
-            Ok(regex) if regex.is_match("") => Err(Failure::FailOnEmpty { flag, pattern }),
+        .map(|(flag, pattern)| match Regex::new(&pattern) {
+            Ok(regex) if regex.is_match("") => Err(Failure::ForbidEmpty { flag, pattern }),
             Ok(regex) => Ok((pattern, regex)),
-            Err(source) => Err(Failure::FailOn {
+            Err(source) => Err(Failure::Forbid {
                 flag,
                 pattern,
                 source,

@@ -56,9 +56,8 @@ pub enum Cell<'records> {
     Time(Stamp),
     /// A session's title, or the words for one without one.
     Title(&'records str),
-    /// A session's titles: the first and the last, or with `true`, every
-    /// one.
-    Titles(&'records [String], bool),
+    /// A session's titles: the first and the last.
+    Titles(&'records [String]),
     /// A number of tokens.
     Tokens(u64),
 }
@@ -114,7 +113,11 @@ pub fn sessions<'records>(
         .filter(|column| {
             fields.keeps(column.key)
                 && (!column.named || fields.names(column.key))
-                && (matches || !matches!(column.key, "match_counts" | "first_match" | "read_match"))
+                && (matches
+                    || !matches!(
+                        column.key,
+                        "match_counts" | "first_match" | "read_match_command"
+                    ))
         })
         .collect();
     let rows = records
@@ -125,10 +128,10 @@ pub fn sessions<'records>(
                 .map(|column| match column.key {
                     "started_at" => Cell::Time(session.started_at),
                     "ended_at" => Cell::Time(session.ended_at),
-                    "session_id" => Cell::Code(&session.id),
+                    "session" => Cell::Code(&session.id),
                     "project" => Cell::Code(&session.project),
                     "cwd" => Cell::Code(&session.cwd),
-                    "git_branch" => Cell::Code(&session.git_branch),
+                    "branch" => Cell::Code(&session.git_branch),
                     "prompt_count" => Cell::Count(session.prompt_count),
                     "match_counts" => session
                         .match_counts
@@ -137,7 +140,7 @@ pub fn sessions<'records>(
                     "first_match" => session.first_match.as_ref().map_or(Cell::Empty, |found| {
                         Cell::Marked(found.turn, &found.text, &found.spans)
                     }),
-                    "read_match" => session
+                    "read_match_command" => session
                         .read_match
                         .as_deref()
                         .map_or(Cell::Empty, Cell::Code),
@@ -145,7 +148,7 @@ pub fn sessions<'records>(
                     "models" if session.models.is_empty() => Cell::Empty,
                     "models" => Cell::Codes(&session.models),
                     "first_prompt" => Cell::Text(&session.first_prompt),
-                    _ => Cell::Titles(&session.titles, fields.names("session_titles")),
+                    _ => Cell::Titles(&session.titles),
                 })
                 .collect()
         })
@@ -198,7 +201,7 @@ fn spent(group: &Group, usage: bool, durations: bool) -> Vec<Cell<'static>> {
 /// The table of `ccdig stats`: a column for each of `columns`, the keys
 /// before `count`, then the counts, the times, the tokens, and how long
 /// the calls took, each when `fields` keeps its key, `usage` for the
-/// tokens and `duration_ms` for the times taken, headed in `lang`. A key
+/// tokens and `call_durations_ms` for the times taken, headed in `lang`. A key
 /// without a value, and tokens or times taken that are `null`, leave the
 /// cell empty; they have no columns when the lines do not write them.
 pub fn stats<'records>(
@@ -207,8 +210,10 @@ pub fn stats<'records>(
     fields: &Fields,
     lang: Lang,
 ) -> Stats<'records> {
-    let sessions = Group::writes_sessions(columns);
-    let weeks = Group::writes_weeks(columns);
+    // By session or week, each line counts 1 of them, a column only when
+    // `--fields` names it.
+    let sessions = Group::writes_sessions(columns) || fields.names("session_count");
+    let weeks = Group::writes_weeks(columns) || fields.names("week_count");
     let empty = groups.iter().any(|group| group.empty.is_some());
     // A column `null` on every line tells nothing, so it is left out.
     let usage = groups.iter().any(|group| group.usage.tokens().is_some());
@@ -218,16 +223,16 @@ pub fn stats<'records>(
     let mut names: Vec<&str> = columns.to_vec();
     names.push("count");
     if empty {
-        names.push("empty");
+        names.push("empty_thinking_count");
     }
     names.push("chars");
     if sessions {
-        names.push("sessions");
+        names.push("session_count");
     }
     if weeks {
-        names.push("weeks");
+        names.push("week_count");
     }
-    names.extend(["first", "last"]);
+    names.extend(["first_at", "last_at"]);
     if usage {
         names.extend(["input", "output", "cache_read", "cache_creation"]);
     }
@@ -239,7 +244,7 @@ pub fn stats<'records>(
         .map(|name| {
             fields.keeps(match *name {
                 "input" | "output" | "cache_read" | "cache_creation" => "usage",
-                "median_ms" | "p90_ms" | "p95_ms" | "max_ms" => "duration_ms",
+                "median_ms" | "p90_ms" | "p95_ms" | "max_ms" => "call_durations_ms",
                 key => key,
             })
         })
@@ -250,7 +255,7 @@ pub fn stats<'records>(
         .enumerate()
         .filter(|&(index, _)| keep(index))
         .map(|(_, name)| Heading {
-            number: !columns.contains(name) && !matches!(*name, "first" | "last"),
+            number: !columns.contains(name) && !matches!(*name, "first_at" | "last_at"),
             text: words::stats_column(lang, name),
         })
         .collect();
@@ -276,7 +281,9 @@ pub fn stats<'records>(
             if weeks {
                 cells.push(Cell::Count(group.weeks.unwrap_or_default()));
             }
-            cells.extend([Cell::Time(group.first), Cell::Time(group.last)]);
+            cells.extend(
+                [group.first, group.last].map(|stamp| stamp.map_or(Cell::Empty, Cell::Time)),
+            );
             cells.extend(spent(group, usage, durations));
             cells
                 .into_iter()

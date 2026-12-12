@@ -1,4 +1,4 @@
-//! Tests for `--fail-on`, which stops a run whose output still holds what
+//! Tests for `--forbid`, which stops a run whose output still holds what
 //! it looks for.
 
 use core::error::Error;
@@ -10,8 +10,8 @@ use crate::testing::{TestResult, check_eq};
 /// The session the tests read.
 const SESSION: &str = "ffff";
 
-/// The line that ends a run `--fail-on` stops.
-const STOPPED: &str = "ccdig: failing as --fail-on found what it looks for; nothing was written\n";
+/// The line that ends a run `--forbid` stops.
+const STOPPED: &str = "ccdig: failing as --forbid found what it looks for; nothing was written\n";
 
 /// A history with session `SESSION` of two prompts, one naming a client.
 fn history_with_a_client() -> Result<History, Box<dyn Error>> {
@@ -39,48 +39,46 @@ fn run(history: &History, environment: &Environment, args: &[&str]) -> super::Ra
 fn a_match_left_in_the_output_stops_the_run_before_it_writes_anything() -> TestResult {
     let history = history_with_a_client()?;
     for (args, code, err) in [
-        (vec!["--fail-on", "nobody"], 0, String::new()),
+        (vec!["--forbid", "nobody"], 0, String::new()),
         (
-            vec!["--fail-on", "(?i)acme"],
-            1,
+            vec!["--forbid", "(?i)acme"],
+            3,
             format!(
-                "ccdig: --fail-on \"(?i)acme\" matches 2 times, first on line 1: \"Acme\"\n{STOPPED}"
+                "ccdig: --forbid \"(?i)acme\" matches 2 times, first on line 1: \"Acme\"\n{STOPPED}"
             ),
         ),
         (
             vec![
-                "--fail-on",
+                "--forbid",
                 "acme-[a-z]+",
-                "--fail-on",
+                "--forbid",
                 "nobody",
-                "--fail-on",
+                "--forbid",
                 "bob",
             ],
-            1,
+            3,
             format!(
-                "ccdig: --fail-on \"acme-[a-z]+\" matches 1 time, first on line 1: \"acme-billing\"\n\
-                 ccdig: --fail-on \"bob\" matches 1 time, first on line 2: \"bob\"\n{STOPPED}"
+                "ccdig: --forbid \"acme-[a-z]+\" matches 1 time, first on line 1: \"acme-billing\"\n\
+                 ccdig: --forbid \"bob\" matches 1 time, first on line 2: \"bob\"\n{STOPPED}"
             ),
         ),
         (
-            vec!["--fail-on", "bob", "--format", "md"],
-            1,
-            format!(
-                "ccdig: --fail-on \"bob\" matches 1 time, first on line 19: \"bob\"\n{STOPPED}"
-            ),
+            vec!["--forbid", "bob", "--format", "md"],
+            3,
+            format!("ccdig: --forbid \"bob\" matches 1 time, first on line 19: \"bob\"\n{STOPPED}"),
         ),
         // Masking runs first, so a value it hides is not found.
         (
-            vec!["--fail-on", "bob", "--mask-values", r#"{"": ["bob"]}"#],
+            vec!["--forbid", "bob", "--mask-values", r#"{"": ["bob"]}"#],
             0,
             String::new(),
         ),
         // The mask report still says what was masked.
         (
-            vec!["--fail-on", "Acme", "--mask-report", "text"],
-            1,
+            vec!["--forbid", "Acme", "--mask-report", "text"],
+            3,
             format!(
-                "ccdig: masked nothing\nccdig: --fail-on \"Acme\" matches 1 time, first on line 1: \"Acme\"\n{STOPPED}"
+                "ccdig: masked nothing\nccdig: --forbid \"Acme\" matches 1 time, first on line 1: \"Acme\"\n{STOPPED}"
             ),
         ),
     ] {
@@ -88,7 +86,7 @@ fn a_match_left_in_the_output_stops_the_run_before_it_writes_anything() -> TestR
         let label = args.join(" ");
         check_eq(&ran.code, &code, &format!("{label}: {}", ran.err))?;
         check_eq(&ran.err, &err, &label)?;
-        check_eq(&ran.out.is_empty(), &(code == 1), &label)?;
+        check_eq(&ran.out.is_empty(), &(code == 3), &label)?;
     }
     Ok(())
 }
@@ -106,7 +104,7 @@ fn a_value_the_format_escapes_or_marks_up_still_stops_the_run() -> TestResult {
     // (the flags, the pattern, how often it matches, what it matched)
     for (args, pattern, times, text) in [
         (
-            vec!["--format", "html", "--fail-on", "Johnson & Johnson"],
+            vec!["--format", "html", "--forbid", "Johnson & Johnson"],
             "Johnson & Johnson",
             "1 time",
             "Johnson & Johnson",
@@ -119,7 +117,7 @@ fn a_value_the_format_escapes_or_marks_up_still_stops_the_run() -> TestResult {
                 "acme",
                 "--around-lines",
                 "0",
-                "--fail-on",
+                "--forbid",
                 "Acme about",
             ],
             "Acme about",
@@ -132,12 +130,12 @@ fn a_value_the_format_escapes_or_marks_up_still_stops_the_run() -> TestResult {
         full.extend_from_slice(&args);
         let ran = history.run(&full);
         let label = args.join(" ");
-        check_eq(&ran.code, &1, &format!("{label}: {}", ran.err))?;
+        check_eq(&ran.code, &3, &format!("{label}: {}", ran.err))?;
         check_eq(&ran.out.is_empty(), &true, &label)?;
         check_eq(
             &ran.err,
             &format!(
-                "ccdig: --fail-on {pattern:?} matches {times} in the text before it is formatted: {text:?}\n{STOPPED}"
+                "ccdig: --forbid {pattern:?} matches {times} in the text before it is formatted: {text:?}\n{STOPPED}"
             ),
             &label,
         )?;
@@ -151,7 +149,7 @@ fn a_value_the_format_escapes_or_marks_up_still_stops_the_run() -> TestResult {
         "prompt",
         "--fields",
         "!text",
-        "--fail-on",
+        "--forbid",
         "Johnson",
     ]);
     check_eq(&left_out.code, &0, &left_out.err)?;
@@ -159,38 +157,49 @@ fn a_value_the_format_escapes_or_marks_up_still_stops_the_run() -> TestResult {
 }
 
 #[test]
-fn fail_on_reads_patterns_from_a_file_and_from_ccdig_fail_on() -> TestResult {
+fn forbid_reads_patterns_from_a_file_and_from_ccdig_forbid() -> TestResult {
     let history = history_with_a_client()?;
     let file = history.root.with_file_name("fail-on.txt");
     fs::write(&file, "nobody\n\n(?i)ACME-billing\r\nbob\n")?;
     let from_file = format!("@{}", file.to_string_lossy());
-    let ran = run(&history, &environment(), &["--fail-on", &from_file]);
-    check_eq(&ran.code, &1, &ran.err)?;
+    let ran = run(&history, &environment(), &["--forbid", &from_file]);
+    check_eq(&ran.code, &3, &ran.err)?;
     check_eq(
         &ran.err,
         &format!(
-            "ccdig: --fail-on \"(?i)ACME-billing\" matches 1 time, first on line 1: \"acme-billing\"\n\
-             ccdig: --fail-on \"bob\" matches 1 time, first on line 2: \"bob\"\n{STOPPED}"
+            "ccdig: --forbid \"(?i)ACME-billing\" matches 1 time, first on line 1: \"acme-billing\"\n\
+             ccdig: --forbid \"bob\" matches 1 time, first on line 2: \"bob\"\n{STOPPED}"
         ),
         "from the file",
     )?;
     let variable = Environment {
-        fail_on: Some("bob".into()),
+        forbid: Some("bob".into()),
         ..environment()
     };
     let from_variable = run(&history, &variable, &[]);
-    check_eq(&from_variable.code, &1, &from_variable.err)?;
-    check_eq(&from_variable.out.is_empty(), &true, "from CCDIG_FAIL_ON")?;
-    let replaced = run(&history, &variable, &["--fail-on", "nobody"]);
-    check_eq(&replaced.code, &0, &replaced.err)?;
+    check_eq(&from_variable.code, &3, &from_variable.err)?;
+    check_eq(&from_variable.out.is_empty(), &true, "from CCDIG_FORBID")?;
+    // The flag adds to the variable: either stops the run.
+    let added = run(&history, &variable, &["--forbid", "nobody"]);
+    check_eq(&added.code, &3, &added.err)?;
+    let both = run(&history, &variable, &["--forbid", "(?i)acme"]);
+    check_eq(
+        &both
+            .err
+            .lines()
+            .filter(|line| line.contains(" matches "))
+            .count(),
+        &2,
+        &both.err,
+    )?;
     let with_file = Environment {
-        fail_on: Some(from_file.into()),
+        forbid: Some(from_file.into()),
         ..environment()
     };
     check_eq(
         &run(&history, &with_file, &[]).code,
-        &1,
-        "a file in CCDIG_FAIL_ON",
+        &3,
+        "a file in CCDIG_FORBID",
     )?;
     Ok(())
 }
@@ -202,39 +211,45 @@ fn a_bad_pattern_or_an_unreadable_file_is_an_error() -> TestResult {
         "@{}",
         history.root.with_file_name("missing.txt").to_string_lossy()
     );
-    for (args, environment, starts) in [
+    // (the flags, the variables, the status, how stderr starts)
+    for (args, environment, code, starts) in [
         (
-            vec!["--fail-on", "("],
+            vec!["--forbid", "("],
             environment(),
-            "ccdig: --fail-on: parse \"(\": ",
+            2,
+            "ccdig: --forbid: parse \"(\": ",
         ),
         // A pattern that an empty string matches would stop every run.
         (
-            vec!["--fail-on", "bob", "--fail-on", "a*"],
+            vec!["--forbid", "bob", "--forbid", "a*"],
             environment(),
-            "ccdig: --fail-on: \"a*\" matches an empty string, so it would stop every run",
+            2,
+            "ccdig: --forbid: \"a*\" matches an empty string, so it would stop every run",
         ),
         (
-            vec!["--fail-on", ""],
+            vec!["--forbid", ""],
             environment(),
-            "ccdig: --fail-on: \"\" matches an empty string, so it would stop every run",
+            2,
+            "ccdig: --forbid: \"\" matches an empty string, so it would stop every run",
         ),
         (
-            vec!["--fail-on", missing.as_str()],
+            vec!["--forbid", missing.as_str()],
             environment(),
-            "ccdig: --fail-on: read ",
+            1,
+            "ccdig: --forbid: read ",
         ),
         (
             vec![],
             Environment {
-                fail_on: Some("(".into()),
+                forbid: Some("(".into()),
                 ..environment()
             },
-            "ccdig: CCDIG_FAIL_ON: parse \"(\": ",
+            2,
+            "ccdig: CCDIG_FORBID: parse \"(\": ",
         ),
     ] {
         let ran = run(&history, &environment, &args);
-        check_eq(&ran.code, &1, &ran.err)?;
+        check_eq(&ran.code, &code, &ran.err)?;
         check_eq(&ran.err.starts_with(starts), &true, &ran.err)?;
         check_eq(&ran.err.lines().count(), &1, &ran.err)?;
         check_eq(&ran.out.is_empty(), &true, "no output")?;

@@ -6,7 +6,7 @@ use core::cmp::Reverse;
 use std::collections::HashSet;
 
 use jiff::tz::TimeZone;
-use serde_json::Value;
+use serde_json::{Map, Value};
 
 use crate::classify::command;
 use crate::failure::Failure;
@@ -66,9 +66,9 @@ pub struct Grouping {
     /// The keys, in the order the lines write them; none for one line of
     /// every record.
     pub by: Vec<By>,
-    /// Whether the lines write `duration_ms`: when calls are picked.
+    /// Whether the lines write `call_durations_ms`: when calls are picked.
     pub durations: bool,
-    /// Whether the lines write `empty`: with `--type thinking`.
+    /// Whether the lines count `empty_thinking_count`: with `--type thinking`.
     pub empty: bool,
     /// How many groups to keep after sorting, `None` for all of them.
     pub limit: Option<usize>,
@@ -109,8 +109,8 @@ impl Sort {
     /// for an order that does not need tokens.
     pub const fn tokens(self) -> Option<&'static str> {
         match self {
-            Self::CacheRead => Some("cache_read"),
-            Self::Output => Some("output"),
+            Self::CacheRead => Some("cache-read-tokens"),
+            Self::Output => Some("output-tokens"),
             Self::Chars | Self::Count | Self::Key => None,
         }
     }
@@ -363,10 +363,14 @@ impl<'records> Tally<'records> {
             count: self.count,
             empty: grouping.empty.then_some(self.empty),
             chars: self.chars,
-            sessions: Group::writes_sessions(&names).then_some(self.sessions.len()),
-            weeks: (grouping.weeks && Group::writes_weeks(&names)).then_some(self.weeks.len()),
-            first: self.first,
-            last: self.last,
+            sessions: Some(self.sessions.len()),
+            weeks: if Group::writes_weeks(&names) {
+                grouping.weeks.then_some(self.weeks.len())
+            } else {
+                Some(1)
+            },
+            first: Some(self.first),
+            last: Some(self.last),
             usage: match (grouping.usage, splits, self.usage) {
                 (false, _, _) => GroupUsage::Omitted,
                 (true, false, Some(tokens)) => GroupUsage::Tokens(tokens),
@@ -445,6 +449,31 @@ pub fn columns(by: &[By]) -> Vec<&'static str> {
     names
 }
 
+/// The line of no records, as `tally` writes it without `--by`: 0 for
+/// the counts, and `null` for what only records have.
+fn no_records(grouping: &Grouping) -> Group {
+    Group {
+        keys: Map::new(),
+        count: 0,
+        empty: grouping.empty.then_some(0),
+        chars: 0,
+        sessions: Some(0),
+        weeks: grouping.weeks.then_some(0),
+        first: None,
+        last: None,
+        usage: if grouping.usage {
+            GroupUsage::Null
+        } else {
+            GroupUsage::Omitted
+        },
+        duration_ms: if grouping.durations {
+            GroupDurations::Null
+        } else {
+            GroupDurations::Omitted
+        },
+    }
+}
+
 /// Groups `records` by the keys of `grouping`, with the day, the week, and
 /// the month in `zone`, and keeps, sorts, and cuts the groups as it says. A
 /// record with several values of a key, as `--by grep` gives one, is in a
@@ -509,6 +538,11 @@ pub fn tally(
         .filter(|entry| entry.1.count.saturating_add(entry.1.empty) >= grouping.min_count)
         .map(|(key, tally)| tally.group(key, grouping, zone))
         .collect::<Result<_, Failure>>()?;
+    // Without `--by`, every record is in one line, so a line says there
+    // were none, and `.count` of it reads 0.
+    if groups.is_empty() && grouping.by.is_empty() && grouping.min_count == 0 {
+        groups.push(no_records(grouping));
+    }
     // A stable sort, so groups that tie stay in the order of their keys.
     match grouping.sort {
         Sort::CacheRead => {

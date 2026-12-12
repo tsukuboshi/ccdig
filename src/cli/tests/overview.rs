@@ -132,7 +132,7 @@ fn first_prompt_folds_each_paste_so_the_words_typed_after_it_show() -> TestResul
         )),
         &session.to_string(),
     )?;
-    let kept = the_session(&history, "ffff", &["--pastes", "keep"])?;
+    let kept = the_session(&history, "ffff", &["--keep-pastes"])?;
     let first = kept
         .get("first_prompt")
         .and_then(Value::as_str)
@@ -144,7 +144,7 @@ fn first_prompt_folds_each_paste_so_the_words_typed_after_it_show() -> TestResul
     )?;
     check_eq(&first.contains("make a plan"), &false, first)?;
     let help = history.run(&["sessions", "-h"]).out;
-    check_eq(&help.contains("--pastes <PASTES>"), &true, &help)?;
+    check_eq(&help.contains("--keep-pastes "), &true, &help)?;
     let table = history
         .run(&[
             "sessions",
@@ -257,7 +257,7 @@ fn session_titles_lists_every_title_once_each_time_it_changes() -> TestResult {
 }
 
 #[test]
-fn the_title_column_shows_the_first_and_the_last_title_or_every_one_when_named() -> TestResult {
+fn the_title_column_shows_the_first_and_the_last_title_even_when_named() -> TestResult {
     let history = History::new("root")?;
     with_titles(
         &history,
@@ -274,9 +274,10 @@ fn the_title_column_shows_the_first_and_the_last_title_or_every_one_when_named()
         &true,
         &default,
     )?;
-    let named = table(&["--fields", "session_id,session_titles"]);
+    // --fields picks the columns, not what is in them.
+    let named = table(&["--fields", "session,session_titles"]);
     check_eq(
-        &named.contains(" | Plan the move \u{2192} Fix the links \u{2192} Move the blog |"),
+        &named.contains(" | Plan the move \u{2192} Move the blog |"),
         &true,
         &named,
     )?;
@@ -370,7 +371,7 @@ fn a_copy_lists_its_own_titles_and_not_those_it_inherits() -> TestResult {
         "--project",
         "blog",
         "--fields",
-        "session_id,session_titles",
+        "session,session_titles",
     ]);
     check_eq(&ran.code, &0, &ran.err)?;
     let rows: Vec<Value> = ran
@@ -381,26 +382,26 @@ fn a_copy_lists_its_own_titles_and_not_those_it_inherits() -> TestResult {
     let listed: Vec<(Option<&Value>, Option<&Value>)> = rows
         .iter()
         .filter(|row| {
-            row.get("session_id")
+            row.get("session")
                 .and_then(Value::as_str)
                 .is_some_and(|id| id.len() == 4 && id != "aaaa")
         })
-        .map(|row| (row.get("session_id"), row.get("session_titles")))
+        .map(|row| (row.get("session"), row.get("session_titles")))
         .collect();
     check_eq(
         &listed,
         &vec![
             (
-                Some(&serde_json::json!("kkkk")),
-                Some(&serde_json::json!(["A", "B"])),
+                Some(&serde_json::json!("nnnn")),
+                Some(&serde_json::json!(["B"])),
             ),
             (
                 Some(&serde_json::json!("mmmm")),
                 Some(&serde_json::json!(["C"])),
             ),
             (
-                Some(&serde_json::json!("nnnn")),
-                Some(&serde_json::json!(["B"])),
+                Some(&serde_json::json!("kkkk")),
+                Some(&serde_json::json!(["A", "B"])),
             ),
         ],
         &ran.out,

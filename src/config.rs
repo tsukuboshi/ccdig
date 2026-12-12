@@ -99,14 +99,14 @@ impl Format {
 /// The order `sessions --sort` asks for.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub enum SessionSort {
-    /// Most prompts matched first, then most matches, then by time.
+    /// Most prompts matched first, then most matches, then newest first.
     PromptMatches,
-    /// Most replies matched first, then most matches, then by time.
+    /// Most replies matched first, then most matches, then newest first.
     ReplyMatches,
-    /// By the time of the first prompt.
+    /// Newest first, by the time of the first prompt.
     #[default]
     Time,
-    /// Most matches of every type first, then by time.
+    /// Most matches of every type first, then newest first.
     TotalMatches,
 }
 
@@ -130,9 +130,6 @@ pub enum MaskReport {
     Json,
     /// `ccdig: masked N by rule, ...`.
     Text,
-    /// The `Text` line, then a line for each value masked, which shows
-    /// the secrets themselves.
-    Values,
 }
 
 /// What to do when a file or line cannot be read.
@@ -152,9 +149,9 @@ pub struct Shared {
     /// search found it; `None` outside Claude Code and when `--session`
     /// names `current`, which says what to do with it.
     pub current: Option<String>,
-    /// The patterns of `--fail-on`, each with the text it was given as:
+    /// The patterns of `--forbid`, each with the text it was given as:
     /// when the output matches one, the run writes nothing and fails.
-    pub fail_on: Vec<(String, Regex)>,
+    pub forbid: Vec<(String, Regex)>,
     /// The language of the words around the records, in Markdown, HTML,
     /// and the digest.
     pub lang: Lang,
@@ -170,6 +167,9 @@ pub struct Shared {
     pub query: Query,
     /// How to read the transcripts.
     pub reading: Reading,
+    /// Whether the report also says each value masked, which shows the
+    /// secrets themselves.
+    pub reveal_masked: bool,
     /// The transcript root.
     pub root: PathBuf,
     /// The flags that decide what the records hold, for the JSON envelope.

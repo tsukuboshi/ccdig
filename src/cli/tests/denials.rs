@@ -67,16 +67,16 @@ fn a_result_names_why_its_call_did_not_run() -> TestResult {
     let results = records(&history, &["records", "--type", "result"])?;
     check_eq(
         &strings(&results, "denial"),
-        &vec!["user-rejected", "", "permission-rule", ""],
+        &vec!["user-rejected", "<missing>", "permission-rule", "<missing>"],
         "denials",
     )?;
     check_eq(
         &results
             .iter()
-            .map(|result| result.get("is_error").and_then(Value::as_bool))
+            .map(|result| result.get("status").and_then(Value::as_str))
             .collect::<Vec<_>>(),
-        &vec![Some(true), Some(true), Some(true), Some(false)],
-        "is_error stays",
+        &vec![Some("error"), Some("error"), Some("error"), Some("ok")],
+        "status stays",
     )?;
     Ok(())
 }
@@ -142,7 +142,11 @@ fn a_comment_on_a_turned_down_call_is_a_prompt() -> TestResult {
     let prompts = records(&history, &["records", "--type", "prompt"])?;
     check_eq(&strings(&prompts, "text"), &vec!["One PR, please."], "text")?;
     check_eq(&strings(&prompts, "kind"), &vec!["plan"], "kind")?;
-    check_eq(&strings(&prompts, "command"), &vec![""], "command")?;
+    check_eq(
+        &strings(&prompts, "slash_command"),
+        &vec!["<missing>"],
+        "slash_command",
+    )?;
     // The result of the same line stays.
     let both = records(&history, &["records", "--type", "prompt,result"])?;
     check_eq(
@@ -282,12 +286,12 @@ fn stats_by_denial_or_status_has_no_tokens_to_sort_by() -> TestResult {
             "--by",
             key,
             "--sort",
-            "output",
+            "output-tokens",
         ]);
         check_eq(
             &ran.err,
             &format!(
-                "ccdig: --sort output cannot be used with --by {key}, which leaves usage null\n"
+                "ccdig: --sort output-tokens cannot be used with --by {key}, which leaves usage null\n"
             ),
             key,
         )?;

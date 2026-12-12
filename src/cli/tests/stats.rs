@@ -108,11 +108,13 @@ fn by_session_finds_the_sessions_with_two_plans_or_more() -> TestResult {
             "file": format!("$ROOT/-Users-alice-plans/{FIRST}.jsonl"),
             "count": 2_u64,
             "chars": 24_u64,
-            "weeks": 1_u64,
-            "first": "2026-10-15T09:00:10+09:00",
-            "last": "2026-10-15T09:02:00+09:00",
+            "session_count": 1_u64,
+            "week_count": 1_u64,
+            "first_at": "2026-10-15T09:00:10+09:00",
+            "last_at": "2026-10-15T09:02:00+09:00",
+            "empty_thinking_count": null,
             "usage": {"input": 11_u64, "output": 150_u64, "cache_read": 1500_u64, "cache_creation": 0_u64},
-            "duration_ms": {"count": 2_u64, "median": 50_000_u64, "p90": 60_000_u64, "p95": 60_000_u64, "max": 60_000_u64},
+            "call_durations_ms": {"count": 2_u64, "median": 50_000_u64, "p90": 60_000_u64, "p95": 60_000_u64, "max": 60_000_u64},
         })],
         "the calls carry the tokens once the replies are left out",
     )?;
@@ -124,7 +126,7 @@ fn by_tool_counts_the_calls_and_their_size_without_usage() -> TestResult {
     let history = plans()?;
     let got = stats(&history, &["--by", "tool", "--type", "call"])?;
     check_eq(
-        &pick(&got, &["tool", "count", "chars", "sessions", "usage"]),
+        &pick(&got, &["tool", "count", "chars", "session_count", "usage"]),
         &vec![
             json!(["ExitPlanMode", 3_u64, 36_u64, 2_u64, null]),
             json!(["Bash", 1_u64, 16_u64, 1_u64, null]),
@@ -160,7 +162,14 @@ fn by_model_adds_up_each_response_once() -> TestResult {
     let history = plans()?;
     let got = stats(
         &history,
-        &["--by", "model", "--type", "reply,call", "--sort", "output"],
+        &[
+            "--by",
+            "model",
+            "--type",
+            "reply,call",
+            "--sort",
+            "output-tokens",
+        ],
     )?;
     check_eq(
         &pick(&got, &["model", "count", "usage"]),
@@ -200,19 +209,25 @@ fn by_grep_counts_each_pattern_in_one_read() -> TestResult {
                 "grep": "ship|cart",
                 "count": 2_u64,
                 "chars": 20_u64,
-                "sessions": 2_u64,
-                "weeks": 1_u64,
-                "first": "2026-10-15T09:00:00+09:00",
-                "last": "2026-10-16T09:00:00+09:00",
+                "session_count": 2_u64,
+                "week_count": 1_u64,
+                "first_at": "2026-10-15T09:00:00+09:00",
+                "last_at": "2026-10-16T09:00:00+09:00",
+                "empty_thinking_count": null,
+                "usage": null,
+                "call_durations_ms": null,
             }),
             json!({
                 "grep": "PLAN",
                 "count": 1_u64,
                 "chars": 13_u64,
-                "sessions": 1_u64,
-                "weeks": 1_u64,
-                "first": "2026-10-15T09:00:00+09:00",
-                "last": "2026-10-15T09:00:00+09:00",
+                "session_count": 1_u64,
+                "week_count": 1_u64,
+                "first_at": "2026-10-15T09:00:00+09:00",
+                "last_at": "2026-10-15T09:00:00+09:00",
+                "empty_thinking_count": null,
+                "usage": null,
+                "call_durations_ms": null,
             }),
         ],
         "a prompt both patterns match is in both lines, and prompts carry no usage",
@@ -278,10 +293,14 @@ fn by_week_writes_its_monday_and_sunday() -> TestResult {
                 "week_start",
                 "week_end",
                 "count",
+                "empty_thinking_count",
                 "chars",
-                "sessions",
-                "first",
-                "last",
+                "session_count",
+                "week_count",
+                "first_at",
+                "last_at",
+                "usage",
+                "call_durations_ms",
             ]
             .map(str::to_owned)
             .to_vec(),
@@ -325,7 +344,7 @@ fn without_by_the_default_types_are_one_line() -> TestResult {
     let history = plans()?;
     let got = stats(&history, &[])?;
     check_eq(
-        &pick(&got, &["count", "sessions", "first", "last"]),
+        &pick(&got, &["count", "session_count", "first_at", "last_at"]),
         &vec![json!([
             5_u64,
             2_u64,
@@ -411,7 +430,7 @@ fn markdown_is_a_table() -> TestResult {
             "- Groups: 1",
             "- Chars: the characters of the text, and of a call's input as compact JSON, after masking",
             "",
-            "| Tool | Count | Chars | Sessions | Weeks | First | Last | Median ms | P90 ms | P95 ms | Max ms |",
+            "| Tool | Count | Chars | Session count | Week count | First at | Last at | Median ms | P90 ms | P95 ms | Max ms |",
             "| --- | ---: | ---: | ---: | ---: | --- | --- | ---: | ---: | ---: | ---: |",
             "| `ExitPlanMode` | 2 | 24 | 1 | 1 | 2026-10-15 09:00 JST | 2026-10-15 09:02 JST | 50000 | 60000 | 60000 | 60000 |",
         ],
@@ -448,12 +467,12 @@ fn stats_rejects_what_would_change_what_it_counts() -> TestResult {
     let history = plans()?;
     for (args, message) in [
         (
-            &["--by", "tool", "--sort", "output"][..],
-            "ccdig: --sort output cannot be used with --by tool, which leaves usage null",
+            &["--by", "tool", "--sort", "output-tokens"][..],
+            "ccdig: --sort output-tokens cannot be used with --by tool, which leaves usage null",
         ),
         (
-            &["--by", "week,type", "--sort", "cache_read"][..],
-            "ccdig: --sort cache_read cannot be used with --by type, which leaves usage null",
+            &["--by", "week,type", "--sort", "cache-read-tokens"][..],
+            "ccdig: --sort cache-read-tokens cannot be used with --by type, which leaves usage null",
         ),
         (
             &["--by", "subagent", "--type", "call"][..],
@@ -468,8 +487,8 @@ fn stats_rejects_what_would_change_what_it_counts() -> TestResult {
             "ccdig: --by grep needs --grep or --igrep with a pattern that does not start with !",
         ),
         (
-            &["--by", "grep", "--igrep", "plan", "--sort", "output"][..],
-            "ccdig: --sort output cannot be used with --by grep, which leaves usage null",
+            &["--by", "grep", "--igrep", "plan", "--sort", "output-tokens"][..],
+            "ccdig: --sort output-tokens cannot be used with --by grep, which leaves usage null",
         ),
         (
             &["--by", "grep", "--grep", "plan", "--igrep", "plan"][..],
@@ -480,20 +499,12 @@ fn stats_rejects_what_would_change_what_it_counts() -> TestResult {
             "ccdig: --final needs --type reply",
         ),
         (
-            &["--type", "prompt", "--fields", "count,usage"][..],
-            "ccdig: --fields usage needs --type reply, call, or thinking",
+            &["--type", "prompt,result", "--sort", "output-tokens"][..],
+            "ccdig: --sort output-tokens needs --type reply, call, or thinking",
         ),
         (
-            &["--type", "prompt", "--fields", "count,duration_ms"][..],
-            "ccdig: --fields duration_ms needs --type call",
-        ),
-        (
-            &["--type", "prompt,result", "--sort", "output"][..],
-            "ccdig: --sort output needs --type reply, call, or thinking",
-        ),
-        (
-            &["--type", "prompt", "--sort", "cache_read"][..],
-            "ccdig: --sort cache_read needs --type reply, call, or thinking",
+            &["--type", "prompt", "--sort", "cache-read-tokens"][..],
+            "ccdig: --sort cache-read-tokens needs --type reply, call, or thinking",
         ),
         (
             &["--fields", "text"][..],
@@ -523,7 +534,7 @@ fn stats_rejects_what_would_change_what_it_counts() -> TestResult {
         let mut full = vec!["stats"];
         full.extend_from_slice(args);
         let ran = history.run_week(&full);
-        check_eq(&ran.code, &1, &format!("{args:?}"))?;
+        check_eq(&ran.code, &2, &format!("{args:?}"))?;
         check_eq(
             &ran.err.starts_with(message),
             &true,
@@ -637,7 +648,7 @@ fn by_subagent_type_counts_each_kind_of_sub_agent() -> TestResult {
         "a sub-agent of no known kind and the session's own calls apart",
     )?;
     let without = history.run_week(&["stats", "--by", "subagent_type"]);
-    check_eq(&without.code, &1, "without --subagents")?;
+    check_eq(&without.code, &2, "without --subagents")?;
     check_eq(
         without.err.as_str(),
         "ccdig: --by subagent_type needs --subagents\n",
@@ -651,7 +662,7 @@ fn by_tool_spreads_the_time_each_call_took_to_its_result() -> TestResult {
     let history = plans()?;
     let got = stats(&history, &["--by", "tool", "--type", "call"])?;
     check_eq(
-        &pick(&got, &["tool", "duration_ms"]),
+        &pick(&got, &["tool", "call_durations_ms"]),
         &vec![
             json!([
                 "ExitPlanMode",
@@ -666,8 +677,10 @@ fn by_tool_spreads_the_time_each_call_took_to_its_result() -> TestResult {
     )?;
     let prompts = stats(&history, &["--by", "session", "--type", "prompt"])?;
     check_eq(
-        &prompts.iter().any(|line| line.get("duration_ms").is_some()),
-        &false,
+        &prompts
+            .iter()
+            .all(|line| line.get("call_durations_ms") == Some(&Value::Null)),
+        &true,
         "no duration without calls",
     )?;
     Ok(())

@@ -83,7 +83,7 @@ fn listed(history: &History, extra: &[&str]) -> Result<Vec<[String; 3]>, Box<dyn
         .iter()
         .map(|session| {
             [
-                text(session, "session_id"),
+                text(session, "session"),
                 text(session, "started_at"),
                 text(session, "first_prompt"),
             ]
@@ -106,9 +106,9 @@ fn since_lists_a_resumed_session_from_its_first_prompt_in_the_range() -> TestRes
     check_eq(
         &listed(&history, &["--since", "2026-10-18"])?,
         &vec![
-            row("news", "2026-10-19T09:00:00Z", "start the new one"),
-            row("olds", "2026-10-20T09:00:00Z", "resume the old one"),
             row("fork", "2026-10-22T09:00:00Z", "fork the base"),
+            row("olds", "2026-10-20T09:00:00Z", "resume the old one"),
+            row("news", "2026-10-19T09:00:00Z", "start the new one"),
         ],
         "--since",
     )?;
@@ -123,8 +123,8 @@ fn started_since_keeps_the_sessions_that_started_on_or_after_it() -> TestResult 
         // Sessions go in the order they have without filters, where a
         // resumed copy is placed by the first record it copied.
         &vec![
-            row("fork", "2026-10-22T09:00:00Z", "fork the base"),
             row("news", "2026-10-19T09:00:00Z", "start the new one"),
+            row("fork", "2026-10-22T09:00:00Z", "fork the base"),
         ],
         "--started-since",
     )?;
@@ -159,8 +159,8 @@ fn since_still_picks_the_prompts_of_the_sessions_started_picks() -> TestResult {
             &["--started-since", "2026-10-18", "--since", "2026-10-21"],
         )?,
         &vec![
-            row("news", "2026-10-21T09:00:00Z", "go on with the new one"),
             row("fork", "2026-10-22T09:00:00Z", "fork the base"),
+            row("news", "2026-10-21T09:00:00Z", "go on with the new one"),
         ],
         "--started-since and --since",
     )?;
@@ -192,7 +192,7 @@ fn a_bad_start_names_its_flag() -> TestResult {
         let mut full = vec!["sessions"];
         full.extend_from_slice(args);
         let ran = history.run(&full);
-        check_eq(&ran.code, &1, &format!("{args:?}"))?;
+        check_eq(&ran.code, &2, &format!("{args:?}"))?;
         check_eq(ran.err.as_str(), want, &format!("{args:?}"))?;
     }
     Ok(())
@@ -230,6 +230,35 @@ fn an_empty_start_is_no_start() -> TestResult {
         &listed(&history, &["--started-since", "", "--since", "2026-10-18"])?,
         &listed(&history, &["--since", "2026-10-18"])?,
         "as without --started-since",
+    )?;
+    Ok(())
+}
+
+#[test]
+fn sessions_are_listed_newest_first_and_limit_keeps_the_latest() -> TestResult {
+    let history = History::new("root")?;
+    let started = |args: &[&str]| -> Result<Vec<String>, Box<dyn Error>> {
+        let mut full = vec!["sessions"];
+        full.extend_from_slice(args);
+        Ok(json_lines(history.run(&full))?
+            .iter()
+            .map(|session| {
+                session
+                    .get("started_at")
+                    .and_then(Value::as_str)
+                    .unwrap_or_default()
+                    .to_owned()
+            })
+            .collect())
+    };
+    let all = started(&[])?;
+    let mut newest_first = all.clone();
+    newest_first.sort_by(|left, right| right.cmp(left));
+    check_eq(&all, &newest_first, "newest first")?;
+    check_eq(
+        &started(&["--limit", "2"])?,
+        &all.iter().take(2).cloned().collect::<Vec<_>>(),
+        "the latest two",
     )?;
     Ok(())
 }

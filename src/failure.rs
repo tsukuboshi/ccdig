@@ -5,6 +5,17 @@ use std::io;
 /// An error that stops a command. The message is printed after `ccdig: `.
 #[derive(Debug, thiserror::Error)]
 pub enum Failure {
+    /// A value of `--session` is the start of more than one session ID.
+    #[error(
+        "--session {prefix} names more than one session: {}; give more of the ID",
+        either(ids)
+    )]
+    AmbiguousSession {
+        /// The session IDs it starts, in order.
+        ids: Vec<String>,
+        /// The value as given.
+        prefix: String,
+    },
     /// `--around-records`, `--around-turns`, or `--around-lines` is given
     /// without a pattern for it to find.
     #[error("{flag} needs --grep or --igrep with a pattern that does not start with !")]
@@ -46,13 +57,13 @@ pub enum Failure {
         /// What it was given.
         given: String,
     },
-    /// The digest limits are not both positive.
-    #[error("--max-prompt-chars and --max-session-chars must be positive")]
+    /// The session limit of the digest is not positive.
+    #[error("--max-session-chars must be positive")]
     DigestLimitNotPositive,
     /// The prompt limit leaves no room in the session limit. A cut prompt
     /// is the limit plus an ellipsis, so a limit that is not below the
     /// session limit lets one long prompt use the whole budget.
-    #[error("--max-prompt-chars must be less than --max-session-chars")]
+    #[error("--message-chars must keep fewer characters than --max-session-chars")]
     DigestPromptLimitTooLarge,
     /// `CCDIG_MASK` names a mask `--mask` does not know.
     #[error("CCDIG_MASK: unknown mask {name:?}: use {known}")]
@@ -72,10 +83,14 @@ pub enum Failure {
         /// The variable.
         variable: &'static str,
     },
-    /// A pattern of `--fail-on`, or of `CCDIG_FAIL_ON` as `flag` says, is
+    /// `--final` is given with `--around-records`, which keeps the records next
+    /// to a reply before its file tells whether it is the last of its turn.
+    #[error("--final cannot be used with --around-records")]
+    FinalWithAround,
+    /// A pattern of `--forbid`, or of `CCDIG_FORBID` as `flag` says, is
     /// not a valid regular expression.
     #[error("{flag}: parse {pattern:?}: {source}")]
-    FailOn {
+    Forbid {
         /// The flag or variable that gave it.
         flag: &'static str,
         /// The pattern.
@@ -84,19 +99,19 @@ pub enum Failure {
         #[source]
         source: regex::Error,
     },
-    /// A pattern of `--fail-on`, or of `CCDIG_FAIL_ON` as `flag` says,
+    /// A pattern of `--forbid`, or of `CCDIG_FORBID` as `flag` says,
     /// matches an empty string, which every output holds.
     #[error("{flag}: {pattern:?} matches an empty string, so it would stop every run")]
-    FailOnEmpty {
+    ForbidEmpty {
         /// The flag or variable that gave it.
         flag: &'static str,
         /// The pattern.
         pattern: String,
     },
-    /// The file after `@` in `--fail-on`, or in `CCDIG_FAIL_ON` as `flag`
+    /// The file after `@` in `--forbid`, or in `CCDIG_FORBID` as `flag`
     /// says, cannot be read.
     #[error("{flag}: read {path}: {source}")]
-    FailOnFile {
+    ForbidFile {
         /// The flag or variable that gave it.
         flag: &'static str,
         /// The file.
@@ -105,10 +120,6 @@ pub enum Failure {
         #[source]
         source: io::Error,
     },
-    /// `--final` is given with `--around-records`, which keeps the records next
-    /// to a reply before its file tells whether it is the last of its turn.
-    #[error("--final cannot be used with --around-records")]
-    FinalWithAround,
     /// `--grep` is not a valid regular expression.
     #[error("parse grep: {0}")]
     Grep(#[source] regex::Error),
@@ -239,9 +250,9 @@ pub enum Failure {
     /// the times for people.
     #[error("--time-format needs --format jsonl or json")]
     TimeFormatNeedsJson,
-    /// `sessions --tool` is given without `--touched`, the calls it
-    /// narrows.
-    #[error("--tool needs --touched for sessions")]
+    /// `sessions --touched-tool` is given without `--touched`, the calls
+    /// it narrows.
+    #[error("--touched-tool needs --touched")]
     ToolNeedsTouched,
     /// A `--touched` value has no part to match, as `.` or `/`.
     #[error("--touched needs a path with a part other than / and ., not {value:?}")]
@@ -296,4 +307,100 @@ pub enum Failure {
     /// `--until` is not a calendar day.
     #[error("parse until: {0}")]
     Until(String),
+}
+
+impl Failure {
+    /// Whether the command line asked for something ccdig does not take:
+    /// a flag or a variable with a value it does not take, or flags that
+    /// do not go together. The other failures are of the run, such as a
+    /// file that cannot be read.
+    #[expect(
+        clippy::unneeded_field_pattern,
+        reason = "naming each field keeps a field added to a variant from going unseen here, where `..` is denied"
+    )]
+    pub const fn is_usage(&self) -> bool {
+        match *self {
+            Self::AmbiguousSession { ids: _, prefix: _ }
+            | Self::AroundNeedsGrep { flag: _ }
+            | Self::AroundRecordsWithTurns
+            | Self::ByGrepNeedsGrep
+            | Self::ByGrepTwice { pattern: _ }
+            | Self::ByNeedsSubagents { by: _ }
+            | Self::CharRange { flag: _, given: _ }
+            | Self::DigestLimitNotPositive
+            | Self::DigestPromptLimitTooLarge
+            | Self::EnvMask { known: _, name: _ }
+            | Self::EnvValue {
+                known: _,
+                name: _,
+                variable: _,
+            }
+            | Self::FinalWithAround
+            | Self::Forbid {
+                flag: _,
+                pattern: _,
+                source: _,
+            }
+            | Self::ForbidEmpty {
+                flag: _,
+                pattern: _,
+            }
+            | Self::Grep(_)
+            | Self::GrepModeNeedsGrep
+            | Self::KindValue { kinds: _, types: _ }
+            | Self::LangNeedsWords
+            | Self::MaskValues {
+                given: _,
+                reason: _,
+            }
+            | Self::MaskWithNoMask
+            | Self::RenamedField { now: _, name: _ }
+            | Self::SessionFlagNeedsGrep { flag: _ }
+            | Self::Since(_)
+            | Self::SinceAfterUntil
+            | Self::SortNeedsGrep { sort: _ }
+            | Self::SortWithoutTokens { sort: _ }
+            | Self::SortWithoutUsage { by: _, sort: _ }
+            | Self::Started(_)
+            | Self::SupersededWithAround
+            | Self::TimeFormatNeedsJson
+            | Self::ToolNeedsTouched
+            | Self::TouchedPath { value: _ }
+            | Self::Turn { value: _ }
+            | Self::TypeForFlag { flag: _, kinds: _ }
+            | Self::UnknownField { known: _, name: _ }
+            | Self::UnknownRule {
+                flag: _,
+                known: _,
+                name: _,
+            }
+            | Self::UnknownZone { name: _, source: _ }
+            | Self::Until(_) => true,
+            Self::ForbidFile {
+                flag: _,
+                path: _,
+                source: _,
+            }
+            | Self::Home
+            | Self::Json(_)
+            | Self::ListProjects(_)
+            | Self::MaskFile { path: _, source: _ }
+            | Self::MaskGitUser { key: _, kind: _ }
+            | Self::MaskUser
+            | Self::NoCurrentDir
+            | Self::NoCurrentSession
+            | Self::Rules(_)
+            | Self::TimeFormat(_) => false,
+        }
+    }
+}
+
+/// `names` as a list for a message: `a, b, or c`.
+fn either(names: &[String]) -> String {
+    match names.split_last() {
+        Some((last, rest)) if rest.len() == 1 => format!("{} or {last}", rest.join(", ")),
+        Some((last, rest)) if !rest.is_empty() => format!("{}, or {last}", rest.join(", ")),
+        Some((last, _)) => last.clone(),
+        None => String::new(),
+    }
 }

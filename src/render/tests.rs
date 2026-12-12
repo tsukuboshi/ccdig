@@ -26,7 +26,7 @@ use crate::record::{
 use crate::redact::Counts;
 use crate::stats::{By, Grouping, columns, tally};
 use crate::testing::{TestResult, check_eq, snapshot, zone};
-use crate::text::Lang;
+use crate::text::{Lang, Span};
 use crate::transcript::entry::Usage;
 use crate::when::Stamp;
 
@@ -77,7 +77,7 @@ fn bare_prompt(head: Head, file: &str, text: &str) -> Prompt {
         command: String::new(),
         options: Vec::new(),
         plan: String::new(),
-        approved: false,
+        approved: None,
         output: String::new(),
         commented: false,
         redacted: false,
@@ -111,7 +111,7 @@ fn sample_prompts() -> Result<Vec<Prompt>, String> {
             command: "/weekly-report".to_owned(),
             options: Vec::new(),
             plan: String::new(),
-            approved: false,
+            approved: None,
             output: String::new(),
             commented: false,
             redacted: false,
@@ -130,7 +130,7 @@ fn sample_prompts() -> Result<Vec<Prompt>, String> {
             command: String::new(),
             options: Vec::new(),
             plan: String::new(),
-            approved: false,
+            approved: None,
             output: String::new(),
             commented: false,
             redacted: true,
@@ -184,10 +184,10 @@ fn sample_groups() -> Result<Vec<Group>, Box<dyn Error>> {
             count: 12,
             empty: None,
             chars: 3_456,
-            sessions: None,
+            sessions: Some(1),
             weeks: Some(1),
-            first: at("2026-10-13T01:23:45.678Z")?,
-            last: at("2026-10-13T02:00:00Z")?,
+            first: Some(at("2026-10-13T01:23:45.678Z")?),
+            last: Some(at("2026-10-13T02:00:00Z")?),
             usage: GroupUsage::Tokens(Usage {
                 input: 10,
                 output: 2_000,
@@ -201,10 +201,10 @@ fn sample_groups() -> Result<Vec<Group>, Box<dyn Error>> {
             count: 1,
             empty: None,
             chars: 0,
-            sessions: None,
+            sessions: Some(1),
             weeks: Some(1),
-            first: at("2026-10-14T00:05:00Z")?,
-            last: at("2026-10-14T00:05:00Z")?,
+            first: Some(at("2026-10-14T00:05:00Z")?),
+            last: Some(at("2026-10-14T00:05:00Z")?),
             usage: GroupUsage::Null,
             duration_ms: GroupDurations::Omitted,
         },
@@ -429,7 +429,9 @@ fn stats_by_week_without_usage_have_its_days_and_no_token_columns() -> TestResul
     )?;
     check_eq(
         &out.lines().nth(5),
-        &Some("| Week | Week start | Week end | Count | Chars | Sessions | First | Last |"),
+        &Some(
+            "| Week | Week start | Week end | Count | Chars | Session count | First at | Last at |",
+        ),
         &out,
     )?;
     check_eq(
@@ -529,7 +531,7 @@ fn the_digest_cuts_prompts_and_sessions_to_the_limits() -> TestResult {
         other,
     ];
     let limits = Limits {
-        prompt_chars: 10,
+        prompt: Span { skip: 0, take: 10 },
         session_chars: 25,
     };
     snapshot(
@@ -569,7 +571,7 @@ fn the_digest_in_japanese() -> TestResult {
         at("2026-10-13T01:06:00Z", Kind::Text, "and another", "")?,
     ];
     let limits = Limits {
-        prompt_chars: 300,
+        prompt: Span { skip: 0, take: 300 },
         session_chars: 70,
     };
     snapshot(
@@ -582,7 +584,7 @@ fn the_digest_in_japanese() -> TestResult {
 fn every_stats_column_has_a_japanese_heading() -> TestResult {
     let keys = STATS_KEYS
         .into_iter()
-        .filter(|&key| key != "usage" && key != "duration_ms")
+        .filter(|&key| key != "usage" && key != "call_durations_ms")
         .chain([
             "input",
             "output",
@@ -700,12 +702,12 @@ fn the_digest_folds_each_paste_into_its_length() -> TestResult {
         (
             "a paste between typed words",
             "review this```\n\n<pasted_content id=\"e002\">\nline one\nline two\n</pasted_content id=\"e002\">\n\n``` please",
-            "- ```` review this``` [pasted 17 chars] ``` please ````",
+            "- ```` review this``` [pasted 17 chars: line one\u{2026}] ``` please ````",
         ),
         (
             "two pastes",
             "a <pasted_content id=\"1\">xyz</pasted_content id=\"1\"> b <pasted_content id=\"2\">\nhello\n</pasted_content id=\"2\"> c",
-            "- `a [pasted 3 chars] b [pasted 5 chars] c`",
+            "- `a [pasted 3 chars: xyz] b [pasted 5 chars: hello] c`",
         ),
         (
             "a paste without its closing tag",
@@ -781,7 +783,7 @@ fn the_new_kinds_as_json_lines_and_markdown() -> TestResult {
         masked: Counts::default(),
         head: blog_head("2026-10-13T01:24:00Z")?,
         text: "Drafted the report.".to_owned(),
-        is_final: false,
+        is_final: Some(false),
         model: "claude-opus-5-5".to_owned(),
         skill: "weekly-report".to_owned(),
         subagent: String::new(),
@@ -792,7 +794,7 @@ fn the_new_kinds_as_json_lines_and_markdown() -> TestResult {
     };
     let call = ToolCall {
         model: String::new(),
-        plan_missing: false,
+        plan_missing: None,
         usage: None,
         masked: Counts::default(),
         head: blog_head("2026-10-13T01:25:00Z")?,
@@ -909,7 +911,7 @@ fn reply_at(time: &str, file: &str, line: usize, text: &str) -> Result<Reply, St
         masked: Counts::default(),
         head: blog_head(time)?,
         text: text.to_owned(),
-        is_final: false,
+        is_final: Some(false),
         model: String::new(),
         skill: String::new(),
         subagent: String::new(),
@@ -931,7 +933,7 @@ fn call_at(
 ) -> Result<ToolCall, String> {
     Ok(ToolCall {
         model: String::new(),
-        plan_missing: false,
+        plan_missing: None,
         usage: None,
         masked: Counts::default(),
         head: Head {
@@ -1034,7 +1036,7 @@ fn plan_approved() -> Result<Turn, String> {
     Ok(Turn::Prompt(Prompt {
         kind: Kind::Plan,
         plan: "# Plan\n\n- step one\n- keep <b> as is".to_owned(),
-        approved: true,
+        approved: Some(true),
         head: Head {
             turn: 1,
             ..blog_head("2026-10-13T01:23:00Z")?
@@ -1169,11 +1171,11 @@ fn record_markdown_shows_each_part_fields_keeps() -> TestResult {
         ("parts-no-tool-input", fields(&[], &["tool", "input"])),
         (
             "parts-no-result",
-            fields(&[], &["result", "is_error", "denial"]),
+            fields(&[], &["result", "status", "denial"]),
         ),
         ("parts-no-text", fields(&[], &["text"])),
         ("parts-no-matches", fields(&[], &["matches"])),
-        ("parts-no-options", fields(&[], &["options"])),
+        ("parts-no-options", fields(&[], &["questions"])),
         (
             "parts-no-heading-facts",
             fields(
@@ -1182,7 +1184,7 @@ fn record_markdown_shows_each_part_fields_keeps() -> TestResult {
                     "timestamp",
                     "turn",
                     "project",
-                    "session_id",
+                    "session",
                     "subagent",
                     "subagent_type",
                     "subagent_description",
@@ -1227,7 +1229,7 @@ fn the_keys_fields_takes_are_the_keys_the_records_write_in_order() -> TestResult
     let reply = reply_at("2026-10-13T01:00:00Z", BLOG_FILE, 2, "hello")?;
     // A call of ExitPlanMode without its plan writes plan_missing too.
     let call = ToolCall {
-        plan_missing: true,
+        plan_missing: Some(true),
         ..call_at(3, "ExitPlanMode", json!({}), "", None)?
     };
     let result = result_at(4, "Bash", "", &outcome(false, "", ""))?;
@@ -1295,25 +1297,22 @@ fn the_keys_fields_takes_are_the_keys_stats_writes() -> TestResult {
         By::Week,
         By::Month,
     ];
-    let every_but_sessions: Vec<&str> = STATS_KEYS
-        .into_iter()
-        .filter(|key| !matches!(*key, "sessions" | "weeks"))
-        .collect();
     // With every `--by` key and `--type thinking`, and with neither.
     for (keys, empty, want) in [
-        (&every[..], true, every_but_sessions),
+        (&every[..], true, STATS_KEYS.to_vec()),
         (
             &[][..],
             false,
             vec![
                 "count",
+                "empty_thinking_count",
                 "chars",
-                "sessions",
-                "weeks",
-                "first",
-                "last",
+                "session_count",
+                "week_count",
+                "first_at",
+                "last_at",
                 "usage",
-                "duration_ms",
+                "call_durations_ms",
             ],
         ),
     ] {

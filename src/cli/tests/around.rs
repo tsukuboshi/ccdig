@@ -165,7 +165,7 @@ fn limit_counts_the_matches_and_keeps_the_context_after_the_last() -> TestResult
 fn around_without_a_pattern_to_find_is_an_error() -> TestResult {
     let history = history_with_a_thread()?;
     let ran = history.run_week(&["records", "--around-records", "1", "--grep", "!WIP"]);
-    check_eq(&ran.code, &1, "exit")?;
+    check_eq(&ran.code, &2, "exit")?;
     check_eq(
         ran.err.as_str(),
         "ccdig: --around-records needs --grep or --igrep with a pattern that does not start with !\n",
@@ -178,7 +178,7 @@ fn around_without_a_pattern_to_find_is_an_error() -> TestResult {
 fn around_is_no_flag_any_more() -> TestResult {
     let history = history_with_a_thread()?;
     let ran = history.run_week(&search(&["--around", "1"]));
-    check_eq(&ran.code, &1, "exit")?;
+    check_eq(&ran.code, &2, "exit")?;
     check_eq(
         ran.err.as_str(),
         "ccdig: unexpected argument '--around' found\n",
@@ -384,7 +384,11 @@ fn context_a_copy_dropped_still_comes_back_for_a_later_match() -> TestResult {
             &[
                 "records",
                 "--session",
-                "cdf",
+                "cdf-c",
+                "--session",
+                "cdf-d",
+                "--session",
+                "cdf-f",
                 "--type",
                 "prompt",
                 "--grep",

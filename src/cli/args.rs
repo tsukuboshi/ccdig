@@ -64,7 +64,14 @@ const KIND_FLAGS: [&str; 2] = ["--kind", "--kinds"];
                   \x20 ccdig records --type result --tool Bash --status error --subagents --format md\n\
                   \n\
                   ccdig records --help lists --type, --tool, --status, --skill, --subagents, --around-records, and --around-lines,\n\
-                  and the flags the commands share: the filters, --mask, --limit, and --format, which digest does not take.",
+                  and the flags the commands share: the filters, --mask, --limit, and --format, which digest does not take.\n\
+                  \n\
+                  Exit status:\n\
+                  \x20 0  the output was written\n\
+                  \x20 1  the run failed, as when a file cannot be read or the output cannot be written\n\
+                  \x20 2  the command line is wrong: an unknown flag, a value a flag does not take, or flags that do not go together\n\
+                  \x20 3  --forbid found what it looks for; nothing was written\n\
+                  \x20 4  --on-skip fail: input was skipped; the output was written",
     disable_help_subcommand = true,
     version = concat!("v", env!("CARGO_PKG_VERSION"))
 )]
@@ -82,10 +89,12 @@ pub struct Cli {
 #[derive(Args)]
 pub struct Activity {
     /// Keep replies, tool calls, and tool results written while this skill
-    /// ran, or with a leading !, leave them out (repeatable).
+    /// ran, or with a leading !, leave them out (comma-separated,
+    /// repeatable).
     #[arg(
         long = "skill",
         value_name = "NAME",
+        value_delimiter = ',',
         help_heading = "Filters",
         display_order = 31
     )]
@@ -170,7 +179,7 @@ pub struct Turned {
 #[derive(Args)]
 pub struct Prompted {
     /// Keep prompts of this kind, or with a leading !, leave them out
-    /// (repeatable): text, words the user typed; slash, a slash command
+    /// (comma-separated, repeatable): text, words the user typed; slash, a slash command
     /// such as /review; bash, a command typed with !; rejection, a tool
     /// call turned down, as in "The user doesn't want to proceed with this
     /// tool use."; answer, the answers to an `AskUserQuestion` dialog; plan,
@@ -178,20 +187,22 @@ pub struct Prompted {
     #[arg(
         long = "kind",
         value_name = "KIND",
+        value_delimiter = ',',
         help_heading = "Filters",
         display_order = 32
     )]
     pub kinds: Vec<String>,
     /// Keep only the prompts the user sent another in place of (true), or
     /// only the others (false), which folds a prompt sent again into the
-    /// last one sent.
+    /// last one sent, or both (any) [default: any, and false for digest].
     #[arg(
         long,
-        value_name = "BOOL",
+        value_name = "true|false|any",
+        hide_possible_values = true,
         help_heading = "Filters",
         display_order = 33
     )]
-    pub superseded: Option<bool>,
+    pub superseded: Option<Superseded>,
 }
 
 /// The flags of `records` and `stats` that pick the records: their types,
@@ -204,8 +215,9 @@ pub struct Prompted {
 pub struct Selection {
     /// The record types to list (comma-separated, repeatable)
     /// [default: prompt,reply, or with --tool, --status, --denial,
-    /// --skill, --touched, --kind, or --superseded, the kinds they all
-    /// apply to, calls alone for --touched].
+    /// --skill, --touched, --kind, or --superseded, the types they all
+    /// apply to, or when they share none, every type one applies to, calls
+    /// alone for --touched].
     #[arg(
         long = "type",
         value_name = "TYPE",
@@ -216,10 +228,11 @@ pub struct Selection {
     pub types: Vec<RecordType>,
     /// Keep tool results whose call did not run for this reason, such
     /// as user-rejected or permission-rule, or with a leading !, leave
-    /// them out (repeatable).
+    /// them out (comma-separated, repeatable).
     #[arg(
         long = "denial",
-        value_name = "KIND",
+        value_name = "REASON",
+        value_delimiter = ',',
         help_heading = "Filters",
         display_order = 30
     )]
@@ -235,10 +248,11 @@ pub struct Selection {
     )]
     pub statuses: Vec<Status>,
     /// Keep tool calls and results of this tool, or with a leading !,
-    /// leave them out (repeatable).
+    /// leave them out (comma-separated, repeatable).
     #[arg(
         long = "tool",
         value_name = "NAME",
+        value_delimiter = ',',
         help_heading = "Filters",
         display_order = 28
     )]
@@ -272,15 +286,19 @@ pub enum Command {
         /// The flags for prompts.
         #[command(flatten)]
         prompted: Prompted,
-        /// Truncate each prompt to this many characters.
+        /// Keep this many characters of each prompt, or with FROM-TO, those
+        /// characters, counted from 1, noting the cuts as records does, to
+        /// read on where a cut left off; the previous reply keeps as many
+        /// from its start.
         #[arg(
             long,
-            default_value_t = 300,
-            value_name = "N",
+            default_value = "300",
+            value_name = "N|FROM-TO",
+            allow_negative_numbers = true,
             help_heading = "Output",
             display_order = 62
         )]
-        max_prompt_chars: i64,
+        message_chars: String,
         /// List at most this many characters per session.
         #[arg(
             long,
@@ -295,7 +313,7 @@ pub enum Command {
     /// they were written.
     #[command(
         display_order = 1,
-        after_help = "Without --type or a flag for some kinds, such as --tool or --kind, a search\n\
+        after_help = "Without --type or a flag for some types, such as --tool or --kind, a search\n\
                       reads prompts and replies; add the tool calls with --type prompt,reply,call.\n\
                       Such a search says on stderr how many tool calls match too.\n\
                       A tool call's input can be long: narrow it with --limit, as in\n\
@@ -304,7 +322,7 @@ pub enum Command {
                       record of a session repeats, as in\n\
                       \x20 ccdig records --type prompt,reply,call --igrep deploy \\\n\
                       \x20   --message-chars 500 --tool-chars 100 \\\n\
-                      \x20   --fields '!agent,!session_title,!project,!cwd,!git_branch'\n\
+                      \x20   --fields '!agent,!session_title,!project,!cwd,!branch'\n\
                       Markdown and HTML write none of those keys in each record; read replies with\n\
                       \x20 ccdig records --session 1a2b --type reply --message-chars 1500 --format md\n\
                       or a session as its prompts and the last reply of each turn, with\n\
@@ -320,19 +338,19 @@ pub enum Command {
                       Read on where --tool-chars or --message-chars cut a text off with the\n\
                       range the cut names, as in\n\
                       \x20 ccdig records --type call --tool-chars 2001-4000\n\
-                      Main keys by type: prompt: text, kind, options; reply: text, final, model;\n\
-                      call: tool, input, tool_use_id, result, result_timestamp, duration_ms;\n\
-                      result: tool, input, tool_use_id, is_error, denial, text. input holds the\n\
+                      Main keys by type: prompt: text, kind, questions; reply: text, final, model;\n\
+                      call: tool, input, tool_use_id, result, result_at, duration_ms;\n\
+                      result: tool, input, tool_use_id, status, denial, text. input holds the\n\
                       tool's own keys, such as file_path for Edit and command for Bash, which jq\n\
                       takes out, as in\n\
                       \x20 ccdig records --type call --tool Edit | jq -r '.input.file_path'\n\
                       \x20 ccdig records --type call --tool Bash | jq -r '.input.command'\n\
                       A call of ExitPlanMode whose input Claude Code wrote without the plan takes\n\
                       it from the plan file written before it, or has plan_missing: true.\n\
-                      Keys for --fields: type, agent, agent_version, session_id, session_title,\n\
-                      session_title_then, project, cwd, git_branch, timestamp, turn, tool, input,\n\
-                      plan_missing, tool_use_id, result, result_timestamp, duration_ms, is_error, denial, text,\n\
-                      kind, command, options, plan, approved, output, permission_mode, superseded,\n\
+                      Keys for --fields: type, agent, agent_version, session, session_title,\n\
+                      session_title_then, project, cwd, branch, timestamp, turn, tool, input,\n\
+                      plan_missing, tool_use_id, result, result_at, duration_ms, status, denial, text,\n\
+                      kind, slash_command, questions, plan, approved, bash_output, permission_mode, superseded,\n\
                       final, model, skill, subagent, subagent_type, subagent_description,\n\
                       parent_tool_use_id, usage, redacted, source, matched, matches."
     )]
@@ -418,13 +436,13 @@ pub enum Command {
                       \x20 ccdig sessions --project blog --format md\n\
                       Each line holds every key, so for a tool that reads the output, as an AI\n\
                       agent, keep it small with --fields and --limit, or read a table, as in\n\
-                      \x20 ccdig sessions --fields session_id,started_at,session_titles --limit 20\n\
+                      \x20 ccdig sessions --fields session,started_at,session_titles --limit 20\n\
                       \x20 ccdig sessions --started-since 2026-11-16 --format md\n\
                       In Markdown and HTML, a table shows only the columns of the keys --fields names, as in\n\
-                      \x20 ccdig sessions --igrep deploy --fields session_id,match_counts,first_match,session_titles --format md\n\
-                      Keys for --fields: agent, session_id, session_titles, project, cwd, git_branch,\n\
-                      file, mtime, started_at, ended_at, prompt_count, first_prompt, match_counts,\n\
-                      first_match, read_match, usage, models, commits, resume, resume_unavailable."
+                      \x20 ccdig sessions --igrep deploy --fields session,match_counts,first_match,session_titles --format md\n\
+                      Keys for --fields: agent, session, session_titles, project, cwd, branch,\n\
+                      file, modified_at, started_at, ended_at, prompt_count, first_prompt, match_counts,\n\
+                      first_match, read_match_command, usage, models, commits, resume_command, resume_unavailable."
     )]
     Sessions {
         /// The shared flags.
@@ -433,11 +451,12 @@ pub enum Command {
         /// The output format.
         #[command(flatten)]
         output: Output,
-        /// The order of the sessions: by the time of their first selected
-        /// prompt, a resumed copy by the first it repeats from the session
-        /// it copied, or by how many prompts, replies, or records of every
-        /// type --type picks --grep or --igrep matched, most first, then by
-        /// the matches of every type, then by time.
+        /// The order of the sessions: newest first by the time of their
+        /// first selected prompt, a resumed copy by the first it repeats
+        /// from the session it copied, so --limit keeps the latest, or by
+        /// how many prompts, replies, or records of every type --type picks
+        /// --grep or --igrep matched, most first, then by the matches of
+        /// every type, then newest first.
         #[arg(
             long,
             default_value = "time",
@@ -445,19 +464,12 @@ pub enum Command {
             display_order = 65
         )]
         sort: SessionSort,
-        /// What `first_prompt` does with a paste: fold it and its
-        /// `<pasted_content>` tags into `[pasted N chars: line…]`, with the
-        /// first line of the paste that is not blank cut to 40 characters,
-        /// so the words typed after it show, or keep them as Claude Code
-        /// wrote them.
-        #[arg(
-            long,
-            value_name = "PASTES",
-            default_value = "fold",
-            help_heading = "Output",
-            display_order = 65
-        )]
-        pastes: Pastes,
+        /// Keep each paste in `first_prompt` and its `<pasted_content>` tags
+        /// as Claude Code wrote them, in place of `[pasted N chars: line…]`,
+        /// with the first line of the paste that is not blank cut to 40
+        /// characters, which shows the words typed after it.
+        #[arg(long, help_heading = "Output", display_order = 65)]
+        keep_pastes: bool,
         /// Keep the sessions that started on or after this day or time,
         /// YYYY-MM-DD or YYYY-MM-DDTHH:MM[:SS] (in --tz): those whose first
         /// prompt, whatever --since and the other filters select, is then.
@@ -484,10 +496,11 @@ pub enum Command {
         #[arg(long, help_heading = "Input", display_order = 41)]
         subagents: bool,
         /// With --touched, count only the calls of this tool, or with a
-        /// leading !, leave its calls out (repeatable).
+        /// leading !, leave its calls out (comma-separated, repeatable).
         #[arg(
-            long = "tool",
+            long = "touched-tool",
             value_name = "NAME",
+            value_delimiter = ',',
             help_heading = "Filters",
             display_order = 28
         )]
@@ -521,7 +534,7 @@ pub enum Command {
     /// --by names.
     #[command(
         display_order = 3,
-        after_help = "Without --by, all the records are one line; with none, nothing is printed.\n\
+        after_help = "Without --by, all the records are one line, of count 0 when there are none.\n\
                       --type and the filters pick the records as records does: prompts\n\
                       and replies by default.\n\
                       \x20 ccdig stats --by session --type call --tool ExitPlanMode --min-count 2\n\
@@ -529,13 +542,13 @@ pub enum Command {
                       Count the prompts each pattern matches, in one read of the history, with\n\
                       --by grep, as in\n\
                       \x20 ccdig stats --type prompt --kind text --igrep 'commit' --igrep '^continue' --by grep\n\
-                      weeks counts the ISO weeks the records are in; --by week adds the\n\
+                      week_count counts the ISO weeks the records are in; --by week adds the\n\
                       week's Monday and Sunday as week_start and week_end.\n\
                       usage adds up each response once; it is null with --by tool, command, type,\n\
-                      kind, denial, status, or grep, which split a response's records, and left out\n\
-                      when --type picks none of reply, call, and thinking, where\n\
-                      --fields usage and --sort output or cache_read are errors.\n\
-                      duration_ms spreads how long the calls took to their results, in\n\
+                      kind, denial, status, or grep, which split a response's records, and when\n\
+                      --type picks none of reply, call, and thinking, where --sort output-tokens\n\
+                      or cache-read-tokens is an error.\n\
+                      call_durations_ms spreads how long the calls took to their results, in\n\
                       milliseconds, with nearest-rank percentiles, as in\n\
                       \x20 ccdig stats --type call --tool AskUserQuestion --by tool\n\
                       --by command groups the Bash calls by the head of their command, as\n\
@@ -543,8 +556,8 @@ pub enum Command {
                       \x20 ccdig stats --type call --tool Bash --by command --min-count 5\n\
                       Keys for --fields: session, project, branch, type, tool, command, skill,\n\
                       subagent, subagent_type, model, kind, denial, status, grep, day, week,\n\
-                      week_start, week_end, month, session_title, file, count, empty, chars,\n\
-                      sessions, weeks, first, last, usage, duration_ms."
+                      week_start, week_end, month, session_title, file, count, empty_thinking_count, chars,\n\
+                      session_count, week_count, first_at, last_at, usage, call_durations_ms."
     )]
     Stats {
         /// Group the records by these keys, in this order (comma-separated,
@@ -649,14 +662,17 @@ pub struct Common {
     /// under this one is not of this one.
     #[arg(
         long = "project",
-        value_name = "SUBSTRING",
+        value_name = "NAME",
         help_heading = "Filters",
         display_order = 23
     )]
     pub projects: Vec<String>,
-    /// Keep sessions whose ID starts with this, or with a leading !, leave
-    /// them out (repeatable); `current` is the session Claude Code runs
-    /// ccdig in [env: `CLAUDE_CODE_SESSION_ID`].
+    /// Keep the session whose ID is this or starts with it, an error when
+    /// it is no ID whole and starts more than one of the sessions the
+    /// other filters keep, or with a leading !,
+    /// leave out every one that starts with it
+    /// (repeatable); `current` is the session Claude Code runs ccdig in
+    /// [env: `CLAUDE_CODE_SESSION_ID`].
     #[arg(
         long = "session",
         value_name = "PREFIX",
@@ -665,10 +681,11 @@ pub struct Common {
     )]
     pub sessions: Vec<String>,
     /// Keep records on this git branch, or with a leading !, leave them
-    /// out (repeatable).
+    /// out (comma-separated, repeatable).
     #[arg(
         long = "branch",
         value_name = "NAME",
+        value_delimiter = ',',
         help_heading = "Filters",
         display_order = 25
     )]
@@ -713,7 +730,7 @@ pub struct Common {
     #[arg(long, value_name = "DIR", help_heading = "Input", display_order = 40)]
     pub root: Option<PathBuf>,
     /// What to do when a file or line cannot be read: warn and go on, or
-    /// also end with status 1 after writing the output [default: warn]
+    /// also end with status 4 after writing the output [default: warn]
     /// [env: `CCDIG_ON_SKIP`].
     #[arg(
         long,
@@ -725,10 +742,10 @@ pub struct Common {
     /// Also mask these, or with a leading !, leave out the built-in rule
     /// of this name as --mask-report counts it, such as
     /// '!credential-assignment'; the masks listed here are not built-in
-    /// rules (comma-separated, repeatable) [env: `CCDIG_MASK`].
+    /// rules (comma-separated, repeatable) [env: `CCDIG_MASK`, which it adds to].
     #[arg(
         long = "mask",
-        value_name = "KIND",
+        value_name = "NAME",
         value_delimiter = ',',
         value_parser = MaskValueParser,
         help_heading = "Masking",
@@ -738,7 +755,7 @@ pub struct Common {
     /// Also mask the values in this JSON object of labels to lists of
     /// values, or with a leading @, in this file (repeatable): a value
     /// under a label becomes the label and a number, as in ［repo1］, and
-    /// one under "" becomes ***REDACTED*** [env: `CCDIG_MASK_VALUES`].
+    /// one under "" becomes ***REDACTED*** [env: `CCDIG_MASK_VALUES`, which it adds to].
     #[arg(
         long = "mask-values",
         value_name = "JSON",
@@ -751,8 +768,7 @@ pub struct Common {
     pub no_mask: bool,
     /// After the output, write on stderr how many times each rule masked
     /// something in the records printed, in all their fields as JSONL holds
-    /// them, as text or as one JSON object, or with values, each value
-    /// masked too, which shows the secrets.
+    /// them, as text or as one JSON object.
     #[arg(
         long,
         value_name = "FORMAT",
@@ -760,17 +776,23 @@ pub struct Common {
         display_order = 53
     )]
     pub mask_report: Option<MaskReport>,
-    /// Write nothing and end with status 1 when the masked output still
+    /// Also write on stderr each value masked, with --mask-report, or as
+    /// text without it, to check on your own terminal what was masked; it
+    /// shows the secrets, so do not share it, nor run it inside Claude
+    /// Code, whose transcript would keep them.
+    #[arg(long, help_heading = "Masking", display_order = 53)]
+    pub reveal_masked: bool,
+    /// Write nothing and end with status 3 when the masked output still
     /// matches this regular expression, as written or before its format
     /// escapes it, saying on stderr what matched; with a leading @, one
-    /// per line from this file (repeatable) [env: `CCDIG_FAIL_ON`].
+    /// per line from this file (repeatable) [env: `CCDIG_FORBID`, which it adds to].
     #[arg(
         long,
         value_name = "REGEX",
         help_heading = "Masking",
         display_order = 54
     )]
-    pub fail_on: Vec<String>,
+    pub forbid: Vec<String>,
     /// Print at most this many records, or with stats, groups.
     #[arg(long, value_name = "N", help_heading = "Output", display_order = 61)]
     pub limit: Option<usize>,
@@ -862,17 +884,12 @@ pub enum MaskReport {
     Json,
     /// `ccdig: masked N by rule, ...`.
     Text,
-    /// The text line, then `ccdig: masked N by rule: "value"` for each
-    /// value masked, to check on your own terminal what was masked; it
-    /// shows the secrets, so do not share it, nor run it inside Claude
-    /// Code, whose transcript would keep them.
-    Values,
 }
 
 /// What `--on-skip` does when a file or line cannot be read.
 #[derive(Clone, Copy, Default, Eq, PartialEq, ValueEnum)]
 pub enum OnSkip {
-    /// Warn, write the output, and end with status 1.
+    /// Warn, write the output, and end with status 4.
     Fail,
     /// Warn and go on.
     #[default]
@@ -918,6 +935,17 @@ pub enum RecordType {
     Thinking,
 }
 
+/// What `--superseded` keeps of the prompts.
+#[derive(Clone, Copy, Eq, PartialEq, ValueEnum)]
+pub enum Superseded {
+    /// The prompts sent again and the others.
+    Any,
+    /// The prompts no other was sent in place of.
+    False,
+    /// The prompts another was sent in place of.
+    True,
+}
+
 /// What `--status` can keep.
 #[derive(Clone, Copy, Eq, PartialEq, ValueEnum)]
 pub enum Status {
@@ -941,25 +969,16 @@ pub enum Format {
     Markdown,
 }
 
-/// What `sessions --pastes` does with a paste in `first_prompt`.
-#[derive(Clone, Copy, Eq, PartialEq, ValueEnum)]
-pub enum Pastes {
-    /// Fold each paste and its tags into a count of what was pasted.
-    Fold,
-    /// Keep each paste and its tags as Claude Code wrote them.
-    Keep,
-}
-
 /// The orders of `sessions --sort`.
 #[derive(Clone, Copy, ValueEnum)]
 pub enum SessionSort {
-    /// Most prompts matched first, then most matches, then by time.
+    /// Most prompts matched first, then most matches, then newest first.
     PromptMatches,
-    /// Most replies matched first, then most matches, then by time.
+    /// Most replies matched first, then most matches, then newest first.
     ReplyMatches,
-    /// By the time of the first prompt.
+    /// Newest first, by the time of the first prompt.
     Time,
-    /// Most matches of every type first, then by time.
+    /// Most matches of every type first, then newest first.
     TotalMatches,
 }
 
@@ -1014,7 +1033,7 @@ pub enum StatsKey {
 #[derive(Clone, Copy, ValueEnum)]
 pub enum StatsSort {
     /// The most tokens read from the cache first.
-    #[value(name = "cache_read")]
+    #[value(name = "cache-read-tokens")]
     CacheRead,
     /// The most characters first.
     Chars,
@@ -1024,6 +1043,7 @@ pub enum StatsSort {
     /// patterns were typed.
     Key,
     /// The most output tokens first.
+    #[value(name = "output-tokens")]
     Output,
 }
 
@@ -1091,7 +1111,7 @@ impl Common {
     /// given after it.
     pub fn merged(mut self, later: Self) -> Self {
         self.branches.extend(later.branches);
-        self.fail_on.extend(later.fail_on);
+        self.forbid.extend(later.forbid);
         self.projects.extend(later.projects);
         self.sessions.extend(later.sessions);
         self.masks.extend(later.masks);
@@ -1100,7 +1120,7 @@ impl Common {
         self.igrep.extend(later.igrep);
         Self {
             branches: self.branches,
-            fail_on: self.fail_on,
+            forbid: self.forbid,
             grep: self.grep,
             grep_mode: later.grep_mode.or(self.grep_mode),
             igrep: self.igrep,
@@ -1112,11 +1132,24 @@ impl Common {
             no_mask: self.no_mask || later.no_mask,
             on_skip: later.on_skip.or(self.on_skip),
             projects: self.projects,
+            reveal_masked: self.reveal_masked || later.reveal_masked,
             root: later.root.or(self.root),
             sessions: self.sessions,
             since: later.since.or(self.since),
             tz: later.tz.or(self.tz),
             until: later.until.or(self.until),
+        }
+    }
+}
+
+impl Superseded {
+    /// Whether the prompts kept are those sent again (`true`) or the others
+    /// (`false`), or `None` for both.
+    pub const fn keeps(self) -> Option<bool> {
+        match self {
+            Self::Any => None,
+            Self::False => Some(false),
+            Self::True => Some(true),
         }
     }
 }
@@ -1173,7 +1206,6 @@ impl From<MaskReport> for config::MaskReport {
         match report {
             MaskReport::Json => Self::Json,
             MaskReport::Text => Self::Text,
-            MaskReport::Values => Self::Values,
         }
     }
 }
@@ -1284,28 +1316,14 @@ where
     })
 }
 
-/// What to say after an error about an unknown flag that names a flag
-/// ccdig has under another name, kept on the error's one line.
+/// What to say after an error about an unknown flag a user may type for
+/// `--type`, kept on the error's one line. A renamed flag gets no hint:
+/// its old name is unknown, as any other.
 fn hint(error: &clap::Error) -> Option<String> {
     if error.kind() != ErrorKind::UnknownArgument {
         return None;
     }
     let arg = error.get(ContextKind::InvalidArg)?.to_string();
-    let renamed = match arg.as_str() {
-        "--max-input-chars" => {
-            Some("it is --tool-chars now, which cuts the tool inputs and outputs in every format")
-        }
-        "--max-tool-chars" => {
-            Some("it is --tool-chars now, which also takes a range such as 2001-4000")
-        }
-        "--max-message-chars" => {
-            Some("it is --message-chars now, which also takes a range such as 2001-4000")
-        }
-        _ => None,
-    };
-    if let Some(said) = renamed {
-        return Some(said.to_owned());
-    }
     KIND_FLAGS.contains(&arg.as_str()).then(|| {
         format!(
             "records, stats, and digest pick prompts by how they were typed with --kind; pick the record types with --type: {}",

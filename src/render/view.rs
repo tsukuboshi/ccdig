@@ -434,7 +434,7 @@ pub fn records<'records>(
         };
         let head = first.head();
         sections.push(Section {
-            branch: (fields.keeps("git_branch") && !head.git_branch.is_empty())
+            branch: (fields.keeps("branch") && !head.git_branch.is_empty())
                 .then_some(head.git_branch.as_str()),
             facts: facts(group, fields),
             items: group
@@ -516,7 +516,7 @@ fn facts<'records>(group: &[&'records Turn], fields: &Fields) -> Vec<Fact<'recor
     if fields.keeps("project") {
         facts.push(Fact::Project(&head.project));
     }
-    if fields.keeps("session_id") {
+    if fields.keeps("session") {
         facts.push(Fact::Session(&head.session_id));
     }
     let listed = |key: &str, value: fn(&'records Turn) -> &'records str| {
@@ -674,7 +674,7 @@ fn item<'records>(
             Turn::Prompt(_) | Turn::Reply(_) | Turn::Summary(_) | Turn::Thinking(_) => None,
         }
         .filter(|id| !id.is_empty()),
-        is_final: matches!(*turn, Turn::Reply(ref reply) if reply.is_final)
+        is_final: matches!(*turn, Turn::Reply(ref reply) if reply.is_final == Some(true))
             && fields.keeps("final"),
         label: label(turn),
         matched: turn.matched(),
@@ -710,19 +710,19 @@ fn said_of<'records>(prompt: &'records Prompt, fields: &Fields) -> Said<'records
     };
     let kept = |key: &str, value: &'records str| if fields.keeps(key) { value } else { "" };
     let said = Said {
-        output: kept("output", &prompt.output),
+        output: kept("bash_output", &prompt.output),
         plan: kept("plan", &prompt.plan),
         ..Said::default()
     };
     match prompt.kind {
-        Kind::Answer if fields.keeps("options") && !prompt.options.is_empty() => Said {
+        Kind::Answer if fields.keeps("questions") && !prompt.options.is_empty() => Said {
             comment,
             options: &prompt.options,
             ..said
         },
         Kind::Plan if fields.keeps("approved") => Said {
             comment,
-            verdict: Some(prompt.approved),
+            verdict: prompt.approved,
             ..said
         },
         Kind::Answer | Kind::Bash | Kind::Plan | Kind::Rejection | Kind::Slash | Kind::Text => said,
@@ -925,7 +925,7 @@ fn result_body<'records>(result: &'records ToolResult, fields: &Fields) -> Resul
     ResultBody {
         denial: (!result.denial.is_empty() && fields.keeps("denial"))
             .then_some(result.denial.as_str()),
-        failed: fields.keeps("is_error").then_some(result.is_error),
+        failed: fields.keeps("status").then_some(result.is_error),
         passage: passage(&result.text, &result.search.matches, fields),
         tool: fields.keeps("tool").then(|| tool(&result.tool)),
     }

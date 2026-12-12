@@ -11,9 +11,11 @@ mod commits;
 mod context;
 mod denials;
 mod elsewhere;
-mod fail_on;
+mod exit;
 mod fields;
+mod forbid;
 mod html;
+mod keys;
 mod kinds;
 mod lang;
 mod max_chars;
@@ -374,19 +376,19 @@ fn mask_hides_emails_the_user_name_and_ips_and_mask_values_hides_its_values() ->
 fn mask_user_hides_the_user_name_in_colored_tool_output_in_every_format() -> TestResult {
     let history = History::new("root")?;
     history.write(
-        "-Users-alice-blog/cccc.jsonl",
+        "-Users-alice-blog/c0c0.jsonl",
         fixture_time()?,
         &[
-            r#"{"type":"user","uuid":"c-1","sessionId":"cccc","timestamp":"2026-10-15T00:00:00Z","message":{"role":"user","content":"run the tests"}}"#,
-            r#"{"type":"assistant","uuid":"c-2","sessionId":"cccc","timestamp":"2026-10-15T00:00:01Z","message":{"model":"claude-fable-5-2","content":[{"type":"tool_use","id":"t-c1","name":"Bash","input":{"command":"cargo test"}}]}}"#,
-            r#"{"type":"user","uuid":"c-3","sessionId":"cccc","timestamp":"2026-10-15T00:00:02Z","message":{"role":"user","content":[{"type":"tool_result","tool_use_id":"t-c1","content":"got '\u001b[31m\u001b[1m\u001b[31mtester\u001b[0m' in -rw-r--r-- tester staff"}]}}"#,
+            r#"{"type":"user","uuid":"c-1","sessionId":"c0c0","timestamp":"2026-10-15T00:00:00Z","message":{"role":"user","content":"run the tests"}}"#,
+            r#"{"type":"assistant","uuid":"c-2","sessionId":"c0c0","timestamp":"2026-10-15T00:00:01Z","message":{"model":"claude-fable-5-2","content":[{"type":"tool_use","id":"t-c1","name":"Bash","input":{"command":"cargo test"}}]}}"#,
+            r#"{"type":"user","uuid":"c-3","sessionId":"c0c0","timestamp":"2026-10-15T00:00:02Z","message":{"role":"user","content":[{"type":"tool_result","tool_use_id":"t-c1","content":"got '\u001b[31m\u001b[1m\u001b[31mtester\u001b[0m' in -rw-r--r-- tester staff"}]}}"#,
         ],
     )?;
     for format in ["jsonl", "md", "html"] {
         let ran = history.run_week(&[
             "records",
             "--session",
-            "cccc",
+            "c0c0",
             "--type",
             "call,result",
             "--mask",
@@ -646,7 +648,7 @@ fn mask_with_a_leading_bang_and_an_unknown_rule_is_an_error() -> TestResult {
     let history = History::new("root")?;
     for value in ["!phone", "!email"] {
         let ran = history.run_week(&["records", "--mask", value]);
-        check_eq(&ran.code, &1, value)?;
+        check_eq(&ran.code, &2, value)?;
         check_eq(
             &ran.err.starts_with(&format!(
                 "ccdig: --mask: unknown rule \"{}\": use aws-credential, aws-key-id, ",
@@ -664,7 +666,7 @@ fn mask_with_a_leading_bang_and_an_unknown_rule_is_an_error() -> TestResult {
         ..environment()
     };
     let from_variable = history.run_in(&variable, &["records"]);
-    check_eq(&from_variable.code, &1, &from_variable.err)?;
+    check_eq(&from_variable.code, &2, &from_variable.err)?;
     check_eq(
         &from_variable
             .err
@@ -680,14 +682,14 @@ fn mask_with_a_leading_bang_and_an_unknown_rule_is_an_error() -> TestResult {
 fn history_with_a_conversation() -> Result<History, Box<dyn Error>> {
     let history = History::new("root")?;
     history.write(
-        "-Users-alice-blog/cccc.jsonl",
+        "-Users-alice-blog/c0c0.jsonl",
         fixture_time()?,
         &[
-            r#"{"type":"user","uuid":"c-1","sessionId":"cccc","timestamp":"2026-10-15T00:00:00Z","message":{"role":"user","content":"list the posts"}}"#,
-            r#"{"type":"assistant","uuid":"c-2","sessionId":"cccc","timestamp":"2026-10-15T00:00:10Z","message":{"content":[{"type":"thinking","thinking":"private musing"},{"type":"text","text":"Listing them."},{"type":"tool_use","id":"toolu_c1","name":"Bash","input":{"command":"ls posts"}}]}}"#,
-            r#"{"type":"user","uuid":"c-3","sessionId":"cccc","timestamp":"2026-10-15T00:00:20Z","message":{"role":"user","content":[{"type":"tool_result","tool_use_id":"toolu_c1","content":"a.md"}]}}"#,
-            r#"{"type":"user","uuid":"c-4","sessionId":"cccc","timestamp":"2026-10-15T00:01:00Z","message":{"role":"user","content":"thanks"}}"#,
-            r#"{"type":"ai-title","sessionId":"cccc","aiTitle":"List posts"}"#,
+            r#"{"type":"user","uuid":"c-1","sessionId":"c0c0","timestamp":"2026-10-15T00:00:00Z","message":{"role":"user","content":"list the posts"}}"#,
+            r#"{"type":"assistant","uuid":"c-2","sessionId":"c0c0","timestamp":"2026-10-15T00:00:10Z","message":{"content":[{"type":"thinking","thinking":"private musing"},{"type":"text","text":"Listing them."},{"type":"tool_use","id":"toolu_c1","name":"Bash","input":{"command":"ls posts"}}]}}"#,
+            r#"{"type":"user","uuid":"c-3","sessionId":"c0c0","timestamp":"2026-10-15T00:00:20Z","message":{"role":"user","content":[{"type":"tool_result","tool_use_id":"toolu_c1","content":"a.md"}]}}"#,
+            r#"{"type":"user","uuid":"c-4","sessionId":"c0c0","timestamp":"2026-10-15T00:01:00Z","message":{"role":"user","content":"thanks"}}"#,
+            r#"{"type":"ai-title","sessionId":"c0c0","aiTitle":"List posts"}"#,
         ],
     )?;
     Ok(history)
@@ -703,7 +705,7 @@ fn types(out: &str) -> Vec<&str> {
 
 #[test]
 fn records_list_prompts_and_replies_in_order_by_default() -> TestResult {
-    let ran = history_with_a_conversation()?.run_week(&["records", "--session", "cccc"]);
+    let ran = history_with_a_conversation()?.run_week(&["records", "--session", "c0c0"]);
     check_eq(&ran.code, &0, "exit")?;
     check_eq(
         &types(&ran.out),
@@ -737,14 +739,14 @@ fn type_picks_the_kinds_of_record() -> TestResult {
         (&["--type", "thinking"][..], vec!["thinking"]),
         (&["--type", "reply,thinking"][..], vec!["thinking", "reply"]),
     ] {
-        let mut full = vec!["records", "--session", "cccc"];
+        let mut full = vec!["records", "--session", "c0c0"];
         full.extend_from_slice(args);
         let ran = history.run_week(&full);
         check_eq(&ran.code, &0, &ran.err)?;
         check_eq(&types(&ran.out), &want, &args.join(" "))?;
     }
     let unknown = history.run_week(&["records", "--type", "musing"]);
-    check_eq(&unknown.code, &1, "unknown type")?;
+    check_eq(&unknown.code, &2, "unknown type")?;
     check_eq(
         &unknown
             .err
@@ -761,7 +763,7 @@ fn records_in_markdown_read_as_one_thread() -> TestResult {
         .run_week(&[
             "records",
             "--session",
-            "cccc",
+            "c0c0",
             "--type",
             "prompt,reply,call",
             "--format",
@@ -848,8 +850,9 @@ fn project_with_a_leading_equals_sign_or_a_dot_matches_one_project_whole() -> Te
         ..environment()
     };
     for (project, want) in [
-        // Started at the same time, they list in the order of their paths.
-        ("speakerdeck", vec!["pb02", "pa01"]),
+        // Started at the same time, they list in the reverse order of their
+        // paths.
+        ("speakerdeck", vec!["pa01", "pb02"]),
         ("=/Users/tester/blog/speakerdeck", vec!["pb02"]),
         ("=-Users-tester-blog-speakerdeck", vec!["pb02"]),
         ("=/Users/tester/blog", vec!["pa01"]),
@@ -861,11 +864,13 @@ fn project_with_a_leading_equals_sign_or_a_dot_matches_one_project_whole() -> Te
             &[
                 "sessions",
                 "--session",
-                "p",
+                "pa01",
+                "--session",
+                "pb02",
                 "--project",
                 project,
                 "--fields",
-                "session_id",
+                "session",
             ],
         );
         check_eq(&session_ids(&ran.out)?, &strings_of(&want), project)?;
@@ -893,7 +898,7 @@ fn project_with_a_backslash_before_the_equals_sign_matches_a_part() -> TestResul
         fixture_time()?,
         &[r#"{"type":"user","uuid":"pc03-1","sessionId":"pc03","cwd":"/Users/tester/a=b","timestamp":"2026-10-15T00:00:00Z","message":{"role":"user","content":"x"}}"#],
     )?;
-    let ran = history.run(&["sessions", "--project", "\\=b", "--fields", "session_id"]);
+    let ran = history.run(&["sessions", "--project", "\\=b", "--fields", "session"]);
     check_eq(&session_ids(&ran.out)?, &strings_of(&["pc03"]), "a=b")?;
     Ok(())
 }
@@ -935,8 +940,8 @@ fn bad_flags_fail_with_one_line() -> TestResult {
             "ccdig: load time zone:",
         ),
         (
-            &["digest", "--max-prompt-chars", "0"][..],
-            "ccdig: --max-prompt-chars",
+            &["digest", "--max-session-chars", "0"][..],
+            "ccdig: --max-session-chars",
         ),
         (
             &["records", "--type", "prompt", "--grep", "("][..],
@@ -953,7 +958,7 @@ fn bad_flags_fail_with_one_line() -> TestResult {
     ] {
         let ran = history.run(args);
         let name = args.join(" ");
-        check_eq(&ran.code, &1, &name)?;
+        check_eq(&ran.code, &2, &name)?;
         check_eq(
             &ran.err.starts_with(prefix),
             &true,
@@ -1007,7 +1012,7 @@ fn a_flag_named_after_the_kind_key_points_at_type() -> TestResult {
     ] {
         let ran = history.run(args);
         let name = args.join(" ");
-        check_eq(&ran.code, &1, &name)?;
+        check_eq(&ran.code, &2, &name)?;
         check_eq(&ran.err, &want, &name)?;
     }
     let other = history.run(&["records", "--kindly"]);
@@ -1020,18 +1025,159 @@ fn a_flag_named_after_the_kind_key_points_at_type() -> TestResult {
 }
 
 #[test]
+fn the_flags_that_take_names_take_them_comma_separated_too() -> TestResult {
+    let history = History::new("root")?;
+    for (flag, first, second) in [
+        ("--kind", "text", "!slash"),
+        ("--tool", "Bash", "Edit"),
+        ("--tool", "!Bash", "!Edit"),
+        ("--denial", "user-rejected", "permission-rule"),
+        ("--skill", "review", "!deploy"),
+        ("--branch", "main", "feat/reader"),
+        ("--branch", "!main", "!feat/reader"),
+    ] {
+        let separate = history.run_week(&["records", flag, first, flag, second]);
+        let joined = format!("{first},{second}");
+        let together = history.run_week(&["records", flag, &joined]);
+        let label = format!("{flag} {joined}");
+        check_eq(&together.code, &0, &format!("{label}: {}", together.err))?;
+        check_eq(&together.out, &separate.out, &label)?;
+    }
+    let sessions = history.run_week(&[
+        "sessions",
+        "--touched",
+        "/tmp",
+        "--touched-tool",
+        "Bash,Edit",
+    ]);
+    check_eq(&sessions.code, &0, &sessions.err)?;
+    Ok(())
+}
+
+#[test]
+fn the_old_names_of_renamed_flags_are_unknown_flags() -> TestResult {
+    let history = History::new("root")?;
+    for args in [
+        &["digest", "--max-prompt-chars", "10"][..],
+        &["records", "--fail-on", "x"][..],
+        &["sessions", "--pastes", "keep"][..],
+        &["sessions", "--tool", "Edit", "--touched", "src"][..],
+    ] {
+        let ran = history.run(args);
+        let label = args.join(" ");
+        let flag = args.get(1).copied().unwrap_or_default();
+        check_eq(
+            &ran.err,
+            &format!("ccdig: unexpected argument '{flag}' found\n"),
+            &label,
+        )?;
+    }
+    for (args, want) in [
+        (
+            &["records", "--mask-report", "values"][..],
+            "ccdig: invalid value 'values' for '--mask-report <FORMAT>'\n",
+        ),
+        (
+            &["stats", "--sort", "cache_read"][..],
+            "ccdig: invalid value 'cache_read' for '--sort <SORT>'\n",
+        ),
+        (
+            &["stats", "--sort", "output"][..],
+            "ccdig: invalid value 'output' for '--sort <SORT>'\n",
+        ),
+    ] {
+        check_eq(&history.run(args).err, &want.to_owned(), &args.join(" "))?;
+    }
+    Ok(())
+}
+
+#[test]
 fn the_digest_rejects_a_prompt_limit_not_below_the_session_limit() -> TestResult {
     let history = History::new("root")?;
-    for (prompt, session) in [("300", "100"), ("100", "100")] {
+    for (prompt, session) in [("300", "100"), ("100", "100"), ("201-300", "100")] {
         let ran = history.run(&[
             "digest",
-            "--max-prompt-chars",
+            "--message-chars",
             prompt,
             "--max-session-chars",
             session,
         ]);
-        check_eq(&ran.code, &1, &format!("{prompt} {session}"))?;
+        check_eq(&ran.code, &2, &format!("{prompt} {session}"))?;
+        check_eq(
+            &ran.err,
+            &"ccdig: --message-chars must keep fewer characters than --max-session-chars\n"
+                .to_owned(),
+            &format!("{prompt} {session}"),
+        )?;
     }
+    Ok(())
+}
+
+#[test]
+fn the_digest_cuts_each_prompt_as_records_cuts_a_message() -> TestResult {
+    let history = History::new("root")?;
+    history.write(
+        "-Users-alice-blog/dcut.jsonl",
+        fixture_time()?,
+        &[
+            r#"{"type":"user","uuid":"dcut-1","sessionId":"dcut","timestamp":"2026-10-15T00:00:00Z","message":{"role":"user","content":"0123456789abcdefghij"}}"#,
+            r#"{"type":"assistant","uuid":"dcut-2","parentUuid":"dcut-1","sessionId":"dcut","timestamp":"2026-10-15T00:00:10Z","message":{"role":"assistant","content":[{"type":"text","text":"ABCDEFGHIJKLMNOPQRST"}]}}"#,
+            r#"{"type":"user","uuid":"dcut-3","parentUuid":"dcut-2","sessionId":"dcut","timestamp":"2026-10-15T00:01:00Z","message":{"role":"user","content":"go on"}}"#,
+        ],
+    )?;
+    // (--message-chars, --lang, the prompt, the previous reply, which is
+    // cut from its start to as many characters)
+    for (chars, lang, prompt, reply) in [
+        (
+            "5",
+            "en",
+            "`01234\u{2026} (15 more characters, next: 6-10)`",
+            "`ABCDE\u{2026}`",
+        ),
+        (
+            "6-10",
+            "en",
+            "`(5 characters before) \u{2026}56789\u{2026} (10 more characters, next: 11-15)`",
+            "`ABCDE\u{2026}`",
+        ),
+        (
+            "11-40",
+            "ja",
+            "`(\u{624b}\u{524d}\u{306b} 10 \u{6587}\u{5b57}) \u{2026}abcdefghij`",
+            "`ABCDEFGHIJKLMNOPQRST`",
+        ),
+    ] {
+        let ran = history.run(&[
+            "digest",
+            "--session",
+            "dcut",
+            "--message-chars",
+            chars,
+            "--lang",
+            lang,
+        ]);
+        check_eq(&ran.code, &0, &format!("{chars}: {}", ran.err))?;
+        check_eq(
+            &(ran.out.contains(prompt), ran.out.contains(reply)),
+            &(true, true),
+            &format!("{chars}: {}", ran.out),
+        )?;
+    }
+    for chars in ["0", "-3", "5-2", "x"] {
+        let ran = history.run(&["digest", "--message-chars", chars]);
+        check_eq(
+            &ran.err
+                .starts_with("ccdig: --message-chars takes a count of characters"),
+            &true,
+            &format!("{chars}: {}", ran.err),
+        )?;
+    }
+    let old = history.run(&["digest", "--max-prompt-chars", "10"]);
+    check_eq(
+        &old.err,
+        &"ccdig: unexpected argument '--max-prompt-chars' found\n".to_owned(),
+        "the old name",
+    )?;
     Ok(())
 }
 
@@ -1050,7 +1196,9 @@ fn version_and_help() -> TestResult {
     check_eq(&json.code, &0, &json.err)?;
     check_eq(
         &json.out,
-        &format!("{{\"version\":\"{VERSION}\",\"schema\":24,\"filter\":\"strict-v6\"}}\n"),
+        &format!(
+            "{{\"version\":\"{VERSION}\",\"schema_version\":25,\"filter_version\":\"strict-v6\"}}\n"
+        ),
         "version --format json",
     )?;
     for flag in ["--version", "-V"] {
@@ -1092,7 +1240,7 @@ fn help_shows_examples_and_where_the_record_flags_are() -> TestResult {
     }
     let records = history.run(&["records", "--help"]).out;
     for part in [
-        "Without --type or a flag for some kinds, such as --tool or --kind, a search\nreads prompts and replies",
+        "Without --type or a flag for some types, such as --tool or --kind, a search\nreads prompts and replies",
         "add the tool calls with --type prompt,reply,call.\nSuch a search says on stderr how many tool calls match too.\nA tool call's input can be long",
         "ccdig records --type prompt,reply,call --igrep deploy \\\n    --message-chars 500",
         "or cut the texts and, in JSON and JSON Lines, leave out the keys every\nrecord of a session repeats, as in",
@@ -1121,7 +1269,7 @@ fn help_shows_examples_and_where_the_record_flags_are() -> TestResult {
     }
     // The help wraps its lines where the terminal ends, so read it as words.
     let prompt = "- prompt: The prompts a person typed: text, slash commands, ! commands, answers to a dialog, and plans approved or rejected; --kind narrows them in records, stats, and digest";
-    let mask = "--mask <KIND> Also mask these, or with a leading !, leave out the built-in rule of this name as --mask-report counts it, such as '!credential-assignment'; the masks listed here are not built-in rules";
+    let mask = "--mask <NAME> Also mask these, or with a leading !, leave out the built-in rule of this name as --mask-report counts it, such as '!credential-assignment'; the masks listed here are not built-in rules";
     for help in [&records, &sessions] {
         let words = as_words(help);
         check_eq(&words.contains(prompt), &true, help)?;
@@ -1187,7 +1335,7 @@ fn the_top_help_leads_with_recipes_and_names_the_flags_to_read_prompts() -> Test
             )?;
         }
         // The shared flags are told in the help of each command.
-        for flag in ["--since <WHEN>", "--project <SUBSTRING>", "--mask <KIND>"] {
+        for flag in ["--since <WHEN>", "--project <NAME>", "--mask <NAME>"] {
             check_eq(&out.contains(flag), &false, &format!("{args:?}: {flag}"))?;
         }
         for part in ["-h, --help", "-V, --version", "ccdig records --help"] {
@@ -1307,10 +1455,10 @@ fn sessions_help_shows_how_to_keep_the_output_small() -> TestResult {
     let history = History::new("root")?;
     let help = history.run(&["sessions", "--help"]).out;
     for example in [
-        "ccdig sessions --fields session_id,started_at,session_titles --limit 20",
+        "ccdig sessions --fields session,started_at,session_titles --limit 20",
         "ccdig sessions --started-since 2026-11-16 --format md",
         "a table shows only the columns of the keys --fields names, as in\n",
-        "ccdig sessions --igrep deploy --fields session_id,match_counts,first_match,session_titles --format md",
+        "ccdig sessions --igrep deploy --fields session,match_counts,first_match,session_titles --format md",
     ] {
         check_eq(&help.contains(example), &true, example)?;
     }
@@ -1319,7 +1467,7 @@ fn sessions_help_shows_how_to_keep_the_output_small() -> TestResult {
         "--igrep",
         "report",
         "--fields",
-        "session_id,match_counts,first_match,session_titles",
+        "session,match_counts,first_match,session_titles",
         "--format",
         "md",
     ]);
@@ -1333,7 +1481,7 @@ fn sessions_help_shows_how_to_keep_the_output_small() -> TestResult {
     let small = json_lines(history.run(&[
         "sessions",
         "--fields",
-        "session_id,started_at,session_titles",
+        "session,started_at,session_titles",
         "--limit",
         "20",
     ]))?;
@@ -1347,7 +1495,7 @@ fn sessions_help_shows_how_to_keep_the_output_small() -> TestResult {
         .collect();
     check_eq(
         &keys.first(),
-        &Some(&strings_of(&["session_id", "session_titles", "started_at"])),
+        &Some(&strings_of(&["session", "session_titles", "started_at"])),
         "the example names keys sessions writes",
     )?;
     Ok(())
@@ -1373,7 +1521,15 @@ fn digest_heads_a_session_without_a_title_with_the_start_of_its_first_prompt() -
         )?;
     }
     let digest = history
-        .run(&["digest", "--session", "ut0", "--tz", "UTC"])
+        .run(&[
+            "digest",
+            "--session",
+            "ut01",
+            "--session",
+            "ut02",
+            "--tz",
+            "UTC",
+        ])
         .out;
     let headings: Vec<&str> = digest
         .lines()
@@ -1425,23 +1581,23 @@ fn help_lists_the_commands_and_the_flags_by_use() -> TestResult {
                 "--since <WHEN>",
                 "--until <WHEN>",
                 "--tz <ZONE>",
-                "--project <SUBSTRING>",
+                "--project <NAME>",
                 "--session <PREFIX>",
                 "--branch <NAME>",
                 "--grep <REGEX>",
                 "--igrep <REGEX>",
                 "--tool <NAME>",
                 "--status <STATUS>",
-                "--denial <KIND>",
+                "--denial <REASON>",
                 "--skill <NAME>",
                 "--kind <KIND>",
-                "--superseded <BOOL>",
+                "--superseded <true|false|any>",
                 "--touched <PATH>",
                 "Input:\n",
                 "--root <DIR>",
                 "--subagents",
                 "Masking:\n",
-                "--mask <KIND>",
+                "--mask <NAME>",
                 "--mask-values <JSON>",
                 "--no-mask",
                 "Output:\n",
@@ -1484,7 +1640,7 @@ fn help_lists_the_commands_and_the_flags_by_use() -> TestResult {
             &[
                 "Output:\n",
                 "--limit <N>",
-                "--max-prompt-chars",
+                "--message-chars",
                 "--max-session-chars",
                 "--lang <LANG>",
             ],
@@ -1733,7 +1889,7 @@ fn a_subagent_takes_the_title_even_when_its_session_has_no_selected_record() -> 
 }
 
 #[test]
-fn a_subagent_of_a_session_without_a_title_has_an_empty_title() -> TestResult {
+fn a_subagent_of_a_session_without_a_title_has_no_title() -> TestResult {
     let history = History::new("root")?;
     history.write(
         "-Users-alice-blog/jjjj.jsonl",
@@ -1762,9 +1918,9 @@ fn a_subagent_of_a_session_without_a_title_has_an_empty_title() -> TestResult {
     check_eq(&out.lines().count(), &2, "records")?;
     check_eq(
         &out.lines()
-            .all(|line| line.contains(r#""session_title":"""#)),
+            .all(|line| line.contains(r#""session_title":null"#)),
         &true,
-        "empty titles",
+        "no titles",
     )?;
     Ok(())
 }
@@ -1866,7 +2022,7 @@ fn limit_prints_the_first_records() -> TestResult {
 }
 
 #[test]
-fn ccdig_variables_give_the_masks_and_the_command_line_replaces_them() -> TestResult {
+fn ccdig_variables_give_the_masks_and_the_command_line_adds_to_them() -> TestResult {
     let (history, _) = history_with_personal_data()?;
     let both = r#"{"": ["corp-hidden", "bob@example.com"]}"#;
     let emails = r#"{"": ["bob@example.com"]}"#;
@@ -1888,11 +2044,11 @@ fn ccdig_variables_give_the_masks_and_the_command_line_replaces_them() -> TestRe
             &["corp-hidden"][..],
         ),
         (
-            "--mask replaces it",
+            "--mask adds to it",
             mask("email"),
             &["--mask", "ip"][..],
-            &["10.1.2.3"][..],
-            &["bob@"][..],
+            &["10.1.2.3", "bob@"][..],
+            &["corp-hidden"][..],
         ),
         (
             "--no-mask ignores it",
@@ -1909,11 +2065,11 @@ fn ccdig_variables_give_the_masks_and_the_command_line_replaces_them() -> TestRe
             &["10.1.2.3"][..],
         ),
         (
-            "--mask-values replaces them",
-            mask_values(both),
-            &["--mask-values", emails][..],
-            &["bob@"][..],
-            &["corp-hidden"][..],
+            "--mask-values adds to them",
+            mask_values(emails),
+            &["--mask-values", r#"{"": ["corp-hidden"]}"#][..],
+            &["corp-hidden", "bob@"][..],
+            &["10.1.2.3"][..],
         ),
     ] {
         let mut args = vec!["records", "--type", "prompt", "--session", "mmmm"];
@@ -1936,7 +2092,7 @@ fn ccdig_variables_give_the_masks_and_the_command_line_replaces_them() -> TestRe
         }
     }
     let bad = history.run_in(&mask("email,phone"), &["records"]);
-    check_eq(&bad.code, &1, "unknown mask")?;
+    check_eq(&bad.code, &2, "unknown mask")?;
     check_eq(
         bad.err.as_str(),
         "ccdig: CCDIG_MASK: unknown mask \"phone\": use aws-account, aws-profile, email, git-email, git-name, git-user, ip, or user\n",
@@ -1983,7 +2139,7 @@ fn claude_config_dir_gives_the_default_root_after_ccdig_root() -> TestResult {
 }
 
 #[test]
-fn on_skip_fail_ends_with_status_1_after_writing_the_output() -> TestResult {
+fn on_skip_fail_ends_with_status_4_after_writing_the_output() -> TestResult {
     let clean = History::new("root")?;
     let broken = History::new("root")?;
     broken.write(
@@ -2002,7 +2158,7 @@ fn on_skip_fail_ends_with_status_1_after_writing_the_output() -> TestResult {
             &broken,
             environment(),
             &["--on-skip", "fail"][..],
-            1_u8,
+            4_u8,
             true,
         ),
         ("broken, default", &broken, environment(), &[][..], 0, true),
@@ -2019,7 +2175,7 @@ fn on_skip_fail_ends_with_status_1_after_writing_the_output() -> TestResult {
             &broken,
             on_skip("fail"),
             &[][..],
-            1,
+            4,
             true,
         ),
         (
@@ -2052,7 +2208,7 @@ fn on_skip_fail_ends_with_status_1_after_writing_the_output() -> TestResult {
         )?;
     }
     let bad = clean.run_in(&on_skip("stop"), &["records"]);
-    check_eq(&bad.code, &1, &format!("unknown on-skip: {}", bad.err))?;
+    check_eq(&bad.code, &2, &format!("unknown on-skip: {}", bad.err))?;
     check_eq(
         bad.err.as_str(),
         "ccdig: CCDIG_ON_SKIP: unknown value \"stop\": use fail or warn\n",
@@ -2093,7 +2249,7 @@ fn tool_chars_cuts_long_strings_of_a_tool_input_in_markdown() -> TestResult {
     for flag in ["--tool-chars", "--message-chars"] {
         for given in ["0", "-1", "3-2", "0-4", "1-", "x"] {
             let ran = history.run(&["records", flag, given]);
-            check_eq(&ran.code, &1, flag)?;
+            check_eq(&ran.code, &2, flag)?;
             check_eq(
                 ran.err.as_str(),
                 format!(
@@ -2335,27 +2491,18 @@ fn chars_cut_the_tool_side_and_the_conversation_apart_in_json_lines() -> TestRes
 }
 
 #[test]
-fn the_old_names_of_the_char_flags_point_at_the_new_ones() -> TestResult {
+fn the_old_names_of_the_char_flags_are_unknown_flags_with_no_hint() -> TestResult {
     let history = History::new("root")?;
-    for (old, hint) in [
-        (
-            "--max-input-chars",
-            "it is --tool-chars now, which cuts the tool inputs and outputs in every format",
-        ),
-        (
-            "--max-tool-chars",
-            "it is --tool-chars now, which also takes a range such as 2001-4000",
-        ),
-        (
-            "--max-message-chars",
-            "it is --message-chars now, which also takes a range such as 2001-4000",
-        ),
+    for old in [
+        "--max-input-chars",
+        "--max-tool-chars",
+        "--max-message-chars",
     ] {
         let ran = history.run(&["records", old, "10"]);
-        check_eq(&ran.code, &1, &ran.err)?;
+        check_eq(&ran.code, &2, &ran.err)?;
         check_eq(
             ran.err.as_str(),
-            format!("ccdig: unexpected argument '{old}' found; {hint}\n").as_str(),
+            format!("ccdig: unexpected argument '{old}' found\n").as_str(),
             old,
         )?;
     }
@@ -2365,15 +2512,15 @@ fn the_old_names_of_the_char_flags_point_at_the_new_ones() -> TestResult {
 #[test]
 fn type_summary_lists_the_compaction_summaries_only_when_asked_for() -> TestResult {
     let history = history_with_a_conversation()?;
-    let before = history.run_week(&["records", "--session", "cccc", "--type", "prompt"]);
+    let before = history.run_week(&["records", "--session", "c0c0", "--type", "prompt"]);
     history.write(
-        "-Users-alice-blog/cccc.jsonl",
+        "-Users-alice-blog/c0c0.jsonl",
         fixture_time()?,
         &[
-            r#"{"type":"user","uuid":"c-1","sessionId":"cccc","timestamp":"2026-10-15T00:00:00Z","message":{"role":"user","content":"list the posts"}}"#,
-            r#"{"type":"user","uuid":"c-5","sessionId":"cccc","timestamp":"2026-10-15T00:00:30Z","isCompactSummary":true,"message":{"role":"user","content":"Summary: listed the posts for bob@example.com."}}"#,
-            r#"{"type":"user","uuid":"c-4","sessionId":"cccc","timestamp":"2026-10-15T00:01:00Z","message":{"role":"user","content":"thanks"}}"#,
-            r#"{"type":"ai-title","sessionId":"cccc","aiTitle":"List posts"}"#,
+            r#"{"type":"user","uuid":"c-1","sessionId":"c0c0","timestamp":"2026-10-15T00:00:00Z","message":{"role":"user","content":"list the posts"}}"#,
+            r#"{"type":"user","uuid":"c-5","sessionId":"c0c0","timestamp":"2026-10-15T00:00:30Z","isCompactSummary":true,"message":{"role":"user","content":"Summary: listed the posts for bob@example.com."}}"#,
+            r#"{"type":"user","uuid":"c-4","sessionId":"c0c0","timestamp":"2026-10-15T00:01:00Z","message":{"role":"user","content":"thanks"}}"#,
+            r#"{"type":"ai-title","sessionId":"c0c0","aiTitle":"List posts"}"#,
         ],
     )?;
     for (args, want) in [
@@ -2384,13 +2531,13 @@ fn type_summary_lists_the_compaction_summaries_only_when_asked_for() -> TestResu
             vec!["prompt", "summary", "prompt"],
         ),
     ] {
-        let mut full = vec!["records", "--session", "cccc", "--mask", "email"];
+        let mut full = vec!["records", "--session", "c0c0", "--mask", "email"];
         full.extend_from_slice(args);
         let ran = history.run_week(&full);
         check_eq(&ran.code, &0, &ran.err)?;
         check_eq(&types(&ran.out), &want, &format!("{args:?}"))?;
     }
-    let prompts = history.run_week(&["records", "--session", "cccc", "--type", "prompt"]);
+    let prompts = history.run_week(&["records", "--session", "c0c0", "--type", "prompt"]);
     // The rewritten file has fewer lines, so the line numbers differ.
     let no_line = regex::Regex::new(r#""line":[0-9]+"#)?;
     check_eq(
@@ -2401,7 +2548,7 @@ fn type_summary_lists_the_compaction_summaries_only_when_asked_for() -> TestResu
     let summary = history.run_week(&[
         "records",
         "--session",
-        "cccc",
+        "c0c0",
         "--type",
         "summary",
         "--mask",
@@ -2417,7 +2564,7 @@ fn type_summary_lists_the_compaction_summaries_only_when_asked_for() -> TestResu
     let markdown = history.run_week(&[
         "records",
         "--session",
-        "cccc",
+        "c0c0",
         "--type",
         "summary",
         "--format",
@@ -2633,7 +2780,7 @@ fn labeled_mask_values_get_a_number_per_label_kept_across_fields() -> TestResult
         ),
     ] {
         let bad = history.run_week(&["records", "--type", "prompt", "--mask-values", given]);
-        check_eq(&bad.code, &1, given)?;
+        check_eq(&bad.code, &2, given)?;
         check_eq(bad.err.as_str(), want, given)?;
     }
     let bad_file = history.root.with_file_name("bad.json");
@@ -2671,23 +2818,33 @@ fn history_with_values_to_mask() -> Result<(History, String), Box<dyn Error>> {
 }
 
 #[test]
-fn mask_report_values_lists_each_value_on_stderr_alone() -> TestResult {
+fn reveal_masked_lists_each_value_on_stderr_alone() -> TestResult {
     let (history, secret) = history_with_values_to_mask()?;
+    let text = format!(
+        "ccdig: masked 2 by email, 1 by credential-assignment, 1 by values/repo\n\
+         ccdig: masked 1 by credential-assignment: \"{secret}\"\n\
+         ccdig: masked 1 by email: \"bob@example.com\"\n\
+         ccdig: masked 1 by email: \"carol@example.com\"\n\
+         ccdig: masked 1 by values/repo: \"acme-billing\"\n"
+    );
+    let json = format!(
+        "{{\"masked\":{{\"email\":2,\"credential-assignment\":1,\"values/repo\":1}},\
+         \"revealed\":{{\"email\":{{\"bob@example.com\":1,\"carol@example.com\":1}},\
+         \"credential-assignment\":{{\"{secret}\":1}},\"values/repo\":{{\"acme-billing\":1}}}}}}\n"
+    );
+    for (extra, want) in [
+        (&["--reveal-masked"][..], &text),
+        (&["--reveal-masked", "--mask-report", "text"][..], &text),
+        (&["--mask-report", "json", "--reveal-masked"][..], &json),
+    ] {
+        let mut args = MASKED_PROMPTS.to_vec();
+        args.extend_from_slice(extra);
+        let ran = history.run_week(&args);
+        check_eq(&ran.code, &0, &ran.err)?;
+        check_eq(&ran.err, want, &extra.join(" "))?;
+    }
     let mut args = MASKED_PROMPTS.to_vec();
-    args.extend(["--mask-report", "values"]);
-    let ran = history.run_week(&args);
-    check_eq(&ran.code, &0, &ran.err)?;
-    check_eq(
-        &ran.err,
-        &format!(
-            "ccdig: masked 2 by email, 1 by credential-assignment, 1 by values/repo\n\
-             ccdig: masked 1 by credential-assignment: \"{secret}\"\n\
-             ccdig: masked 1 by email: \"bob@example.com\"\n\
-             ccdig: masked 1 by email: \"carol@example.com\"\n\
-             ccdig: masked 1 by values/repo: \"acme-billing\"\n"
-        ),
-        "values",
-    )?;
+    args.push("--reveal-masked");
     let mut page = args.clone();
     page.extend(["--format", "html"]);
     let mut counted = MASKED_PROMPTS.to_vec();
@@ -2712,8 +2869,7 @@ fn mask_report_values_lists_each_value_on_stderr_alone() -> TestResult {
         "ssss",
         "--mask-values",
         r#"{"": ["bob\u001b[31m"]}"#,
-        "--mask-report",
-        "values",
+        "--reveal-masked",
     ]);
     check_eq(
         &(quoted.err.contains("\"bob\\u{1b}[31m\"") && !quoted.err.contains('\u{1b}')),
@@ -2800,10 +2956,14 @@ fn a_prompt_carries_the_permission_mode_recorded_on_its_line() -> TestResult {
             })
         })
         .collect::<Result<_, _>>()?;
-    check_eq(&modes, &vec!["plan".to_owned(), String::new()], &ran.out)?;
+    check_eq(
+        &modes,
+        &vec!["plan".to_owned(), "(missing)".to_owned()],
+        &ran.out,
+    )?;
     check_eq(
         &ran.out.contains(
-            r#""command":"","options":[],"plan":"","approved":false,"output":"","permission_mode":"plan","superseded":false,"redacted""#,
+            r#""slash_command":null,"questions":[],"plan":null,"approved":null,"bash_output":null,"permission_mode":"plan","superseded":false,"redacted""#,
         ),
         &true,
         &ran.out,
@@ -2839,16 +2999,22 @@ fn the_json_envelope_records_how_the_output_was_made() -> TestResult {
         .collect();
     check_eq(
         &keys,
-        &vec!["schema", "filter", "ccdig", "run", "items"],
+        &vec![
+            "schema_version",
+            "filter_version",
+            "version",
+            "run",
+            "items",
+        ],
         "keys in order",
     )?;
     check_eq(
-        &document.get("schema"),
-        &Some(&serde_json::json!(24_i32)),
+        &document.get("schema_version"),
+        &Some(&serde_json::json!(25_i32)),
         "schema",
     )?;
     check_eq(
-        &document.get("ccdig"),
+        &document.get("version"),
         &Some(&serde_json::json!(VERSION)),
         "version",
     )?;
@@ -2946,7 +3112,7 @@ fn usage_is_on_the_first_record_of_each_response_and_summed_per_session() -> Tes
     let sessions = history.run_week(&["sessions", "--session", "uuuu"]);
     check_eq(
         &sessions.out.contains(
-            r#""prompt_count":1,"first_prompt":"count the posts","match_counts":null,"first_match":null,"read_match":null,"usage":{"input":11,"output":7,"cache_read":103,"cache_creation":24},"models":[],"commits":[]"#,
+            r#""prompt_count":1,"first_prompt":"count the posts","match_counts":null,"first_match":null,"read_match_command":null,"usage":{"input":11,"output":7,"cache_read":103,"cache_creation":24},"models":[],"commits":[]"#,
         ),
         &true,
         &sessions.out,
@@ -2987,7 +3153,7 @@ fn session_ids(out: &str) -> Result<Vec<String>, Box<dyn Error>> {
         .map(|line| {
             let session: serde_json::Value = serde_json::from_str(line)?;
             Ok(session
-                .get("session_id")
+                .get("session")
                 .and_then(Value::as_str)
                 .unwrap_or_default()
                 .to_owned())
@@ -3027,8 +3193,8 @@ fn session_current_takes_the_variable_as_an_id_even_with_a_leading_bang() -> Tes
         (
             "!current",
             vec![
-                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa".to_owned(),
                 "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb".to_owned(),
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa".to_owned(),
             ],
         ),
     ] {
@@ -3164,7 +3330,7 @@ fn time_format_writes_every_time_as_epoch_milliseconds_or_seconds() -> TestResul
         ),
         (
             &["stats", "--time-format", "unix-ms", "--by", "session"][..],
-            "first",
+            "first_at",
             serde_json::json!(1_791_853_201_000_u64),
         ),
         (
@@ -3211,8 +3377,8 @@ fn sessions_help_shows_how_project_finds_a_repository_that_moved() -> TestResult
     check_eq(
         &projects,
         &vec![
-            "-Users-alice-blog".to_owned(),
             "-Users-alice-src-blog".to_owned(),
+            "-Users-alice-blog".to_owned(),
         ],
         "both places",
     )?;

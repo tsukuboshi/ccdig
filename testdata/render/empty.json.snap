@@ -2,9 +2,9 @@
 source: src/testing.rs
 ---
 {
-  "schema": 24,
-  "filter": "strict-v3",
-  "ccdig": "0.1.0",
+  "schema_version": 25,
+  "filter_version": "strict-v3",
+  "version": "0.1.0",
   "run": {
     "since": null,
     "until": null,

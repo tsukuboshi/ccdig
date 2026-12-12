@@ -115,21 +115,27 @@ fn an_empty_plan_call_takes_the_plan_file_written_before_it() -> TestResult {
     let calls = json_lines(history.run(&[
         "records",
         "--session",
-        "pw0",
+        "pw01",
+        "--session",
+        "pw02",
+        "--session",
+        "pw03",
+        "--session",
+        "pw04",
         "--type",
         "call",
         "--tool",
         "ExitPlanMode",
         "--fields",
-        "session_id,input,plan_missing",
+        "session,input,plan_missing",
     ]))?;
     let filled = json!({"plan": "# Plan\n\n- step one\n", "planFilePath": PLAN_FILE});
     let want = vec![
-        json!({"session_id": "pw01", "input": filled}),
-        json!({"session_id": "pw01", "input": {"plan": "# Plan\n\n- step two\n", "planFilePath": PLAN_FILE}}),
-        json!({"session_id": "pw02", "input": filled}),
-        json!({"session_id": "pw03", "input": {}, "plan_missing": true}),
-        json!({"session_id": "pw04", "input": {}, "plan_missing": true}),
+        json!({"session": "pw01", "input": filled, "plan_missing": false}),
+        json!({"session": "pw01", "input": {"plan": "# Plan\n\n- step two\n", "planFilePath": PLAN_FILE}, "plan_missing": false}),
+        json!({"session": "pw02", "input": filled, "plan_missing": false}),
+        json!({"session": "pw03", "input": {}, "plan_missing": true}),
+        json!({"session": "pw04", "input": {}, "plan_missing": true}),
     ];
     check_eq(&calls, &want, "the plans of the calls")?;
     let help = history.run(&["records", "--help"]).out;
@@ -148,17 +154,23 @@ fn a_plan_turned_down_with_an_empty_call_shows_the_plan_file() -> TestResult {
     let prompts = json_lines(history.run(&[
         "records",
         "--session",
-        "pw0",
+        "pw01",
+        "--session",
+        "pw02",
+        "--session",
+        "pw03",
+        "--session",
+        "pw04",
         "--kind",
         "plan",
         "--fields",
-        "session_id,plan,approved",
+        "session,plan,approved",
     ]))?;
     let want = vec![
-        json!({"session_id": "pw01", "plan": "# Plan\n\n- step one", "approved": false}),
-        json!({"session_id": "pw02", "plan": "# Plan\n\n- step one", "approved": false}),
-        json!({"session_id": "pw03", "plan": "", "approved": false}),
-        json!({"session_id": "pw04", "plan": "", "approved": false}),
+        json!({"session": "pw01", "plan": "# Plan\n\n- step one", "approved": false}),
+        json!({"session": "pw02", "plan": "# Plan\n\n- step one", "approved": false}),
+        json!({"session": "pw03", "plan": null, "approved": false}),
+        json!({"session": "pw04", "plan": null, "approved": false}),
     ];
     check_eq(&prompts, &want, "the plans turned down")?;
     Ok(())
@@ -236,22 +248,30 @@ fn a_plan_file_fills_only_the_call_it_was_written_for() -> TestResult {
     let calls = json_lines(history.run(&[
         "records",
         "--session",
-        "pw0",
+        "pw05",
+        "--session",
+        "pw06",
+        "--session",
+        "pw07",
+        "--session",
+        "pw08",
+        "--session",
+        "pw09",
         "--type",
         "call",
         "--tool",
         "ExitPlanMode",
         "--fields",
-        "session_id,input,plan_missing",
+        "session,input,plan_missing",
     ]))?;
     let windows = r"C:\Users\alice\.claude\plans\blog.md";
     let want = vec![
-        json!({"session_id": "pw05", "input": {"plan": "# Windows", "planFilePath": windows}}),
-        json!({"session_id": "pw06", "input": {}, "plan_missing": true}),
-        json!({"session_id": "pw07", "input": {"plan": "# Blog", "planFilePath": PLAN_FILE}}),
-        json!({"session_id": "pw08", "input": {"plan": "# Blog", "planFilePath": PLAN_FILE}}),
-        json!({"session_id": "pw09", "input": {"plan": "# Blog"}}),
-        json!({"session_id": "pw09", "input": {}, "plan_missing": true}),
+        json!({"session": "pw05", "input": {"plan": "# Windows", "planFilePath": windows}, "plan_missing": false}),
+        json!({"session": "pw06", "input": {}, "plan_missing": true}),
+        json!({"session": "pw07", "input": {"plan": "# Blog", "planFilePath": PLAN_FILE}, "plan_missing": false}),
+        json!({"session": "pw08", "input": {"plan": "# Blog", "planFilePath": PLAN_FILE}, "plan_missing": false}),
+        json!({"session": "pw09", "input": {"plan": "# Blog"}, "plan_missing": false}),
+        json!({"session": "pw09", "input": {}, "plan_missing": true}),
     ];
     check_eq(&calls, &want, "the plans of the calls")?;
     // Read for the prompts alone, the plan file at a Windows path is read too.

@@ -60,7 +60,7 @@ fn prompt(session: &str, time: &str, text: &str) -> Result<Turn, String> {
         command: String::new(),
         options: Vec::new(),
         plan: String::new(),
-        approved: false,
+        approved: None,
         output: String::new(),
         commented: false,
         permission_mode: String::new(),
@@ -85,7 +85,7 @@ fn reply(
     Ok(Turn::Reply(Reply {
         head: head(session, time)?,
         text: text.to_owned(),
-        is_final: false,
+        is_final: Some(false),
         model: model.to_owned(),
         skill: String::new(),
         subagent: String::new(),
@@ -108,7 +108,7 @@ fn call(
 ) -> Result<Turn, String> {
     Ok(Turn::Call(ToolCall {
         head: head(session, time)?,
-        plan_missing: false,
+        plan_missing: None,
         tool: tool.to_owned(),
         input,
         tool_use_id: String::new(),
@@ -220,20 +220,24 @@ fn by_grep_counts_a_record_in_each_group_a_pattern_of_which_matched_it() -> Test
                 "grep": "commit",
                 "count": 2_u64,
                 "chars": 21_u64,
-                "sessions": 2_u64,
-                "weeks": 1_u64,
-                "first": "2026-11-24T01:00:00Z",
-                "last": "2026-11-25T01:00:00Z",
+                "session_count": 2_u64,
+                "week_count": 1_u64,
+                "first_at": "2026-11-24T01:00:00Z",
+                "last_at": "2026-11-25T01:00:00Z",
+                "empty_thinking_count": null,
+                "call_durations_ms": null,
                 "usage": null,
             },
             {
                 "grep": "^push",
                 "count": 2_u64,
                 "chars": 19_u64,
-                "sessions": 2_u64,
-                "weeks": 1_u64,
-                "first": "2026-11-24T01:00:00Z",
-                "last": "2026-11-25T02:00:00Z",
+                "session_count": 2_u64,
+                "week_count": 1_u64,
+                "first_at": "2026-11-24T01:00:00Z",
+                "last_at": "2026-11-25T02:00:00Z",
+                "empty_thinking_count": null,
+                "call_durations_ms": null,
                 "usage": null,
             },
         ]),
@@ -371,8 +375,8 @@ fn weeks_counts_the_iso_weeks_of_the_records_but_not_by_week_or_day() -> TestRes
     };
     check_eq(&weeks(&[])?, &vec![Some(2)], "two weeks in all")?;
     check_eq(&weeks(&[By::Month])?, &vec![Some(2)], "by month")?;
-    check_eq(&weeks(&[By::Week])?, &vec![None, None], "not by week")?;
-    check_eq(&weeks(&[By::Day])?, &vec![None; 2], "not by day")?;
+    check_eq(&weeks(&[By::Week])?, &vec![Some(1), Some(1)], "1 by week")?;
+    check_eq(&weeks(&[By::Day])?, &vec![Some(1); 2], "1 by day")?;
     Ok(())
 }
 
@@ -403,7 +407,7 @@ fn by_week_writes_its_monday_and_sunday_after_it() -> TestResult {
 }
 
 #[test]
-fn usage_is_not_written_when_no_record_type_picked_carries_it() -> TestResult {
+fn usage_is_null_when_no_record_type_picked_carries_it() -> TestResult {
     let records = [prompt("s1", "2026-11-24T01:00:00Z", "hi")?];
     let grouping = Grouping {
         usage: false,
@@ -415,9 +419,9 @@ fn usage_is_not_written_when_no_record_type_picked_carries_it() -> TestResult {
         &line
             .get(0)
             .and_then(Value::as_object)
-            .map(|keys| keys.contains_key("usage")),
-        &Some(false),
-        "no usage key",
+            .and_then(|keys| keys.get("usage")),
+        &Some(&Value::Null),
+        "a null usage",
     )?;
     check_eq(
         &as_json(&tally(&records, &by(&[]), &TimeZone::UTC)?)?
@@ -460,10 +464,12 @@ fn without_by_every_record_is_one_group() -> TestResult {
         &json!([{
             "count": 3_u64,
             "chars": 23_u64,
-            "sessions": 2_u64,
-            "weeks": 1_u64,
-            "first": "2026-11-24T01:00:00Z",
-            "last": "2026-11-25T02:00:00Z",
+            "session_count": 2_u64,
+            "week_count": 1_u64,
+            "first_at": "2026-11-24T01:00:00Z",
+            "last_at": "2026-11-25T02:00:00Z",
+            "empty_thinking_count": null,
+            "call_durations_ms": null,
             "usage": {"input": 2_u64, "output": 30_u64, "cache_read": 300_u64, "cache_creation": 0_u64},
         }]),
         "one total line",
@@ -472,8 +478,18 @@ fn without_by_every_record_is_one_group() -> TestResult {
 }
 
 #[test]
-fn no_records_make_no_groups() -> TestResult {
-    check_eq(&tally(&[], &by(&[]), &TimeZone::UTC)?.len(), &0, "no lines")?;
+fn no_records_make_one_line_of_none_without_by_and_no_groups_with_it() -> TestResult {
+    let none = tally(&[], &by(&[]), &TimeZone::UTC)?;
+    check_eq(
+        &none.iter().map(|group| group.count).collect::<Vec<_>>(),
+        &vec![0],
+        "a line of 0",
+    )?;
+    check_eq(
+        &tally(&[], &by(&[By::Tool]), &TimeZone::UTC)?.len(),
+        &0,
+        "no lines with --by",
+    )?;
     Ok(())
 }
 
@@ -537,9 +553,12 @@ fn by_session_adds_what_records_session_needs_and_drops_sessions() -> TestResult
             "file": "/p/s1.jsonl",
             "count": 2_u64,
             "chars": 16_u64,
-            "weeks": 1_u64,
-            "first": "2026-11-24T01:00:00Z",
-            "last": "2026-11-24T01:00:01Z",
+            "session_count": 1_u64,
+            "week_count": 1_u64,
+            "first_at": "2026-11-24T01:00:00Z",
+            "last_at": "2026-11-24T01:00:01Z",
+            "empty_thinking_count": null,
+            "call_durations_ms": null,
             "usage": null,
         }]),
         "the session's own file, not the sub-agent's",
@@ -765,23 +784,25 @@ fn thinking_without_text_counts_as_empty_but_still_places_the_group() -> TestRes
             {
                 "model": "opus",
                 "count": 1_i32,
-                "empty": 1_i32,
+                "empty_thinking_count": 1_i32,
                 "chars": 4_i32,
-                "sessions": 1_i32,
-                "weeks": 1_i32,
-                "first": "2026-10-13T01:00:00Z",
-                "last": "2026-10-13T01:01:00Z",
+                "session_count": 1_i32,
+                "week_count": 1_i32,
+                "first_at": "2026-10-13T01:00:00Z",
+                "last_at": "2026-10-13T01:01:00Z",
+                "call_durations_ms": null,
                 "usage": null,
             },
             {
                 "model": "sonnet",
                 "count": 0_i32,
-                "empty": 1_i32,
+                "empty_thinking_count": 1_i32,
                 "chars": 0_i32,
-                "sessions": 1_i32,
-                "weeks": 1_i32,
-                "first": "2026-10-13T01:05:00Z",
-                "last": "2026-10-13T01:05:00Z",
+                "session_count": 1_i32,
+                "week_count": 1_i32,
+                "first_at": "2026-10-13T01:05:00Z",
+                "last_at": "2026-10-13T01:05:00Z",
+                "call_durations_ms": null,
                 "usage": null,
             },
         ]),

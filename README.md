@@ -109,7 +109,7 @@ ccdig sessions --session '!current' --igrep deploy --sort prompt-matches \
 
 # A narrow table of the sessions that mention "deploy": the columns
 # --fields names, without the project and the directory each repeats
-ccdig sessions --igrep deploy --fields session_id,match_counts,first_match,session_titles \
+ccdig sessions --igrep deploy --fields session,match_counts,first_match,session_titles \
   --format md
 
 # The sessions of a repository that moved, as from ~/work/blog to
@@ -125,7 +125,7 @@ ccdig sessions --igrep '\bbox\b' --format md
 # The sessions of the current directory started in a week, with the pastes
 # in their first prompts kept as written
 ccdig sessions --project . --started-since 2026-10-05 --started-until 2026-10-11 \
-  --pastes keep --format md
+  --keep-pastes --format md
 
 # In the session found, the records that matched and 2 before and after
 ccdig records --session b799 --igrep deploy --around-records 2 --format md
@@ -146,14 +146,18 @@ ccdig records --session '!current' --type prompt,reply,call --igrep deploy \
 # cut short
 ccdig records --session '!current' --type prompt,reply,call --igrep deploy \
   --message-chars 500 --tool-chars 200 \
-  --fields '!agent,!session_title,!project,!cwd,!git_branch'
+  --fields '!agent,!session_title,!project,!cwd,!branch'
 
 # A session as its prompts and final replies, up to 20000 characters of
 # text, saying on stderr how many records did not fit
 ccdig records --session b799 --type prompt,reply --final true --max-chars 20000
 
 # The calls that changed src/main.rs, with the session, time, and tool
-ccdig records --touched src/main.rs --fields session_id,timestamp,tool
+ccdig records --touched src/main.rs --fields session,timestamp,tool
+
+# The sessions that edited or wrote src/cli, leaving out the Bash commands
+# that only name it
+ccdig sessions --touched src/cli --touched-tool Edit,Write --format md
 ```
 
 ### Hand context to an LLM
@@ -161,8 +165,9 @@ ccdig records --touched src/main.rs --fields session_id,timestamp,tool
 `digest` writes the prompts of the sessions selected as Markdown capped
 in size, so an LLM can be given what past sessions asked for without
 their whole logs: to start a new session where another left off, or to
-draft a weekly report from the week's prompts, leaving out with
-`--superseded false` the prompts the user sent another in place of. For
+draft a weekly report from the week's prompts, leaving out the prompts
+the user sent another in place of, as `--superseded false` does by
+default for `digest`. For
 what the sessions came to, give the last reply of each turn, cut short.
 
 ```sh
@@ -172,8 +177,8 @@ ccdig digest --session 1a2b --max-session-chars 4000
 
 # A week's prompts for a weekly report, keeping only the last of a prompt
 # sent again, 300 characters a prompt, 2000 a session
-ccdig digest --since 2026-10-05 --until 2026-10-11 --superseded false \
-  --max-prompt-chars 300 --max-session-chars 2000
+ccdig digest --since 2026-10-05 --until 2026-10-11 \
+  --message-chars 300 --max-session-chars 2000
 
 # What the other sessions of the current directory came to, 800 characters
 # a reply, for Claude to read before it starts
@@ -188,7 +193,7 @@ secrets masked by default. List the names of customers and repositories
 in a file, and they read as labels such as `［repo1］`, while
 `--mask-report` writes what was masked, and how many times, on stderr, so
 a log can be checked and shown outside the team as it is. `--no-mask`
-prints the log as it was written, and `--mask-report values` each value
+prints the log as it was written, and `--reveal-masked` each value
 masked, to compare on your own terminal with what masking hid; never
 pass either on, nor run them inside Claude Code, whose transcript would
 keep them. A PR can be given a digest of the prompts on its branch as
@@ -203,7 +208,7 @@ ran and changed, printed to a PDF for a report, or shared as an example of
 a session that went well. Before it goes to a customer, keep the turns to
 share with `--turn`, leave out the results of the calls with
 `--fields '!result'` and the previews of a question with `--no-preview`,
-and let `--fail-on` stop the run when a name listed in a file is left.
+and let `--forbid` stop the run when a name listed in a file is left.
 `--lang ja` writes its headings and labels in Japanese. See [HTML](#html)
 for what it shows and what to check before it goes out.
 
@@ -218,7 +223,7 @@ ccdig records --session 1a2b --format md --no-mask
 
 # Each value the masks hid, the git email too, on stderr alone; run it on
 # your own terminal, not inside Claude Code, and never pass it on
-ccdig records --session 1a2b --mask git-email --mask-report values > /dev/null
+ccdig records --session 1a2b --mask git-email --reveal-masked > /dev/null
 
 # The prompts on the branch feature/login, as a digest to attach to a PR
 ccdig digest --branch feature/login
@@ -230,7 +235,7 @@ ccdig records --session 1a2b --format md --tz America/Los_Angeles
 # previews of a question, stopped before writing if a name listed in a file
 # is left in the page
 ccdig records --session 1a2b --turn 1-3,7 --type prompt,reply,call --fields '!result' \
-  --no-preview --fail-on @do-not-share.txt --format html --mask-report text > session.html
+  --no-preview --forbid @do-not-share.txt --format html --mask-report text > session.html
 
 # For a customer: the shell commands the agent ran, each input and output
 # cut to 2000 characters, with the headings and labels in Japanese
@@ -247,7 +252,7 @@ as for how long each session ran.
 `--root` counts the transcripts kept elsewhere, such as a copy from
 another machine. For a script, `--format json` writes the range and the
 masks of the run with the counts, and `--on-skip fail` ends with status
-1 when a line cannot be read, so a gap does not pass for a quiet month;
+4 when a line cannot be read, so a gap does not pass for a quiet month;
 write to a new file and move it over the old one only when ccdig
 succeeds, as a redirect empties the old one first.
 
@@ -259,7 +264,7 @@ ccdig stats --by project,month --since 2026-10-01 --until 2026-10-31
 ccdig stats --project . --by month
 
 # Output tokens per skill, most first
-ccdig stats --by skill --type reply,call --since 2026-10-01 --sort output
+ccdig stats --by skill --type reply,call --since 2026-10-01 --sort output-tokens
 
 # How many minutes each session of a month ran, from the times as seconds
 ccdig sessions --since 2026-10-01 --until 2026-10-31 --time-format unix \
@@ -318,17 +323,17 @@ ccdig records --kind plan --fields session_title,approved,text | jq 'select(.app
 
 | Command | Lists | Own options |
 | --- | --- | --- |
-| `records` | One record per prompt, reply, tool call, tool result, summary, or thinking block, of the kinds `--type` picks, in the order they were written | `--type`, `--tool`, `--touched`, `--status`, `--denial`, `--skill`, `--kind`, `--superseded`, `--subagents`, `--turn`, `--around-records`, `--around-turns`, `--around-lines`, `--format`, `--fields`, `--max-chars`, `--message-chars`, `--tool-chars`, `--no-preview` |
-| `sessions` | One record per session with a selected prompt | `--type`, `--subagents`, `--touched`, `--tool`, `--started-since`, `--started-until`, `--format`, `--fields`, `--sort`, `--pastes` |
+| `records` | One record per prompt, reply, tool call, tool result, summary, or thinking block, of the types `--type` picks, in the order they were written | `--type`, `--tool`, `--touched`, `--status`, `--denial`, `--skill`, `--kind`, `--superseded`, `--subagents`, `--turn`, `--around-records`, `--around-turns`, `--around-lines`, `--format`, `--fields`, `--max-chars`, `--message-chars`, `--tool-chars`, `--no-preview` |
+| `sessions` | One record per session with a selected prompt | `--type`, `--subagents`, `--touched`, `--touched-tool`, `--started-since`, `--started-until`, `--format`, `--fields`, `--sort`, `--keep-pastes` |
 | `stats` | One record per group of the records `records` would list, by the keys `--by` names | `--by`, `--min-count`, `--type`, `--tool`, `--touched`, `--status`, `--denial`, `--skill`, `--kind`, `--superseded`, `--final`, `--turn`, `--subagents`, `--format`, `--fields`, `--sort` |
-| `digest` | A size-capped Markdown digest of the prompts | `--kind`, `--superseded`, `--max-prompt-chars`, `--max-session-chars` |
+| `digest` | A size-capped Markdown digest of the prompts | `--kind`, `--superseded`, `--message-chars`, `--max-session-chars` |
 | `version` | The installed version | `--format` |
 
 Every command also takes the options under Shared options.
 
 ### records
 
-`--type` picks the kinds of record, comma-separated or repeated, and
+`--type` picks the types of record, comma-separated or repeated, and
 defaults to `prompt,reply`:
 
 | Type | Record |
@@ -341,20 +346,20 @@ defaults to `prompt,reply`:
 | `thinking` | A thinking block of the assistant that kept its text |
 
 `thinking` lists the assistant's thinking blocks, masked as the other
-kinds are. Claude Code keeps only the signature of many of them, with no
-text; those are never listed, and `stats` counts them in `empty`. A
+types are. Claude Code keeps only the signature of many of them, with no
+text; those are never listed, and `stats` counts them in `empty_thinking_count`. A
 pattern that does not start with `!` never matches one, as it has no
 text.
 
 When `--grep` or `--igrep` searches without `--type` or an option that
-picks the kinds, such as `--tool` or `--kind`, a line on stderr after the
+picks the types, such as `--tool` or `--kind`, a line on stderr after the
 output says how many tool calls match too, as in
 `ccdig: 2 tool calls also match; list them with --type prompt,reply,call`.
 Counting them takes about as long as listing them would; give `--type`
 to skip it. The line leaves the exit status as it is, under
 `--on-skip fail` too, and tool results are not counted.
 
-Nine options apply to some kinds only:
+Nine options apply to some types only:
 
 | Flag | Applies to | Keeps |
 | --- | --- | --- |
@@ -364,26 +369,34 @@ Nine options apply to some kinds only:
 | `--denial` | `result` | Results of calls that did not run for this reason, such as `user-rejected` |
 | `--skill` | `reply`, `thinking`, `call`, `result` | Records written while the skill ran |
 | `--kind` | `prompt` | Prompts typed this way: `text`, words the user typed; `slash`, a slash command such as `/review`; `bash`, a command typed with `!`; `rejection`, a tool call turned down, as in `The user doesn't want to proceed with this tool use.`; `answer`, the answers to an `AskUserQuestion` dialog; or `plan`, a plan approved, as in `User has approved your plan.`, or rejected |
-| `--superseded` | `prompt` | With `true`, the prompts the user sent another in place of, and with `false`, the others, which folds a prompt sent again into the last one sent |
+| `--superseded` | `prompt` | With `true`, the prompts the user sent another in place of, with `false`, the others, which folds a prompt sent again into the last one sent, and with `any`, the default, both |
 | `--final` | `reply` | With `true`, the last reply of each turn, and with `false`, the replies before it; `records` only |
 | `--subagents` | `reply`, `thinking`, `call`, `result` | Sub-agent transcripts too |
 
 - `--tool`, `--touched`, `--denial`, `--skill`, and `--kind` are
-  repeatable and take a leading `!`, as the shared filters do. `--status`
-  takes a comma-separated list like `--type`, and `--superseded` and
-  `--final` take `true` or `false`.
+  repeatable and take a leading `!`, as the shared filters do, and
+  `--tool`, `--denial`, `--skill`, and `--kind` take a comma-separated
+  list too, as in `--kind text,slash`, as `--status`, `--type`, and
+  `--branch` do.
+  `--touched` takes a path, which can hold a comma, so it is only
+  repeated. `--final` takes `true` or `false`, and `--superseded` `any`
+  too.
 - `--tool`, `--touched`, `--status`, `--denial`, `--skill`, `--kind`,
-  `--superseded`, and `--final` narrow only the kinds that have what
-  they test and let the other kinds through, so
+  `--superseded`, and `--final` narrow only the types that have what
+  they test and let the other types through, so
   `ccdig records --type prompt,reply,call --skill tdd` keeps every prompt
   along with the replies and calls written while `tdd` ran.
-- Without `--type`, `records` lists only the kinds that every one of
-  `--tool`, `--status`, `--denial`, and `--skill` given applies to:
+- Without `--type`, `records` lists only the types that every one of
+  `--tool`, `--status`, `--denial`, `--skill`, `--kind`, and
+  `--superseded` given applies to:
   `ccdig records --tool Bash` prints the `Bash` calls and their results.
   `--touched` lists the calls alone, as each result would list its call
-  again, and `--kind` and `--superseded` list the prompts.
+  again, and `--kind` and `--superseded` list the prompts. When the flags
+  given share no type, it lists every type one of them applies to, so
+  `ccdig records --kind text --tool Bash` lists the prompts and the `Bash`
+  calls and results.
 - Each of the nine needs a `--type` it applies to, or the command fails.
-  `--kind` takes only the kinds above, so `--kind call` fails with a
+  `--kind` takes only the kinds of prompt above, so `--kind call` fails with a
   pointer to `--type`.
 - A search with no `--type` and none of the flags above but
   `--subagents` reads prompts and replies only: give
@@ -394,7 +407,7 @@ Nine options apply to some kinds only:
 - An answer to a question holds the preview of each option chosen, as an
   ASCII drawing or a table, after `selected preview:`, which can make up
   half of the prompts. `--no-preview` leaves the previews out of the
-  `text` of the answers and of their `options`, and out of the `input`
+  `text` of the answers and of their `questions`, and out of the `input`
   and the result of the `AskUserQuestion` calls, keeping the labels and
   the notes, as `digest` always does.
 - A call carries its result, so `--type call` does not leave out what a
@@ -428,7 +441,7 @@ Nine options apply to some kinds only:
   `--grep` or `--igrep` matched, such as the prompt a matched reply
   answered: records of the types `--type` picks that pass every other
   filter, from the same file. They have `matched` false, and in Markdown
-  `(context)` after their kind. A record a `!` pattern leaves out is not
+  `(context)` after their type. A record a `!` pattern leaves out is not
   listed as context either. It needs a pattern without a leading `!`.
 - `--around-turns N` also lists the records of each turn with a record
   `--grep` or `--igrep` matched, and of the N turns before and after it,
@@ -436,12 +449,16 @@ Nine options apply to some kinds only:
   matches `--final` and `--superseded` keep, and `--turn` still applies.
   A sub-agent's records are all of turn 0, so a match there lists its
   whole transcript. It cannot go with `--around-records`.
+- `--around-lines N` lists the lines `--grep` or `--igrep` matched in
+  each record, with N lines before and after each, in `matches`. Markdown
+  and HTML print those lines in place of the whole text: Markdown names
+  what matched after the line numbers, and HTML marks it. Without it,
+  JSON and JSON Lines list the matched lines alone.
 
-Five options shape the output:
+Four options shape the output:
 
 | Flag | Does |
 | --- | --- |
-| `--around-lines N` | Lists the lines `--grep` or `--igrep` matched in each record, with N lines before and after each, in `matches`. Markdown and HTML print those lines in place of the whole text: Markdown names what matched after the line numbers, and HTML marks it. Without it, JSON and JSON Lines list the matched lines alone |
 | `--format` | `jsonl` (default) writes one JSON object per line, `json` one document, `md` Markdown to read, and `html` one page to pass on |
 | `--max-chars N` | Lists the records only while their texts add up to at most N characters, counted as `stats` counts `chars` after `--message-chars` and `--tool-chars`, with the result a call carries. The record that would go over and those after it are left out, all of them when the first goes over or only context fits, and a line on stderr, and at the end of Markdown and HTML, says how many |
 | `--message-chars N` | Keeps the first N characters of the text of each prompt, reply, and summary, followed by `… (M more characters, next: N+1-2N)`. `--message-chars FROM-TO` keeps the characters from FROM to TO, counted from 1 as `cut -c` counts, after `(K characters before) …`, so the range a cut names reads on where it left off |
@@ -490,8 +507,8 @@ the prompts. `--format` takes `jsonl` (default), `json`, `md`, or `html`.
   without a title can be told apart. A paste and its `<pasted_content>`
   tags become `[pasted N chars: line…]`, with the first line of the paste
   that is not blank cut to 40 characters, so the words typed after a
-  paste show and what was pasted can be told; `digest` writes
-  `[pasted N chars]` alone. `--pastes keep` keeps them as Claude Code
+  paste show and what was pasted can be told, as `digest` folds them.
+  `--keep-pastes` keeps them as Claude Code
   wrote them.
 - As they come from the selected prompts, `--since` and the other
   filters move `started_at`, `prompt_count`, and `first_prompt`: a
@@ -508,10 +525,10 @@ the prompts. `--format` takes `jsonl` (default), `json`, `md`, or `html`.
   that file, or a file under that directory, or a Bash command that names
   it, as `records --touched` picks them; with a leading `!`, it keeps the
   sessions with no such call, so
-  `ccdig sessions --touched '!lint/rules' --tool Edit --tool Write`
+  `ccdig sessions --touched '!lint/rules' --touched-tool Edit,Write`
   lists the sessions that never edited `lint/rules`. In `records`, `!`
-  leaves records out; here it leaves out the sessions. `--tool` counts
-  only the calls of that tool, and needs `--touched`. A resumed copy
+  leaves records out; here it leaves out the sessions. `--touched-tool`
+  counts only the calls of that tool, and needs `--touched`. A resumed copy
   repeats the calls of the session it copied, which count for that
   session alone, so the sessions match those of the calls
   `records --touched` lists. `--subagents` counts the calls of each
@@ -529,15 +546,17 @@ the prompts. `--format` takes `jsonl` (default), `json`, `md`, or `html`.
   hook can fail it after the commit. `--subagents` adds those of its
   sub-agents. Markdown and HTML show them as a column only when
   `--fields` names `commits`, as in
-  `sessions --fields session_id,session_titles,commits --format md`.
-- Markdown and HTML show `started_at`, `ended_at`, `session_id`,
-  `project`, `cwd`, `git_branch`, `prompt_count`, `models`,
+  `sessions --fields session,session_titles,commits --format md`.
+- Markdown and HTML show `started_at`, `ended_at`, `session`,
+  `project`, `cwd`, `branch`, `prompt_count`, `models`,
   `first_prompt`, and `session_titles` as a table in this order, with
   `match_counts` and `first_match` after `prompt_count` when there are
   matches. `--fields` leaves out the columns of the keys it leaves out.
   The Title column shows the first title and the last, as
-  `Plan the move → Move the blog`, or one when they are the same, and
-  every title when `--fields` names `session_titles`.
+  `Plan the move → Move the blog`, or one when they are the same, whether
+  `--fields` names `session_titles` or not, as `--fields` picks the
+  columns and not what is in them; every title is in `session_titles` of
+  JSON and JSON Lines.
 - `first_match` holds the first record a search matched in the
   session, so it can be judged without reading its records: its `type`,
   `timestamp`, the `turn` of its file it is in, as `records --turn` takes
@@ -555,28 +574,29 @@ the prompts. `--format` takes `jsonl` (default), `json`, `md`, or `html`.
   what matched in bold, or in a code span where the characters around it
   would keep CommonMark from reading the bold, as in `foo(bar)baz` with
   `(bar)` matched, after its turn, as in `turn 12: `; HTML marks it.
-- `read_match` is the command that reads on from the first match: the
+- `read_match_command` is the command that reads on from the first match: the
   records of its turn, as `ccdig records --session <id> --turn 12`, with
   `--type prompt,reply,call` for a match in a tool call, and with
   `--subagents --turn 0` in place of the turn for a match in a
   sub-agent's transcript; `null` without a search. Markdown and HTML show
   it as a column only when `--fields` names it, as in
-  `sessions --igrep deploy --fields session_id,first_match,read_match --format md`.
+  `sessions --igrep deploy --fields session,first_match,read_match_command --format md`.
 - `--sort prompt-matches` lists the sessions with the most prompts
   matched first, `--sort reply-matches` those with the most replies, and
   `--sort total-matches` those with the most matches of every type; as
-  many of the type are ordered by the matches of every type, then by
-  time, and `--limit` then keeps the first N of them. A sort by a type
+  many of the type are ordered by the matches of every type, then newest
+  first, and `--limit` then keeps the first N of them. A sort by a type
   `--type` leaves out is an error. It needs a pattern that does not start with `!`. The default,
-  `--sort time`, lists them by their first selected prompt. A resumed
+  `--sort time`, lists them newest first by their first selected prompt,
+  so `--limit N` keeps the latest N, as `git log` does. A resumed
   copy repeats the prompts of the session it copied, so it is placed by
   the first of those, which can put it out of the order of `started_at`.
-- `resume` is the command that resumes the session in the directory its
+- `resume_command` is the command that resumes the session in the directory its
   transcript starts in, whatever the range and the filters keep, such as
   `cd /Users/alice/blog && claude --resume <session id>`, with each part
   quoted for a POSIX shell when it needs to be. Claude Code keeps a
   session under that directory, so the command runs there. When there is
-  no such command, `resume` is `null` and `resume_unavailable` says why:
+  no such command, `resume_command` is `null` and `resume_unavailable` says why:
   `no-cwd` when the transcript has no `cwd`, `cwd-masked` when a mask
   would change it, and `cwd-missing` when it is not a directory now, as
   after its worktree was removed. Markdown leaves both out.
@@ -586,16 +606,16 @@ A record has these keys, in this order:
 | Key | Holds |
 | --- | --- |
 | `agent` | `claude-code` |
-| `session_id` | The session ID |
+| `session` | The session ID |
 | `session_titles` | Every title the session had, each once each time it changed, in order, so the topics of a long session show; `[]` without one. A resumed or forked copy leaves out the titles that came with the records it copied, keeping the last of them when it has none of its own. `records` and `stats --by session` write the last one as `session_title` |
 | `project` | The project directory's name |
-| `cwd`, `git_branch` | Those of the first selected prompt |
+| `cwd`, `branch` | Those of the first selected prompt, `null` when its line does not say them |
 | `file` | The transcript file |
-| `mtime` | When the file was last written to |
-| `started_at`, `ended_at`, `prompt_count`, `first_prompt`, `match_counts`, `first_match`, `read_match` | As above |
+| `modified_at` | When the file was last written to |
+| `started_at`, `ended_at`, `prompt_count`, `first_prompt`, `match_counts`, `first_match`, `read_match_command` | As above |
 | `usage` | The tokens; see Tokens |
 | `models`, `commits` | As above |
-| `resume`, `resume_unavailable` | As above |
+| `resume_command`, `resume_unavailable` | As above |
 
 ### stats
 
@@ -611,7 +631,7 @@ takes `jsonl` (default), `json`, or `md` or `html`, a table.
 ccdig stats --by tool --type call --since 2026-11-16 --until 2026-11-22
 
 # Output tokens per skill, most first
-ccdig stats --by skill --type reply,call --since 2026-11-01 --sort output
+ccdig stats --by skill --type reply,call --since 2026-11-01 --sort output-tokens
 
 # Plans the user turned down, per week
 ccdig stats --by week --type result --tool ExitPlanMode --status error
@@ -622,9 +642,9 @@ ccdig stats --type prompt --kind text --igrep 'commit' --igrep '^continue' --by 
 
 | Flag | Does |
 | --- | --- |
-| `--by KEY` | Groups by these keys, comma-separated or repeated, in that order: `session`, `project`, `branch`, `type`, `tool`, `command`, `skill`, `subagent`, `subagent_type`, `model`, `kind`, `denial`, `status`, `grep`, `day`, `week`, or `month`. Without it, all the records are one group, and nothing is written when there are none |
+| `--by KEY` | Groups by these keys, comma-separated or repeated, in that order: `session`, `project`, `branch`, `type`, `tool`, `command`, `skill`, `subagent`, `subagent_type`, `model`, `kind`, `denial`, `status`, `grep`, `day`, `week`, or `month`. Without it, all the records are one group, a line of `count` 0 when there are none, as `stats --since 2099-01-01 \| jq .count` reads; with it, nothing is written when there are none |
 | `--min-count N` | Leaves out the groups with fewer than N records, counting the thinking blocks without text with `--type thinking` |
-| `--sort SORT` | `count` (default), `chars`, `output`, or `cache_read`, the most first, or `key`, by the values of the keys, those of `grep` in the order the patterns were typed. Groups that tie are in the order of their keys |
+| `--sort SORT` | `count` (default), `chars`, `output-tokens`, or `cache-read-tokens`, the most first, or `key`, by the values of the keys, those of `grep` in the order the patterns were typed. Groups that tie are in the order of their keys |
 | `--limit N` | Keeps the first N groups after sorting |
 
 - `day` is written as `2026-11-25`, `week` as the ISO 8601 week from
@@ -665,7 +685,7 @@ ccdig stats --type prompt --kind text --igrep 'commit' --igrep '^continue' --by 
   lists candidates for the rules of `permissions.allow`. The calls of the
   other tools are in the `null` group, and it needs `--type call`.
 - Markdown and HTML say above the table what `Chars` counts, and leave
-  out the columns of `usage` and `duration_ms` when they are `null` on
+  out the columns of `usage` and `call_durations_ms` when they are `null` on
   every line, as `usage` is with `--by tool`. JSON and JSON Lines write
   them all the same.
 - `--final` and `--turn` keep the records as `records` does, so
@@ -683,35 +703,37 @@ A record has these keys, in this order:
 | The `--by` keys | Their values, in the order `--by` names them, or `null` |
 | `session_title`, `project`, `file` | With `--by session`, the session's last title, project, and transcript file, each `null` when empty, so it can be passed on to `records --session` |
 | `count` | How many records; with `--type thinking`, the thinking blocks that kept their text alone |
-| `empty` | With `--type thinking`, how many thinking blocks kept no text, which `count` and `chars` leave out; not written otherwise |
-| `chars` | How many characters of text they have, after masking: a tool call's input as compact JSON, and the text of the other kinds. Tokens depend on the model, so `usage` holds them instead. `--tool-chars` cuts each string in an input, so it measures something else |
-| `sessions` | How many sessions the records are in; not written with `--by session` |
-| `weeks` | How many ISO 8601 weeks the records are in, in the zone `--tz` names; not written with `--by week` or `--by day` |
-| `first`, `last` | The times of the first and the last record, written as `timestamp` is |
-| `usage` | The tokens; see Tokens. Not written when `--type` picks none of `reply`, `call`, and `thinking` |
-| `duration_ms` | How long the calls took to their results, in milliseconds: `count`, `median`, `p90`, `p95`, and `max`, the percentiles by nearest rank; `null` when no call got a result, and not written when `--type` does not pick `call`, where `--fields duration_ms` is an error. Markdown and HTML show the last four as `Median ms`, `P90 ms`, `P95 ms`, and `Max ms` |
+| `empty_thinking_count` | With `--type thinking`, how many thinking blocks kept no text, which `count` and `chars` leave out; `null` otherwise |
+| `chars` | How many characters of text they have, after masking: a tool call's input as compact JSON, and the text of the other types. Tokens depend on the model, so `usage` holds them instead. `--tool-chars` cuts each string in an input, so it measures something else |
+| `session_count` | How many sessions the records are in; 1 with `--by session`, where Markdown and HTML leave its column out unless `--fields` names it |
+| `week_count` | How many ISO 8601 weeks the records are in, in the zone `--tz` names; 1 with `--by week` or `--by day`, where Markdown and HTML leave its column out unless `--fields` names it |
+| `first_at`, `last_at` | The times of the first and the last record, written as `timestamp` is; `null` on the line of no records |
+| `usage` | The tokens; see Tokens. `null` when `--type` picks none of `reply`, `call`, and `thinking` |
+| `call_durations_ms` | How long the calls took to their results, in milliseconds: `count`, `median`, `p90`, `p95`, and `max`, the percentiles by nearest rank; `null` when no call got a result, and when `--type` does not pick `call`. Markdown and HTML show the last four as `Median ms`, `P90 ms`, `P95 ms`, and `Max ms` |
 
 ### digest
 
 A Markdown digest of the prompts, capped in size. The filters apply to
-the prompts, and so do `--kind` and `--superseded`, as for `records`:
-`--superseded false` leaves out the prompts the user typed again. A comment the user typed when they turned a tool call down is
+the prompts, and so do `--kind` and `--superseded`, as for `records`,
+but `--superseded` is `false` by default, which leaves out the prompts
+the user typed again; `--superseded any` keeps them. A comment the user typed when they turned a tool call down is
 listed with `(rejection)` before it, an answer to a question with
 `(answer)`, and an answer to a plan with `(plan)`; a shell command typed
 with `!` shows by its `!`. A paste and its
-`<pasted_content>` tags become `[pasted N chars]`, so the typed words
-show, and the answers leave out the preview of each option chosen
+`<pasted_content>` tags become `[pasted N chars: line…]`, with the first
+line of the paste that is not blank cut to 40 characters, as in
+`first_prompt` of `sessions`, so the typed words show, and the answers leave out the preview of each option chosen
 (`selected preview:`); `records` keeps both, but for `--no-preview`. A
 session without a title is headed `(untitled)` and the first 60
 characters of its first prompt listed, so it can be told apart. Under a prompt that follows
 a reply, `- previous reply:` (`- 直前の返答:` with `--lang ja`) shows
 the first line of that reply, so a short prompt such as "keep four of
-them" reads in context; it is cut as the prompt is, and counts toward
-`--max-session-chars`.
+them" reads in context; it is cut from its start to as many characters
+as a prompt keeps, and counts toward `--max-session-chars`.
 
 | Flag | Default | Does |
 | --- | --- | --- |
-| `--max-prompt-chars N` | 300 | Truncates each prompt to N characters |
+| `--message-chars N\|FROM-TO` | 300 | Keeps N characters of each prompt, or with FROM-TO, those characters, counted from 1, with the notes `records` writes, as `… (M more characters, next: N+1-2N)`, to read on where a cut left off; the notes do not count toward `--max-session-chars` |
 | `--max-session-chars N` | 2000 | Lists at most N characters per session |
 
 Run from inside Claude Code, `--session '!current'` leaves out the
@@ -725,11 +747,11 @@ ccdig digest --kind text --since 2026-11-16 --session '!current'
 
 `ccdig version` prints the installed version, and so do `ccdig --version`
 and `ccdig -V`. With `--format json` it
-prints the version together with `schema` and `filter`, described under
+prints the version together with `schema_version` and `filter_version`, described under
 JSON envelope:
 
 ```json
-{"version":"0.1.1","schema":24,"filter":"strict-v6"}
+{"version":"0.1.1","schema_version":25,"filter_version":"strict-v6"}
 ```
 
 ## Shared options
@@ -744,8 +766,8 @@ of a repeatable flag on both sides add up.
 | `--since`, `--until` | Records from the first to the last day, `YYYY-MM-DD`, or minute or second, `YYYY-MM-DDTHH:MM[:SS]`, with a space for the `T` if you like. In `sessions`, they move `started_at` and `first_prompt` to the first prompt in the range |
 | `--tz` | Day boundaries and the times in the output, Markdown and JSON alike, in this IANA zone. Defaults to the system time zone (`TZ`, else `/etc/localtime`) |
 | `--project` | Projects whose directory name or cwd contains the value; with a leading `=`, those whose directory name is the value, or the name Claude Code gives the directory of a session started in that path, and `.` for `=` and the current directory, so a session started in a parent directory that moved under it is not one of them. `\=` starts a value that contains `=` |
-| `--session` | Sessions whose ID starts with the value, or with `current`, the session ccdig runs in |
-| `--branch` | Records on this git branch |
+| `--session` | The session whose ID starts with the value, or with `current`, the session ccdig runs in. A whole ID names that session; a value that only starts more than one ID of the sessions the other filters keep, as a short ID can, is an error that lists them, as git does with a short hash; with a leading `!`, it leaves them all out |
+| `--branch` | Records on this git branch; comma-separated or repeated, as `--branch main,develop` |
 | `--grep` | Records whose text matches the regular expression; `sessions` searches the prompts and the replies unless `--type` names other types, such as `--type prompt,reply,call,result` |
 | `--igrep` | The same, ignoring case |
 | `--grep-mode` | With `all`, records that match every `--grep` and `--igrep` pattern, not one of them (`any`, the default) |
@@ -780,7 +802,7 @@ of a repeatable flag on both sides add up.
 | Flag | Does |
 | --- | --- |
 | `--root` | Reads the transcripts under this directory. Defaults to what Environment variables set, else `~/.claude/projects` |
-| `--on-skip` | Says what to do when a file or line cannot be read: `warn` (default) reports it and goes on, and `fail` also ends with status 1 after writing the output. See Skipped lines |
+| `--on-skip` | Says what to do when a file or line cannot be read: `warn` (default) reports it and goes on, and `fail` also ends with status 4 after writing the output. See Skipped lines |
 
 ### Masking
 
@@ -791,9 +813,10 @@ masked; the Masking section lists the rules.
 | --- | --- |
 | `--mask` | Adds masks, comma-separated or repeated: `aws-account`, `aws-profile`, `email`, `git-name`, `git-email`, `git-user`, `ip`, and `user`; with a leading `!`, leaves out the built-in rule of that name, as in `'!credential-assignment'` |
 | `--mask-values` | Masks the values in a JSON object of labels to lists of values, or with a leading `@`, in a file. Repeatable |
-| `--mask-report` | Writes on stderr how many times each rule masked something, as `text` or `json`, or with `values`, each value masked too |
+| `--mask-report` | Writes on stderr how many times each rule masked something, as `text` or `json` |
+| `--reveal-masked` | Also writes on stderr each value masked, as `text` without `--mask-report`; it shows the secrets, so do not share it, nor run it inside Claude Code |
 | `--no-mask` | Turns all masking off. Cannot be combined with `--mask` or `--mask-values` |
-| `--fail-on` | Writes nothing and ends with status 1 when the masked output still matches this regular expression, as written or before its format escapes it, and says on stderr how often each pattern matched and its first match; repeatable, or with a leading `@`, one pattern a line from a file |
+| `--forbid` | Writes nothing and ends with status 3 when the masked output still matches this regular expression, as written or before its format escapes it, and says on stderr how often each pattern matched and its first match; repeatable, or with a leading `@`, one pattern a line from a file |
 
 ### Output
 
@@ -807,7 +830,7 @@ Lines it writes only the keys it names, comma-separated or repeated, in
 the order the records write them, and in Markdown and HTML it shows only
 the parts and the columns of those keys. A key with a leading `!` is left out instead, as
 with the filters, so
-`--fields '!agent,!session_title,!project,!cwd,!git_branch'` drops the keys
+`--fields '!agent,!session_title,!project,!cwd,!branch'` drops the keys
 every record of a session repeats in JSON and JSON Lines, and
 `sessions --fields '!usage'` drops the tokens. Markdown and HTML write
 none of those keys in each record, so reading them needs no `--fields`. A key the command does not write is an error. In Markdown and
@@ -847,13 +870,46 @@ is an error.
 | `CCDIG_LANG` | `--lang` | `en` or `ja`. Formats that take no `--lang` leave it unused, though another value is an error there too |
 | `CCDIG_MASK` | `--mask` | A comma-separated list |
 | `CCDIG_MASK_VALUES` | `--mask-values` | One JSON object, or `@` and a file |
-| `CCDIG_FAIL_ON` | `--fail-on` | One regular expression, or `@` and a file |
+| `CCDIG_FORBID` | `--forbid` | One regular expression, or `@` and a file |
 
-- The flag on the command line replaces its variable.
+- `--mask`, `--mask-values`, and `--forbid` add to `CCDIG_MASK`,
+  `CCDIG_MASK_VALUES`, and `CCDIG_FORBID`, which hold what is always
+  masked or looked for, so `--mask ip` given once keeps them. Leave a
+  variable out for one run by setting it empty, as `CCDIG_MASK= ccdig ...`.
+- The other flags replace their variables.
 - `--no-mask` ignores the mask variables.
 - An empty variable counts as unset.
 
 ## Output format
+
+### Naming rules
+
+The flags, their values, and the keys follow these rules, so one name
+can be guessed from another:
+
+1. A concept has one word in the flags, the values of `--by`, and the
+   keys, as `--session`, `--by session`, and `session`.
+2. Keys are in snake case, and flags and their values in kebab case;
+   `--fields` and `--by` take keys, as `--fields first_at`.
+3. A key of a time ends in `_at`, as `started_at`, but the `timestamp`
+   of a record itself.
+4. A key of a count ends in `_count`, as `prompt_count`, and of counts by
+   type in `_counts`, as `match_counts`; the `count` and `chars` of
+   `stats` stay.
+5. A flag that cuts each text is `--<what>-chars`, as `--message-chars`,
+   and one that stops listing at a size is `--max-<scope>-chars`, as
+   `--max-session-chars`, or `--max-chars` for the whole output.
+6. A repeatable flag that takes words from a fixed list or names, as
+   `--kind` or `--tool`, takes a comma-separated list too; one that takes
+   a regular expression, a path, or a part of a name, as `--grep`,
+   `--touched`, or `--project`, is only repeated.
+7. Every key is written. A value that does not apply or is not known is
+   `null`, and a list without items `[]`; only a text a person or Claude
+   wrote, as `text`, `typed`, or `notes`, is `""` when empty.
+8. The prose calls what `--type` picks the type of a record, and how a
+   prompt was typed, which `--kind` picks, its kind.
+9. In Markdown and HTML, naming a key with `--fields` picks whether its
+   column shows, not what is in it.
 
 ### Record keys
 
@@ -861,26 +917,26 @@ is an error.
 
 ```json
 {"type":"prompt","agent":"claude-code","agent_version":"2.1.326",
- "session_id":"<uuid>","session_title":"Weekly report draft",
+ "session":"<uuid>","session_title":"Weekly report draft",
  "session_title_then":"Weekly report draft",
- "project":"-Users-alice-blog","cwd":"/Users/alice/blog","git_branch":"main",
+ "project":"-Users-alice-blog","cwd":"/Users/alice/blog","branch":"main",
  "timestamp":"2026-10-13T10:00:01+09:00","turn":1,
- "text":"/weekly-report last week","kind":"slash","command":"/weekly-report",
- "options":[],"plan":"","approved":false,"output":"","permission_mode":"","superseded":false,"redacted":false,
+ "text":"/weekly-report last week","kind":"slash","slash_command":"/weekly-report",
+ "questions":[],"plan":null,"approved":null,"bash_output":null,"permission_mode":null,"superseded":false,"redacted":false,
  "source":{"file":"/Users/alice/.claude/projects/-Users-alice-blog/<uuid>.jsonl",
            "line":3,"uuid":"<entry uuid>"},
  "matched":true,"matches":[]}
 ```
 
-Every record starts with `type`, the kind `--type` names. The other kinds
+Every record starts with `type`, the type `--type` names. The other types
 have the same keys from `type` to `turn`, and end with `redacted`,
 `source`, `matched`, and `matches`:
 
 | Type | Keys in between |
 | --- | --- |
 | `reply`, `thinking` | `text`, `final`, `model`, `skill`, `subagent`, `subagent_type`, `subagent_description`, `parent_tool_use_id`, `usage` |
-| `call` | `tool`, `input`, `plan_missing`, `tool_use_id`, `result`, `result_timestamp`, `duration_ms`, `skill`, `subagent`, `subagent_type`, `subagent_description`, `parent_tool_use_id`, `usage` |
-| `result` | `tool`, `input`, `tool_use_id`, `is_error`, `denial`, `text`, `subagent`, `subagent_type`, `subagent_description`, `parent_tool_use_id` |
+| `call` | `tool`, `input`, `plan_missing`, `tool_use_id`, `result`, `result_at`, `duration_ms`, `skill`, `subagent`, `subagent_type`, `subagent_description`, `parent_tool_use_id`, `usage` |
+| `result` | `tool`, `input`, `tool_use_id`, `status`, `denial`, `text`, `subagent`, `subagent_type`, `subagent_description`, `parent_tool_use_id` |
 | `summary` | `text` |
 
 `input` holds the arguments the tool was called with, under the tool's
@@ -909,9 +965,9 @@ the record type is `type`, which `--type` picks. Markdown and HTML head
 the first four `Prompt`, an `answer` `Answer`, and a `plan` `Plan`.
 
 - `result` of a call is what its result in the same file says, masked:
-  `is_error`, `denial`, and `text`, as a result has them, or `null` when
+  `status`, `denial`, and `text`, as a result has them, or `null` when
   the file has no result for it.
-- `result_timestamp` of a call is when that result was written, in the
+- `result_at` of a call is when that result was written, in the
   zone of `timestamp`, and `duration_ms` how many milliseconds after the
   call: for an `AskUserQuestion` call, how long the user took to answer,
   as in
@@ -944,11 +1000,11 @@ the first four `Prompt`, an `answer` `Answer`, and a `plan` `Plan`.
   `true` for every other record.
 - `matches` lists, with `--around-lines`, the lines `--grep` or `--igrep`
   matched and those around them, in order: `field` is the text the line is
-  in, `text` for every kind but a call, and for a call where the string is
+  in, `text` for every type but a call, and for a call where the string is
   in its input, such as `input.command` or `input.edits[0].new_string`,
   with a key other than letters, digits, `_`, and `-` quoted, as in
   `input["a.b"]`; `line` is the line's 1-based
-  number in that text, `text` the line, masked, `hit` whether a
+  number in that text, `text` the line, masked, `matched` whether a
   pattern matched it, and `spans` where, as `[start, end]` code point
   pairs in that entry's own `text`: the line as it is, its whitespace
   kept, unlike the `text` of `first_match`, which is collapsed and cut.
@@ -962,7 +1018,7 @@ the first four `Prompt`, an `answer` `Answer`, and a `plan` `Plan`.
   alone, and Markdown lists none, so it prints each record whole.
   `matches` is empty without a pattern that does not start with `!`.
 - `session_title_then` is the title the session had when the line was
-  written, empty before Claude Code wrote the first. Claude Code writes a
+  written, `null` before Claude Code wrote the first. Claude Code writes a
   title after the prompt it comes from, so the prompt that changed the
   title carries the one before. `session_title` is the last title, on
   every record of the session.
@@ -981,23 +1037,23 @@ the first four `Prompt`, an `answer` `Answer`, and a `plan` `Plan`.
   first sentence of Claude Code's text, or turned down with one, the
   comment. Like a `rejection`, an `answer` and a `plan` are on the line of
   the call's result.
-- `options` of an `answer` lists the questions Claude
-  Code asked, each with its `question`, its `choices`, the options it
+- `questions` of an `answer` lists the questions Claude
+  Code asked, each with its `question`, its `options`, the options it
   offered in order, and what the user wrote: `typed`, the words they typed
   in place of an option or after the ones picked, and `notes`, the notes
-  they added, each empty when there is none. A choice has its `label`, its
+  they added, each empty when there is none. An option has its `label`, its
   `description` and its `preview`, each empty when Claude Code gave none,
   and `picked`, whether the user picked it. They
   are read from the answers Claude Code records apart from the text, so
-  `options` is empty for an answer of a version that records none. They
+  `questions` is empty for an answer of a version that records none. They
   are masked as text is, but `--grep` does not search them, so a pattern
   matches only the text. Markdown and HTML show an answer by its options,
   the picked ones marked, in place of its text, unless `--fields` leaves
-  `options` out; HTML folds each preview. The comment the questions were
+  `questions` out; HTML folds each preview. The comment the questions were
   turned down with shows as what the user typed for the last of them.
-  `options` is empty for the other kinds.
+  `questions` is empty for the other kinds.
 - `approved` of a `plan` is `true` when the user approved the plan, and
-  `false` when they turned it down; it is `false` for the other kinds.
+  `false` when they turned it down; it is `null` for the other kinds.
   Markdown and HTML show a `plan` in place of its text as a question with
   two options, `Approve` and `Reject`, the one the user took marked, and
   the comment it was turned down with as what the user typed, unless
@@ -1009,25 +1065,25 @@ the first four `Prompt`, an `answer` `Answer`, and a `plan` `Plan`.
   the plan in the call's input. It is masked as text is, and
   `--message-chars` cuts it as it cuts text, but `--grep` does not search
   it. Markdown shows it in a text block under the options, and HTML
-  folds it there, unless `--fields` leaves `plan` out. `plan` is empty
+  folds it there, unless `--fields` leaves `plan` out. `plan` is `null`
   for the other kinds.
 - A prompt of kind `bash` is a shell command the user typed with `!`,
   whose text is `!` and then the command, as typed; Claude Code records
-  the command without the `!`, as typed otherwise. It counts toward `turn` as a typed prompt does. `output` of a `bash` is
+  the command without the `!`, as typed otherwise. It counts toward `turn` as a typed prompt does. `bash_output` of a `bash` is
   what the command wrote, read from the line Claude Code writes after it:
   its standard output, then its standard error on the lines after, each
   with the entities Claude Code writes turned back into characters. It is
   masked as text is and cut by `--tool-chars` as a tool's output is, but
   `--grep` does not search it. Markdown shows it in a text block under the
-  command, and HTML folds it there, unless `--fields` leaves `output` out.
-  `output` is empty for the other kinds, and when the file has no output
+  command, and HTML folds it there, unless `--fields` leaves `bash_output` out.
+  `bash_output` is `null` for the other kinds, and when the file has no output
   for the command.
 - `final` is `true` for the last reply of its turn in the transcript
   file, what the turn came to after the replies on the way, such as one
   that says what it is about to look into. It is decided in the whole
   file, whatever the filters keep, and in a turn still running it is the
-  last reply so far. A thinking block's is always `false`. Markdown and
-  HTML write `(final)`, or with `--lang ja` `(最終)`, after the kind of
+  last reply so far. A thinking block's is always `null`, and `--final` keeps the thinking blocks. Markdown and
+  HTML write `(final)`, or with `--lang ja` `(最終)`, after the type of
   such a reply, and
   `records --type prompt,reply --final true --format md` reads a session
   as its prompts and what each came to. `--final` cannot go with
@@ -1040,8 +1096,8 @@ the first four `Prompt`, an `answer` `Answer`, and a `plan` `Plan`.
   again. A `rejection` is never superseded.
 - `denial` is Claude Code's name for why a call did not run, such as
   `user-rejected`, `permission-rule`, `automode-blocked`, or `cancelled`,
-  and empty when it ran. Before Claude Code recorded it, only
-  `user-rejected` is read, from the result's text. `is_error` is `true` for
+  and `null` when it ran. Before Claude Code recorded it, only
+  `user-rejected` is read, from the result's text. `status` is `error` for
   each of them too.
 - A prompt keeps pasted text where Claude Code put it, between
   `<pasted_content id="...">` tags; only `digest` and the `first_prompt`
@@ -1054,13 +1110,13 @@ the first four `Prompt`, an `answer` `Answer`, and a `plan` `Plan`.
   ```
 
 - `agent_version` is the version of Claude Code that wrote the line, such
-  as `2.1.326`, and empty in transcripts older than the field.
+  as `2.1.326`, and `null` in transcripts older than the field.
 - `permission_mode` is the mode Claude Code recorded on the prompt's line,
-  such as `default`, `plan`, or `auto`. It is empty when the line does not
+  such as `default`, `plan`, or `auto`. It is `null` when the line does not
   say: Claude Code writes none for a slash command or in older sessions.
-- `subagent` is empty for the session itself and the file name, such as
+- `subagent` is `null` for the session itself and the file name, such as
   `agent-1a2b`, for a sub-agent. A sub-agent's record carries the
-  `session_id` and `session_title` of its session; the title is empty when
+  `session` and `session_title` of its session; the title is `null` when
   the session's own transcript was last written before `--since`.
 - `subagent_type`, `subagent_description`, and `parent_tool_use_id` say
   how a sub-agent was started: its kind, such as `Explore`, what the
@@ -1069,14 +1125,14 @@ the first four `Prompt`, an `answer` `Answer`, and a `plan` `Plan`.
   sub-agent another one started, in that sub-agent's, so the record with
   that `tool_use_id` outside the sub-agent's own file is its parent. They
   come from the `.meta.json` next to the sub-agent's transcript, as
-  Claude Code has been observed to write it, and are empty for the session
+  Claude Code has been observed to write it, and are `null` for the session
   itself, when that file is missing, and when it does not say, as for a
   skill run in a forked sub-agent, which no call starts.
 - `input` is the `tool_use` block's input with the untruncated values
   from the line's `wireToolInputs` laid over it when Claude Code stored
   them, so the keys the model did not send, such as the `plan` of
   `ExitPlanMode`, stay. A result
-  whose call was not found has an empty `tool` and a `null` `input`.
+  whose call was not found has `tool` and `input` `null`.
 - Claude Code adds the `plan` and `planFilePath` of `ExitPlanMode` from
   the plan file, so it writes the input as `{}` when the plan file was
   not there yet, as when the plan file is written in the same message as
@@ -1088,8 +1144,9 @@ the first four `Prompt`, an `answer` `Answer`, and a `plan` `Plan`.
   error, as when the user turned it down, does not count, nor does one
   followed by an `Edit` or a `MultiEdit` of that file, as what the file
   then held is not known. Without one, the call has `plan_missing: true`
-  and `input` stays as it was; the other calls leave `plan_missing`
-  out. The plan of a
+  and `input` stays as it was; the other calls of `ExitPlanMode` have
+  `plan_missing: false`, and the calls of the other tools
+  `plan_missing: null`. The plan of a
   prompt of kind `plan` comes from the same input. Read the plans with:
 
   ```sh
@@ -1125,10 +1182,10 @@ the first four `Prompt`, an `answer` `Answer`, and a `plan` `Plan`.
   sum is not that of `sessions`. With `--by tool`, `command`, `type`,
   `kind`, `denial`, `status`, or `grep`, the
   records of one response are in different groups, so `usage` is `null`,
-  and `--sort output` and `--sort cache_read` are errors. It is `null`
-  too when no record carries tokens, and not written when `--type` picks
-  none of the types that carry them, as with `--type prompt`; then
-  `--fields usage`, `--sort output`, and `--sort cache_read` are errors.
+  and `--sort output-tokens` and `--sort cache-read-tokens` are errors. It is `null`
+  too when no record carries tokens, and when `--type` picks none of the
+  types that carry them, as with `--type prompt`; then
+  `--sort output-tokens` and `--sort cache-read-tokens` are errors.
 
 ### JSON envelope
 
@@ -1136,7 +1193,7 @@ the first four `Prompt`, an `answer` `Answer`, and a `plan` `Plan`.
 run:
 
 ```json
-{"schema":24,"filter":"strict-v6","ccdig":"0.1.1",
+{"schema_version":25,"filter_version":"strict-v6","version":"0.1.1",
  "run":{"since":"2026-10-05","until":"2026-10-11","tz":"Asia/Tokyo",
         "mask":["email","user"],"mask_values":["repo","person"],
         "no_mask":false},
@@ -1145,13 +1202,13 @@ run:
 
 | Key | Holds |
 | --- | --- |
-| `schema` | A number that goes up whenever a key of the records or the envelope is added, removed, or changes meaning |
-| `filter` | The name of the rule set under Typed prompts, which changes whenever a rule change can change which prompts are kept |
-| `ccdig` | The version that wrote the document |
+| `schema_version` | A number that goes up whenever a key of the records or the envelope is added, removed, or changes meaning |
+| `filter_version` | The name of the rule set under Typed prompts, which changes whenever a rule change can change which prompts are kept |
+| `version` | The version that wrote the document, as `ccdig version --format json` writes it |
 | `run` | `--since`, `--until`, and `--tz` as given, `null` when not given, the `--mask` names, those of the rules left out with their `!`, the labels of `--mask-values` without their values, and `--no-mask`, so a gap in the records can be told apart from a narrower run |
 | `items` | The records |
 
-A script can check `schema` and `filter` with
+A script can check `schema_version` and `filter_version` with
 `ccdig version --format json` before it reads the output.
 
 ### Markdown
@@ -1171,7 +1228,7 @@ heading with the project, the session, and the models, permission modes,
 and Claude Code versions of the records shown, each once in the order it
 first appears, and each record under a heading
 with its time to the second, its turn when it follows a prompt, and its
-kind. A string in a call's input that runs over lines, such as the plan
+type. A string in a call's input that runs over lines, such as the plan
 of `ExitPlanMode`, follows the rest of the input in a text block named
 for its key, such as `input.plan`, so it reads as written. An `Edit`
 shows its `old_string` and `new_string` as one `diff` block, each line
@@ -1218,7 +1275,7 @@ section with the project, the session, the models, permission modes, and
 Claude Code versions, as in Markdown, the branch, and when the earliest
 and the latest record shown were written: a filter can leave out records
 at either end, so this is not when the session started and ended. Each
-record is under its time, its turn, and its kind, with an `id` made of its
+record is under its time, its turn, and its type, with an `id` made of its
 type, its line's ID, and its block in the line, such as
 `reply-3f2a9c1e-…-0`, so a link to it stays the same whatever the filters
 keep. A record whose line has no ID gets its place on the page, such as
@@ -1314,8 +1371,21 @@ A directory or file that cannot be read, and lines that cannot be decoded,
 have no timestamp, or exceed 64 MiB, are skipped and reported on stderr
 while the rest of the output is still written. The run still ends with
 status 0 unless `--on-skip fail` (or `CCDIG_ON_SKIP=fail`) is given; then
-it ends with status 1 after writing the output, so a script can keep its
+it ends with status 4 after writing the output, so a script can keep its
 previous copy instead of an incomplete one.
+
+### Exit status
+
+The exit status tells a script why a run ended, so it can tell a name
+`--forbid` found from a flag typed wrong:
+
+| Status | When |
+| --- | --- |
+| 0 | The output was written |
+| 1 | The run failed, as when a file cannot be read or the output cannot be written |
+| 2 | The command line is wrong: an unknown flag, a value a flag does not take, or flags that do not go together |
+| 3 | `--forbid` found what it looks for; nothing was written |
+| 4 | `--on-skip fail` and input was skipped; the output was written |
 
 ## Masking
 
@@ -1384,7 +1454,7 @@ comma-separated or repeated, as in `--mask email,user`:
 | `user` | The user name, the last part of `$HOME`, in any case and with any of `.`, `_`, and `-` between its parts, so also in a project directory name such as `-Users-alice-b-blog` |
 
 These masks and `--mask-values` also apply to the fields that are not
-text: `project`, `cwd`, `git_branch`, file paths, `tool`, `model`,
+text: `project`, `cwd`, `branch`, file paths, `tool`, `model`,
 `skill`, `subagent`, `subagent_type`, `command`, the keys of a tool's input, and the warnings on
 stderr. The keys of a tool's input get the built-in rules too, so a
 secret used as a key, such as a token, is masked there.
@@ -1443,9 +1513,10 @@ ccdig: masked 3 by github-token, 2 by values/repo, 1 by email
 {"masked":{"github-token":3,"values/repo":2,"email":1}}
 ```
 
-`--mask-report values` writes the `text` line, then a line for each value
-masked, most first, so you can see on your own terminal whether a mask
-hides more than it should, such as `git-name` in repository URLs:
+`--reveal-masked` adds each value masked, most first, so you can see on
+your own terminal whether a mask hides more than it should, such as
+`git-name` in repository URLs. With `text`, the default without
+`--mask-report`, a line follows for each value:
 
 ```text
 ccdig: masked 2 by values/repo, 1 by git-name
@@ -1453,10 +1524,16 @@ ccdig: masked 2 by values/repo: "acme-billing"
 ccdig: masked 1 by git-name: "alice"
 ```
 
+With `json`, the object holds them under `revealed`:
+
+```json
+{"masked":{"values/repo":2,"git-name":1},"revealed":{"values/repo":{"acme-billing":2},"git-name":{"alice":1}}}
+```
+
 - Records left out by a filter or `--limit` are not counted.
-- Only `values` writes the values themselves, quoted, with control
-  characters escaped, and only on stderr: the output and the top of an
-  HTML page stay as with `text`. The values are the secrets that were
+- Only `--reveal-masked` writes the values themselves, quoted in `text`,
+  with control characters escaped, and only on stderr: the output and the
+  top of an HTML page stay as without it. The values are the secrets that were
   masked, so do not share or log that output, and run it on your own
   terminal rather than inside Claude Code, whose transcript would keep
   them, quoted so a later mask of the same value can miss them.
@@ -1508,9 +1585,9 @@ ccdig records --session 1a2b --format md --mask '!credential-assignment'
   such as the content of a `Write` call.
 
 Treat masking as a safety net and check the output yourself before you
-share it. `--fail-on` helps: list what must not go out, such as client
+share it. `--forbid` helps: list what must not go out, such as client
 and repository names, one regular expression a line, and the run stops
-with status 1, writing nothing, while any of them is left in the masked
+with status 3, writing nothing, while any of them is left in the masked
 output. Add `(?i)` to a pattern to ignore case. It looks in the output as
 written and in the records' text before the format escapes or marks it
 up, so `Johnson & Johnson` stops a page that writes it as

@@ -330,7 +330,7 @@ fn a_section_names_its_branch_and_the_span_of_the_records_shown() -> TestResult 
     let hidden = records(
         &turns,
         &tokyo()?,
-        &fields(&[], &["git_branch", "timestamp"]),
+        &fields(&[], &["branch", "timestamp"]),
         Lang::En,
         &Masking::On(Vec::new()),
         0,
@@ -494,7 +494,7 @@ fn the_page_shows_each_part_fields_keeps() -> TestResult {
         ("parts-no-tool-input", fields(&[], &["tool", "input"])),
         (
             "parts-no-result",
-            fields(&[], &["result", "is_error", "denial"]),
+            fields(&[], &["result", "status", "denial"]),
         ),
         ("parts-no-text", fields(&[], &["text"])),
         ("parts-no-matches", fields(&[], &["matches"])),
@@ -506,8 +506,8 @@ fn the_page_shows_each_part_fields_keeps() -> TestResult {
                     "timestamp",
                     "turn",
                     "project",
-                    "session_id",
-                    "git_branch",
+                    "session",
+                    "branch",
                     "subagent",
                     "subagent_type",
                     "subagent_description",
@@ -698,7 +698,7 @@ fn stats_show_as_one_table_with_the_numbers_on_the_right_and_empty_cells_left_em
         Lang::En,
         &Masking::On(vec![("aws-credential".to_owned(), 2)]),
     )?;
-    let head = "<thead>\n<tr><th>Session</th><th>Session title</th><th>Project</th><th>File</th><th class=\"number\">Count</th><th class=\"number\">Chars</th><th class=\"number\">Weeks</th><th>First</th><th>Last</th><th class=\"number\">Input</th><th class=\"number\">Output</th><th class=\"number\">Cache read</th><th class=\"number\">Cache creation</th></tr>\n</thead>";
+    let head = "<thead>\n<tr><th>Session</th><th>Session title</th><th>Project</th><th>File</th><th class=\"number\">Count</th><th class=\"number\">Chars</th><th class=\"number\">Week count</th><th>First at</th><th>Last at</th><th class=\"number\">Input</th><th class=\"number\">Output</th><th class=\"number\">Cache read</th><th class=\"number\">Cache creation</th></tr>\n</thead>";
     let untitled = "<tr><td><code>22222222-2222-4222-8222-222222222222</code></td><td>(untitled)</td><td><code>-Users-alice-blog</code></td><td><code>/home/alice/.claude/projects/-Users-alice-blog/22222222-2222-4222-8222-222222222222.jsonl</code></td><td class=\"number\">1</td><td class=\"number\">0</td><td class=\"number\">1</td><td><time datetime=\"2026-10-14T00:05:00Z\">2026-10-14 09:05 JST</time></td><td><time datetime=\"2026-10-14T00:05:00Z\">2026-10-14 09:05 JST</time></td><td class=\"number\"></td><td class=\"number\"></td><td class=\"number\"></td><td class=\"number\"></td></tr>";
     // (what, the markup)
     for (what, markup) in [
@@ -806,7 +806,7 @@ fn fields_keep_only_the_columns_they_name() -> TestResult {
         &[searched_session()?],
         &zone,
         true,
-        &fields(&["session_id", "match_counts"], &[]),
+        &fields(&["session", "match_counts"], &[]),
         Lang::En,
         &Masking::Off,
     )?;
@@ -824,7 +824,7 @@ fn fields_keep_only_the_columns_they_name() -> TestResult {
         &Masking::Off,
     )?;
     check_eq(
-        &without.contains("<tr><th>Session</th><th>Project</th><th class=\"number\">Count</th><th class=\"number\">Chars</th><th class=\"number\">Weeks</th><th>First</th><th>Last</th></tr>"),
+        &without.contains("<tr><th>Session</th><th>Project</th><th class=\"number\">Count</th><th class=\"number\">Chars</th><th class=\"number\">Week count</th><th>First at</th><th>Last at</th></tr>"),
         &true,
         &without,
     )?;

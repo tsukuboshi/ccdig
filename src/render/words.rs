@@ -19,14 +19,14 @@ use crate::text::{Lang, escape_inline, one_line};
 pub const SESSION_COLUMNS: [Column; 14] = [
     Column::text("started_at", "Started", "開始"),
     Column::text("ended_at", "Ended", "終了"),
-    Column::text("session_id", "Session", "セッション"),
+    Column::text("session", "Session", "セッション"),
     Column::text("project", "Project", "プロジェクト"),
     Column::text("cwd", "Cwd", "作業ディレクトリ"),
-    Column::text("git_branch", "Branch", "ブランチ"),
+    Column::text("branch", "Branch", "ブランチ"),
     Column::number("prompt_count", "Prompts", "プロンプト数"),
     Column::number("match_counts", "Matches", "一致数"),
     Column::text("first_match", "First match", "最初の一致"),
-    Column::named("read_match", "Read match", "続きを読むコマンド"),
+    Column::named("read_match_command", "Read match", "続きを読むコマンド"),
     Column::text("models", "Models", "モデル"),
     Column::named("commits", "Commits", "コミット"),
     Column::text("first_prompt", "First prompt", "最初のプロンプト"),
@@ -58,12 +58,12 @@ const STATS_COLUMNS: [(&str, &str); 36] = [
     ("session_title", "セッションのタイトル"),
     ("file", "ファイル"),
     ("count", "件数"),
-    ("empty", "空"),
+    ("empty_thinking_count", "空の思考"),
     ("chars", "文字数"),
-    ("sessions", "セッション数"),
-    ("weeks", "週数"),
-    ("first", "最初"),
-    ("last", "最後"),
+    ("session_count", "セッション数"),
+    ("week_count", "週数"),
+    ("first_at", "最初"),
+    ("last_at", "最後"),
     ("input", "入力"),
     ("output", "出力"),
     ("cache_read", "キャッシュ読み取り"),
@@ -163,22 +163,19 @@ pub fn title(lang: Lang, title: &str) -> String {
 }
 
 /// `titles` made safe for a table cell, as `title` makes one.
-pub fn titles(lang: Lang, titles: &[String], all: bool) -> String {
-    escape_inline(&plain_titles(lang, titles, all))
+pub fn titles(lang: Lang, titles: &[String]) -> String {
+    escape_inline(&plain_titles(lang, titles))
 }
 
 /// `titles` as the Title column of `sessions` shows them, each as
 /// `plain_title` writes it: the first and the last, the one when they are
-/// the same, or with `all`, every one, joined by arrows.
-pub fn plain_titles(lang: Lang, titles: &[String], all: bool) -> String {
-    let shown: Vec<&String> = if all {
-        titles.iter().collect()
-    } else {
-        match (titles.first(), titles.last()) {
-            (Some(first), Some(last)) if first != last => vec![first, last],
-            (Some(first), _) => vec![first],
-            (None, _) => Vec::new(),
-        }
+/// the same, joined by an arrow. Every title is in `session_titles` of
+/// JSON and JSON Lines.
+pub fn plain_titles(lang: Lang, titles: &[String]) -> String {
+    let shown: Vec<&String> = match (titles.first(), titles.last()) {
+        (Some(first), Some(last)) if first != last => vec![first, last],
+        (Some(first), _) => vec![first],
+        (None, _) => Vec::new(),
     };
     if shown.is_empty() {
         return plain_title(lang, "");

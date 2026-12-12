@@ -17,11 +17,26 @@ use crate::config::OnSkip;
 use crate::pipeline::execute;
 use crate::text::one_line;
 
-/// Writes `message` as one `ccdig: ` line on stderr and returns the exit
-/// status 1. A failed write is ignored: there is nowhere left to report it.
-fn fail(stderr: &mut dyn Write, message: &str) -> u8 {
+/// The exit status of a run that failed: 1, it could not finish, as
+/// when a file cannot be read or the output cannot be written.
+const RUN_FAILED: u8 = 1;
+
+/// The exit status of a command line ccdig does not take: an unknown
+/// flag, a value a flag does not take, or flags that do not go together.
+const USAGE: u8 = 2;
+
+/// The exit status of a run `--forbid` stopped, having written nothing.
+const FORBIDDEN: u8 = 3;
+
+/// The exit status of a run that wrote its output and skipped input, with
+/// `--on-skip fail`.
+const SKIPPED: u8 = 4;
+
+/// Writes `message` as one `ccdig: ` line on stderr and returns `code`.
+/// A failed write is ignored: there is nowhere left to report it.
+fn fail(stderr: &mut dyn Write, message: &str, code: u8) -> u8 {
     drop(writeln!(stderr, "ccdig: {}", one_line(message)));
-    1
+    code
 }
 
 /// Runs ccdig with `args`; see `crate::run`.
@@ -47,7 +62,7 @@ where
     let (earlier, command) = match parse(args) {
         Parsed::Print(text) => return write_out(stdout, stderr, &text),
         Parsed::Run { command, earlier } => (*earlier, *command),
-        Parsed::Usage(line) => return fail(stderr, &line),
+        Parsed::Usage(line) => return fail(stderr, &line, USAGE),
     };
     match resolve(earlier, command, environment).and_then(execute) {
         Ok(printed) => {
@@ -63,7 +78,8 @@ where
                 }
                 return fail(
                     stderr,
-                    "failing as --fail-on found what it looks for; nothing was written",
+                    "failing as --forbid found what it looks for; nothing was written",
+                    FORBIDDEN,
                 );
             }
             let code = write_out(stdout, stderr, &printed.out);
@@ -77,11 +93,23 @@ where
                 }
             }
             if code == 0 && printed.on_skip == OnSkip::Fail && !printed.warnings.is_empty() {
-                return fail(stderr, "failing as --on-skip is fail: input was skipped");
+                return fail(
+                    stderr,
+                    "failing as --on-skip is fail: input was skipped",
+                    SKIPPED,
+                );
             }
             code
         }
-        Err(failure) => fail(stderr, &failure.to_string()),
+        Err(failure) => fail(
+            stderr,
+            &failure.to_string(),
+            if failure.is_usage() {
+                USAGE
+            } else {
+                RUN_FAILED
+            },
+        ),
     }
 }
 
@@ -94,7 +122,7 @@ fn write_out(stdout: &mut dyn Write, stderr: &mut dyn Write, out: &str) -> u8 {
     {
         Ok(()) => 0,
         Err(error) if error.kind() == ErrorKind::BrokenPipe => 0,
-        Err(error) => fail(stderr, &format!("write output: {error}")),
+        Err(error) => fail(stderr, &format!("write output: {error}"), RUN_FAILED),
     }
 }
 

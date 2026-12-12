@@ -177,7 +177,7 @@ fn the_digest_drops_previews_and_folds_pastes_that_the_records_keep() -> TestRes
     )?;
     let digest = history.run(&["digest", "--session", "pppp"]).out;
     check_eq(
-        &digest.contains("- `see [pasted 12 chars] here`\n"),
+        &digest.contains("- `see [pasted 12 chars: pasted words] here`\n"),
         &true,
         &digest,
     )?;
@@ -501,12 +501,13 @@ fn a_plan_turned_down_is_a_plan_with_or_without_a_comment() -> TestResult {
     )?;
     check_eq(
         &approved(&prompts),
-        &vec![Some(false), Some(false), Some(false)],
+        // The last is a prompt typed after the plan, which has no approval.
+        &vec![Some(false), Some(false), None],
         "approved",
     )?;
     check_eq(
         &strings(&prompts, "plan"),
-        &vec!["# First", "# Second", ""],
+        &vec!["# First", "# Second", "<missing>"],
         "plans",
     )?;
     Ok(())
@@ -589,7 +590,8 @@ fn the_reply_a_prompt_follows_is_the_one_on_its_branch_and_not_a_sub_agent_s() -
             r#"{"type":"user","uuid":"q-7","parentUuid":"q-2","sessionId":"qqqq","timestamp":"2026-10-15T00:00:06Z","message":{"role":"user","content":"second, again"}}"#,
         ],
     )?;
-    let digest = history.run(&["digest", "--session", "qqqq"]);
+    // The prompt sent again is kept, to show the reply each follows.
+    let digest = history.run(&["digest", "--session", "qqqq", "--superseded", "any"]);
     check_eq(&digest.code, &0, &digest.err)?;
     let lines: Vec<&str> = digest.out.lines().skip(1).collect();
     check_eq(
@@ -614,7 +616,7 @@ fn an_answer_lists_the_options_offered_and_which_the_user_picked() -> TestResult
     let prompts = json_lines(history.run(&["records", "--session", "oooo", "--type", "prompt"]))?;
     let options: Vec<Value> = prompts
         .iter()
-        .map(|prompt| prompt.get("options").cloned().unwrap_or_default())
+        .map(|prompt| prompt.get("questions").cloned().unwrap_or_default())
         .collect();
     check_eq(
         &options,
@@ -622,7 +624,7 @@ fn an_answer_lists_the_options_offered_and_which_the_user_picked() -> TestResult
             serde_json::json!([
                 {
                     "question": "Which branch?",
-                    "choices": [
+                    "options": [
                         {"label": "main (Recommended)", "description": "The default branch", "preview": "git switch main", "picked": true},
                         {"label": "develop", "description": "The branch for the next release", "preview": "git switch develop", "picked": false},
                     ],
@@ -631,7 +633,7 @@ fn an_answer_lists_the_options_offered_and_which_the_user_picked() -> TestResult
                 },
                 {
                     "question": "Which parts?",
-                    "choices": [
+                    "options": [
                         {"label": "docs", "description": "README", "preview": "", "picked": true},
                         {"label": "code", "description": "", "preview": "", "picked": false},
                         {"label": "tests", "description": "Unit tests", "preview": "", "picked": true},
@@ -643,7 +645,7 @@ fn an_answer_lists_the_options_offered_and_which_the_user_picked() -> TestResult
             serde_json::json!([
                 {
                     "question": "Which name?",
-                    "choices": [
+                    "options": [
                         {"label": "main", "description": "Short", "preview": "", "picked": false},
                         {"label": "dig", "description": "", "preview": "", "picked": false},
                     ],
@@ -790,7 +792,7 @@ fn a_question_turned_down_with_a_comment_is_an_answer_with_nothing_picked() -> T
     check_eq(&strings(&prompts, "text"), &vec!["Ask me later."], "texts")?;
     let picked: Vec<Option<&Value>> = prompts
         .iter()
-        .map(|prompt| prompt.pointer("/options/0/choices/1/picked"))
+        .map(|prompt| prompt.pointer("/questions/0/options/1/picked"))
         .collect();
     check_eq(&picked, &vec![Some(&Value::Bool(false))], "picked")?;
     let md = history
@@ -816,12 +818,12 @@ fn the_options_can_be_left_out_and_are_masked() -> TestResult {
         "--type",
         "prompt",
         "--fields",
-        "!options",
+        "!questions",
     ]))?;
     check_eq(
         &left_out
             .iter()
-            .any(|prompt| prompt.get("options").is_some()),
+            .any(|prompt| prompt.get("questions").is_some()),
         &false,
         "options left out",
     )?;
@@ -836,7 +838,7 @@ fn the_options_can_be_left_out_and_are_masked() -> TestResult {
     ]))?;
     let description = masked
         .first()
-        .and_then(|prompt| prompt.pointer("/options/0/choices/1/description"))
+        .and_then(|prompt| prompt.pointer("/questions/0/options/1/description"))
         .and_then(Value::as_str);
     check_eq(
         &description,
@@ -893,7 +895,7 @@ fn no_preview_keeps_the_labels_of_the_options_chosen_and_drops_their_previews() 
     )?;
     check_eq(
         &first
-            .pointer("/options/0/choices")
+            .pointer("/questions/0/options")
             .and_then(Value::as_array)
             .map(|choices| {
                 choices

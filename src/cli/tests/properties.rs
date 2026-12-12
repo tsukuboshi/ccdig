@@ -52,7 +52,7 @@ fn option() -> impl Strategy<Value = Vec<String>> {
         pair("--type", &["prompt", "reply,call", "result,summary"]),
         pair("--grep", &["report", "(?i)WEEK", "!draft"]),
         pair("--igrep", &["REPORT"]),
-        pair("--fail-on", &["report", "(?i)WEEK", "(", "@no-such-file"]),
+        pair("--forbid", &["report", "(?i)WEEK", "(", "@no-such-file"]),
         pair("--turn", &["1", "0-2,!1", "2-1", "x"]),
         pair("--around-lines", &["0", "2", "-1"]),
         pair("--around-records", &["0", "1", "-1"]),
@@ -80,7 +80,8 @@ const fn no_git_config(_: &str) -> Option<String> {
 }
 
 #[test]
-fn any_command_line_exits_0_or_1_and_writes_no_terminal_controls_to_stderr() -> TestResult {
+fn any_command_line_exits_with_a_status_ccdig_documents_and_writes_no_terminal_controls_to_stderr()
+-> TestResult {
     let history = History::new("root")?;
     let environment = Environment {
         git_config: Some(no_git_config),
@@ -97,7 +98,7 @@ fn any_command_line_exits_0_or_1_and_writes_no_terminal_controls_to_stderr() -> 
                 .collect();
             let ran = history.run_in(&environment, &args);
             check_eq(
-                &(ran.code <= 1),
+                &(ran.code <= 4),
                 &true,
                 &format!("exit status {}", ran.code),
             )?;

@@ -6,7 +6,7 @@ use serde_json::Value;
 use crate::failure::Failure;
 
 /// The version of the JSON envelope and the record keys.
-pub const SCHEMA_VERSION: u32 = 24;
+pub const SCHEMA_VERSION: u32 = 25;
 
 /// The JSON document: the records with the schema and filter versions,
 /// the ccdig version, and how the run was asked for.
@@ -17,11 +17,12 @@ pub const SCHEMA_VERSION: u32 = 24;
 )]
 struct Envelope<'items, T> {
     /// `SCHEMA_VERSION`.
-    schema: u32,
+    schema_version: u32,
     /// The name of the rules that selected the prompts.
-    filter: &'items str,
-    /// The ccdig version that wrote the document.
-    ccdig: &'items str,
+    filter_version: &'items str,
+    /// The ccdig version that wrote the document, as `version --format
+    /// json` writes it.
+    version: &'items str,
     /// The flags that decide what the records hold.
     run: &'items Run,
     /// The records; an empty list is `[]`, not `null`.
@@ -102,9 +103,9 @@ struct Build<'text> {
     /// The ccdig version.
     version: &'text str,
     /// `SCHEMA_VERSION`.
-    schema: u32,
+    schema_version: u32,
     /// The name of the rules that select the prompts.
-    filter: &'text str,
+    filter_version: &'text str,
 }
 
 /// One compact JSON object per line, with the keys `fields` keeps.
@@ -132,7 +133,7 @@ where
 
 /// The keys and the string values of `items`, of the keys `fields` keeps,
 /// as JSON holds them before any format escapes or marks them up, one a
-/// line, for `--fail-on` to look in.
+/// line, for `--forbid` to look in.
 ///
 /// # Errors
 ///
@@ -181,8 +182,8 @@ pub fn version(version: &str, filter: &str) -> Result<String, Failure> {
     lines(
         &[Build {
             version,
-            schema: SCHEMA_VERSION,
-            filter,
+            schema_version: SCHEMA_VERSION,
+            filter_version: filter,
         }],
         &Fields::default(),
     )
@@ -224,9 +225,9 @@ where
     T: Serialize,
 {
     serde_json::to_string_pretty(&Envelope {
-        schema: SCHEMA_VERSION,
-        filter,
-        ccdig: version,
+        schema_version: SCHEMA_VERSION,
+        filter_version: filter,
+        version,
         run,
         items,
     })

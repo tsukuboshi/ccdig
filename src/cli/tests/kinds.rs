@@ -61,7 +61,11 @@ fn replies_are_the_assistant_text_blocks() -> TestResult {
         &vec!["I will run the tests.", "Done."],
         "texts",
     )?;
-    check_eq(&strings(&main, "skill"), &vec!["tdd", ""], "skills")?;
+    check_eq(
+        &strings(&main, "skill"),
+        &vec!["tdd", "<missing>"],
+        "skills",
+    )?;
     check_eq(
         &strings(&main, "session_title"),
         &vec!["Shopping cart", "Shopping cart"],
@@ -70,7 +74,7 @@ fn replies_are_the_assistant_text_blocks() -> TestResult {
     let all = records(&history, &["records", "--type", "reply", "--subagents"])?;
     check_eq(
         &strings(&all, "subagent"),
-        &vec!["", "", "agent-7"],
+        &vec!["<missing>", "<missing>", "agent-7"],
         "with sub-agents",
     )?;
     Ok(())
@@ -125,7 +129,7 @@ fn results_carry_the_call_they_answer() -> TestResult {
     )?;
     check_eq(
         &strings(&results, "tool"),
-        &vec!["Bash", "Read", ""],
+        &vec!["Bash", "Read", "<missing>"],
         "paired tools",
     )?;
     check_eq(
@@ -376,7 +380,7 @@ fn a_kind_filter_without_a_kind_it_applies_to_is_an_error() -> TestResult {
     ] {
         let ran = history.run(args);
         let name = args.join(" ");
-        check_eq(&ran.code, &1, &name)?;
+        check_eq(&ran.code, &2, &name)?;
         check_eq(
             &ran.err.starts_with(prefix),
             &true,
@@ -475,8 +479,8 @@ fn a_call_carries_its_result_masked_without_type_result() -> TestResult {
     check_eq(
         &result_of(0),
         &Some(&json!({
-            "is_error": true,
-            "denial": "",
+            "status": "error",
+            "denial": null,
             "text": "test failed: cart is empty",
         })),
         "the failed test run",
@@ -774,7 +778,7 @@ fn turn_keeps_the_records_of_the_turns_it_names() -> TestResult {
     check_eq(&md.out.contains(" - turn 1 - "), &false, &md.out)?;
     for value in ["2-1", "x", "1-", "1-2-3", ""] {
         let ran = history.run(&[&base[..], &["--turn", value]].concat());
-        check_eq(&ran.code, &1, value)?;
+        check_eq(&ran.code, &2, value)?;
         check_eq(
             &ran.err,
             &format!(
@@ -1002,7 +1006,7 @@ fn a_reply_says_whether_it_is_the_last_of_its_turn_and_final_keeps_those() -> Te
         &listed(&[])?,
         &vec![
             json!(["reply", "Looking into it.", false]),
-            json!(["thinking", "list first", false]),
+            json!(["thinking", "list first", null]),
             json!(["reply", "There are two files.", true]),
             json!(["reply", "Glad to help.", true]),
         ],
@@ -1011,7 +1015,7 @@ fn a_reply_says_whether_it_is_the_last_of_its_turn_and_final_keeps_those() -> Te
     check_eq(
         &listed(&["--final", "true"])?,
         &vec![
-            json!(["thinking", "list first", false]),
+            json!(["thinking", "list first", null]),
             json!(["reply", "There are two files.", true]),
             json!(["reply", "Glad to help.", true]),
         ],
@@ -1021,7 +1025,7 @@ fn a_reply_says_whether_it_is_the_last_of_its_turn_and_final_keeps_those() -> Te
         &listed(&["--final", "false"])?,
         &vec![
             json!(["reply", "Looking into it.", false]),
-            json!(["thinking", "list first", false]),
+            json!(["thinking", "list first", null]),
         ],
         "the replies before the last",
     )?;
@@ -1203,7 +1207,7 @@ fn final_needs_replies_and_cannot_go_with_around() -> TestResult {
         ),
     ] {
         let ran = history.run(args);
-        check_eq(&ran.code, &1, &ran.err)?;
+        check_eq(&ran.code, &2, &ran.err)?;
         check_eq(ran.err.as_str(), want, &ran.err)?;
     }
     Ok(())
@@ -1233,13 +1237,21 @@ fn stats_count_the_thinking_blocks_without_text_apart() -> TestResult {
         "model",
     )?;
     check_eq(&group.get("count"), &Some(&json!(1_i32)), "with text")?;
-    check_eq(&group.get("empty"), &Some(&json!(2_i32)), "without text")?;
+    check_eq(
+        &group.get("empty_thinking_count"),
+        &Some(&json!(2_i32)),
+        "without text",
+    )?;
     check_eq(
         &group.get("chars"),
         &Some(&json!("try password=***REDACTED*** first".chars().count())),
         "the text alone is counted",
     )?;
-    check_eq(&group.get("sessions"), &Some(&json!(1_i32)), "sessions")?;
+    check_eq(
+        &group.get("session_count"),
+        &Some(&json!(1_i32)),
+        "session_count",
+    )?;
     let by_type = records(
         &history,
         &[
@@ -1255,7 +1267,12 @@ fn stats_count_the_thinking_blocks_without_text_apart() -> TestResult {
     check_eq(
         &by_type
             .iter()
-            .map(|line| (line.get("type").cloned(), line.get("empty").cloned()))
+            .map(|line| {
+                (
+                    line.get("type").cloned(),
+                    line.get("empty_thinking_count").cloned(),
+                )
+            })
             .collect::<Vec<_>>(),
         &vec![
             (Some(json!("reply")), Some(json!(0_i32))),
@@ -1274,13 +1291,13 @@ fn stats_count_the_thinking_blocks_without_text_apart() -> TestResult {
         "--format",
         "md",
         "--fields",
-        "model,count,empty,chars",
+        "model,count,empty_thinking_count,chars",
     ]);
     check_eq(&table.code, &0, &table.err)?;
     check_eq(
         &table.out.lines().skip(5).collect::<Vec<_>>(),
         &vec![
-            "| Model | Count | Empty | Chars |",
+            "| Model | Count | Empty thinking count | Chars |",
             "| --- | ---: | ---: | ---: |",
             "| `claude-fable-5-2` | 1 | 2 | 33 |",
         ],
@@ -1288,9 +1305,11 @@ fn stats_count_the_thinking_blocks_without_text_apart() -> TestResult {
     )?;
     let replies = records(&history, &["stats", "--session", "tttt", "--type", "reply"])?;
     check_eq(
-        &replies.iter().any(|line| line.get("empty").is_some()),
-        &false,
-        "no empty key without thinking",
+        &replies
+            .iter()
+            .all(|line| line.get("empty_thinking_count") == Some(&Value::Null)),
+        &true,
+        "no empty count without thinking",
     )?;
     Ok(())
 }
@@ -1341,7 +1360,7 @@ fn a_call_carries_when_its_result_came_and_how_long_it_took() -> TestResult {
             "--tz",
             "Asia/Tokyo",
             "--fields",
-            "tool_use_id,result_timestamp,duration_ms",
+            "tool_use_id,result_at,duration_ms",
         ],
     )?;
     check_eq(
@@ -1349,12 +1368,12 @@ fn a_call_carries_when_its_result_came_and_how_long_it_took() -> TestResult {
         &vec![
             json!({
                 "tool_use_id": "t-w1",
-                "result_timestamp": "2026-10-15T09:01:32.5+09:00",
+                "result_at": "2026-10-15T09:01:32.5+09:00",
                 "duration_ms": 90_500_u64,
             }),
             json!({
                 "tool_use_id": "t-w2",
-                "result_timestamp": null,
+                "result_at": null,
                 "duration_ms": null,
             }),
         ],
@@ -1386,7 +1405,7 @@ fn a_call_carries_a_result_written_on_a_line_before_it() -> TestResult {
     check_eq(
         &calls,
         &vec![json!({
-            "result": {"is_error": false, "denial": "", "text": "the file"},
+            "result": {"status": "ok", "denial": null, "text": "the file"},
             "duration_ms": 19_u64,
         })],
         "the result and the time it took",

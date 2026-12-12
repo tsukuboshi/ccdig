@@ -207,7 +207,7 @@ fn each_heading_names_the_facts_fields_keeps() -> TestResult {
     let session = Fact::Session(BLOG_SESSION);
     let heading_facts = [
         "project",
-        "session_id",
+        "session",
         "subagent",
         "subagent_type",
         "subagent_description",
@@ -633,7 +633,7 @@ fn a_result_shows_its_tool_failure_denial_and_text_as_fields_keeps() -> TestResu
         (
             "none of the parts",
             &result,
-            fields(&[], &["tool", "is_error", "denial", "text"]),
+            fields(&[], &["tool", "status", "denial", "text"]),
             Body::Result(ResultBody {
                 denial: None,
                 failed: None,
@@ -694,7 +694,7 @@ fn each_item_and_section_says_where_it_comes_from_as_fields_keeps() -> TestResul
         ),
         (
             "without the branch, the time, and the source",
-            fields(&[], &["git_branch", "timestamp", "source"]),
+            fields(&[], &["branch", "timestamp", "source"]),
             (
                 vec![(None, None, None), (None, Some("toolu_a"), None)],
                 vec![

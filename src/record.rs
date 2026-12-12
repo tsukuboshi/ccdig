@@ -41,12 +41,12 @@ pub const RECORD_KEYS: [&str; 41] = [
     "type",
     "agent",
     "agent_version",
-    "session_id",
+    "session",
     "session_title",
     "session_title_then",
     "project",
     "cwd",
-    "git_branch",
+    "branch",
     "timestamp",
     "turn",
     "tool",
@@ -54,17 +54,17 @@ pub const RECORD_KEYS: [&str; 41] = [
     "plan_missing",
     "tool_use_id",
     "result",
-    "result_timestamp",
+    "result_at",
     "duration_ms",
-    "is_error",
+    "status",
     "denial",
     "text",
     "kind",
-    "command",
-    "options",
+    "slash_command",
+    "questions",
     "plan",
     "approved",
-    "output",
+    "bash_output",
     "permission_mode",
     "superseded",
     "final",
@@ -84,24 +84,24 @@ pub const RECORD_KEYS: [&str; 41] = [
 /// The keys of a line of `sessions`, in order, for `--fields`.
 pub const SESSION_KEYS: [&str; 20] = [
     "agent",
-    "session_id",
+    "session",
     "session_titles",
     "project",
     "cwd",
-    "git_branch",
+    "branch",
     "file",
-    "mtime",
+    "modified_at",
     "started_at",
     "ended_at",
     "prompt_count",
     "first_prompt",
     "match_counts",
     "first_match",
-    "read_match",
+    "read_match_command",
     "usage",
     "models",
     "commits",
-    "resume",
+    "resume_command",
     "resume_unavailable",
 ];
 
@@ -130,14 +130,14 @@ pub const STATS_KEYS: [&str; 30] = [
     "session_title",
     "file",
     "count",
-    "empty",
+    "empty_thinking_count",
     "chars",
-    "sessions",
-    "weeks",
-    "first",
-    "last",
+    "session_count",
+    "week_count",
+    "first_at",
+    "last_at",
     "usage",
-    "duration_ms",
+    "call_durations_ms",
 ];
 
 /// Which characters `--message-chars` and `--tool-chars` keep of each
@@ -165,22 +165,30 @@ pub struct Head {
     pub agent: &'static str,
     /// The version of Claude Code that wrote the line, or empty when the
     /// line does not say, as in transcripts older than the field.
+    #[serde(serialize_with = "null_if_empty")]
     pub agent_version: String,
-    /// The session ID; a sub-agent's records carry the parent's.
+    /// The session ID, written as `session`, the name `--session` and
+    /// `--by session` use; a sub-agent's records carry the parent's.
+    #[serde(rename = "session")]
     pub session_id: String,
     /// The session's last title, or empty.
+    #[serde(serialize_with = "null_if_empty")]
     pub session_title: String,
     /// The title the session had when the line was written: the last one
     /// Claude Code wrote before it, or empty before the first. Claude Code
     /// writes a title after the prompt it comes from, so the prompt that
     /// changes the title carries the one before. A sub-agent's records
     /// carry the session's last title.
+    #[serde(serialize_with = "null_if_empty")]
     pub session_title_then: String,
     /// The project directory's name.
     pub project: String,
     /// The working directory.
+    #[serde(serialize_with = "null_if_empty")]
     pub cwd: String,
-    /// The git branch checked out at the time.
+    /// The git branch checked out at the time, written as `branch`, the
+    /// name `--branch` and `--by branch` use.
+    #[serde(rename = "branch", serialize_with = "null_if_empty")]
     pub git_branch: String,
     /// When the line was written.
     pub timestamp: Stamp,
@@ -195,7 +203,7 @@ pub struct Head {
     /// What masking these keys counted, for `--mask-report`; not written.
     #[serde(skip)]
     pub masked: Counts,
-    /// What masking `project`, `cwd`, and `git_branch` counted, without
+    /// What masking `project`, `cwd`, and `branch` counted, without
     /// the titles, for `sessions`, which writes every title of a session
     /// once; not written.
     #[serde(skip)]
@@ -232,7 +240,9 @@ pub enum Kind {
 pub struct Asked {
     /// The question.
     pub question: String,
-    /// The options, in the order offered.
+    /// The options, in the order offered, written as `options`, as
+    /// `AskUserQuestion` names them.
+    #[serde(rename = "options")]
     pub choices: Vec<Choice>,
     /// What the user typed in their own words in place of an option, or
     /// after the options picked; empty when they typed nothing.
@@ -278,7 +288,8 @@ pub struct MatchLine {
     /// The line, masked, without its line break.
     pub text: String,
     /// Whether `--grep` matched the line, rather than it being one around
-    /// a matched line.
+    /// a matched line, as `matched` says of a record.
+    #[serde(rename = "matched")]
     pub hit: bool,
     /// Where in `text` the patterns without a leading `!` matched, as
     /// `[start, end]` in code points from 0, the end left out, in order and
@@ -311,10 +322,6 @@ pub struct Search {
     clippy::arbitrary_source_item_ordering,
     reason = "the JSON keys follow the declaration order"
 )]
-#[expect(
-    clippy::struct_excessive_bools,
-    reason = "each bool is a key of the JSON, or what one is read from"
-)]
 pub struct Prompt {
     /// The shared keys.
     #[serde(flatten)]
@@ -324,26 +331,35 @@ pub struct Prompt {
     /// Plain text, a slash command, or a comment on a tool call the user
     /// turned down.
     pub kind: Kind,
-    /// The slash command's name, or empty for plain text.
+    /// The slash command's name, or empty for plain text; written as
+    /// `slash_command`, apart from the command of a Bash call.
+    #[serde(rename = "slash_command", serialize_with = "null_if_empty")]
     pub command: String,
     /// For an answer, the questions Claude Code asked and the options it
     /// offered for each, masked, saying which the user picked and what
     /// else they wrote; empty for the other kinds, and for an answer whose
-    /// line does not record the answers apart from its text.
+    /// line does not record the answers apart from its text. Written as
+    /// `questions`, as `AskUserQuestion` names them.
+    #[serde(rename = "questions")]
     pub options: Vec<Asked>,
     /// For a plan approved or turned down, the plan, masked: the one the
     /// user approved, as edited when they edited it, or the one they
-    /// turned down; empty for the other kinds.
+    /// turned down; empty, written as `null`, for the other kinds.
+    #[serde(serialize_with = "null_if_empty")]
     pub plan: String,
-    /// For a plan, whether the user approved it; `false` for the other
-    /// kinds.
-    pub approved: bool,
+    /// For a plan, whether the user approved it; `None`, written as
+    /// `null`, for the other kinds.
+    pub approved: Option<bool>,
     /// For a shell command, what it wrote, masked: its standard output,
     /// then its standard error; empty for the other kinds, and when Claude
-    /// Code recorded nothing it wrote.
+    /// Code recorded nothing it wrote. Written as `bash_output`, apart from
+    /// the `output` tokens of `usage`.
+    #[serde(rename = "bash_output", serialize_with = "null_if_empty")]
     pub output: String,
     /// The permission mode the line was written in, such as `plan` or
-    /// `auto`, or empty when the line does not say, as for slash commands.
+    /// `auto`, or empty, written as `null`, when the line does not say, as
+    /// for slash commands.
+    #[serde(serialize_with = "null_if_empty")]
     pub permission_mode: String,
     /// Whether the user sent another prompt in its place later in the
     /// file: one that follows the same line, as when they press Esc and
@@ -420,15 +436,18 @@ pub struct Reply {
     pub text: String,
     /// Whether it is the last reply of its turn in the file, which only
     /// the whole file tells, whatever the filters keep: what a turn came
-    /// to, after the replies on the way. Always `false` for a thinking
-    /// block.
+    /// to, after the replies on the way. `None`, written as `null`, for a
+    /// thinking block, which is never the last reply.
     #[serde(rename = "final")]
-    pub is_final: bool,
+    pub is_final: Option<bool>,
     /// The model that wrote it.
     pub model: String,
-    /// The skill running at the time, or empty.
+    /// The skill running at the time, or empty, written as `null`.
+    #[serde(serialize_with = "null_if_empty")]
     pub skill: String,
-    /// The sub-agent file name, or empty for the session itself.
+    /// The sub-agent file name, or empty, written as `null`, for the
+    /// session itself.
+    #[serde(serialize_with = "null_if_empty")]
     pub subagent: String,
     /// How the sub-agent was started.
     #[serde(flatten)]
@@ -459,8 +478,8 @@ pub struct Reply {
 pub struct Session {
     /// Always `AGENT`.
     pub agent: &'static str,
-    /// The session ID.
-    #[serde(rename = "session_id")]
+    /// The session ID, written as `session`, the name `--session` uses.
+    #[serde(rename = "session")]
     pub id: String,
     /// Every title the session had, masked, each once each time it
     /// changed, in order; empty when it had none.
@@ -468,14 +487,19 @@ pub struct Session {
     pub titles: Vec<String>,
     /// The project directory's name.
     pub project: String,
-    /// The working directory of the first prompt.
+    /// The working directory of the first prompt, or empty, written as
+    /// `null`.
+    #[serde(serialize_with = "null_if_empty")]
     pub cwd: String,
-    /// The git branch of the first prompt.
+    /// The git branch of the first prompt, written as `branch`, the name
+    /// `--branch` uses, or empty, written as `null`.
+    #[serde(rename = "branch", serialize_with = "null_if_empty")]
     pub git_branch: String,
     /// The transcript file.
     pub file: String,
     /// The file's modification time, for tools that assign sessions to
     /// weeks by it.
+    #[serde(rename = "modified_at")]
     pub mtime: Stamp,
     /// The first prompt's time.
     pub started_at: Stamp,
@@ -485,7 +509,7 @@ pub struct Session {
     /// How many prompts were selected.
     pub prompt_count: usize,
     /// The first selected prompt, masked, on one line, each paste folded
-    /// into a count of what was pasted unless `--pastes keep`, and cut to
+    /// into a count of what was pasted unless `--keep-pastes`, and cut to
     /// `FIRST_MATCH_CHARS` characters, so a session without a title can be
     /// told apart.
     pub first_prompt: String,
@@ -498,6 +522,7 @@ pub struct Session {
     pub first_match: Option<FirstMatch>,
     /// With `--grep` or `--igrep`, the `ccdig records` command that lists
     /// the records of the turn of `first_match`; `null` otherwise.
+    #[serde(rename = "read_match_command")]
     pub read_match: Option<String>,
     /// The tokens of the session's responses in the range, each response
     /// once.
@@ -513,8 +538,9 @@ pub struct Session {
     /// The shell command that resumes the session in the directory its
     /// transcript starts in, or `null` when it cannot be built;
     /// `resume_unavailable` says why.
+    #[serde(rename = "resume_command")]
     pub resume: Option<String>,
-    /// Why `resume` is `null`, or `null` when it is not.
+    /// Why `resume_command` is `null`, or `null` when it is not.
     pub resume_unavailable: Option<&'static str>,
     /// What masking these keys counted, for `--mask-report`; not written.
     #[serde(skip)]
@@ -639,33 +665,36 @@ pub struct Group {
     /// text alone.
     pub count: usize,
     /// With `--type thinking`, how many thinking blocks kept no text, which
-    /// neither `count` nor `chars` counts; not written otherwise.
-    #[serde(skip_serializing_if = "Option::is_none")]
+    /// neither `count` nor `chars` counts; `null` otherwise.
+    #[serde(rename = "empty_thinking_count")]
     pub empty: Option<usize>,
     /// How many characters of text the records have, masked: a tool call's
     /// input as compact JSON, and the text of the other kinds.
     pub chars: usize,
-    /// How many sessions the records are in; not written with
-    /// `--by session`, where it is always 1.
-    #[serde(skip_serializing_if = "Option::is_none")]
+    /// How many sessions the records are in: 1 with `--by session`.
+    #[serde(rename = "session_count")]
     pub sessions: Option<usize>,
-    /// How many ISO 8601 weeks the records are in, in the output's zone;
-    /// not written with `--by week` or `--by day`, where it is always 1.
-    #[serde(skip_serializing_if = "Option::is_none")]
+    /// How many ISO 8601 weeks the records are in, in the output's zone:
+    /// 1 with `--by week` or `--by day`; `None` only when `--fields` leaves
+    /// it out, so the weeks are not counted.
+    #[serde(rename = "week_count")]
     pub weeks: Option<usize>,
-    /// The time of the first record.
-    pub first: Stamp,
-    /// The time of the last record.
-    pub last: Stamp,
+    /// The time of the first record, or `None`, written as `null`, without
+    /// records.
+    #[serde(rename = "first_at")]
+    pub first: Option<Stamp>,
+    /// The time of the last record, or `None`, written as `null`, without
+    /// records.
+    #[serde(rename = "last_at")]
+    pub last: Option<Stamp>,
     /// The tokens of the responses the records carry, each response once;
     /// `null` when none carries any, and with a `--by` key that splits a
-    /// response, such as `tool`; not written when no type picked carries
-    /// tokens: none of reply, call, and thinking.
-    #[serde(skip_serializing_if = "GroupUsage::is_omitted")]
+    /// response, such as `tool`, and when no type picked carries tokens:
+    /// none of reply, call, and thinking.
     pub usage: GroupUsage,
     /// How long the calls took to their results, in milliseconds; `null`
-    /// when no call got one, and not written when calls are not picked.
-    #[serde(skip_serializing_if = "GroupDurations::is_omitted")]
+    /// when no call got one, and when calls are not picked.
+    #[serde(rename = "call_durations_ms")]
     pub duration_ms: GroupDurations,
 }
 
@@ -689,13 +718,13 @@ pub struct Durations {
     pub max: u64,
 }
 
-/// What a line of `stats` writes under `duration_ms`.
+/// What a line of `stats` writes under `call_durations_ms`.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq, Serialize)]
 #[serde(untagged)]
 pub enum GroupDurations {
     /// `null`: no call of the group got a result.
     Null,
-    /// Not written: calls are not picked.
+    /// `null` too: calls are not picked.
     #[default]
     Omitted,
     /// How long the calls took.
@@ -709,7 +738,7 @@ pub enum GroupUsage {
     /// `null`: no record carries tokens, or a `--by` key splits a
     /// response.
     Null,
-    /// Not written: no type picked carries tokens.
+    /// `null` too: no type picked carries tokens.
     #[default]
     Omitted,
     /// The tokens, each response once.
@@ -754,7 +783,8 @@ pub struct Source {
     pub file: String,
     /// The 1-based line number.
     pub line: usize,
-    /// The line's ID, or empty.
+    /// The line's ID, or empty, written as `null`.
+    #[serde(serialize_with = "null_if_empty")]
     pub uuid: String,
 }
 
@@ -768,11 +798,14 @@ pub struct Source {
 )]
 pub struct Spawned {
     /// The kind of sub-agent, such as `Explore`.
+    #[serde(serialize_with = "null_if_empty")]
     pub subagent_type: String,
     /// What the caller wrote the sub-agent was for, masked.
+    #[serde(serialize_with = "null_if_empty")]
     pub subagent_description: String,
     /// The `tool_use_id` of the call that started the sub-agent, in its
     /// session's transcript or in another sub-agent's.
+    #[serde(serialize_with = "null_if_empty")]
     pub parent_tool_use_id: String,
 }
 
@@ -792,9 +825,9 @@ pub struct ToolCall {
     pub input: Value,
     /// For `ExitPlanMode`: `true` when Claude Code wrote the input without
     /// the plan, and no plan file written before the call in the
-    /// transcript holds it; left out otherwise.
-    #[serde(skip_serializing_if = "core::ops::Not::not")]
-    pub plan_missing: bool,
+    /// transcript holds it, and `false` when the input has the plan;
+    /// `None`, written as `null`, for the other tools.
+    pub plan_missing: Option<bool>,
     /// The call's ID, which its result refers to.
     pub tool_use_id: String,
     /// What the call came to, as its result in the same file says, masked;
@@ -803,14 +836,18 @@ pub struct ToolCall {
     pub result: Option<Outcome>,
     /// When the result was written, in the output's zone; `null` without
     /// one.
+    #[serde(rename = "result_at")]
     pub result_timestamp: Option<Stamp>,
     /// How many milliseconds after the call its result was written: for a
     /// question, how long the user took to answer; `null` without one, or
     /// when its time is before the call's.
     pub duration_ms: Option<u64>,
-    /// The skill running at the time, or empty.
+    /// The skill running at the time, or empty, written as `null`.
+    #[serde(serialize_with = "null_if_empty")]
     pub skill: String,
-    /// The sub-agent file name, or empty for the session itself.
+    /// The sub-agent file name, or empty, written as `null`, for the
+    /// session itself.
+    #[serde(serialize_with = "null_if_empty")]
     pub subagent: String,
     /// How the sub-agent was started.
     #[serde(flatten)]
@@ -859,9 +896,13 @@ pub enum Touch {
     reason = "the JSON keys follow the declaration order"
 )]
 pub struct Outcome {
-    /// Whether the tool reported a failure.
+    /// Whether the tool reported a failure, written as `status`, `error`
+    /// or `ok`, the values `--status` takes.
+    #[serde(rename = "status", serialize_with = "status")]
     pub is_error: bool,
-    /// Why the call did not run, as for a result; empty when it ran.
+    /// Why the call did not run, as for a result; empty, written as
+    /// `null`, when it ran.
+    #[serde(serialize_with = "null_if_empty")]
     pub denial: String,
     /// The output text.
     pub text: String,
@@ -878,20 +919,28 @@ pub struct ToolResult {
     /// The shared keys.
     #[serde(flatten)]
     pub head: Head,
-    /// The calling tool's name, or empty when the call was not found.
+    /// The calling tool's name, or empty, written as `null`, when the call
+    /// was not found.
+    #[serde(serialize_with = "null_if_empty")]
     pub tool: String,
     /// The call's arguments, masked, or `null` when the call was not found.
     pub input: Value,
     /// The call this answers.
     pub tool_use_id: String,
-    /// Whether the tool reported a failure.
+    /// Whether the tool reported a failure, written as `status`, `error`
+    /// or `ok`, the values `--status` takes.
+    #[serde(rename = "status", serialize_with = "status")]
     pub is_error: bool,
     /// Claude Code's name for why the call did not run, such as
-    /// `user-rejected` or `permission-rule`; empty when it ran.
+    /// `user-rejected` or `permission-rule`; empty, written as `null`,
+    /// when it ran.
+    #[serde(serialize_with = "null_if_empty")]
     pub denial: String,
     /// The output text, masked.
     pub text: String,
-    /// The sub-agent file name, or empty for the session itself.
+    /// The sub-agent file name, or empty, written as `null`, for the
+    /// session itself.
+    #[serde(serialize_with = "null_if_empty")]
     pub subagent: String,
     /// How the sub-agent was started.
     #[serde(flatten)]
@@ -939,25 +988,22 @@ pub enum Turn {
 }
 
 impl Group {
-    /// Whether the lines whose keys before `count` are `columns` write
-    /// `sessions`: not with `session`, where it is always 1.
+    /// Whether the lines whose keys before `count` are `columns` count
+    /// the sessions, and a table shows them: not with `session`, where
+    /// `session_count` is always 1.
     pub fn writes_sessions(columns: &[&str]) -> bool {
         !columns.contains(&"session")
     }
 
-    /// Whether the lines whose keys before `count` are `columns` write
-    /// `weeks`: not with `week` or `day`, where it is always 1.
+    /// Whether the lines whose keys before `count` are `columns` count
+    /// the weeks, and a table shows them: not with `week` or `day`, where
+    /// `week_count` is always 1.
     pub fn writes_weeks(columns: &[&str]) -> bool {
         !columns.contains(&"week") && !columns.contains(&"day")
     }
 }
 
 impl GroupDurations {
-    /// Whether the line leaves `duration_ms` out.
-    pub const fn is_omitted(&self) -> bool {
-        matches!(*self, Self::Omitted)
-    }
-
     /// How long the calls took, `None` unless the line writes it.
     pub const fn spread(self) -> Option<Durations> {
         match self {
@@ -968,11 +1014,6 @@ impl GroupDurations {
 }
 
 impl GroupUsage {
-    /// Whether the line leaves `usage` out.
-    pub const fn is_omitted(&self) -> bool {
-        matches!(*self, Self::Omitted)
-    }
-
     /// The tokens, `None` unless the line writes some.
     pub const fn tokens(self) -> Option<Usage> {
         match self {
@@ -1487,4 +1528,37 @@ fn preview_end(preview: &str) -> usize {
         .flatten()
         .min()
         .unwrap_or(preview.len())
+}
+
+/// Writes `is_error` as the status `--status` takes: `error` or `ok`.
+///
+/// # Errors
+///
+/// When `serializer` fails.
+#[expect(
+    clippy::trivially_copy_pass_by_ref,
+    reason = "serde passes the field by reference"
+)]
+fn status<S>(is_error: &bool, serializer: S) -> Result<S::Ok, S::Error>
+where
+    S: Serializer,
+{
+    serializer.serialize_str(if *is_error { "error" } else { "ok" })
+}
+
+/// Writes `text` as a string, or as `null` when it is empty: a value the
+/// record does not have.
+///
+/// # Errors
+///
+/// When `serializer` fails.
+fn null_if_empty<S>(text: &str, serializer: S) -> Result<S::Ok, S::Error>
+where
+    S: Serializer,
+{
+    if text.is_empty() {
+        serializer.serialize_none()
+    } else {
+        serializer.serialize_str(text)
+    }
 }

@@ -25,11 +25,11 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - The top help has a recipe to pick up another session, with
   `--type prompt,reply --final true --superseded false`.
 - `sessions` gives `first_match` the `turn` it is in, and writes
-  `read_match`, the `ccdig records` command that lists the records of
+  `read_match_command`, the `ccdig records` command that lists the records of
   that turn, with `--type` for a match in a tool call and `--subagents`
   for one in a sub-agent, so a session found reads on in one step.
   Markdown and HTML put the turn before the first match, and show
-  `read_match` as a column when `--fields` names it. The schema is now
+  `read_match_command` as a column when `--fields` names it. The schema is now
   23.
 - `sessions` writes `commits`, the hash and the subject of each commit
   the session's `git commit` calls made, read from the lines they
@@ -45,6 +45,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   in both places, by the part of the directory name they share.
 - The help of `--grep` shows how to match a whole word, as with
   `--igrep '\bbox\b'`, which matches neither `inbox` nor `sandbox`.
+- The README states the rules the names of the flags, their values, and
+  the keys follow.
 
 ### Changed
 
@@ -57,18 +59,16 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   `--sort reply-matches` put the sessions with the most prompts or
   replies matched first, so one that only quoted a word in a reply comes
   later, and `--sort total-matches` counts every type, as `matches` did;
-  as many are ordered by the matches of every type, then by time.
+  as many are ordered by the matches of every type, then newest first.
 - `sessions` writes `session_titles`, every title a session had, each
   once each time it changed, in place of `session_title`, the last one,
   so a long session shows each of its topics. The Title column of
   Markdown and HTML shows the first title and the last, as
-  `Plan the move → Move the blog`, and every title when `--fields` names
-  `session_titles`. `records` and `stats --by session` still write
+  `Plan the move → Move the blog`. `records` and `stats --by session` still write
   `session_title`. The schema is now 22.
 - `sessions` folds a paste in `first_prompt` into
   `[pasted N chars: line…]`, adding the first line of the paste that is
-  not blank, cut to 40 characters, so what was pasted can be told. The
-  digest still writes the count alone.
+  not blank, cut to 40 characters, so what was pasted can be told.
 - `records --around` is now `--around-records`, which names what it
   counts. The old name is an unknown flag.
 - `records --context` is now `--around-lines`, and `records --help` lists
@@ -83,6 +83,157 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   the C1 controls and the format characters such as bidi overrides still
   become, in Markdown, HTML, the digest, and the `first_prompt` of
   `sessions`.
+- `digest --max-prompt-chars` is now `--message-chars`, the name
+  `records` uses for the same cut, and takes a range such as `301-600`
+  and writes the notes of a cut as `records` does, to read on where a cut
+  left off; the previous reply is cut from its start to as many
+  characters. The old name is an unknown flag.
+- `--fail-on` is now `--forbid`, and `CCDIG_FAIL_ON` is now
+  `CCDIG_FORBID`, so the flag is not read as a sibling of `--on-skip fail`.
+  The old names are an unknown flag and a variable ccdig does not read.
+- `sessions --pastes fold|keep` is now the switch `--keep-pastes`, in the
+  form of `--no-preview` and `--no-mask`. The old flag is unknown.
+- `--kind`, `--tool`, `--denial`, `--skill`, and `--branch` take a
+  comma-separated list too, as in `--kind text,slash` or
+  `--branch main,develop`, each value with its own leading `!`, as `--type`
+  and `--status` do. A name with a comma in it is no longer taken whole.
+- The help names the values of `--denial` `<REASON>`, of `--mask`
+  `<NAME>`, and of `--project` `<NAME>`, keeping `<KIND>` for `--kind`.
+- `stats --sort output` is now `--sort output-tokens`, and
+  `--sort cache_read` is now `--sort cache-read-tokens`, values in kebab
+  case as the other flags take, which name the tokens they count and not
+  the `output` of a prompt. The old values are errors.
+- `sessions --tool` is now `--touched-tool`, since it only narrows the
+  calls `--touched` counts, unlike `records --tool`, which keeps the
+  records of a tool. The old flag is unknown to `sessions`.
+- `--mask-report values` is gone. `--mask-report` takes `text` or
+  `json`, how to write, and the switch `--reveal-masked` adds each value
+  masked, the lines `values` wrote with `text`, which it is without
+  `--mask-report`, and `revealed`, the counts of each value by rule, with
+  `json`, as in
+  `{"masked":{"git-name":1},"revealed":{"git-name":{"alice":1}}}`.
+- `records` writes `status`, `error` or `ok`, the values `--status`
+  takes and the groups of `stats --by status`, in place of `is_error`,
+  in a result and in the `result` of a call. The schema is now 25.
+- `records` and `sessions` write `session` in place of `session_id`, and
+  `branch` in place of `git_branch`, the names of `--session`,
+  `--branch`, `--by session`, and `--by branch`, which `--fields` takes
+  too.
+- The times are named with `_at`: `sessions` writes `modified_at` in
+  place of `mtime`, `stats` writes `first_at` and `last_at` in place of
+  `first` and `last`, and the columns of Markdown and HTML say
+  `First at` and `Last at`, and a call of `records` writes `result_at`
+  in place of `result_timestamp`.
+- `stats` writes the counts with `_count`: `session_count` in place of
+  `sessions`, `week_count` in place of `weeks`, and
+  `empty_thinking_count`, how many thinking blocks kept no text, in place
+  of `empty`, and Markdown and HTML head their columns so.
+- The JSON envelope of `--format json` writes the ccdig version as
+  `version`, in place of `ccdig`, as `ccdig version --format json` does.
+- `stats` writes how long the calls took as `call_durations_ms`, in
+  place of `duration_ms`, which in `records` is the number of one call.
+- A prompt writes the slash command it ran as `slash_command`, in place
+  of `command`, which `stats --by command` and the `input.command` of a
+  Bash call use for a shell command.
+- An answer to a question writes the questions as `questions`, in place
+  of `options`, and the options of each as `options`, in place of
+  `choices`, the names of the `input` of `AskUserQuestion`.
+- A prompt typed with `!` writes what its command wrote as
+  `bash_output`, in place of `output`, apart from the `output` tokens of
+  `usage`.
+- Each line of `matches` writes whether a pattern matched it as
+  `matched`, in place of `hit`, as a record does.
+- The JSON envelope and `version --format json` write `schema_version`
+  and `filter_version`, in place of `schema` and `filter`, which read as
+  versions next to `version` and not as the filters of a run.
+- `sessions` writes `resume_command` and `read_match_command`, in place
+  of `resume` and `read_match`, so their names say the values are
+  commands to run. `resume_unavailable` stays.
+- A prompt writes `null` for what its kind has not, in place of an empty
+  string or `false`: `slash_command`, `plan`, `bash_output`, and
+  `permission_mode` when they are empty, and `approved` for a prompt that
+  is not a plan.
+- A thinking block writes `final` as `null`, in place of `false`, since
+  it is never the last reply of a turn; `--final true` and
+  `--final false` still keep the thinking blocks.
+- Replies, thinking blocks, calls, and results write `skill`,
+  `subagent`, `subagent_type`, `subagent_description`, and
+  `parent_tool_use_id` as `null` when they have none, in place of an
+  empty string.
+- A result, and the `result` of a call, write `denial` as `null` when
+  the call ran, in place of an empty string.
+- A result whose call is not found writes `tool` as `null`, as its
+  `input` is, in place of an empty string.
+- A call writes `plan_missing` always: `true` or `false` for a call of
+  `ExitPlanMode`, and `null` for the other tools, in place of leaving it
+  out unless it was `true`.
+- Every record writes `agent_version`, `session_title`,
+  `session_title_then`, `cwd`, `branch`, and the `uuid` of `source` as
+  `null` when the line does not say them, in place of an empty string, and
+  so does `sessions` its `cwd` and `branch`.
+- `stats` writes `session_count` with `--by session`, and `week_count`
+  with `--by week` or `--by day`, as 1, in place of leaving them out, so
+  every line has the same keys; Markdown and HTML show those columns then
+  only when `--fields` names them.
+- `stats` writes `empty_thinking_count`, `usage`, and
+  `call_durations_ms` on every line, `null` when the types picked do not
+  carry them, in place of leaving them out, and `--fields usage` and
+  `--fields call_durations_ms` are no longer errors without the types
+  that carry them. `--sort output-tokens` and `--sort cache-read-tokens`
+  still are.
+- The exit status tells why a run ended: 0 when the output was
+  written, 1 when the run failed, as when a file cannot be read, 2 for a
+  command line ccdig does not take, as an unknown flag, 3 when `--forbid`
+  found what it looks for, and 4 when `--on-skip fail` skipped input,
+  in place of 1 for every one of them. The top help and the README list
+  them.
+- `sessions` lists the sessions newest first, as `git log` does, so
+  `--limit N` keeps the latest N, in place of the oldest; sessions with as
+  many matches under `--sort prompt-matches`, `reply-matches`, or
+  `total-matches` are newest first too. `records` still lists the records
+  in the order they were written.
+- `stats` without `--by` writes a line of `count` 0 when no record is
+  left, with `first_at`, `last_at`, and the keys of what records carry
+  `null`, in place of nothing, so `jq .count` reads 0. With `--by`, no
+  record still writes nothing.
+- `digest` leaves out the prompts the user sent another in place of by
+  default, as `--superseded false` does, since the same words sent again
+  use up its size. `--superseded` takes `any`, which keeps both, the
+  default of `records` and `stats`, and narrows nothing, so it neither
+  needs `--type prompt` nor picks the prompts alone.
+- `--session` with the start of more than one ID of the sessions the
+  other filters keep, as a short ID can be, and no ID whole, is an error that lists the IDs, with status 2, as git does with
+  a short hash, in place of reading every one of them. `--session '!1a2b'`
+  still leaves out every session whose ID starts with `1a2b`.
+- `--mask`, `--mask-values`, and `--forbid` add to `CCDIG_MASK`,
+  `CCDIG_MASK_VALUES`, and `CCDIG_FORBID`, in place of replacing them, so
+  one `--mask ip` no longer drops the masks and patterns a variable
+  always holds without a word. Set a variable empty, as `CCDIG_MASK=`, to
+  leave it out for one run.
+- The Title column of `sessions` in Markdown and HTML shows the first
+  title and the last whether `--fields` names `session_titles` or not,
+  in place of every title when it does, as `--fields` picks the columns
+  and not what is in them.
+- The digest folds a paste into `[pasted N chars: line…]`, adding the
+  first line of the paste that is not blank, cut to 40 characters, as
+  `first_prompt` of `sessions` does, in place of the count alone; the line
+  counts toward `--max-session-chars`.
+- The help and the README call the record types picked by `--type`
+  types, and keep kind for how a prompt was typed, which `--kind` picks.
+- The `records` section of the README lists `--around-lines` with
+  `--around-records` and `--around-turns`, as `records --help` does,
+  and no longer among the options that shape the output.
+- `records` and `stats` without `--type`, given flags that share no type,
+  as `--kind text --tool Bash`, list every type one of them applies to,
+  here prompts, calls, and results, in place of failing; flags that share
+  a type, as `--tool Bash --status error`, still list it alone.
+
+### Removed
+
+- The old names `--max-input-chars`, `--max-tool-chars`, and
+  `--max-message-chars` no longer point at `--tool-chars` and
+  `--message-chars`; they are unknown flags, as the other old names are.
+  `--kinds` still points at `--kind` and `--type`.
 
 ## [0.1.1] - 2026-12-06
 

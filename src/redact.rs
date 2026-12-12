@@ -340,7 +340,7 @@ enum Replacement {
 }
 
 /// How many times each rule masked something, by the rule's name, and
-/// how many times it masked each value, which only `--mask-report values`
+/// how many times it masked each value, which only `--reveal-masked`
 /// writes, on stderr. Its `Debug` leaves the values out.
 #[derive(Clone, Default, Eq, PartialEq)]
 pub struct Counts {
@@ -454,7 +454,7 @@ impl Counts {
 
     /// The values masked, each with its rule and count, most first, then
     /// by rule and value. They are the secrets themselves, so only
-    /// `--mask-report values` writes them, on stderr.
+    /// `--reveal-masked` writes them, on stderr.
     pub fn by_value(&self) -> Vec<(String, String, usize)> {
         let mut ranked: Vec<(String, String, usize)> = self
             .values
