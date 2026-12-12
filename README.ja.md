@@ -294,9 +294,9 @@ ccdig records --kind plan --fields session_title,approved,text | jq 'select(.app
 
 | コマンド | 出すもの | 専用のオプション |
 | --- | --- | --- |
-| `records` | `--type` で選んだ種類の依頼文・返答・ツールの呼び出し・ツールの結果・要約・思考ブロック 1 件につき 1 レコード。書かれた順に並ぶ | `--type`, `--tool`, `--touched`, `--status`, `--denial`, `--skill`, `--kind`, `--superseded`, `--subagents`, `--turn`, `--around-records`, `--around-turns`, `--around-lines`, `--format`, `--fields`, `--max-chars`, `--message-chars`, `--tool-chars`, `--no-preview` |
-| `sessions` | 選ばれた依頼文を含むセッション 1 つにつき 1 レコード | `--type`, `--subagents`, `--touched`, `--touched-tool`, `--started-since`, `--started-until`, `--format`, `--fields`, `--sort`, `--keep-pastes` |
-| `stats` | `records` が出すレコードを `--by` のキーでまとめたグループ 1 つにつき 1 レコード | `--by`, `--min-count`, `--type`, `--tool`, `--touched`, `--status`, `--denial`, `--skill`, `--kind`, `--superseded`, `--final`, `--turn`, `--subagents`, `--format`, `--fields`, `--sort` |
+| `records` | `--type` で選んだ種類の依頼文・返答・ツールの呼び出し・ツールの結果・要約・思考ブロック 1 件につき 1 レコード。書かれた順に並ぶ | `--type`, `--tool`, `--touched`, `--status`, `--denial`, `--skill`, `--kind`, `--superseded`, `--final`, `--subagents`, `--turn`, `--around-records`, `--around-turns`, `--around-lines`, `--format`, `--fields`, `--time-format`, `--max-chars`, `--message-chars`, `--tool-chars`, `--no-preview` |
+| `sessions` | 選ばれた依頼文を含むセッション 1 つにつき 1 レコード | `--type`, `--subagents`, `--touched`, `--touched-tool`, `--started-since`, `--started-until`, `--format`, `--fields`, `--time-format`, `--sort`, `--keep-pastes` |
+| `stats` | `records` が出すレコードを `--by` のキーでまとめたグループ 1 つにつき 1 レコード | `--by`, `--min-count`, `--type`, `--tool`, `--touched`, `--status`, `--denial`, `--skill`, `--kind`, `--superseded`, `--final`, `--turn`, `--subagents`, `--format`, `--fields`, `--time-format`, `--sort` |
 | `digest` | サイズ上限付きの、依頼文の Markdown ダイジェスト | `--kind`, `--superseded`, `--message-chars`, `--max-session-chars` |
 | `version` | インストールされているバージョン | `--format` |
 
@@ -337,7 +337,7 @@ Claude Code は多くの思考ブロックで署名だけを残し、本文を�
 | `--skill` | `reply`, `thinking`, `call`, `result` | そのスキルの実行中に書かれたレコード |
 | `--kind` | `prompt` | この打ち方の依頼文。`text` はユーザーが打った文、`slash` は `/review` などのスラッシュコマンド、`bash` は `!` で打ったコマンド、`rejection` は `The user doesn't want to proceed with this tool use.` のように却下したツール呼び出し、`answer` は `AskUserQuestion` のダイアログへの回答、`plan` は `User has approved your plan.` のように承認した、または却下した計画 |
 | `--superseded` | `prompt` | `true` なら、代わりに別の依頼文を送り直された依頼文。`false` ならそれ以外で、送り直した依頼文は最後の 1 件に畳まれる。既定の `any` なら両方 |
-| `--final` | `reply` | `true` なら、各ターンの最後の返答。`false` ならそれより前の返答。`records` だけ |
+| `--final` | `reply` | `true` なら、各ターンの最後の返答。`false` ならそれより前の返答。`records` と `stats` だけ |
 | `--subagents` | `reply`, `thinking`, `call`, `result` | サブエージェントの履歴も含める |
 
 - `--tool`・`--touched`・`--denial`・`--skill`・`--kind` は、共通の絞り込みと同じく
@@ -415,7 +415,16 @@ Claude Code は多くの思考ブロックで署名だけを残し、本文を�
   HTML は一致した部分に印を付けます。付けなければ、JSON と JSON Lines は
   一致した行だけを並べます。
 
-次の 4 つのオプションは出力の形を決めます。
+次の 4 つのオプションは、ターンを選ぶか、一致の前後を出します。
+
+| フラグ | 働き |
+| --- | --- |
+| `--turn N\|FROM-TO` | これらのターンのレコードを残す。番号は transcript のファイルごとに、Markdown と HTML の見出しと同じく振る。カンマ区切りか繰り返しで指定する。`0` は最初の依頼文より前のレコードとサブエージェントのレコードを残し、先頭の `!` はターンを除く。「レコードのキー」の節の `turn` を参照 |
+| `--around-records N` | `--grep` か `--igrep` に一致した各レコードの前後 N 件のレコードも出す。それらの `matched` は false |
+| `--around-turns N` | `--grep` か `--igrep` に一致したレコードがあるターンと、その前後 N ターンのレコードも出す。それらの `matched` は false |
+| `--around-lines N` | 各レコードで `--grep` か `--igrep` に一致した行を、前後 N 行と一緒に `matches` に並べる |
+
+次の 5 つのオプションは出力の形を決めます。
 
 | フラグ | 働き |
 | --- | --- |
@@ -423,11 +432,22 @@ Claude Code は多くの思考ブロックで署名だけを残し、本文を�
 | `--max-chars N` | 本文の文字数の合計が N 以下に収まる間だけレコードを出す。数え方は `stats` の `chars` と同じで、`--message-chars` と `--tool-chars` の後の本文に、呼び出しが持つ結果も足す。超えるレコードから後は出さず（最初の 1 件で超えるか、収まるのが前後の文脈だけなら 0 件）、その件数を stderr と、Markdown と HTML では文書の末尾に 1 行出す |
 | `--message-chars N` | 依頼文・返答・要約の本文の先頭 N 文字を残し、`… (M more characters, next: N+1-2N)` を付ける。`--message-chars FROM-TO` は、`cut -c` と同じく 1 から数えて FROM から TO までの文字を `(K characters before) …` の後に残すので、切ったときに示された範囲で続きを読める |
 | `--tool-chars N` | ツールの入力にある文字列と、ツールの結果の出力（呼び出しが持つ結果も含む）に同じことをする。ファイル全体を書く `Write` で出力が埋まらずに済む。`FROM-TO` も取る。その場合、入力の文字列のうち TO - FROM + 1 文字以下のもの（ファイルのパスのように、その文字数で切ったときに切られなかったもの）はそのまま残す |
+| `--no-preview` | 質問への回答と、`AskUserQuestion` の呼び出しとその結果から、選んだ選択肢のプレビューを省き、ラベルとメモを残す |
 
 ### sessions
 
 選ばれた依頼文を含むセッション 1 つにつき 1 レコードを出します。絞り込みは
 依頼文に適用されます。`--format` は `jsonl`（既定）・`json`・`md`・`html` を取ります。
+
+| フラグ | 働き |
+| --- | --- |
+| `--type` | `--grep` と `--igrep` が検索し、`match_counts` に数えるレコードの種類を、`records --type` と同じ形で選ぶ。既定は `prompt,reply` |
+| `--subagents` | 各セッションのサブエージェントの履歴にある一致、`--touched` が調べる呼び出し、`commits` も、そのセッションに数える |
+| `--touched PATH` | このファイルかこのディレクトリ以下のファイルを編集・書き込みした呼び出しか、そのパスを名指しした Bash コマンドがあるセッションを残す。先頭に `!` を付けると、そうした呼び出しが無いセッションを残す |
+| `--touched-tool NAME` | `--touched` で数える呼び出しを、このツールのものに絞る。カンマ区切りでも繰り返しでも指定でき、先頭に `!` を付けると、そのツールの呼び出しを除く |
+| `--started-since`, `--started-until` | フィルタに関係なく、最初の依頼文がその間にあるセッションを残す |
+| `--sort SORT` | 既定の `time` は新しい順、`prompt-matches`・`reply-matches`・`total-matches` は一致の多い順に並べる |
+| `--keep-pastes` | `first_prompt` の貼り付けを、Claude Code が書いたまま残す |
 
 - `--grep` と `--igrep` は、依頼文か返答が一致したセッションを選び、
   `match_counts` に、探した種類ごとの一致した件数を 0 も含めて
@@ -522,8 +542,8 @@ Claude Code は多くの思考ブロックで署名だけを残し、本文を�
   `!` で始まらないパターンが無ければ、`first_match` は
   `null` です。Markdown には `Matches` の隣に `First match` 列が加わり、
   一致した部分を太字にします。`foo(bar)baz` の `(bar)` のように、前後の文字の
-  せいで CommonMark が太字と読まない一致はコードスパンにします。`turn 12: `
-  のようにターンを前に添えます。HTML は一致した部分に印を付けます。
+  せいで CommonMark が太字と読まない一致はコードスパンにします。
+  ターンを前に添えます（例: `turn 12: `）。HTML は一致した部分に印を付けます。
 - `read_match_command` は、最初の一致から続きを読むコマンドです。
   `ccdig records --session <id> --turn 12` のように、そのターンのレコードを
   出します。ツールの呼び出しでの一致には `--type prompt,reply,call` を付け、
@@ -765,6 +785,13 @@ ccdig digest --kind text --since 2026-11-16 --session '!current'
 | `--forbid` | マスクした後の出力に、書き出す形のままか形式がエスケープする前の形でこの正規表現が一致すれば、何も書かずに終了コード 3 で止まり、パターンごとの一致数と最初の一致を stderr に書く。繰り返し指定でき、先頭が `@` ならファイルから 1 行 1 パターンで読む |
 
 ### 出力の指定
+
+| フラグ | コマンド | 働き |
+| --- | --- | --- |
+| `--limit N` | `records`, `sessions`, `stats`, `digest` | 先頭 N 件のレコードを出す。`stats` では先頭 N グループ |
+| `--fields` | `records`, `sessions`, `stats` | 指定したキーだけを書く。先頭に `!` を付けると、そのキーを除く |
+| `--lang` | `records`, `sessions`, `stats`, `digest` | Markdown・HTML・`digest` がレコードの周りに書く文言を、`en`（既定）か `ja` で書く |
+| `--time-format` | `records`, `sessions`, `stats` | JSON と JSON Lines の時刻を、`rfc3339`（既定）・`unix`・`unix-ms` のいずれかで書く |
 
 `--limit N` は先頭 N 件のレコードを出します。`--around-records` か `--around-turns` を付けたときは、
 一致したレコードを N 件数え、最後に一致したレコードの後ろの文脈も残します。

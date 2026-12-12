@@ -1232,7 +1232,7 @@ fn help_shows_examples_and_where_the_record_flags_are() -> TestResult {
         "  ccdig stats --by project,month --since 2026-11-01\n",
         "  # Review how you use Claude Code\n",
         "  ccdig records --type result --tool Bash --status error --subagents --format md\n",
-        "ccdig records --help lists --type, --tool, --status, --skill, --subagents, --around-records, and --around-lines,\nand the flags the commands share: the filters, --mask, --limit, and --format, which digest does not take.",
+        "ccdig records --help lists --type; the flags for some types: --tool, --touched, --status, --denial, --skill, --kind,\n--superseded, and --final; --subagents and --turn; --around-records, --around-turns, and --around-lines;\nthe output flags --fields, --time-format, --max-chars, --message-chars, --tool-chars, and --no-preview;\nand the flags the commands share: the filters, --mask, --limit, and --format, which digest does not take.",
     ];
     for args in [&[][..], &["--help"][..], &["-h"][..]] {
         let out = history.run(args).out;
@@ -1251,11 +1251,19 @@ fn help_shows_examples_and_where_the_record_flags_are() -> TestResult {
         "  ccdig records --type prompt,reply,call --igrep deploy --around-records 2 --format md\n",
         "  ccdig records --type call --tool Bash --igrep error --around-lines 3 --format md\n",
         "  ccdig records --type call --tool-chars 2001-4000\n",
+        "Keep replies, thinking blocks, tool calls, and tool results written while this skill ran",
     ] {
         check_eq(&records.contains(part), &true, &records)?;
     }
+    let stats = history.run(&["stats", "--help"]).out;
+    check_eq(
+        &stats.contains("The model of a reply, a thinking block, or a tool call\n"),
+        &true,
+        &stats,
+    )?;
     let sessions = history.run(&["sessions", "--help"]).out;
     for part in [
+        "replies, calls, and results toward their session, adding their commits to it, and with --touched, their calls;",
         "--grep and --igrep search the prompts and replies, and count the matches\nof each session",
         "  ccdig sessions --igrep deploy --type prompt,reply,call,result --subagents --format md\n",
         "in sessions, they search the prompts and the replies by default, and with --type the records of the types it picks, such as --type prompt,reply,call,result",

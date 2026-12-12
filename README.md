@@ -323,9 +323,9 @@ ccdig records --kind plan --fields session_title,approved,text | jq 'select(.app
 
 | Command | Lists | Own options |
 | --- | --- | --- |
-| `records` | One record per prompt, reply, tool call, tool result, summary, or thinking block, of the types `--type` picks, in the order they were written | `--type`, `--tool`, `--touched`, `--status`, `--denial`, `--skill`, `--kind`, `--superseded`, `--subagents`, `--turn`, `--around-records`, `--around-turns`, `--around-lines`, `--format`, `--fields`, `--max-chars`, `--message-chars`, `--tool-chars`, `--no-preview` |
-| `sessions` | One record per session with a selected prompt | `--type`, `--subagents`, `--touched`, `--touched-tool`, `--started-since`, `--started-until`, `--format`, `--fields`, `--sort`, `--keep-pastes` |
-| `stats` | One record per group of the records `records` would list, by the keys `--by` names | `--by`, `--min-count`, `--type`, `--tool`, `--touched`, `--status`, `--denial`, `--skill`, `--kind`, `--superseded`, `--final`, `--turn`, `--subagents`, `--format`, `--fields`, `--sort` |
+| `records` | One record per prompt, reply, tool call, tool result, summary, or thinking block, of the types `--type` picks, in the order they were written | `--type`, `--tool`, `--touched`, `--status`, `--denial`, `--skill`, `--kind`, `--superseded`, `--final`, `--subagents`, `--turn`, `--around-records`, `--around-turns`, `--around-lines`, `--format`, `--fields`, `--time-format`, `--max-chars`, `--message-chars`, `--tool-chars`, `--no-preview` |
+| `sessions` | One record per session with a selected prompt | `--type`, `--subagents`, `--touched`, `--touched-tool`, `--started-since`, `--started-until`, `--format`, `--fields`, `--time-format`, `--sort`, `--keep-pastes` |
+| `stats` | One record per group of the records `records` would list, by the keys `--by` names | `--by`, `--min-count`, `--type`, `--tool`, `--touched`, `--status`, `--denial`, `--skill`, `--kind`, `--superseded`, `--final`, `--turn`, `--subagents`, `--format`, `--fields`, `--time-format`, `--sort` |
 | `digest` | A size-capped Markdown digest of the prompts | `--kind`, `--superseded`, `--message-chars`, `--max-session-chars` |
 | `version` | The installed version | `--format` |
 
@@ -370,7 +370,7 @@ Nine options apply to some types only:
 | `--skill` | `reply`, `thinking`, `call`, `result` | Records written while the skill ran |
 | `--kind` | `prompt` | Prompts typed this way: `text`, words the user typed; `slash`, a slash command such as `/review`; `bash`, a command typed with `!`; `rejection`, a tool call turned down, as in `The user doesn't want to proceed with this tool use.`; `answer`, the answers to an `AskUserQuestion` dialog; or `plan`, a plan approved, as in `User has approved your plan.`, or rejected |
 | `--superseded` | `prompt` | With `true`, the prompts the user sent another in place of, with `false`, the others, which folds a prompt sent again into the last one sent, and with `any`, the default, both |
-| `--final` | `reply` | With `true`, the last reply of each turn, and with `false`, the replies before it; `records` only |
+| `--final` | `reply` | With `true`, the last reply of each turn, and with `false`, the replies before it; `records` and `stats` only |
 | `--subagents` | `reply`, `thinking`, `call`, `result` | Sub-agent transcripts too |
 
 - `--tool`, `--touched`, `--denial`, `--skill`, and `--kind` are
@@ -455,7 +455,16 @@ Nine options apply to some types only:
   what matched after the line numbers, and HTML marks it. Without it,
   JSON and JSON Lines list the matched lines alone.
 
-Four options shape the output:
+Four options pick turns, or list what is around a match:
+
+| Flag | Does |
+| --- | --- |
+| `--turn N\|FROM-TO` | Keeps the records of these turns, numbered in each transcript file as the headings of Markdown and HTML show them, comma-separated or repeated; `0` keeps the records before the first prompt and a sub-agent's, and a leading `!` leaves turns out. See `turn` under Record keys |
+| `--around-records N` | Also lists the N records before and after each record `--grep` or `--igrep` matched, with `matched` false |
+| `--around-turns N` | Also lists the records of each turn with a record `--grep` or `--igrep` matched, and of the N turns before and after it, with `matched` false |
+| `--around-lines N` | Lists the lines `--grep` or `--igrep` matched in each record, with N lines before and after each, in `matches` |
+
+Five options shape the output:
 
 | Flag | Does |
 | --- | --- |
@@ -463,11 +472,22 @@ Four options shape the output:
 | `--max-chars N` | Lists the records only while their texts add up to at most N characters, counted as `stats` counts `chars` after `--message-chars` and `--tool-chars`, with the result a call carries. The record that would go over and those after it are left out, all of them when the first goes over or only context fits, and a line on stderr, and at the end of Markdown and HTML, says how many |
 | `--message-chars N` | Keeps the first N characters of the text of each prompt, reply, and summary, followed by `… (M more characters, next: N+1-2N)`. `--message-chars FROM-TO` keeps the characters from FROM to TO, counted from 1 as `cut -c` counts, after `(K characters before) …`, so the range a cut names reads on where it left off |
 | `--tool-chars N` | Does the same to each string in a tool's input, and to each tool result's output, the one a call carries too, so a `Write` of a whole file does not fill the output. It also takes `FROM-TO`, which leaves whole a string of an input no longer than TO - FROM + 1 characters, one the cut of that many left whole, such as a file's path |
+| `--no-preview` | Leaves the preview of each option chosen out of the answers to a question and of the `AskUserQuestion` calls and their results, keeping the labels and the notes |
 
 ### sessions
 
 One record per session that has a selected prompt: the filters apply to
 the prompts. `--format` takes `jsonl` (default), `json`, `md`, or `html`.
+
+| Flag | Does |
+| --- | --- |
+| `--type` | Picks the types of record `--grep` and `--igrep` search and count in `match_counts`, as `records --type` takes them; `prompt,reply` by default |
+| `--subagents` | Counts the matches, the calls `--touched` tests, and the `commits` of each session's sub-agent transcripts toward the session |
+| `--touched PATH` | Keeps the sessions with a call that edited or wrote this file, or a file under this directory, or a Bash command that names it; with a leading `!`, those with no such call |
+| `--touched-tool NAME` | Counts only the calls of this tool for `--touched`, comma-separated or repeated, or with a leading `!`, leaves its calls out |
+| `--started-since`, `--started-until` | Keep the sessions whose first prompt, whatever the filters select, falls between them |
+| `--sort SORT` | `time` (default), newest first, or `prompt-matches`, `reply-matches`, or `total-matches`, the most matches first |
+| `--keep-pastes` | Keeps the pastes of `first_prompt` as Claude Code wrote them |
 
 - `--grep` and `--igrep` pick the sessions whose prompts or replies they
   match, and `match_counts` says how many records of each type searched
@@ -819,6 +839,13 @@ masked; the Masking section lists the rules.
 | `--forbid` | Writes nothing and ends with status 3 when the masked output still matches this regular expression, as written or before its format escapes it, and says on stderr how often each pattern matched and its first match; repeatable, or with a leading `@`, one pattern a line from a file |
 
 ### Output
+
+| Flag | Commands | Does |
+| --- | --- | --- |
+| `--limit N` | `records`, `sessions`, `stats`, `digest` | Prints the first N records, or with `stats`, groups |
+| `--fields` | `records`, `sessions`, `stats` | Writes only the keys it names, or with a leading `!`, leaves them out |
+| `--lang` | `records`, `sessions`, `stats`, `digest` | Writes the words around the records in Markdown, HTML, and `digest` in `en` (default) or `ja` |
+| `--time-format` | `records`, `sessions`, `stats` | Writes the times of JSON and JSON Lines as `rfc3339` (default), `unix`, or `unix-ms` |
 
 `--limit N` prints the first N records. With `--around-records` or `--around-turns`, it counts the
 records that matched and keeps the context after the last of them. With

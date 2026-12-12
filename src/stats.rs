@@ -30,7 +30,7 @@ pub enum By {
     Grep,
     /// How a prompt was typed.
     Kind,
-    /// The model of a reply or a tool call.
+    /// The model of a reply, a thinking block, or a tool call.
     Model,
     /// The month the record was written, in the output's zone.
     Month,
