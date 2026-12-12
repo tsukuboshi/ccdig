@@ -32,7 +32,7 @@ those before it.
 | `record` | The records that flow between the stages and that the JSON schema prints. |
 | `stats` | Grouping records into the lines of `ccdig stats`: the keys `--by` takes, and what each group counts and adds up. |
 | `filter` | Tester: the filters, as `Query`. |
-| `collect` | The stages joined: `read` picks one file's records as `Draft`s and filters them, `mask::Mask::seal` masks their metadata, and `gather` joins the files. `kinds` holds one picker per kind of record, and `excerpt` the lines `--context` lists. |
+| `collect` | The stages joined: `read` picks one file's records as `Draft`s and filters them, `mask::Mask::seal` masks their metadata, and `gather` joins the files. `kinds` holds one picker per type of record, and `excerpt` the lines `--around-lines` lists. |
 | `render` | Consumer: JSON Lines, JSON, Markdown, HTML, and the digest. `view` decides what the records show and Markdown and HTML write it, in the words `words` holds for each `--lang`. HTML writes only through `html::markup::Page`, which takes text escaped and markup as `'static` strings, and `html::prose` renders Markdown with raw HTML, links off the web, and images taken out. It uses only `record`, `text`, `when`, and `failure`. |
 | `config` | `Config`, what a run does, as plain data. |
 | `pipeline` | Runs a `Config`: collect, render, and add up what masking counted. |
@@ -80,7 +80,7 @@ there are.
   masked text, and `--project` matches the real paths. A picker returns
   each record as a `Draft`, with its text masked, and only `Mask::seal`,
   which masks the metadata, gives the record out, so code that skips that
-  step does not compile. The lines `--context` lists are cut from the
+  step does not compile. The lines `--around-lines` lists are cut from the
   masked text, after the filters. The session titles are text Claude Code
   generates from the conversation, so they are masked as text: the title
   then once each time it changes while the file is read, and the last
