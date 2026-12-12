@@ -457,7 +457,7 @@ prints the version together with `schema_version` and `filter_version`, describe
 JSON envelope:
 
 ```json
-{"version":"0.1.2","schema_version":25,"filter_version":"strict-v6"}
+{"version":"0.1.3","schema_version":25,"filter_version":"strict-v6"}
 ```
 
 ## Shared options
@@ -906,7 +906,7 @@ the first four `Prompt`, an `answer` `Answer`, and a `plan` `Plan`.
 run:
 
 ```json
-{"schema_version":25,"filter_version":"strict-v6","version":"0.1.2",
+{"schema_version":25,"filter_version":"strict-v6","version":"0.1.3",
  "run":{"since":"2026-10-05","until":"2026-10-11","tz":"Asia/Tokyo",
         "mask":["email","user"],"mask_values":["repo","person"],
         "no_mask":false},

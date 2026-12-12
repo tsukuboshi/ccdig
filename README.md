@@ -43,7 +43,7 @@ macOS will.
 
 ```sh
 curl -fsSL https://github.com/tsukuboshi/ccdig/releases/latest/download/install.sh |
-  CCDIG_INSTALL_DIR=~/bin bash -s -- v0.1.2
+  CCDIG_INSTALL_DIR=~/bin bash -s -- v0.1.3
 ```
 
 ## Use cases
