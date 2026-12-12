@@ -351,11 +351,13 @@ Claude Code は多くの思考ブロックで署名だけを残し、本文を�
   種類はそのまま残します。そのため
   `ccdig records --type prompt,reply,call --skill tdd` は、すべての依頼文と、
   `tdd` の実行中に書かれた返答と呼び出しを残します。
-- `--type` を省略すると、`records` は付けた `--tool`・`--status`・`--denial`・`--skill` が
-  すべて効く種類だけを出します。`ccdig records --tool Bash` なら、`Bash` の
+- `--type` を省略すると、`records` は付けた `--tool`・`--status`・`--denial`・`--skill`・
+  `--kind`・`--superseded` がすべて効く種類だけを出します。`ccdig records --tool Bash` なら、`Bash` の
   呼び出しとその結果です。
   `--touched` は呼び出しだけを出します。結果も出すと、同じ呼び出しが
   2 回並ぶためです。`--kind` と `--superseded` は依頼文を出します。
+  付けたフラグに共通して効く種類が無ければ、どれかが効く種類をすべて出します。
+  `ccdig records --kind text --tool Bash` なら、依頼文と `Bash` の呼び出しと結果です。
 - この 9 つのフラグは、効く種類が `--type` に無いとエラーになります。
   `--kind` は上の種類しか取らないので、`--kind call` は `--type` を
   案内するエラーになります。

@@ -400,3 +400,27 @@ fn stats_of_thinking_without_records_counts_0_empty_blocks() -> TestResult {
     )?;
     Ok(())
 }
+
+#[test]
+fn flags_for_types_that_share_none_list_every_type_each_applies_to() -> TestResult {
+    // (the flags, the types of the records listed)
+    for (args, want) in [
+        // --kind applies to prompts and --tool to calls and results.
+        (
+            &["--kind", "text,slash", "--tool", "Bash,Edit"][..],
+            vec!["prompt", "call", "result"],
+        ),
+        // Flags that share a type still list it alone.
+        (&["--tool", "Bash", "--status", "error"][..], vec!["result"]),
+        (&["--tool", "Bash"][..], vec!["call", "result"]),
+    ] {
+        let mut full = args.to_vec();
+        full.extend(["--fields", "type"]);
+        check_eq(
+            &at(&records(&full)?, "/type"),
+            &want.into_iter().map(Value::from).collect::<Vec<_>>(),
+            &args.join(" "),
+        )?;
+    }
+    Ok(())
+}

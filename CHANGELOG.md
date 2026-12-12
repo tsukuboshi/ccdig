@@ -223,6 +223,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - The `records` section of the README lists `--around-lines` with
   `--around-records` and `--around-turns`, as `records --help` does,
   and no longer among the options that shape the output.
+- `records` and `stats` without `--type`, given flags that share no type,
+  as `--kind text --tool Bash`, list every type one of them applies to,
+  here prompts, calls, and results, in place of failing; flags that share
+  a type, as `--tool Bash --status error`, still list it alone.
 
 ### Removed
 

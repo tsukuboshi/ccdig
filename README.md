@@ -387,10 +387,14 @@ Nine options apply to some types only:
   `ccdig records --type prompt,reply,call --skill tdd` keeps every prompt
   along with the replies and calls written while `tdd` ran.
 - Without `--type`, `records` lists only the types that every one of
-  `--tool`, `--status`, `--denial`, and `--skill` given applies to:
+  `--tool`, `--status`, `--denial`, `--skill`, `--kind`, and
+  `--superseded` given applies to:
   `ccdig records --tool Bash` prints the `Bash` calls and their results.
   `--touched` lists the calls alone, as each result would list its call
-  again, and `--kind` and `--superseded` list the prompts.
+  again, and `--kind` and `--superseded` list the prompts. When the flags
+  given share no type, it lists every type one of them applies to, so
+  `ccdig records --kind text --tool Bash` lists the prompts and the `Bash`
+  calls and results.
 - Each of the nine needs a `--type` it applies to, or the command fails.
   `--kind` takes only the kinds of prompt above, so `--kind call` fails with a
   pointer to `--type`.

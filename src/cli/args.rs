@@ -216,7 +216,8 @@ pub struct Selection {
     /// The record types to list (comma-separated, repeatable)
     /// [default: prompt,reply, or with --tool, --status, --denial,
     /// --skill, --touched, --kind, or --superseded, the types they all
-    /// apply to, calls alone for --touched].
+    /// apply to, or when they share none, every type one applies to, calls
+    /// alone for --touched].
     #[arg(
         long = "type",
         value_name = "TYPE",

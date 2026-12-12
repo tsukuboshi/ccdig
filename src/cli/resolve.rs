@@ -65,6 +65,23 @@ struct CallFlags {
     touched: bool,
 }
 
+/// The type-specific flags given, by the types they apply to.
+#[derive(Clone, Copy)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "each says whether a flag of some types is given"
+)]
+struct Given {
+    /// `--kind` or `--superseded`: prompts.
+    prompt: bool,
+    /// `--skill`: replies, calls, and results.
+    skill: bool,
+    /// `--status` or `--denial`: results.
+    status: bool,
+    /// `--tool` or `--touched`: calls and results.
+    tool: bool,
+}
+
 /// The kind-specific filters, empty for `sessions`.
 #[derive(Default)]
 struct Narrowing {
@@ -525,25 +542,20 @@ fn picked(
         denial: !denials.is_empty(),
         status: !statuses.is_empty(),
     };
-    // No other kind-specific flag applies to prompts, so one given with
-    // --kind or --superseded is reported as needing its own --type.
-    let kinds = if types.is_empty()
-        && (!prompted.kinds.is_empty() || prompted.superseded.and_then(Superseded::keeps).is_some())
-    {
-        Types::PROMPTS
-    } else {
-        let mut picks = record_types(
-            &types,
-            !tools.is_empty() || !touched.is_empty(),
-            results_only.any(),
-            !activity.skills.is_empty(),
-        );
-        // A result would list each call --touched picks a second time.
-        if types.is_empty() && !touched.is_empty() && !results_only.any() {
-            picks.results = false;
-        }
-        picks
-    };
+    let mut kinds = record_types(
+        &types,
+        Given {
+            prompt: !prompted.kinds.is_empty()
+                || prompted.superseded.and_then(Superseded::keeps).is_some(),
+            skill: !activity.skills.is_empty(),
+            status: results_only.any(),
+            tool: !tools.is_empty() || !touched.is_empty(),
+        },
+    );
+    // A result would list each call --touched picks a second time.
+    if types.is_empty() && !touched.is_empty() && !results_only.any() {
+        kinds.results = false;
+    }
     check_kinds(
         kinds,
         &activity,
@@ -812,20 +824,42 @@ fn span_of(given: String, flag: &'static str) -> Result<Span, Failure> {
     }
 }
 
-/// The kinds `--type` picks. Without it: the kinds every one of `--tool`,
-/// `--status` or `--denial` (`status`), and `--skill` given applies to, or
-/// prompts and replies when none is.
-fn record_types(types: &[RecordType], tool: bool, status: bool, skill: bool) -> Types {
+/// The types `--type` picks. Without it: the types every flag `given`
+/// applies to, or when they share none, every type one of them applies to,
+/// or prompts and replies when none is given.
+fn record_types(types: &[RecordType], given: Given) -> Types {
     if types.is_empty() {
-        if !(tool || status || skill) {
+        // (whether given, prompts, replies, calls, results)
+        let applies = [
+            (given.prompt, [true, false, false, false]),
+            (given.skill, [false, true, true, true]),
+            (given.status, [false, false, false, true]),
+            (given.tool, [false, false, true, true]),
+        ];
+        let flags: Vec<[bool; 4]> = applies
+            .iter()
+            .filter(|&&(on, _)| on)
+            .map(|&(_, kinds)| kinds)
+            .collect();
+        if flags.is_empty() {
             return Types::CONVERSATION;
         }
-        // Every one of them applies to results.
+        let shared = flags.iter().fold([true; 4], |all, kinds| {
+            [0, 1, 2, 3].map(|at| all.get(at) == Some(&true) && kinds.get(at) == Some(&true))
+        });
+        let picked = if shared.contains(&true) {
+            shared
+        } else {
+            flags.iter().fold([false; 4], |any, kinds| {
+                [0, 1, 2, 3].map(|at| any.get(at) == Some(&true) || kinds.get(at) == Some(&true))
+            })
+        };
+        let [prompts, replies, calls, results] = picked;
         return Types {
-            calls: !status,
-            prompts: false,
-            replies: !(tool || status),
-            results: true,
+            calls,
+            prompts,
+            replies,
+            results,
             summaries: false,
             thinking: false,
         };
@@ -1118,7 +1152,15 @@ fn sessions_config(given: SessionsFlags, environment: &Environment) -> Result<Co
     }
     let touches = !given.touched.is_empty();
     let narrowing = Narrowing {
-        mentions: Some(record_types(&given.types, false, false, false)),
+        mentions: Some(record_types(
+            &given.types,
+            Given {
+                prompt: false,
+                skill: false,
+                status: false,
+                tool: false,
+            },
+        )),
         subagents: given.subagents,
         usage: true,
         ..Narrowing::default()

@@ -183,17 +183,6 @@ impl Types {
         thinking: false,
     };
 
-    /// Prompts alone, which `--kind` and `--superseded` pick without
-    /// `--type`.
-    pub const PROMPTS: Self = Self {
-        calls: false,
-        prompts: true,
-        replies: false,
-        results: false,
-        summaries: false,
-        thinking: false,
-    };
-
     /// The names `--type` gives the kinds, in the order the count of
     /// `records` lists them.
     pub fn names(self) -> Vec<&'static str> {
