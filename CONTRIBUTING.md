@@ -28,7 +28,7 @@ cargo insta test --check --unreferenced=reject
 cargo deny check
 ast-grep test
 ast-grep scan --error=unused-suppression --error=no-suppress-all
-.github/scripts/check-readme-sync.sh
+.github/scripts/check-translation-sync.sh
 .github/scripts/coverage.sh
 ```
 
@@ -78,9 +78,10 @@ property files disagree. Silence an ast-grep rule on one line only with
 - Add a line to the `Unreleased` section of [CHANGELOG.md](CHANGELOG.md)
   for any user-visible change.
 - [README.md](README.md) is the source and [README.ja.md](README.ja.md) its
-  translation. Change both in the same pull request;
-  `.github/scripts/check-readme-sync.sh` fails when their structure, code,
-  links, or numbers differ.
+  translation, and so are [GUIDE.md](GUIDE.md) and
+  [GUIDE.ja.md](GUIDE.ja.md). Change both of a pair in the same pull
+  request; `.github/scripts/check-translation-sync.sh` fails when their
+  structure, code, links, or numbers differ.
 
 ## Test fixtures must be synthetic
 

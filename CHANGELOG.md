@@ -8,6 +8,14 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Changed
+
+- The README keeps the overview, the install steps, and the use cases,
+  and the reference for the commands, the shared options, the output
+  format, what is read, and masking moves to GUIDE.md, in the same words.
+  README.ja.md and GUIDE.ja.md are split the same way, and the release
+  archives carry GUIDE.md next to README.md.
+
 ## [0.1.2] - 2026-12-12
 
 ### Added
