@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
-# Checks that README.ja.md follows README.md, the source.
+# Checks that each Japanese document follows its English source:
+# README.ja.md follows README.md, and GUIDE.ja.md follows GUIDE.md. With two
+# files given, checks only that pair.
 #
 # Translation is not checked; the structure and every literal are. Both
 # files are split at their headings, and each pair of sections must have the
@@ -10,13 +12,33 @@
 # Not read: setext headings, reference-style links, HTML links, `1)` items,
 # HTML comments, and link targets with parentheses in them.
 #
-# Usage: .github/scripts/check-readme-sync.sh [README.md README.ja.md]
+# Usage: .github/scripts/check-translation-sync.sh [EN.md JA.md]
 
 set -euo pipefail
 
 root=$(cd "$(dirname "$0")/../.." && pwd)
-en=${1:-$root/README.md}
-ja=${2:-$root/README.ja.md}
+
+# Without files, each pair is checked by a run of its own, so every pair's
+# drifts are reported and an error in one run still fails it: errexit is
+# off in a command on the left of ||, but not in a process it starts.
+if (($# == 0)); then
+	status=0
+	"$BASH" "$0" "$root/README.md" "$root/README.ja.md" || status=1
+	"$BASH" "$0" "$root/GUIDE.md" "$root/GUIDE.ja.md" || status=1
+	exit "$status"
+fi
+if (($# != 2)); then
+	echo "usage: $0 [EN.md JA.md]" >&2
+	exit 2
+fi
+en=$1
+ja=$2
+for file in "$en" "$ja"; do
+	if [[ ! -f $file ]]; then
+		echo "$file: no such file" >&2
+		exit 1
+	fi
+done
 
 # Prints one "<section>\t<item>" line per item a translation must keep.
 # Only POSIX awk is used, so it runs the same on macOS and on the CI runner.
@@ -24,13 +46,19 @@ program=$(
 	cat <<'AWK'
 function emit(item) { printf "%03d\t%s\n", sec, item }
 
-# A link target without its title. In README.ja.md, a link to either README
-# is named as README.md names it, so the language link and anchors match.
-function target(value) {
+# A link target without its title. In a Japanese file, a link to either
+# README or either GUIDE is named as the English file names it, so the
+# language links and anchors match. Only the file name is swapped and the
+# anchor is kept, so a link to a heading of the other file must name one
+# whose text is the same in English and Japanese, such as #records or #html.
+function target(value,    dot) {
   sub(/[ \t].*$/, "", value)
   if (!swap) return value
-  if (match(value, /^README\.md(#|$)/)) return "README.ja.md" substr(value, 10)
-  if (match(value, /^README\.ja\.md(#|$)/)) return "README.md" substr(value, 13)
+  dot = index(value, ".")
+  if (value ~ /^(README|GUIDE)\.md(#|$)/)
+    return substr(value, 1, dot - 1) ".ja.md" substr(value, dot + 3)
+  if (value ~ /^(README|GUIDE)\.ja\.md(#|$)/)
+    return substr(value, 1, dot - 1) ".md" substr(value, dot + 6)
   return value
 }
 
