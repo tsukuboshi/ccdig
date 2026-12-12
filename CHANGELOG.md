@@ -235,6 +235,13 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   `--message-chars`; they are unknown flags, as the other old names are.
   `--kinds` still points at `--kind` and `--type`.
 
+### Fixed
+
+- The help of `records --skill` and `stats --by model` names the thinking
+  blocks they apply to, the help of `sessions --subagents` names the
+  commits it adds, and the top help names every flag `records --help`
+  lists, the output flags included.
+
 ## [0.1.1] - 2026-12-06
 
 ### Added

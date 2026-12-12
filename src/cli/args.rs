@@ -63,7 +63,9 @@ const KIND_FLAGS: [&str; 2] = ["--kind", "--kinds"];
                   \x20 # Review how you use Claude Code\n\
                   \x20 ccdig records --type result --tool Bash --status error --subagents --format md\n\
                   \n\
-                  ccdig records --help lists --type, --tool, --status, --skill, --subagents, --around-records, and --around-lines,\n\
+                  ccdig records --help lists --type; the flags for some types: --tool, --touched, --status, --denial, --skill, --kind,\n\
+                  --superseded, and --final; --subagents and --turn; --around-records, --around-turns, and --around-lines;\n\
+                  the output flags --fields, --time-format, --max-chars, --message-chars, --tool-chars, and --no-preview;\n\
                   and the flags the commands share: the filters, --mask, --limit, and --format, which digest does not take.\n\
                   \n\
                   Exit status:\n\
@@ -88,9 +90,9 @@ pub struct Cli {
 /// them.
 #[derive(Args)]
 pub struct Activity {
-    /// Keep replies, tool calls, and tool results written while this skill
-    /// ran, or with a leading !, leave them out (comma-separated,
-    /// repeatable).
+    /// Keep replies, thinking blocks, tool calls, and tool results written
+    /// while this skill ran, or with a leading !, leave them out
+    /// (comma-separated, repeatable).
     #[arg(
         long = "skill",
         value_name = "NAME",
@@ -490,9 +492,9 @@ pub enum Command {
         )]
         started_until: Option<String>,
         /// Also search sub-agent transcripts, counting the matches in their
-        /// replies, calls, and results toward their session, and with
-        /// --touched, their calls; the instruction a sub-agent was given is
-        /// not searched.
+        /// replies, calls, and results toward their session, adding their
+        /// commits to it, and with --touched, their calls; the instruction a
+        /// sub-agent was given is not searched.
         #[arg(long, help_heading = "Input", display_order = 41)]
         subagents: bool,
         /// With --touched, count only the calls of this tool, or with a
@@ -1002,7 +1004,7 @@ pub enum StatsKey {
     /// How a prompt was typed: text, slash, bash, rejection, answer, or
     /// plan.
     Kind,
-    /// The model of a reply or a tool call.
+    /// The model of a reply, a thinking block, or a tool call.
     Model,
     /// The month, in --tz.
     Month,
