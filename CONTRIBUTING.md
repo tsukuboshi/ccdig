@@ -13,7 +13,11 @@ module structure check, [ast-grep](https://ast-grep.github.io/) 0.51.0
 review, [cargo-insta](https://insta.rs/docs/cli/) 1.49.0
 (`cargo install cargo-insta --locked --version 1.49.0`); and for the
 coverage check, [cargo-llvm-cov](https://github.com/taiki-e/cargo-llvm-cov)
-0.9.1 (`cargo install cargo-llvm-cov --locked --version 0.9.1`).
+0.9.1 (`cargo install cargo-llvm-cov --locked --version 0.9.1`). For the
+site check, install [mdBook](https://rust-lang.github.io/mdBook/) 0.5.4
+(`cargo install mdbook --locked --version 0.5.4`) and
+[lychee](https://lychee.cli.rs/) 0.24.2
+(`cargo install lychee --locked --version 0.24.2`).
 
 ## Checks
 
@@ -30,6 +34,7 @@ ast-grep test
 ast-grep scan --error=unused-suppression --error=no-suppress-all
 .github/scripts/check-translation-sync.sh
 .github/scripts/coverage.sh
+.github/scripts/test-site.sh
 ```
 
 Every clippy group, `restriction` included, is denied in
@@ -86,6 +91,20 @@ property files disagree. Silence an ast-grep rule on one line only with
   how each option behaves goes in [GUIDE.md](GUIDE.md) and
   [GUIDE.ja.md](GUIDE.ja.md). In the README's use cases, explain an
   option in a short comment in the code block, not in the prose.
+- The site at <https://tsukuboshi.github.io/ccdig/> is built from these
+  four documents by `.github/scripts/build-site.sh`, with the English
+  pair at the root and the Japanese pair under `ja/`; `site/` holds only
+  the mdBook configuration. To preview it, run the script and open
+  `target/site/index.html`. A relative link the script has no rule for
+  fails the build: link to a file outside the four on GitHub, or add a
+  rule for it.
+- `.github/workflows/pages.yml` deploys the site when a `v*` tag on main
+  is pushed, or when it is run by hand on main. It needs two repository
+  settings: Settings > Pages > Source set to "GitHub Actions", and the
+  `github-pages` environment allowing the tag rule `v*` next to the main
+  branch, which stays the only branch allowed. Without the source, no
+  deploy goes through; without the tag rule, a deploy from a tag is
+  refused.
 
 ## Test fixtures must be synthetic
 
