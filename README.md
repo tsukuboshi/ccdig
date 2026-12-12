@@ -50,194 +50,194 @@ curl -fsSL https://github.com/tsukuboshi/ccdig/releases/latest/download/install.
 
 ### Read a session
 
-Read what was asked and what it came to without opening the transcript.
-`--kind text` keeps only the words the user typed, leaving out every
-other kind, such as plans, answers to a dialog, and slash commands, and
-`--superseded false` folds a prompt sent again into the last one sent. `--final true` keeps the last
-reply of each turn, what the turn came to, and `--turn` the turns
-numbered as the headings of Markdown and HTML show them. A text cut by
-`--message-chars` can be read on with a range of characters.
+Read what a session asked for and what it came to without opening the
+transcript. Lay out only the prompts and the last reply of each turn, and
+even a long session can be followed as it went. Read long texts cut
+short, and read on only where it matters.
 
 ```sh
-# Only what the user typed in a session, 300 characters a prompt, keeping
-# only the last of a prompt sent again
+# Only the prompts the user typed, 300 characters each
+# --kind text: keeps only the words the user typed, not commands,
+# answers, plans, or rejections
+# --superseded false: keeps only the last of a prompt sent again
 ccdig records --session 1a2b --type prompt --kind text --superseded false --message-chars 300
 
-# How a session went: its prompts and the last reply of each turn
+# How a session went: its prompts and what each turn came to
+# --final true: keeps only the last reply of each turn, what the turn came to
 ccdig records --session 1a2b --type prompt,reply --final true --format md
 
 # What turns 76 and 95 came to, alone
+# --turn: picks turns by the numbers the headings of Markdown and HTML show
 ccdig records --session 1a2b --turn 76,95 --type reply --final true --format md
 
-# A session's replies, each cut to 1500 characters; Markdown writes
-# none of the repeated keys in each record, so it needs no --fields
+# A session's replies, each cut to 1500 characters
 ccdig records --session 1a2b --type reply --message-chars 1500 --format md
 
 # Read on where the cut left off
+# --message-chars FROM-TO: the range named at the end of a text cut short
 ccdig records --session 1a2b --turn 76 --type reply --message-chars 1501-3000 --format md
 
-# Pick up another session: what was asked, the last of a prompt sent
-# again, and what each turn came to
+# Before picking up another session, what it asked for and what each turn
+# came to
 ccdig records --session 1a2b --type prompt,reply --final true --superseded false --format md
 
-# The flags given every time, kept in a shell function: ccread --session 1a2b
+# The flags given every time, kept in a shell function
+# Use it as ccread --session 1a2b
 ccread() { ccdig records --type reply --message-chars 1500 --format md "$@"; }
 ```
 
 ### Search past sessions
 
-Run ccdig from inside Claude Code, and it finds what was decided or tried
-in the other sessions; `current` leaves out the session that is running,
-and leaving out the keys every session repeats and cutting the texts
-keeps the tokens of reading the results down. `--igrep` ignores case,
-`--grep` does not, and a pattern with a leading `!` leaves out the
-records it matches.
-Find the sessions that matched most with `sessions` first, then read
-around each match with `records --around-records` to follow the prompts and
-replies of the time as they went. `--started-since` and
-`--started-until` list the sessions started in a week by their first
-prompts, and `--project .` keeps those of the current directory.
-
-Search the edits and writes by path, and it finds the sessions that
-changed a file and when, to check later which request a change came from.
+Find what was decided or tried in past sessions. Find the sessions that
+matched a word most with `sessions` first, then read around each match
+with `records` to follow the prompts and replies of the time as they
+went. Run ccdig from inside Claude Code, and Claude can search the other
+sessions itself; leave out the session that is running and keep the
+output small, so reading it takes few tokens. Search by the path of a
+file, and it finds the sessions that changed the file and when, to check
+later which request a change came from.
 
 ```sh
-# The sessions whose prompts mention "deploy" most, with the line each
-# first matched; a session that only quoted it in a reply comes later
+# The sessions whose prompts mention "deploy" most, each with its first match
+# --session '!current': leaves out the session that is running
+# --sort prompt-matches: puts a session that only quoted it in a reply later
 ccdig sessions --session '!current' --igrep deploy --sort prompt-matches \
   --fields '!usage' --limit 10
 
-# A narrow table of the sessions that mention "deploy": the columns
-# --fields names, without the project and the directory each repeats
+# The sessions that mention "deploy", as a narrow table
+# --fields: only the columns named, without those each session repeats
 ccdig sessions --igrep deploy --fields session,match_counts,first_match,session_titles \
   --format md
 
-# The sessions of a repository that moved, as from ~/work/blog to
-# ~/src/blog, in both places, by the part of the directory name they share
+# The sessions of a repository that moved, in both places
+# --project: picks by a part of the directory name, as blog of
+# ~/work/blog and ~/src/blog
 ccdig sessions --project blog --format md
 
-# The sessions that mention both "deploy" and "rollback", each in any record
+# The sessions that mention both "deploy" and "rollback"
+# --grep-mode all: every pattern matches, each in any record
 ccdig sessions --igrep deploy --igrep rollback --grep-mode all --format md
 
 # The sessions that mention "box" as a word, not "inbox" or "sandbox"
 ccdig sessions --igrep '\bbox\b' --format md
 
-# The sessions of the current directory started in a week, with the pastes
-# in their first prompts kept as written
+# The sessions of the current directory started in a week, with their
+# first prompts
+# --keep-pastes: keeps the pastes in the first prompts as written
 ccdig sessions --project . --started-since 2026-10-05 --started-until 2026-10-11 \
   --keep-pastes --format md
 
 # In the session found, the records that matched and 2 before and after
 ccdig records --session b799 --igrep deploy --around-records 2 --format md
 
-# The turns where the final replies mention "deploy", and 1 turn before and after
+# The turns whose final replies mention "deploy", and 1 turn before and after
 ccdig records --session b799 --type prompt,reply --final true --igrep deploy \
   --around-turns 1 --format md
 
 # Of a long reply, only the lines that matched and 1 line around each
 ccdig records --type reply --igrep deploy --around-lines 1 --format md
 
-# The other sessions' prompts, replies, and tool calls on deploying,
-# but not those that mention WIP in capitals, 20 at most
+# The other sessions' prompts, replies, and tool calls that mention
+# "deploy", 20 at most
+# --grep '!WIP': leaves out those that mention "WIP" in capitals
+# (--igrep ignores case)
 ccdig records --session '!current' --type prompt,reply,call --igrep deploy \
   --grep '!WIP' --format md --limit 20
 
-# The same search in JSON Lines, without repeated keys, texts and tool I/O
-# cut short
+# The same search in JSON Lines, kept small for Claude to read
+# --message-chars, --tool-chars: cut the texts and the tool I/O short
+# --fields: leaves out the keys every record repeats
 ccdig records --session '!current' --type prompt,reply,call --igrep deploy \
   --message-chars 500 --tool-chars 200 \
   --fields '!agent,!session_title,!project,!cwd,!branch'
 
-# A session as its prompts and final replies, up to 20000 characters of
-# text, saying on stderr how many records did not fit
+# A session as its prompts and final replies
+# --max-chars: fits the texts in 20000 characters, saying on stderr how
+# many did not fit
 ccdig records --session b799 --type prompt,reply --final true --max-chars 20000
 
 # The calls that changed src/main.rs, with the session, time, and tool
 ccdig records --touched src/main.rs --fields session,timestamp,tool
 
-# The sessions that edited or wrote src/cli, leaving out the Bash commands
-# that only name it
+# The sessions that edited or wrote src/cli
+# --touched-tool: leaves out the Bash commands that only name it
 ccdig sessions --touched src/cli --touched-tool Edit,Write --format md
 ```
 
 ### Hand context to an LLM
 
 `digest` writes the prompts of the sessions selected as Markdown capped
-in size, so an LLM can be given what past sessions asked for without
-their whole logs: to start a new session where another left off, or to
-draft a weekly report from the week's prompts, leaving out the prompts
-the user sent another in place of, as `--superseded false` does by
-default for `digest`. For
-what the sessions came to, give the last reply of each turn, cut short.
+in size. An LLM can be given what past sessions asked for without their
+whole logs, to start a new session where another left off, or to draft a
+weekly report from the week's prompts. For what the sessions came to,
+give the last reply of each turn, cut short.
 
 ```sh
-# What a session asked for, at most 4000 characters, to start a new session
-# where it left off
+# What a session asked for, at most 4000 characters, to pick it up in a
+# new session
+# digest keeps only the last of a prompt sent again by default
 ccdig digest --session 1a2b --max-session-chars 4000
 
-# A week's prompts for a weekly report, keeping only the last of a prompt
-# sent again, 300 characters a prompt, 2000 a session
+# A week's prompts, as material for a weekly report
+# --message-chars, --max-session-chars: 300 characters a prompt, 2000 a session
 ccdig digest --since 2026-10-05 --until 2026-10-11 \
   --message-chars 300 --max-session-chars 2000
 
-# What the other sessions of the current directory came to, 800 characters
-# a reply, for Claude to read before it starts
+# What the other sessions of the current directory came to, for Claude
+# to read first
+# --message-chars 800: cuts each reply to 800 characters
 ccdig records --project . --session '!current' --type reply --final true \
   --message-chars 800 --format md
 ```
 
 ### Share a log with people
 
-A session can go out as Markdown in the order it was written, with
-secrets masked by default. List the names of customers and repositories
-in a file, and they read as labels such as `［repo1］`, while
-`--mask-report` writes what was masked, and how many times, on stderr, so
-a log can be checked and shown outside the team as it is. `--no-mask`
-prints the log as it was written, and `--reveal-masked` each value
-masked, to compare on your own terminal with what masking hid; never
-pass either on, nor run them inside Claude Code, whose transcript would
-keep them. A PR can be given a digest of the prompts on its branch as
-the story of the work, and someone in another time zone the times in
-theirs with `--tz`.
-
-`records --format html` writes the same records as one page, with each
-tool call folded under its tool, what it was about, and how it ended. The
-page runs no script and loads nothing, so it can be attached to a PR as
-the story of the work, handed to a customer as a record of what the agent
-ran and changed, printed to a PDF for a report, or shared as an example of
-a session that went well. Before it goes to a customer, keep the turns to
-share with `--turn`, leave out the results of the calls with
-`--fields '!result'` and the previews of a question with `--no-preview`,
-and let `--forbid` stop the run when a name listed in a file is left.
-`--lang ja` writes its headings and labels in Japanese.
+A session can go out to people as Markdown or as one HTML page, in the
+order it was written. Common secrets are masked by default, and the names
+of customers and repositories listed in a file read as labels such as
+`［repo1］`; what was masked, and how many times, can be checked before
+it goes out. The HTML page runs no script and loads nothing, so it can be
+attached to a PR as the story of the work, handed to a customer as a
+record of what the agent ran and changed, or printed to a PDF for a
+report. The output that checks the masks holds the secrets as they were:
+never pass it on, nor run it inside Claude Code, whose transcript would
+keep it.
 
 ```sh
-# One session, also masking emails, IPs, the user name, and a file's values
+# One session, also masking emails, IPs, the user name, and the values
+# listed in a file
+# --mask-report text: says on stderr what was masked, and how many times
 ccdig records --session 1a2b --format md --mask email,ip,user \
   --mask-values @secrets.json --mask-report text
 
-# The same session unmasked, to check the masks on your own machine;
-# never pass this output on
+# The same session unmasked, to check the masks on your own machine
+# Run it on your own terminal, not inside Claude Code, and never pass it on
 ccdig records --session 1a2b --format md --no-mask
 
-# Each value the masks hid, the git email too, on stderr alone; run it on
-# your own terminal, not inside Claude Code, and never pass it on
+# Each value the masks hid, the git email too
+# --reveal-masked: writes the values on stderr alone
+# Run it on your own terminal, not inside Claude Code, and never pass it on
 ccdig records --session 1a2b --mask git-email --reveal-masked > /dev/null
 
 # The prompts on the branch feature/login, as a digest to attach to a PR
 ccdig digest --branch feature/login
 
-# A log for a teammate on the US west coast, in their local time
+# A log for a teammate on the US west coast
+# --tz: writes the times in their local time
 ccdig records --session 1a2b --format md --tz America/Los_Angeles
 
-# For a customer: turns 1 to 3 and 7, the calls without their results or the
-# previews of a question, stopped before writing if a name listed in a file
-# is left in the page
+# For a customer: turns 1 to 3 and 7 as one page, trimmed and checked
+# before it goes out
+# --fields '!result': leaves out the results of the calls
+# --no-preview: leaves out the previews of a question
+# --forbid: stops before writing if a name listed in the file is left in
+# the page
 ccdig records --session 1a2b --turn 1-3,7 --type prompt,reply,call --fields '!result' \
   --no-preview --forbid @do-not-share.txt --format html --mask-report text > session.html
 
 # For a customer: the shell commands the agent ran, each input and output
-# cut to 2000 characters, with the headings and labels in Japanese
+# cut to 2000 characters
+# --lang ja: writes the headings and labels in Japanese
 ccdig records --session 1a2b --tool Bash --tool-chars 2000 --lang ja \
   --format html --mask-report text > commands.html
 ```
@@ -245,15 +245,9 @@ ccdig records --session 1a2b --tool Bash --tool-chars 2000 --lang ja \
 ### Count usage
 
 Count the records, sessions, and tokens per project, month, or skill, to
-see how much AI each project used or which skills are used most.
-`--time-format unix` writes the times as seconds, which jq can subtract,
-as for how long each session ran.
-`--root` counts the transcripts kept elsewhere, such as a copy from
-another machine. For a script, `--format json` writes the range and the
-masks of the run with the counts, and `--on-skip fail` ends with status
-4 when a line cannot be read, so a gap does not pass for a quiet month;
-write to a new file and move it over the old one only when ccdig
-succeeds, as a redirect empties the old one first.
+see how much AI each project used or which skills are used most. The
+transcripts copied from another machine can be counted too, and a script
+can count them on a schedule.
 
 ```sh
 # Records and tokens per project and month
@@ -265,12 +259,20 @@ ccdig stats --project . --by month
 # Output tokens per skill, most first
 ccdig stats --by skill --type reply,call --since 2026-10-01 --sort output-tokens
 
-# How many minutes each session of a month ran, from the times as seconds
+# How many minutes each session of a month ran
+# --time-format unix: writes the times as seconds, which jq can subtract
 ccdig sessions --since 2026-10-01 --until 2026-10-31 --time-format unix \
   --fields session_titles,started_at,ended_at |
   jq '{title: .session_titles[-1], minutes: ((.ended_at - .started_at) / 60 | floor)}'
 
 # A month's counts from a copy of the transcripts, as JSON for a script
+# --root: reads the transcripts kept elsewhere, such as a copy from
+# another machine
+# --format json: writes the range and the masks of the run with the counts
+# --on-skip fail: ends with status 4 when a line cannot be read,
+# so a gap does not pass for a quiet month
+# A redirect empties the old file first, so write a new one
+# and move it over the old one only when ccdig succeeds
 ccdig stats --by project,month --since 2026-10-01 --until 2026-10-31 \
   --root ~/backup/claude/projects --format json --on-skip fail > usage.json.new &&
   mv usage.json.new usage.json
@@ -278,43 +280,41 @@ ccdig stats --by project,month --since 2026-10-01 --until 2026-10-31 \
 
 ### Review how you use Claude Code
 
-Count the calls a permission rule stopped and those you turned down, per
-tool, and the Bash commands run most by the head of their command, as
-`git diff`, as material for tuning the allow and deny lists of
-`settings.json`. The failed calls can be read with the sub-agents', so a
-command that keeps failing stands out, and narrowed to a skill, they show
-where in its steps the skill fails. `--by subagent_type` counts the
-sub-agents of each kind, such as `Explore`.
-
-A session where plans were turned down or asked for again and again is a
-sign that the first prompt left conditions out. Each answer to a plan is
-kept as a prompt whose `kind` is `plan`, with the comment typed when
-turning one down, so the conditions added later can be read as they were
-typed.
+Count the calls a permission rule stopped, the calls you turned down, and
+the Bash commands run most, as material for tuning the allow and deny
+lists of `settings.json`. Find a command that keeps failing, and where in
+its steps a skill fails. A session where plans were turned down or asked
+for again and again is a sign that the first prompt left conditions out;
+the comments typed when turning a plan down show the conditions added
+later.
 
 ```sh
 # The calls a permission rule stopped, per tool
 ccdig stats --denial permission-rule --by tool --since 2026-10-05 --until 2026-10-11
 
-# The Bash commands run most, by their head, as candidates for permissions.allow
+# The Bash commands run most, as candidates for permissions.allow
+# --by command: counts by the head of the command, such as git diff
 ccdig stats --by command --type call --tool Bash --since 2026-10-05 --until 2026-10-11
 
 # The calls you turned down
 ccdig records --denial user-rejected --format md
 
-# Failed Bash calls, with the sub-agents'
+# Failed Bash calls
+# --subagents: includes the sub-agents' calls
 ccdig records --type result --tool Bash --status error --subagents --format md
 
 # The calls that failed while the skill weekly-report ran
 ccdig records --type result --skill weekly-report --status error --format md
 
 # Records and tokens per kind of sub-agent
+# --by subagent_type: counts by kind, such as Explore
 ccdig stats --by subagent_type --subagents --since 2026-10-01
 
 # The sessions that asked to approve a plan twice or more
 ccdig stats --by session --type call --tool ExitPlanMode --min-count 2
 
 # The plans turned down, with the comments typed
+# --kind plan: the answers to a plan, kept as prompts
 ccdig records --kind plan --fields session_title,approved,text | jq 'select(.approved | not)'
 ```
 
