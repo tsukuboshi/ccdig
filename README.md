@@ -332,6 +332,10 @@ ccdig records --kind plan --fields session_title,approved,text | jq 'select(.app
 every command shares, the output format and its keys, what is read from
 the transcripts, and how values are masked.
 
+The README and the guide are also on the web, in
+[English](https://tsukuboshi.github.io/ccdig/) and
+[Japanese](https://tsukuboshi.github.io/ccdig/ja/).
+
 ## Scope
 
 - Claude Code only.

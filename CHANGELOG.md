@@ -8,6 +8,12 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- The README and the guide are published as a site, in English at
+  <https://tsukuboshi.github.io/ccdig/> and in Japanese at
+  <https://tsukuboshi.github.io/ccdig/ja/>, deployed with each release.
+
 ## [0.1.3] - 2026-12-12
 
 ### Changed

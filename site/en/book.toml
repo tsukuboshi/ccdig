@@ -1,0 +1,14 @@
+# The English book of the site. .github/scripts/build-site.sh copies
+# README.md and GUIDE.md into src/ and builds it to the root of the site.
+
+[book]
+title = "ccdig"
+language = "en"
+
+# Fail rather than build a blank page when a chapter was not copied.
+[build]
+create-missing = false
+
+[output.html]
+site-url = "/ccdig/"
+git-repository-url = "https://github.com/tsukuboshi/ccdig"

@@ -1,0 +1,14 @@
+# The Japanese book of the site. .github/scripts/build-site.sh copies
+# README.ja.md and GUIDE.ja.md into src/ and builds it to ja/ of the site.
+
+[book]
+title = "ccdig"
+language = "ja"
+
+# Fail rather than build a blank page when a chapter was not copied.
+[build]
+create-missing = false
+
+[output.html]
+site-url = "/ccdig/ja/"
+git-repository-url = "https://github.com/tsukuboshi/ccdig"

@@ -315,6 +315,10 @@ ccdig records --kind plan --fields session_title,approved,text | jq 'select(.app
 出力の形式とキー、会話履歴から読むもの、値のマスクの仕組みは
 [GUIDE.ja.md](GUIDE.ja.md) で説明しています。
 
+README とガイドは、Web サイトの
+[英語版](https://tsukuboshi.github.io/ccdig/) と
+[日本語版](https://tsukuboshi.github.io/ccdig/ja/) でも読めます。
+
 ## 対象範囲
 
 - Claude Code のみ。

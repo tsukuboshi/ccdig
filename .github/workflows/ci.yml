@@ -155,6 +155,35 @@ jobs:
           persist-credentials: false
       - run: .github/scripts/test-install.sh
 
+  # The site pages.yml deploys on a release tag, built from the documents
+  # here, so a broken page or link shows up before the tag.
+  site:
+    name: site
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: taiki-e/install-action@75a7c0f87bd666af3cdb75c5b9e9d03ab6044e6f  # v2.90.6
+        with:
+          tool: mdbook@0.5.4
+      # taiki-e/install-action has no lychee, so take the release binary,
+      # checked against the SHA-256 the release lists. To bump it, change
+      # the version and the hash together.
+      - name: Install lychee
+        env:
+          VERSION: 0.24.2
+          SHA256: 1f4e0ef7f6554a6ed33dd7ac144fb2e1bbed98598e7af973042fc5cd43951c9a
+        run: |
+          name=lychee-x86_64-unknown-linux-gnu
+          tarball=$RUNNER_TEMP/$name.tar.gz
+          curl -fsSL -o "$tarball" "https://github.com/lycheeverse/lychee/releases/download/lychee-v$VERSION/$name.tar.gz"
+          echo "$SHA256  $tarball" | sha256sum -c -
+          tar -xzf "$tarball" -C "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/$name" >>"$GITHUB_PATH"
+      - run: lychee --version
+      - run: .github/scripts/test-site.sh
+
   check-translation-sync:
     name: check-translation-sync
     runs-on: ubuntu-latest
