@@ -15,6 +15,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   format, what is read, and masking moves to GUIDE.md, in the same words.
   README.ja.md and GUIDE.ja.md are split the same way, and the release
   archives carry GUIDE.md next to README.md.
+- The README's use cases say what each is for and when it helps, and
+  explain the options in comments in the examples, leaving the details
+  to GUIDE.md.
 
 ## [0.1.2] - 2026-12-12
 
