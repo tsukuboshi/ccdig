@@ -82,6 +82,10 @@ property files disagree. Silence an ast-grep rule on one line only with
   [GUIDE.ja.md](GUIDE.ja.md). Change both of a pair in the same pull
   request; `.github/scripts/check-translation-sync.sh` fails when their
   structure, code, links, or numbers differ.
+- The README is for people to see what ccdig is for and when to use it;
+  how each option behaves goes in [GUIDE.md](GUIDE.md) and
+  [GUIDE.ja.md](GUIDE.ja.md). In the README's use cases, explain an
+  option in a short comment in the code block, not in the prose.
 
 ## Test fixtures must be synthetic
 
