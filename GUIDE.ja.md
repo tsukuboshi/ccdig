@@ -1043,6 +1043,10 @@ ID・パス・名前は折り返さず、ページより広い表はその中で
 | 3 | `--forbid` が探すものを見つけた。何も書いていない |
 | 4 | `--on-skip fail` で入力を読み飛ばした。出力は書いた |
 
+エラーは stderr の `ccdig: ` に続く 1 行です。フラグが受け付けない値のときは、
+受け付ける値をその行に並べます。例:
+`invalid value 'tool_call' for '--type <TYPE>': use call, prompt, reply, result, summary, or thinking`。
+
 ## マスク
 
 `--no-mask` を付けない限り常に有効です。セッションのタイトル、ツールの

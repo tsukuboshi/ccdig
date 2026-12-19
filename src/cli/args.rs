@@ -6,7 +6,7 @@ use std::ffi::{OsStr, OsString};
 use std::path::PathBuf;
 
 use clap::builder::{EnumValueParser, PossibleValue, TypedValueParser};
-use clap::error::{ContextKind, ErrorKind};
+use clap::error::{ContextKind, ContextValue, ErrorKind};
 use clap::{
     Arg, Args, Command as ClapCommand, CommandFactory as _, FromArgMatches as _, Parser,
     Subcommand, ValueEnum,
@@ -1318,17 +1318,26 @@ where
     })
 }
 
-/// What to say after an error about an unknown flag a user may type for
-/// `--type`, kept on the error's one line. A renamed flag gets no hint:
-/// its old name is unknown, as any other.
+/// What to add to the error's one line, with what parts them: for a value a
+/// flag does not take, the values it takes, which clap writes on lines of
+/// their own; and for an unknown flag a user may type for `--type`, where
+/// the record types are picked. A renamed flag gets no hint: its old name
+/// is unknown, as any other.
 fn hint(error: &clap::Error) -> Option<String> {
+    if error.kind() == ErrorKind::InvalidValue {
+        let value = error.get(ContextKind::ValidValue)?;
+        let ContextValue::Strings(ref values) = *value else {
+            return None;
+        };
+        return (!values.is_empty()).then(|| format!(": use {}", listed(values)));
+    }
     if error.kind() != ErrorKind::UnknownArgument {
         return None;
     }
     let arg = error.get(ContextKind::InvalidArg)?.to_string();
     KIND_FLAGS.contains(&arg.as_str()).then(|| {
         format!(
-            "records, stats, and digest pick prompts by how they were typed with --kind; pick the record types with --type: {}",
+            "; records, stats, and digest pick prompts by how they were typed with --kind; pick the record types with --type: {}",
             value_names::<RecordType>()
         )
     })
@@ -1349,7 +1358,7 @@ where
             let first = rendered.lines().next().unwrap_or_default();
             let line = first.strip_prefix("error: ").unwrap_or(first);
             return Parsed::Usage(
-                hint(&error).map_or_else(|| line.to_owned(), |hint| format!("{line}; {hint}")),
+                hint(&error).map_or_else(|| line.to_owned(), |hint| format!("{line}{hint}")),
             );
         }
         Err(error) => return Parsed::Print(error.render().to_string()),

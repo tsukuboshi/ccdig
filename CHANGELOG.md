@@ -8,6 +8,13 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Changed
+
+- A value a flag does not take, such as `--type tool_call`, is reported
+  on one line with the values the flag takes: `--type`, `--format`,
+  `--sort`, `--by`, `--status`, `--grep-mode`, and the others that take
+  a fixed set of values.
+
 ## [0.1.3] - 2026-12-12
 
 ### Changed

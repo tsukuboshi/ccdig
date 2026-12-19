@@ -1100,6 +1100,10 @@ The exit status tells a script why a run ended, so it can tell a name
 | 3 | `--forbid` found what it looks for; nothing was written |
 | 4 | `--on-skip fail` and input was skipped; the output was written |
 
+An error is one line on stderr after `ccdig: `. For a value a flag does not
+take, the line lists the values it takes, as in
+`invalid value 'tool_call' for '--type <TYPE>': use call, prompt, reply, result, summary, or thinking`.
+
 ## Masking
 
 Masking is on unless `--no-mask` is given. Session titles, every string in
