@@ -1,7 +1,9 @@
 //! Tests for what the help of each command tells, read as words, as the
 //! help wraps its lines where the terminal ends.
 
-use super::{History, as_words};
+use serde_json::json;
+
+use super::{History, as_words, fixture_time};
 use crate::testing::{TestResult, check_eq};
 
 /// Checks that the help of each of `commands` holds each of `parts`.
@@ -17,6 +19,57 @@ fn check_help(history: &History, commands: &[&str], parts: &[&str]) -> TestResul
             )?;
         }
     }
+    Ok(())
+}
+
+#[test]
+fn records_help_says_what_around_records_lists_and_shows_a_plan_with_the_next_prompt() -> TestResult
+{
+    let history = History::new("root")?;
+    let example = "ccdig records --type prompt --kind plan,text --grep 'want to proceed' --around-records 1 --format md";
+    check_help(
+        &history,
+        &["records"],
+        &[
+            "--around-records and --around-turns list only the records the other filters keep, of the types --type picks and the kinds --kind keeps",
+            example,
+        ],
+    )?;
+    let rejected = "The user doesn't want to proceed with this tool use. The tool use was rejected (eg. if it was a file edit, the new_string was NOT written to the file). STOP what you are doing and wait for the user to tell you how to proceed.";
+    let lines = [
+        json!({"type": "user", "uuid": "p-1", "sessionId": "pppp", "timestamp": "2026-10-15T00:00:00Z", "message": {"role": "user", "content": "plan the move"}}),
+        json!({"type": "assistant", "uuid": "p-2", "parentUuid": "p-1", "sessionId": "pppp", "timestamp": "2026-10-15T00:00:10Z", "message": {"content": [{"type": "tool_use", "id": "t-p", "name": "ExitPlanMode", "input": {"plan": "# Move\n\n- copy the posts"}}]}}),
+        json!({"type": "user", "uuid": "p-3", "parentUuid": "p-2", "sessionId": "pppp", "timestamp": "2026-10-15T00:00:20Z", "toolDenialKind": "user-rejected", "message": {"role": "user", "content": [{"type": "tool_result", "tool_use_id": "t-p", "is_error": true, "content": rejected}]}}),
+        json!({"type": "user", "uuid": "p-4", "parentUuid": "p-3", "sessionId": "pppp", "timestamp": "2026-10-15T00:00:30Z", "message": {"role": "user", "content": "keep the old links"}}),
+    ]
+    .map(|line| line.to_string());
+    let refs: Vec<&str> = lines.iter().map(String::as_str).collect();
+    history.write("-Users-alice-blog/pppp.jsonl", fixture_time()?, &refs)?;
+    let ran = history.run_week(&[
+        "records",
+        "--session",
+        "pppp",
+        "--type",
+        "prompt",
+        "--kind",
+        "plan,text",
+        "--grep",
+        "want to proceed",
+        "--around-records",
+        "1",
+        "--format",
+        "md",
+    ]);
+    check_eq(&ran.code, &0, &ran.err)?;
+    check_eq(
+        &(
+            ran.out.contains("- Records: 1 (prompt 1) + 2 context"),
+            ran.out.contains("keep the old links"),
+            ran.out.contains("- copy the posts"),
+        ),
+        &(true, true, true),
+        &ran.out,
+    )?;
     Ok(())
 }
 

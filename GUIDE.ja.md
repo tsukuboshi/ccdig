@@ -121,6 +121,8 @@ Claude Code は多くの思考ブロックで署名だけを残し、本文を�
   レコードです。これらは `matched` が false で、Markdown では種類の後に
   `(context)` が付きます。`!` 付きのパターンで除いたレコードは、前後の
   レコードとしても出ません。`!` で始まらないパターンが必要です。
+  `--kind` も絞り込みなので、差し戻したプランを、間の返答を挟まずに前後の依頼文と並べて読めます:
+  `ccdig records --type prompt --kind plan,text --grep 'want to proceed' --around-records 1 --format md`。
 - `--around-turns N` は、`--grep` か `--igrep` に一致したレコードがある
   ターンと、その前後 N ターンのレコードも出します。`--around-records` の
   レコードの代わりにターンで数えます。ターンは `--final` と `--superseded`

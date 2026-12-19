@@ -134,6 +134,9 @@ Nine options apply to some types only:
   filter, from the same file. They have `matched` false, and in Markdown
   `(context)` after their type. A record a `!` pattern leaves out is not
   listed as context either. It needs a pattern without a leading `!`.
+  As `--kind` is a filter too, a plan turned down shows with the prompts
+  around it, and not the replies between them, with
+  `ccdig records --type prompt --kind plan,text --grep 'want to proceed' --around-records 1 --format md`.
 - `--around-turns N` also lists the records of each turn with a record
   `--grep` or `--igrep` matched, and of the N turns before and after it,
   as `--around-records` does with records. The turns are those of the

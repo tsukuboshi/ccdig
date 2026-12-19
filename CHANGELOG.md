@@ -42,6 +42,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   names them all.
 - The help of `--grep` says that a tool call matches by its input alone,
   and the text of a tool result only with `--type result`.
+- The help of `records` says that `--around-records` and `--around-turns`
+  list only the records the other filters keep, as of the kinds `--kind`
+  keeps, with an example that shows a plan turned down with the prompts
+  around it.
 
 ## [0.1.3] - 2026-12-12
 

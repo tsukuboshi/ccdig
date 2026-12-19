@@ -351,6 +351,10 @@ pub enum Command {
                       \x20 ccdig records --type prompt,reply,call --igrep deploy --around-records 2 --format md\n\
                       or the lines around it in each record with --around-lines, as in\n\
                       \x20 ccdig records --type call --tool Bash --igrep error --around-lines 3 --format md\n\
+                      --around-records and --around-turns list only the records the other filters\n\
+                      keep, of the types --type picks and the kinds --kind keeps, so a plan turned\n\
+                      down shows with the prompts around it, as in\n\
+                      \x20 ccdig records --type prompt --kind plan,text --grep 'want to proceed' --around-records 1 --format md\n\
                       Read on where --tool-chars or --message-chars cut a text off with the\n\
                       range the cut names, as in\n\
                       \x20 ccdig records --type call --tool-chars 2001-4000\n\
