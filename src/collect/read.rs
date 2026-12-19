@@ -36,8 +36,8 @@ pub struct Read<T> {
     /// needs, as Claude Code keeps a session under it.
     pub cwd: String,
     /// With `Reading::elsewhere`, the records of those kinds the including
-    /// patterns matched, by line ID and block, in file order.
-    pub elsewhere: Vec<(String, usize)>,
+    /// patterns matched, by type, line ID, and block, in file order.
+    pub elsewhere: Vec<(&'static str, String, usize)>,
     /// The time of the last prompt, reply, tool call, or tool result read
     /// in the range, whether the filters kept it or not.
     pub last: Option<Stamp>,
@@ -733,6 +733,17 @@ fn matches_on<'file>(
         .collect()
 }
 
+/// The type, line ID, and block of each of `drafts`, copied, as only
+/// `Mask::seal` gives a record out.
+fn keys_of(
+    drafts: Vec<(usize, Draft<Turn>)>,
+) -> impl Iterator<Item = (&'static str, String, usize)> {
+    drafts.into_iter().map(|(block, draft)| {
+        let record = draft.record();
+        (record.kind(), record.source().uuid.clone(), block)
+    })
+}
+
 /// Notes in `found`, when there is one, the calls of `entry` that changed
 /// a path or named one in a shell command, from their input before masking,
 /// and that the filters but `--grep` let through, each with the sides of
@@ -1013,12 +1024,13 @@ where
         }
         touches_on(touching.as_mut(), &entry, at, query);
         committing.see(&entry, query, mask);
-        elsewhere.extend(
-            matches_on(others.as_mut(), &entry, at, query, false)
-                .into_iter()
-                // Only `Mask::seal` gives a record out, so the key is copied.
-                .map(|(block, draft)| (draft.record().source().uuid.clone(), block)),
-        );
+        elsewhere.extend(keys_of(matches_on(
+            others.as_mut(),
+            &entry,
+            at,
+            query,
+            false,
+        )));
         if !wanted.assistant && wanted.calls_to.is_empty() && entry.role == Role::Assistant {
             continue;
         }

@@ -1101,6 +1101,7 @@ fn records_config(given: RecordsFlags, environment: &Environment) -> Result<Conf
         context_by_default: (!format.is_read()).then_some(0),
         elsewhere: (by_default && kinds == Types::CONVERSATION).then_some(Types {
             calls: true,
+            results: true,
             ..Types::default()
         }),
         spawns: true,

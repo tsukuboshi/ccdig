@@ -83,7 +83,7 @@ where
     // Whether each working directory seen is there, looked up once.
     let mut dirs: HashMap<String, bool> = HashMap::new();
     let mut corpus = Corpus {
-        elsewhere: 0,
+        elsewhere: Vec::new(),
         records: Vec::new(),
         sessions: Vec::new(),
         warnings,

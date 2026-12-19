@@ -299,7 +299,7 @@ fn records(
             .iter()
             .map(|record| record.head().session_id.as_str()),
     ));
-    done.notes.extend(calls_also_match(elsewhere));
+    done.notes.extend(also_match(&elsewhere));
     if fields.keeps("result") {
         let carried = corpus
             .records
@@ -346,18 +346,32 @@ fn results_carried(calls: usize) -> Option<String> {
     }
 }
 
-/// The note that `calls` tool calls, which a search without `--type` left
-/// out, match too, and how to list them; `None` when none does.
-fn calls_also_match(calls: usize) -> Option<String> {
-    match calls {
-        0 => None,
-        1 => Some(
-            "ccdig: 1 tool call also matches; list it with --type prompt,reply,call".to_owned(),
-        ),
-        _ => Some(format!(
-            "ccdig: {calls} tool calls also match; list them with --type prompt,reply,call"
-        )),
-    }
+/// The note that the records of `counted`, by type, which a search without
+/// `--type` left out, match too, and how to list them; `None` when none
+/// does.
+fn also_match(counted: &[(&'static str, usize)]) -> Option<String> {
+    let named: Vec<String> = counted
+        .iter()
+        .map(|&(kind, count)| {
+            let name = if kind == "call" { "tool call" } else { kind };
+            if count == 1 {
+                format!("1 {name}")
+            } else {
+                format!("{count} {name}s")
+            }
+        })
+        .collect();
+    let types: Vec<&str> = counted.iter().map(|&(kind, _)| kind).collect();
+    let one = matches!(counted, [(_, 1)]);
+    (!named.is_empty()).then(|| {
+        format!(
+            "ccdig: {} also {}; list {} with --type prompt,reply,{}",
+            named.join(" and "),
+            if one { "matches" } else { "match" },
+            if one { "it" } else { "them" },
+            types.join(",")
+        )
+    })
 }
 
 /// Reads every transcript into records of the kind `new_picker` picks, with

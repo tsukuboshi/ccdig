@@ -317,7 +317,7 @@ pub enum Command {
         display_order = 1,
         after_help = "Without --type or a flag for some types, such as --tool or --kind, a search\n\
                       reads prompts and replies; add the tool calls with --type prompt,reply,call.\n\
-                      Such a search says on stderr how many tool calls match too.\n\
+                      Such a search says on stderr how many tool calls and results match too.\n\
                       A tool call's input can be long: narrow it with --limit, as in\n\
                       \x20 ccdig records --type prompt,reply,call --igrep deploy --limit 20\n\
                       or cut the texts and, in JSON and JSON Lines, leave out the keys every\n\
@@ -922,7 +922,7 @@ pub enum Lang {
 /// What `--type` can pick.
 #[derive(Clone, Copy, Eq, PartialEq, ValueEnum)]
 pub enum RecordType {
-    /// Tool calls.
+    /// Tool calls; the text Write and Edit wrote is in a call's input.
     Call,
     /// The prompts a person typed: text, slash commands, ! commands, answers
     /// to a dialog, and plans approved or rejected; --kind narrows them in

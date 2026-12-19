@@ -36,10 +36,11 @@ Claude Code は多くの思考ブロックで署名だけを残し、本文を�
 そうしたブロックは出さず、`stats` が `empty_thinking_count` に数えます。
 本文が無いので、`!` で始まらないパターンには一致しません。
 
-`--type` も、`--tool` や `--kind` のような種類を選ぶオプションも付けずに `--grep` か `--igrep` で検索すると、ツール呼び出しにも一致があれば、その件数を出力の後に stderr へ書きます。
-たとえば `ccdig: 2 tool calls also match; list them with --type prompt,reply,call` です。
+`--type` も、`--tool` や `--kind` のような種類を選ぶオプションも付けずに `--grep` か `--igrep` で検索すると、ツール呼び出しやツール結果にも一致があれば、その件数を出力の後に stderr へ書きます。
+たとえば `ccdig: 2 tool calls and 1 result also match; list them with --type prompt,reply,call,result` です。
 数えるには一覧するのと同じくらいの時間がかかるので、要らなければ `--type` を付けてください。
-この行は終了ステータスを変えず、`--on-skip fail` でも同じです。ツール結果は数えません。
+この行は終了ステータスを変えず、`--on-skip fail` でも同じです。ツール呼び出しは入力で一致するので、
+`Write` や `Edit` が書いた本文は、呼び出しの `input.content` や `input.new_string` で見つかります。
 
 次の 9 つのオプションは、一部の種類にだけ効きます。
 

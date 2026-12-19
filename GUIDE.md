@@ -39,11 +39,13 @@ text.
 
 When `--grep` or `--igrep` searches without `--type` or an option that
 picks the types, such as `--tool` or `--kind`, a line on stderr after the
-output says how many tool calls match too, as in
-`ccdig: 2 tool calls also match; list them with --type prompt,reply,call`.
+output says how many tool calls and tool results match too, as in
+`ccdig: 2 tool calls and 1 result also match; list them with --type prompt,reply,call,result`.
 Counting them takes about as long as listing them would; give `--type`
 to skip it. The line leaves the exit status as it is, under
-`--on-skip fail` too, and tool results are not counted.
+`--on-skip fail` too. A tool call matches by its input, so the text that
+`Write` or `Edit` wrote, in `input.content` or `input.new_string`, is
+found in a call.
 
 Nine options apply to some types only:
 
