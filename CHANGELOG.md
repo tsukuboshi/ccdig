@@ -27,6 +27,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   and HTML when `--fields` names it.
 - A reply writes `reply_to`, `prompt` or `notification`, what its
   response answers.
+- `--touched` takes a glob: `*` and `?` match within a part of a path,
+  and a part `**` any number of parts, as in `src/**/*.rs`, in
+  `records`, `stats`, and `sessions`.
 
 ### Changed
 

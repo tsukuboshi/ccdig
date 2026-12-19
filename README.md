@@ -167,6 +167,10 @@ ccdig records --type prompt,reply,call,result --igrep deploy --format lines --fi
 # The calls that changed src/main.rs, with the session, time, and tool
 ccdig records --touched src/main.rs --fields session,timestamp,tool
 
+# The calls that changed a Rust file under src, however deep
+# --touched 'src/**/*.rs': * matches within a part of a path, ** across parts
+ccdig records --touched 'src/**/*.rs' --fields session,timestamp,tool
+
 # The sessions that edited or wrote src/cli
 # --touched-tool: leaves out the Bash commands that only name it
 ccdig sessions --touched src/cli --touched-tool Edit,Write --format md

@@ -267,7 +267,8 @@ pub struct Selection {
     pub tools: Vec<String>,
     /// Keep the edits and writes of this file, or of a file under this
     /// directory, and the Bash commands that name it, or with a leading !,
-    /// leave them out (repeatable).
+    /// leave them out (repeatable); * and ? match within a part of the path
+    /// and ** across parts, as in 'src/**/*.rs'.
     #[arg(
         long = "touched",
         value_name = "PATH",
@@ -555,7 +556,8 @@ pub enum Command {
         tools: Vec<String>,
         /// Keep the sessions with a call that edited or wrote this file, or
         /// a file under this directory, or a Bash command that names it;
-        /// with a leading !, keep those with no such call (repeatable).
+        /// with a leading !, keep those with no such call (repeatable); *
+        /// and ? match within a part of the path and ** across parts.
         /// Unlike records, where ! leaves records out, ! here leaves out
         /// the sessions that touched the path.
         #[arg(
@@ -597,6 +599,8 @@ pub enum Command {
                       and replies by default.\n\
                       \x20 ccdig stats --by session --type call --tool ExitPlanMode --min-count 2\n\
                       \x20 ccdig stats --by week,tool --type call --since 2026-11-01 --format md\n\
+                      --touched takes a glob, * and ? within a part of a path and ** across parts, as in\n\
+                      \x20 ccdig stats --by session --type call --touched 'src/**/*.rs'\n\
                       Count the prompts each pattern matches, in one read of the history, with\n\
                       --by grep, as in\n\
                       \x20 ccdig stats --type prompt --kind text --igrep 'commit' --igrep '^continue' --by grep\n\

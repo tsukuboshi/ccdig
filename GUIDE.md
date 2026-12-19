@@ -119,7 +119,10 @@ Nine options apply to some types only:
   `,`, and `:`. A value matches a path whose parts, between the slashes or
   backslashes, hold its parts in a row, so `src/cli` matches
   `/repo/src/cli/args.rs` but not `/repo/src/client.rs`, and a value that
-  starts with `/` matches from the root. A value with a leading `!` leaves
+  starts with `/` matches from the root. A part can be a glob: `*` matches
+  any characters of a part and `?` one, and a part `**` any number of
+  parts, so `src/**/*.rs` matches `/repo/src/cli/args.rs` and
+  `/repo/src/main.rs`. A value with a leading `!` leaves
   a path out of the calls that change one, so a read is never kept, and a
   value with no part but `/` and `.` is an error. A command is matched as written, so a relative path in it
   matches only a relative value, and a command that only reads a file,

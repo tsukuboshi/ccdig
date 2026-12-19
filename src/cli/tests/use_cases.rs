@@ -168,3 +168,28 @@ fn the_use_cases_and_the_help_count_the_same_lines_with_uniq() -> TestResult {
     )?;
     Ok(())
 }
+
+/// Whether `code` gives `--touched` a glob: a value with `*` or `?`.
+fn shows_a_glob(code: &str) -> bool {
+    code.split("--touched ").skip(1).any(|rest| {
+        rest.split_whitespace()
+            .next()
+            .is_some_and(|value| value.contains(['*', '?']))
+    })
+}
+
+#[test]
+fn the_use_cases_and_the_help_show_a_glob_of_touched() -> TestResult {
+    for (name, readme, heading) in READMES {
+        let code = use_case_code(readme, heading)?;
+        check_eq(&shows_a_glob(&code), &true, name)?;
+    }
+    let help = help_examples()?;
+    check_eq(&shows_a_glob(&help), &true, &help)?;
+    check_eq(
+        &shows_a_glob("ccdig records --touched src/main.rs"),
+        &false,
+        "a path",
+    )?;
+    Ok(())
+}

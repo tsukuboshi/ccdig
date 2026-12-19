@@ -163,6 +163,10 @@ ccdig records --type prompt,reply,call,result --igrep deploy --format lines --fi
 # src/main.rs を変えた呼び出しを、セッションと時刻とツールだけで出す
 ccdig records --touched src/main.rs --fields session,timestamp,tool
 
+# src の下の Rust ファイルを、深さを問わず変えた呼び出し
+# --touched 'src/**/*.rs': * はパスの要素の中、** は要素をまたいで一致する
+ccdig records --touched 'src/**/*.rs' --fields session,timestamp,tool
+
 # src/cli を編集・書き込みしたセッションを出す
 # --touched-tool: パスを名指ししただけの Bash コマンドを除く
 ccdig sessions --touched src/cli --touched-tool Edit,Write --format md
