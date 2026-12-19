@@ -74,6 +74,60 @@ fn records_help_says_what_around_records_lists_and_shows_a_plan_with_the_next_pr
 }
 
 #[test]
+fn sessions_say_which_flags_the_keys_of_the_prompts_selected_count_from() -> TestResult {
+    let history = History::new("root")?;
+    check_help(
+        &history,
+        &["sessions"],
+        &[
+            "started_at, first_prompt, cwd, and branch are those of the first prompt selected, and prompt_count counts the prompts selected, so --since, --until, and --branch change them",
+        ],
+    )?;
+    let lead = "- Started, Cwd, Branch, Prompts, and First prompt are of the prompts ";
+    // (flags, what follows the lead, or none for no line)
+    for (flags, want) in [
+        (&[][..], None),
+        (&["--branch", "main"][..], Some("--branch keeps\n")),
+        (
+            &["--since", "2026-10-13", "--branch", "main"][..],
+            Some("--since and --branch keep\n"),
+        ),
+        (
+            &[
+                "--since",
+                "2026-10-13",
+                "--until",
+                "2026-10-19",
+                "--branch",
+                "!x",
+            ][..],
+            Some("--since, --until, and --branch keep\n"),
+        ),
+    ] {
+        let mut args = vec!["sessions", "--format", "md"];
+        args.extend_from_slice(flags);
+        let ran = history.run(&args);
+        check_eq(&ran.code, &0, &ran.err)?;
+        let line = ran
+            .out
+            .lines()
+            .find(|line| line.starts_with(lead))
+            .map(|line| format!("{}\n", line.trim_start_matches(lead)));
+        check_eq(&line.as_deref(), &want, &args.join(" "))?;
+    }
+    let ja = history.run(&[
+        "sessions", "--format", "md", "--branch", "main", "--lang", "ja",
+    ]);
+    check_eq(
+        &ja.out
+            .contains(" --branch \u{3067}\u{6b8b}\u{3057}\u{305f}"),
+        &true,
+        &ja.out,
+    )?;
+    Ok(())
+}
+
+#[test]
 fn the_help_of_grep_says_what_a_call_and_a_result_match_by() -> TestResult {
     check_help(
         &History::new("root")?,

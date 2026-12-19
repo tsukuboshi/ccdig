@@ -46,6 +46,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   list only the records the other filters keep, as of the kinds `--kind`
   keeps, with an example that shows a plan turned down with the prompts
   around it.
+- The help of `sessions` says that `cwd`, `branch`, and `prompt_count`,
+  as `started_at` and `first_prompt`, are of the prompts selected, which
+  `--since`, `--until`, and `--branch` change, and Markdown says above the
+  table which of those flags were given.
 
 ## [0.1.3] - 2026-12-12
 

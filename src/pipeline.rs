@@ -143,7 +143,21 @@ fn sessions(
                 )
             },
             markdown: |sessions: &[Session]| {
-                markdown::sessions(sessions, &shared.zone, matches, fields, shared.lang)
+                let narrowed: Vec<&str> = [
+                    (shared.run.since.is_some(), "--since"),
+                    (shared.run.until.is_some(), "--until"),
+                    (!shared.query.branches.is_empty(), "--branch"),
+                ]
+                .into_iter()
+                .filter_map(|(given, flag)| given.then_some(flag))
+                .collect();
+                markdown::sessions(
+                    sessions,
+                    &shared.zone,
+                    (matches, &narrowed),
+                    fields,
+                    shared.lang,
+                )
             },
         },
     )?;

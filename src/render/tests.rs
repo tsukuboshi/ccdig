@@ -304,7 +304,7 @@ fn sessions_as_a_markdown_table() -> TestResult {
         &markdown::sessions(
             &[sample_session()?],
             &tokyo()?,
-            false,
+            (false, &[]),
             &Fields::default(),
             Lang::En,
         )?,
@@ -316,7 +316,7 @@ fn the_sessions_table_shows_when_each_ended_its_branch_models_and_first_prompt()
     let table = markdown::sessions(
         &[sample_session()?],
         &tokyo()?,
-        false,
+        (false, &[]),
         &Fields::default(),
         Lang::En,
     )?;
@@ -331,7 +331,7 @@ fn the_sessions_table_shows_when_each_ended_its_branch_models_and_first_prompt()
     let narrow = markdown::sessions(
         &[bare],
         &tokyo()?,
-        false,
+        (false, &[]),
         &fields(&[], &["first_prompt", "ended_at"]),
         Lang::En,
     )?;
@@ -372,7 +372,7 @@ fn sessions_and_stats_tables_in_japanese() -> TestResult {
         &markdown::sessions(
             &[sample_session()?],
             &tokyo()?,
-            true,
+            (true, &[]),
             &Fields::default(),
             Lang::Ja,
         )?,
@@ -1419,7 +1419,7 @@ fn the_first_match_marks_the_matched_text_in_bold_outside_its_spaces() -> TestRe
         let table = markdown::sessions(
             &[session],
             &tokyo()?,
-            true,
+            (true, &[]),
             &fields(&["first_match"], &[]),
             Lang::En,
         )?;
@@ -1502,7 +1502,7 @@ fn a_match_bold_would_not_hold_is_a_code_span_as_commonmark_reads_it() -> TestRe
         let table = markdown::sessions(
             &[session],
             &tokyo()?,
-            true,
+            (true, &[]),
             &fields(&["first_match"], &[]),
             Lang::En,
         )?;
@@ -1598,7 +1598,7 @@ fn markdown_counts_the_sessions_the_matches_and_the_groups() -> TestResult {
     let plain = markdown::sessions(
         from_ref(&session),
         &zone,
-        false,
+        (false, &[]),
         &Fields::default(),
         Lang::En,
     )?;
@@ -1610,7 +1610,7 @@ fn markdown_counts_the_sessions_the_matches_and_the_groups() -> TestResult {
     let searched = markdown::sessions(
         &[session.clone(), session],
         &zone,
-        true,
+        (true, &[]),
         &Fields::default(),
         Lang::En,
     )?;
@@ -1620,7 +1620,7 @@ fn markdown_counts_the_sessions_the_matches_and_the_groups() -> TestResult {
         &true,
         &searched,
     )?;
-    let none = markdown::sessions(&[], &zone, true, &Fields::default(), Lang::En)?;
+    let none = markdown::sessions(&[], &zone, (true, &[]), &Fields::default(), Lang::En)?;
     check_eq(
         &none.starts_with("# Sessions\n\n- Sessions: 0\n- Matches: 0\n\n| Started |"),
         &true,

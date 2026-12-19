@@ -216,6 +216,11 @@ the prompts. `--format` takes `jsonl` (default), `json`, `md`, or `html`.
   when they turned a tool call down counts as a prompt, and so do the
   answers to a question and a plan approved or turned down, and the shell
   commands typed with `!`.
+- `started_at`, `first_prompt`, `cwd`, `branch`, and `prompt_count` are of
+  the selected prompts, so `--since`, `--until`, and `--branch` change
+  them, and Markdown says above the table which of those flags were
+  given, as in
+  `- Started, Cwd, Branch, Prompts, and First prompt are of the prompts --branch keeps`.
 - `first_prompt` is the first selected prompt, masked, on one line and
   cut to 200 characters, as the `text` of `first_match` is, so a session
   without a title can be told apart. A paste and its `<pasted_content>`

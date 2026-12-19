@@ -263,7 +263,9 @@ fn passage_text(passage: &Passage<'_>, lang: Lang) -> String {
 
 /// Sessions as a table, with how many prompts and replies a search
 /// matched in each, and the first of them, when `matches` is set, in the
-/// columns whose keys `fields` keeps.
+/// columns whose keys `fields` keeps, after a line that names the flags of
+/// `narrowed`, which narrowed the prompts the columns are of, when there are
+/// any.
 ///
 /// # Errors
 ///
@@ -271,7 +273,7 @@ fn passage_text(passage: &Passage<'_>, lang: Lang) -> String {
 pub fn sessions(
     records: &[Session],
     zone: &TimeZone,
-    matches: bool,
+    (matches, narrowed): (bool, &[&str]),
     fields: &Fields,
     lang: Lang,
 ) -> Result<String, Failure> {
@@ -283,6 +285,9 @@ pub fn sessions(
     );
     if let Some((total, ref types)) = shown.matches {
         out.push_str(&words::match_count(lang, total, &words::by_type(types)));
+    }
+    if !narrowed.is_empty() {
+        out.push_str(&words::narrowed(lang, narrowed));
     }
     write_table(&mut out, &shown.table, zone, lang)?;
     Ok(out)

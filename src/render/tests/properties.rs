@@ -465,8 +465,13 @@ fn every_session_row_has_ten_cells_or_twelve_with_matches() -> TestResult {
                     })
                 })
                 .collect::<Result<_, _>>()?;
-            let out =
-                markdown::sessions(&sessions, &tokyo()?, matches, &Fields::default(), Lang::En)?;
+            let out = markdown::sessions(
+                &sessions,
+                &tokyo()?,
+                (matches, &[]),
+                &Fields::default(),
+                Lang::En,
+            )?;
             let table: Vec<&str> = out.lines().filter(|line| line.starts_with('|')).collect();
             check_eq(&table.len(), &rows.len().saturating_add(2), &out)?;
             for row in table {
@@ -536,7 +541,8 @@ fn japanese_markdown_and_digest_are_built_as_the_english_ones_are() -> TestResul
                 })
             })
             .collect::<Result<_, _>>()?;
-        let tables = |lang| markdown::sessions(&sessions, &zone, true, &Fields::default(), lang);
+        let tables =
+            |lang| markdown::sessions(&sessions, &zone, (true, &[]), &Fields::default(), lang);
         check_eq(
             &skeleton(&tables(Lang::Ja)?),
             &skeleton(&tables(Lang::En)?),

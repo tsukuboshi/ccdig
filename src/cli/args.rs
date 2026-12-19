@@ -457,8 +457,10 @@ pub enum Command {
                       and says so on stderr; leave out the session it runs in with\n\
                       --session '!current', as in\n\
                       \x20 ccdig sessions --session '!current' --igrep deploy --format md\n\
-                      started_at and first_prompt are those of the first prompt selected, so for a\n\
-                      session resumed in the range, --since lists it from the prompt it resumed with;\n\
+                      started_at, first_prompt, cwd, and branch are those of the first prompt selected,\n\
+                      and prompt_count counts the prompts selected, so --since, --until, and --branch\n\
+                      change them, and md says so above the table; for a session resumed in the range,\n\
+                      --since lists it from the prompt it resumed with;\n\
                       keep the sessions that started in a week, from their first prompt, with\n\
                       \x20 ccdig sessions --started-since 2026-11-16 --started-until 2026-11-22\n\
                       --project matches part of the directory name of a project, so a repository\n\

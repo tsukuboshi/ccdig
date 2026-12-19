@@ -4,6 +4,7 @@ source: src/testing.rs
 # Sessions
 
 - Sessions: 2
+- Started, Cwd, Branch, Prompts, and First prompt are of the prompts --since and --until keep
 
 | Started | Ended | Session | Project | Cwd | Branch | Prompts | Models | First prompt | Title |
 | --- | --- | --- | --- | --- | --- | ---: | --- | --- | --- |

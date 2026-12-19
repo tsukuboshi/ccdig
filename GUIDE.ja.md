@@ -198,6 +198,11 @@ Claude Code は多くの思考ブロックで署名だけを残し、本文を�
   ツール結果の時刻なので、依頼文が 1 件のセッションでも作業の終わりが分かります。
   ツールの呼び出しを却下したときに打ったコメントも、依頼文として数えます。
   質問への回答、プランへの応答、`!` で打ったシェルコマンドも同じです。
+- `started_at`・`first_prompt`・`cwd`・`branch`・`prompt_count` は選ばれた依頼文の
+  ものなので、`--since`・`--until`・`--branch` で変わります。Markdown は、
+  これらのうち指定したフラグを表の上に 1 行で示します。英語では
+  `- Started, Cwd, Branch, Prompts, and First prompt are of the prompts --branch keeps`
+  のように書きます。
 - `first_prompt` は、選ばれた最初の依頼文です。`first_match` の `text` と
   同じく、マスク後、1 行にまとめて 200 文字で切ります。タイトルの無い
   セッションも見分けられます。貼り付けは `<pasted_content>` タグごと

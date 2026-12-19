@@ -222,6 +222,32 @@ pub fn sessions_counted(lang: Lang, sessions: usize) -> String {
     }
 }
 
+/// The line above the table of `sessions` that says the columns of the
+/// prompts selected are of the prompts `flags`, which narrowed them, keep.
+pub fn narrowed(lang: Lang, flags: &[&str]) -> String {
+    let given = listed(flags);
+    let keep = if flags.len() == 1 { "keeps" } else { "keep" };
+    match lang {
+        Lang::En => format!(
+            "- Started, Cwd, Branch, Prompts, and First prompt are of the prompts {given} {keep}\n"
+        ),
+        Lang::Ja => format!(
+            "- 開始・作業ディレクトリ・ブランチ・プロンプト数・最初のプロンプトは {} で残した依頼文のものです\n",
+            flags.join("・")
+        ),
+    }
+}
+
+/// `names` as a list: `a and b`, or `a, b, and c`.
+fn listed(names: &[&str]) -> String {
+    match names.split_last() {
+        Some((last, rest)) if rest.len() == 1 => format!("{} and {last}", rest.join(", ")),
+        Some((last, rest)) if !rest.is_empty() => format!("{}, and {last}", rest.join(", ")),
+        Some((last, _)) => (*last).to_owned(),
+        None => String::new(),
+    }
+}
+
 /// The line of `sessions` that counts the matches, `total`, with `by_type`
 /// after the number.
 pub fn match_count(lang: Lang, total: usize, by_type: &str) -> String {
