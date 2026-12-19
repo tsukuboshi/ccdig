@@ -103,6 +103,13 @@ where
         }
     }
 
+    /// Marks the record as plain text with no reply in its turn.
+    pub fn mark_unanswered(&mut self) {
+        if let Some(unanswered) = self.0.unanswered_mut() {
+            *unanswered = true;
+        }
+    }
+
     /// Where the record lists the lines `--grep` matched. They come from
     /// the text, which is already masked.
     pub fn matches_mut(&mut self) -> &mut Vec<MatchLine> {

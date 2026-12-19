@@ -27,6 +27,7 @@ mod lines;
 mod max_chars;
 mod mentions;
 mod notes;
+mod notifications;
 mod overview;
 mod plans;
 mod project_name;

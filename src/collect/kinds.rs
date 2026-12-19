@@ -2,14 +2,14 @@
 
 use alloc::borrow::Cow;
 use core::mem;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use serde_json::Value;
 
 use super::mask::Draft;
 use super::{Extra, Pick, Select, Spot};
 use crate::classify::denial::{Answer, comment_in, denial};
-use crate::classify::human::{Reason, classify, is_no_response};
+use crate::classify::human::{Reason, classify, is_no_response, is_notification};
 use crate::classify::response::{
     ASK, DIALOGS, PLAN, Response, approved_plan, picked, response, without_launch_notes,
     without_repeated_plan,
@@ -71,9 +71,12 @@ pub struct Records {
     /// `stats` to count them.
     empty_thinking: bool,
     /// When the records are numbered with their turn and replies are
-    /// picked: the line ID and block of the last reply of each turn so far
-    /// in the file, by the turn.
+    /// picked: the line ID and block of the last reply of each response so
+    /// far in the file, by the response.
     last_replies: HashMap<usize, (String, usize)>,
+    /// What the response so far answers, `prompt` or `notification`, or
+    /// `None` before either.
+    opener: Option<&'static str>,
     /// When the calls carry their results: for each call picked and each
     /// result seen so far in the file, by the call's ID, what it came to,
     /// unmasked, once its result is seen, which can be before the call.
@@ -83,6 +86,12 @@ pub struct Records {
     plans: HashMap<String, String>,
     /// Notes which prompts were sent again.
     prompts: Prompts,
+    /// When the records are numbered with their turn and replies are
+    /// picked: the turns so far in the file with a reply.
+    replied: HashSet<usize>,
+    /// The prompts and notifications so far in the file, which tells the
+    /// responses apart.
+    response: usize,
     /// Pairs the results with their calls.
     results: Results,
     /// When the calls carry their results: the tool of each call so far in
@@ -227,9 +236,12 @@ impl Records {
             answered: None,
             empty_thinking: false,
             last_replies: HashMap::new(),
+            opener: None,
             outcomes: None,
             plans: HashMap::new(),
             prompts: Prompts::default(),
+            replied: HashSet::new(),
+            response: 0,
             results: Results::default(),
             tools: HashMap::new(),
             turn: 0,
@@ -254,7 +266,7 @@ impl Records {
     }
 
     /// Notes the last block of `entry` that is a reply, if any, as the
-    /// last reply of the turn so far. A line without a time is never
+    /// last reply of the response so far. A line without a time is never
     /// listed, so it is skipped.
     fn note_last_reply(&mut self, entry: &Entry) {
         if entry.timestamp.is_none() {
@@ -266,8 +278,9 @@ impl Records {
             .iter()
             .rposition(|block| is_reply(entry, block));
         if let Some(block) = last {
+            self.replied.insert(self.turn);
             self.last_replies
-                .insert(self.turn, (entry.uuid.clone(), block));
+                .insert(self.response, (entry.uuid.clone(), block));
         }
     }
 
@@ -341,7 +354,7 @@ impl Pick for Records {
             return false;
         };
         self.last_replies
-            .get(&reply.head.turn)
+            .get(&reply.response)
             .is_some_and(|&(ref uuid, last)| *uuid == reply.source.uuid && last == block)
     }
 
@@ -385,8 +398,18 @@ impl Pick for Records {
             }
             Role::Assistant => {
                 if self.types.replies {
+                    let (response, opener) = (self.response, self.opener);
                     let replies = Replies.pick(spot, entry).into_iter();
-                    turns.extend(replies.map(|(index, reply)| (index, reply.map(Turn::Reply))));
+                    turns.extend(replies.map(|(index, reply)| {
+                        (
+                            index,
+                            reply.map(|mut found| {
+                                found.response = response;
+                                found.answers = opener;
+                                Turn::Reply(found)
+                            }),
+                        )
+                    }));
                 }
                 if self.types.thinking {
                     let mut thoughts = Thoughts {
@@ -451,6 +474,14 @@ impl Pick for Records {
         }
     }
 
+    fn unanswered(&self, record: &Turn) -> bool {
+        matches!(*record, Turn::Prompt(ref prompt)
+            if self.turns
+                && self.types.replies
+                && prompt.kind == Kind::Text
+                && !self.replied.contains(&prompt.head.turn))
+    }
+
     fn wants(&mut self, entry: &Entry) -> bool {
         // Always called, so the results see every call before its result,
         // and the prompts every prompt sent again.
@@ -461,6 +492,13 @@ impl Pick for Records {
             Role::User => {
                 if self.turns && reason.is_typed() {
                     self.turn = self.turn.saturating_add(1);
+                    self.response = self.response.saturating_add(1);
+                    self.opener = Some("prompt");
+                } else if self.turns && is_notification(entry, reason) {
+                    self.response = self.response.saturating_add(1);
+                    self.opener = Some("notification");
+                } else {
+                    // Neither starts a response.
                 }
                 self.note_outcomes(entry);
             }
@@ -1027,6 +1065,10 @@ impl Select for Prompt {
     fn superseded_mut(&mut self) -> Option<&mut bool> {
         Some(&mut self.superseded)
     }
+
+    fn unanswered_mut(&mut self) -> Option<&mut bool> {
+        Some(&mut self.unanswered)
+    }
 }
 
 impl Select for Reply {
@@ -1248,6 +1290,10 @@ impl Select for Turn {
         selected_mut(self).superseded_mut()
     }
 
+    fn unanswered_mut(&mut self) -> Option<&mut bool> {
+        selected_mut(self).unanswered_mut()
+    }
+
     fn usage_mut(&mut self) -> Option<&mut Option<Usage>> {
         selected_mut(self).usage_mut()
     }
@@ -1366,6 +1412,7 @@ fn drafted(
         },
         after: reply,
         commented,
+        unanswered: false,
     })
 }
 
@@ -1379,6 +1426,7 @@ fn assistant_block(spot: &Spot<'_>, entry: &Entry, written: &str) -> Reply {
         head: spot.head(entry),
         text,
         is_final: Some(false),
+        answers: None,
         model: entry.model.clone(),
         skill: entry.skill.clone(),
         subagent: spot.subagent(),
@@ -1388,6 +1436,7 @@ fn assistant_block(spot: &Spot<'_>, entry: &Entry, written: &str) -> Reply {
         source,
         search: Search::default(),
         masked,
+        response: 0,
     }
 }
 

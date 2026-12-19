@@ -25,6 +25,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - `sessions` writes `branches`, every git branch the lines of a session
   were on, each once in the order it first appears, a column of Markdown
   and HTML when `--fields` names it.
+- A reply writes `reply_to`, `prompt` or `notification`, what its
+  response answers.
 
 ### Changed
 
@@ -71,6 +73,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   characters of its session ID, which `--fields '!session'` leaves out.
 - The heading of a tool call in Markdown names its tool and, when it
   carries its result, how it ended, as in ``- `Bash` (error)``.
+- A task notification, which Claude Code writes when a task in the
+  background ends, starts a response whose last reply is `final` too,
+  and `--final true` says on stderr how many of the prompts listed, typed
+  as plain text, have no reply in their turn in the whole file.
 
 ## [0.1.3] - 2026-12-12
 

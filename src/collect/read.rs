@@ -890,6 +890,9 @@ where
         draft.answer(mask, |id| picker.outcome(id));
         draft.time_answer(|id| picker.answered_at(id));
         draft.write_output(mask, |line| picker.output(line));
+        if picker.unanswered(draft.record()) {
+            draft.mark_unanswered();
+        }
         let superseded = picker.superseded(draft.record());
         if superseded {
             draft.mark_superseded();

@@ -640,7 +640,7 @@ Markdown と HTML は人が読むための時刻を書くので、`--time-format
 
 | 種類 | 間に入るキー |
 | --- | --- |
-| `reply`, `thinking` | `text`, `final`, `model`, `skill`, `subagent`, `subagent_type`, `subagent_description`, `parent_tool_use_id`, `usage` |
+| `reply`, `thinking` | `text`, `final`, `reply_to`, `model`, `skill`, `subagent`, `subagent_type`, `subagent_description`, `parent_tool_use_id`, `usage` |
 | `call` | `tool`, `input`, `plan_missing`, `plan_source`, `tool_use_id`, `result`, `result_at`, `duration_ms`, `skill`, `subagent`, `subagent_type`, `subagent_description`, `parent_tool_use_id`, `usage` |
 | `result` | `tool`, `input`, `tool_use_id`, `status`, `denial`, `text`, `subagent`, `subagent_type`, `subagent_description`, `parent_tool_use_id` |
 | `summary` | `text` |
@@ -786,7 +786,13 @@ Markdown と HTML の見出しは、最初の 4 つが `Prompt`、`answer` が `
   依頼文と各依頼の行き着いた先として読めます。`--final` は、`--superseded` と
   同じく `--around-records` と併用できません。応答の最初のレコードを `--final true`
   が除くと、その応答の `usage` は、同じ応答で次に残るレコードに移ります。
-  残るレコードが無ければ、どこにも出ません。
+  残るレコードが無ければ、どこにも出ません。バックグラウンドのタスクが
+  終わったときに Claude Code が書くタスク通知も応答を始めるので、通知ごとの
+  最後の返答も `final` です。`reply_to` は返答の応答が何に答えたかで、
+  `prompt` か `notification` です。どちらより前（サブエージェントの記録など）と
+  思考ブロックでは `null` です。`--final true` のときは、出したテキストの依頼文のうち、
+  絞り込みに関わらずファイル全体でそのターンに返答の無いもの（中断したターンなど）の数を
+  stderr に 1 行書きます。返答を求めないシェルコマンドとスラッシュコマンドは数えません。
 - `superseded` は、ユーザーがファイル内で後から別の依頼文を代わりに
   送った依頼文で `true` です。同じ行の後に続く依頼文のことで、Esc で
   依頼文を書き直したときや、返答を中断して送り直したときに生じます。

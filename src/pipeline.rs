@@ -3,6 +3,7 @@
 //! and the output goes back as text for the caller to write.
 
 use core::cmp::Reverse;
+use std::collections::HashSet;
 
 use serde::Serialize;
 
@@ -338,6 +339,9 @@ fn records(
             "ccdig: --message-chars cut the plans of {plans_cut} prompts too; read on with the range each cut names"
         )),
     });
+    if shared.query.final_reply == Some(true) {
+        done.notes.extend(turns_without_reply(&corpus.records));
+    }
     done.notes.extend(also_match(&elsewhere));
     if fields.keeps("result") {
         let carried = corpus
@@ -381,6 +385,36 @@ fn results_carried(calls: usize) -> Option<String> {
         ),
         _ => Some(format!(
             "ccdig: {calls} tool calls carry their results; leave them out with --fields '!result'"
+        )),
+    }
+}
+
+/// The note that some prompts of `records`, as `--final true` lists them,
+/// are plain text whose turn has no reply in the whole file, as when it was
+/// interrupted, whatever the filters keep; `None` when there are none.
+fn turns_without_reply(records: &[Turn]) -> Option<String> {
+    let silent: HashSet<(&str, usize)> = records
+        .iter()
+        .filter_map(|turn| match *turn {
+            Turn::Prompt(ref prompt) if prompt.unanswered => {
+                Some((prompt.source.file.as_str(), prompt.head.turn))
+            }
+            Turn::Call(_)
+            | Turn::Prompt(_)
+            | Turn::Reply(_)
+            | Turn::Result(_)
+            | Turn::Summary(_)
+            | Turn::Thinking(_) => None,
+        })
+        .collect();
+    match silent.len() {
+        0 => None,
+        1 => Some(
+            "ccdig: 1 turn listed has no reply, as when it was interrupted or is still running"
+                .to_owned(),
+        ),
+        count => Some(format!(
+            "ccdig: {count} turns listed have no reply, as when they were interrupted or are still running"
         )),
     }
 }

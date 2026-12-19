@@ -671,7 +671,7 @@ have the same keys from `type` to `turn`, and end with `redacted`,
 
 | Type | Keys in between |
 | --- | --- |
-| `reply`, `thinking` | `text`, `final`, `model`, `skill`, `subagent`, `subagent_type`, `subagent_description`, `parent_tool_use_id`, `usage` |
+| `reply`, `thinking` | `text`, `final`, `reply_to`, `model`, `skill`, `subagent`, `subagent_type`, `subagent_description`, `parent_tool_use_id`, `usage` |
 | `call` | `tool`, `input`, `plan_missing`, `plan_source`, `tool_use_id`, `result`, `result_at`, `duration_ms`, `skill`, `subagent`, `subagent_type`, `subagent_description`, `parent_tool_use_id`, `usage` |
 | `result` | `tool`, `input`, `tool_use_id`, `status`, `denial`, `text`, `subagent`, `subagent_type`, `subagent_description`, `parent_tool_use_id` |
 | `summary` | `text` |
@@ -830,7 +830,16 @@ the first four `Prompt`, an `answer` `Answer`, and a `plan` `Plan`.
   as its prompts and what each came to. `--final` cannot go with
   `--around-records`, as `--superseded` cannot. The `usage` of a response whose
   first record `--final true` leaves out moves to the next record of that
-  response that is kept, and shows nowhere when none is.
+  response that is kept, and shows nowhere when none is. A task
+  notification, which Claude Code writes when a task in the background
+  ends, starts a response too, so the last reply to each notification is
+  `final` as well. `reply_to` says what the response of a reply answers:
+  `prompt` or `notification`; it is `null` before either, as in a
+  sub-agent's transcript, and for a thinking block. With `--final true`,
+  a line on stderr says how many of the prompts listed, typed as plain
+  text, have no reply in their turn in the whole file, whatever the
+  filters keep, as when a turn was interrupted; a shell command or a slash
+  command, which wants no reply, is not counted.
 - `superseded` is `true` for a prompt the user sent another prompt in
   place of, later in the file: one that follows the same line, as when
   they press Esc and edit the prompt, or interrupt the reply and send it

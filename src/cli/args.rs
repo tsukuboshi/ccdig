@@ -158,7 +158,9 @@ pub struct Turned {
     /// Keep only the last reply of each turn, what the turn came to
     /// (true), or only the replies before it (false); the other types
     /// stay. Last is in the whole history, whatever the filters keep,
-    /// and in a turn still running, the last so far.
+    /// and in a turn still running, the last so far; a task notification
+    /// starts a response whose last reply is final too, and `reply_to` says
+    /// what a reply answers.
     #[arg(
         long = "final",
         value_name = "BOOL",
@@ -378,7 +380,7 @@ pub enum Command {
                       session_title_then, project, project_name, cwd, branch, timestamp, turn, tool, input,\n\
                       plan_missing, plan_source, tool_use_id, result, result_at, duration_ms, status, denial, text,\n\
                       kind, slash_command, questions, plan, approved, bash_output, permission_mode, superseded,\n\
-                      final, model, skill, subagent, subagent_type, subagent_description,\n\
+                      final, reply_to, model, skill, subagent, subagent_type, subagent_description,\n\
                       parent_tool_use_id, usage, redacted, source, matched, matches."
     )]
     Records {

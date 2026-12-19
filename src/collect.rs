@@ -192,6 +192,13 @@ pub trait Pick {
         false
     }
 
+    /// Whether `record` is plain text whose turn has no reply in the whole
+    /// file, as only the whole file tells: asked once every line has been
+    /// seen. Only prompts can be.
+    fn unanswered(&self, _record: &Self::Record) -> bool {
+        false
+    }
+
     /// Whether `entry` holds records of this kind. It sees every delivered
     /// entry in file order, so it can also take notes.
     fn wants(&mut self, entry: &Entry) -> bool;
@@ -260,6 +267,12 @@ pub trait Select: Record {
     /// Where the kind says whether the user sent another prompt in its
     /// place, `None` for a kind that does not.
     fn superseded_mut(&mut self) -> Option<&mut bool> {
+        None
+    }
+
+    /// Where the kind says whether it is plain text with no reply in its
+    /// turn, `None` for a kind that does not.
+    fn unanswered_mut(&mut self) -> Option<&mut bool> {
         None
     }
 

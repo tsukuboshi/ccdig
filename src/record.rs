@@ -37,7 +37,7 @@ pub const FIRST_MATCH_CHARS: usize = 200;
 
 /// The keys a line of `records` can have, in the order the kinds write
 /// them, for `--fields`.
-pub const RECORD_KEYS: [&str; 43] = [
+pub const RECORD_KEYS: [&str; 44] = [
     "type",
     "agent",
     "agent_version",
@@ -70,6 +70,7 @@ pub const RECORD_KEYS: [&str; 43] = [
     "permission_mode",
     "superseded",
     "final",
+    "reply_to",
     "model",
     "skill",
     "subagent",
@@ -331,6 +332,10 @@ pub struct Search {
     clippy::arbitrary_source_item_ordering,
     reason = "the JSON keys follow the declaration order"
 )]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "each says one thing of the prompt, apart from the others"
+)]
 pub struct Prompt {
     /// The shared keys.
     #[serde(flatten)]
@@ -401,6 +406,11 @@ pub struct Prompt {
     /// their answer; not written.
     #[serde(skip)]
     pub commented: bool,
+    /// Whether the prompt is plain text whose turn has no reply in the
+    /// whole file, whatever the filters keep, as when it was interrupted;
+    /// not written.
+    #[serde(skip)]
+    pub unanswered: bool,
 }
 
 /// What the Markdown writers need of every kind of record.
@@ -449,6 +459,12 @@ pub struct Reply {
     /// thinking block, which is never the last reply.
     #[serde(rename = "final")]
     pub is_final: Option<bool>,
+    /// What the response it is part of answers: `prompt`, what the user
+    /// typed, or `notification`, what Claude Code told the model, as when
+    /// a task in the background ended; `None`, written as `null`, before
+    /// either, as in a sub-agent's transcript.
+    #[serde(rename = "reply_to")]
+    pub answers: Option<&'static str>,
     /// The model that wrote it.
     pub model: String,
     /// The skill running at the time, or empty, written as `null`.
@@ -475,6 +491,10 @@ pub struct Reply {
     /// not written.
     #[serde(skip)]
     pub masked: Counts,
+    /// How many prompts and notifications the transcript file has up to
+    /// the line, which tells the responses apart for `final`; not written.
+    #[serde(skip)]
+    pub response: usize,
 }
 
 /// One session with at least one selected prompt: a line of
