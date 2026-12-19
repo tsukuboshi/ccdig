@@ -153,6 +153,7 @@ fn prompts(groups: &[Group]) -> Result<Vec<Prompt>, String> {
             session_title: title.clone(),
             session_title_then: title.clone(),
             project: project.clone(),
+            project_name: project.clone(),
             cwd: project.clone(),
             git_branch: String::new(),
             timestamp: at("2026-10-13T01:00:00Z")?,

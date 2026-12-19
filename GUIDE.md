@@ -329,6 +329,7 @@ A record has these keys, in this order:
 | `session_title` | The last title, as `records` names it, or `null` without one |
 | `session_titles` | Every title the session had, each once each time it changed, in order, so the topics of a long session show; `[]` without one. A resumed or forked copy leaves out the titles that came with the records it copied, keeping the last of them when it has none of its own. `records` and `stats --by session` write the last one as `session_title` too |
 | `project` | The project directory's name |
+| `project_name` | The name without the home directory, as a record's |
 | `cwd`, `branch` | Those of the first selected prompt, `null` when its line does not say them |
 | `file` | The transcript file |
 | `modified_at` | When the file was last written to |
@@ -564,7 +565,7 @@ Lines it writes only the keys it names, comma-separated or repeated, in
 the order the records write them, and in Markdown and HTML it shows only
 the parts and the columns of those keys. A key with a leading `!` is left out instead, as
 with the filters, so
-`--fields '!agent,!session_title,!project,!cwd,!branch'` drops the keys
+`--fields '!agent,!session_title,!project,!project_name,!cwd,!branch'` drops the keys
 every record of a session repeats in JSON and JSON Lines, and
 `sessions --fields '!usage'` drops the tokens. Markdown and HTML write
 none of those keys in each record, so reading them needs no `--fields`. A key the command does not write is an error, and one typed for a key of
@@ -654,7 +655,7 @@ can be guessed from another:
 {"type":"prompt","agent":"claude-code","agent_version":"2.1.326",
  "session":"<uuid>","session_title":"Weekly report draft",
  "session_title_then":"Weekly report draft",
- "project":"-Users-alice-blog","cwd":"/Users/alice/blog","branch":"main",
+ "project":"-Users-alice-blog","project_name":"blog","cwd":"/Users/alice/blog","branch":"main",
  "timestamp":"2026-10-13T10:00:01+09:00","turn":1,
  "text":"/weekly-report last week","kind":"slash","slash_command":"/weekly-report",
  "questions":[],"plan":null,"approved":null,"bash_output":null,"permission_mode":null,"superseded":false,"redacted":false,
@@ -699,6 +700,10 @@ Every key is always present unless `--fields` leaves it out. The `kind` of a pro
 the record type is `type`, which `--type` picks. Markdown and HTML head
 the first four `Prompt`, an `answer` `Answer`, and a `plan` `Plan`.
 
+- `project_name` is `project` without the home directory Claude Code
+  wrote at its start, as `blog` for `-Users-alice-blog` when `HOME` is
+  `/Users/alice`: `~` for the home directory itself, and `project` whole
+  for a project elsewhere.
 - `result` of a call is what its result in the same file says, masked:
   `status`, `denial`, and `text`, as a result has them, or `null` when
   the file has no result for it.

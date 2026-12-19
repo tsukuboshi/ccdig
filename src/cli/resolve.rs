@@ -2,6 +2,7 @@
 //! given before and after the subcommand are merged, the environment fills
 //! in the defaults, and every value is checked and converted once.
 
+use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
 
 use super::args::{
@@ -245,21 +246,7 @@ impl Flags {
         let grep = patterns(&self.common.grep, &self.common.igrep)?;
         let finds = !grep.include.is_empty();
         let (record_mode, sessions_all) = grep_modes(self.common.grep_mode, &narrowing, finds)?;
-        if let Some(around) = narrowing.around
-            && !finds
-        {
-            return Err(Failure::AroundNeedsGrep {
-                flag: match around {
-                    Around::Records(_) => "--around-records",
-                    Around::Turns(_) => "--around-turns",
-                },
-            });
-        }
-        if narrowing.context.is_some() && !finds {
-            return Err(Failure::AroundNeedsGrep {
-                flag: "--around-lines",
-            });
-        }
+        check_around(&narrowing, finds)?;
         let range = DayRange::parse(
             self.common.since.as_deref().unwrap_or_default(),
             self.common.until.as_deref().unwrap_or_default(),
@@ -292,7 +279,8 @@ impl Flags {
                 values: values.pairs,
                 skipped,
             },
-        )?;
+        )?
+        .with_home(project_of(environment.home.as_deref()));
         let names = mask_names(&common.masks);
         let reading = reading(&narrowing, finds, sessions_all, lang);
         Ok(Shared {
@@ -432,6 +420,21 @@ impl From<Activity> for Narrowing {
             ..Self::default()
         }
     }
+}
+
+/// Checks that `--around-records`, `--around-turns`, and `--around-lines`,
+/// when `narrowing` has them, have a pattern to find, which `finds` says.
+const fn check_around(narrowing: &Narrowing, finds: bool) -> Result<(), Failure> {
+    if finds {
+        return Ok(());
+    }
+    let flag = match narrowing.around {
+        Some(Around::Records(_)) => "--around-records",
+        Some(Around::Turns(_)) => "--around-turns",
+        None if narrowing.context.is_some() => "--around-lines",
+        None => return Ok(()),
+    };
+    Err(Failure::AroundNeedsGrep { flag })
 }
 
 /// Checks that each kind-specific flag given has a kind in `kinds` it
@@ -1402,6 +1405,20 @@ fn status_filter(statuses: &[Status]) -> Option<bool> {
         (false, true) => Some(false),
         (true, true) | (false, false) => None,
     }
+}
+
+/// `home` as Claude Code names a project directory after a path, each
+/// character but an ASCII letter or digit a `-`, without the `/` or `\`
+/// at its end, or empty without a home directory or for `/`.
+fn project_of(home: Option<&OsStr>) -> String {
+    let path = home.map_or_else(String::new, |dir| {
+        dir.to_string_lossy()
+            .trim_end_matches(['/', '\\'])
+            .to_owned()
+    });
+    path.chars()
+        .map(|ch| if ch.is_ascii_alphanumeric() { ch } else { '-' })
+        .collect()
 }
 
 /// The user name in `home`: its last part, or `None` for an empty or root

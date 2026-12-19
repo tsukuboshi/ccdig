@@ -16,6 +16,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   matched, after its time, the first 8 characters of its session, and its
   type, tab by tab; `--fields` picks those columns from `timestamp`,
   `session`, `project`, `type`, `turn`, and `tool`.
+- `records` and `sessions` write `project_name`, the project directory's
+  name without the home directory Claude Code wrote at its start, as
+  `blog` for `-Users-alice-blog`.
 
 ### Changed
 

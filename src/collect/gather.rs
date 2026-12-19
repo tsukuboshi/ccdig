@@ -143,6 +143,7 @@ where
                 last_title: head.session_title.clone(),
                 titles: titles.into_iter().map(|(title, _, _)| title).collect(),
                 project: head.project.clone(),
+                project_name: head.project_name.clone(),
                 cwd: head.cwd.clone(),
                 git_branch: head.git_branch.clone(),
                 file: shown_file,

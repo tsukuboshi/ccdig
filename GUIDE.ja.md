@@ -304,6 +304,7 @@ Claude Code は多くの思考ブロックで署名だけを残し、本文を�
 | `session_title` | 最後のタイトル。`records` と同じ名前で、無ければ `null` |
 | `session_titles` | セッションに付いたすべてのタイトル。変わるたびに 1 つずつ順に並べるので、長いセッションの話題の移り変わりが分かる。無ければ `[]`。再開や分岐で作られたコピーは、コピーしたレコードと一緒に引き継いだタイトルを除き、自分のタイトルが無ければ引き継いだうちの最後の 1 つを残す。`records` と `stats --by session` は最後のタイトルを `session_title` として書く |
 | `project` | プロジェクトのディレクトリ名 |
+| `project_name` | ホームディレクトリを除いた名前。レコードのものと同じ |
 | `cwd`, `branch` | 選ばれた最初の依頼文のもの。その行に記録が無ければ `null` |
 | `file` | transcript のファイル |
 | `modified_at` | ファイルの最終書き込み時刻 |
@@ -534,7 +535,7 @@ ccdig digest --kind text --since 2026-11-16 --session '!current'
 で、指定したキーだけを、レコードが書く順に出します（カンマ区切りか
 繰り返しで指定）。Markdown と HTML では、そのキーの部分と列だけを出します。
 絞り込みと同じく先頭に `!` を付けたキーは逆に除くので、
-`--fields '!agent,!session_title,!project,!cwd,!branch'` は JSON と
+`--fields '!agent,!session_title,!project,!project_name,!cwd,!branch'` は JSON と
 JSON Lines で、同じセッションのどのレコードにも繰り返し入るキーを省き、
 `sessions --fields '!usage'` はトークン数を省きます。Markdown と HTML は
 これらのキーをレコードごとには書かないので、読むときに `--fields` は要りません。コマンドが書かない
@@ -623,7 +624,7 @@ Markdown と HTML は人が読むための時刻を書くので、`--time-format
 {"type":"prompt","agent":"claude-code","agent_version":"2.1.326",
  "session":"<uuid>","session_title":"Weekly report draft",
  "session_title_then":"Weekly report draft",
- "project":"-Users-alice-blog","cwd":"/Users/alice/blog","branch":"main",
+ "project":"-Users-alice-blog","project_name":"blog","cwd":"/Users/alice/blog","branch":"main",
  "timestamp":"2026-10-13T10:00:01+09:00","turn":1,
  "text":"/weekly-report last week","kind":"slash","slash_command":"/weekly-report",
  "questions":[],"plan":null,"approved":null,"bash_output":null,"permission_mode":null,"superseded":false,"redacted":false,
@@ -667,6 +668,10 @@ ccdig records --type call --tool Bash | jq -r '[.timestamp, .input.command] | @t
 Markdown と HTML の見出しは、最初の 4 つが `Prompt`、`answer` が `Answer`、
 `plan` が `Plan` です。
 
+- `project_name` は、`project` から Claude Code が先頭に書いたホームディレクトリを
+  除いた名前です。`HOME` が `/Users/alice` なら、`-Users-alice-blog` は `blog` に
+  なります。ホームディレクトリそのものは `~`、ほかの場所のプロジェクトは `project`
+  のままです。
 - 呼び出しの `result` は、同じファイルにあるその結果の内容（マスク後）で、
   結果と同じ `status`・`denial`・`text` を持ちます。ファイルに結果が無ければ
   `null` です。

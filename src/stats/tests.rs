@@ -27,6 +27,7 @@ fn head(session: &str, time: &str) -> Result<Head, String> {
         session_title: format!("title of {session}"),
         session_title_then: String::new(),
         project: format!("project-{session}"),
+        project_name: format!("project-{session}"),
         cwd: String::new(),
         git_branch: "main".to_owned(),
         timestamp: Stamp::parse_rfc3339(time).ok_or_else(|| format!("not RFC 3339: {time}"))?,

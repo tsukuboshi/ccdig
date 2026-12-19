@@ -145,7 +145,7 @@ ccdig records --session '!current' --type prompt,reply,call --igrep deploy \
 # --fields: どのレコードでも同じになるキーを省く
 ccdig records --session '!current' --type prompt,reply,call --igrep deploy \
   --message-chars 500 --tool-chars 200 \
-  --fields '!agent,!session_title,!project,!cwd,!branch'
+  --fields '!agent,!session_title,!project,!project_name,!cwd,!branch'
 
 # セッションを依頼文と最後の返答で読む
 # --max-chars: 本文を 20000 字までに収め、

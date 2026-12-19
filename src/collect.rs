@@ -327,6 +327,7 @@ impl Spot<'_> {
             session_title: String::new(),
             session_title_then: self.title.to_owned(),
             project: self.file.project.clone(),
+            project_name: String::new(),
             cwd: entry.cwd.clone(),
             git_branch: entry.git_branch.clone(),
             timestamp: self.timestamp,

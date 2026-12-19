@@ -37,7 +37,7 @@ pub const FIRST_MATCH_CHARS: usize = 200;
 
 /// The keys a line of `records` can have, in the order the kinds write
 /// them, for `--fields`.
-pub const RECORD_KEYS: [&str; 41] = [
+pub const RECORD_KEYS: [&str; 42] = [
     "type",
     "agent",
     "agent_version",
@@ -45,6 +45,7 @@ pub const RECORD_KEYS: [&str; 41] = [
     "session_title",
     "session_title_then",
     "project",
+    "project_name",
     "cwd",
     "branch",
     "timestamp",
@@ -82,12 +83,13 @@ pub const RECORD_KEYS: [&str; 41] = [
 ];
 
 /// The keys of a line of `sessions`, in order, for `--fields`.
-pub const SESSION_KEYS: [&str; 21] = [
+pub const SESSION_KEYS: [&str; 22] = [
     "agent",
     "session",
     "session_title",
     "session_titles",
     "project",
+    "project_name",
     "cwd",
     "branch",
     "file",
@@ -184,6 +186,10 @@ pub struct Head {
     pub session_title_then: String,
     /// The project directory's name.
     pub project: String,
+    /// The project directory's name without the home directory Claude Code
+    /// wrote at its start, as `blog` for `-Users-alice-blog`; `~` for the
+    /// home directory itself, and the name whole for a project elsewhere.
+    pub project_name: String,
     /// The working directory.
     #[serde(serialize_with = "null_if_empty")]
     pub cwd: String,
@@ -492,6 +498,9 @@ pub struct Session {
     pub titles: Vec<String>,
     /// The project directory's name.
     pub project: String,
+    /// The name without the home directory, as a record's
+    /// `project_name`.
+    pub project_name: String,
     /// The working directory of the first prompt, or empty, written as
     /// `null`.
     #[serde(serialize_with = "null_if_empty")]

@@ -28,6 +28,7 @@ mod mentions;
 mod notes;
 mod overview;
 mod plans;
+mod project_name;
 mod properties;
 mod responses;
 mod resume;
@@ -2767,9 +2768,9 @@ fn labeled_mask_values_get_a_number_per_label_kept_across_fields() -> TestResult
     ]);
     check_eq(&ran.code, &0, &ran.err)?;
     for want in [
-        "\"project\":\"-Users-alice-\u{FF3B}repo1\u{FF3D}\",\"cwd\":\"/Users/alice/\u{FF3B}repo1\u{FF3D}\"",
+        "\"project\":\"-Users-alice-\u{FF3B}repo1\u{FF3D}\",\"project_name\":\"-Users-alice-\u{FF3B}repo1\u{FF3D}\",\"cwd\":\"/Users/alice/\u{FF3B}repo1\u{FF3D}\"",
         "\"text\":\"ask \u{FF3B}person1\u{FF3D} and \u{FF3B}person1\u{FF3D} about \u{FF3B}repo3\u{FF3D}, token=\\\"***REDACTED***\\\", ***REDACTED***\"",
-        "\"project\":\"-Users-alice-\u{FF3B}repo2\u{FF3D}\",\"cwd\":\"/Users/alice/\u{FF3B}repo2\u{FF3D}\"",
+        "\"project\":\"-Users-alice-\u{FF3B}repo2\u{FF3D}\",\"project_name\":\"-Users-alice-\u{FF3B}repo2\u{FF3D}\",\"cwd\":\"/Users/alice/\u{FF3B}repo2\u{FF3D}\"",
         "\"text\":\"deploy \u{FF3B}repo2\u{FF3D}\"",
     ] {
         check_eq(
@@ -2945,7 +2946,7 @@ fn mask_report_counts_what_was_masked_in_the_printed_records_by_rule() -> TestRe
     check_eq(
         sessions.err.as_str(),
         "ccdig: masked 2 by values/place, 1 by credential-assignment\n",
-        "sessions count their own fields: here the project and the file, and the first prompt",
+        "sessions count their own fields: here the project, once though its name repeats it, and the file, and the first prompt",
     )?;
     Ok(())
 }

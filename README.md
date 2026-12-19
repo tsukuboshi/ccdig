@@ -149,7 +149,7 @@ ccdig records --session '!current' --type prompt,reply,call --igrep deploy \
 # --fields: leaves out the keys every record repeats
 ccdig records --session '!current' --type prompt,reply,call --igrep deploy \
   --message-chars 500 --tool-chars 200 \
-  --fields '!agent,!session_title,!project,!cwd,!branch'
+  --fields '!agent,!session_title,!project,!project_name,!cwd,!branch'
 
 # A session as its prompts and final replies
 # --max-chars: fits the texts in 20000 characters, saying on stderr how
