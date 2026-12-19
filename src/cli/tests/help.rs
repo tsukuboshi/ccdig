@@ -3,7 +3,8 @@
 
 use serde_json::json;
 
-use super::{History, as_words, fixture_time};
+use super::{History, as_words, environment, fixture_time};
+use crate::cli::environment::Environment;
 use crate::testing::{TestResult, check_eq};
 
 /// Checks that the help of each of `commands` holds each of `parts`.
@@ -128,6 +129,45 @@ fn sessions_say_which_flags_the_keys_of_the_prompts_selected_count_from() -> Tes
 }
 
 #[test]
+fn the_help_says_how_to_find_a_session_started_in_a_worktree_or_that_wrote_a_file() -> TestResult {
+    let history = History::new("root")?;
+    check_help(
+        &history,
+        &["records", "sessions", "stats"],
+        &[
+            "Nor is a session started in a worktree of it, as under .claude/worktrees, whose directory is named apart: find both by a part of the name they share, as --project blog",
+        ],
+    )?;
+    check_help(
+        &history,
+        &["sessions"],
+        &[
+            "find the session that wrote a file, its sub-agents' calls included, with ccdig sessions --touched src/report.rs --subagents",
+        ],
+    )?;
+    history.write(
+        "-Users-alice-blog--claude-worktrees-feat/wwww.jsonl",
+        fixture_time()?,
+        &[
+            r#"{"type":"user","uuid":"w-1","sessionId":"wwww","cwd":"/Users/alice/blog/.claude/worktrees/feat","timestamp":"2026-10-15T00:00:00Z","message":{"role":"user","content":"in the worktree"}}"#,
+        ],
+    )?;
+    let inside = Environment {
+        cwd: Some("/Users/alice/blog".into()),
+        ..environment()
+    };
+    for (project, listed) in [(".", false), ("blog", true)] {
+        let ran = history.run_in(
+            &inside,
+            &["sessions", "--project", project, "--since", "2026-10-13"],
+        );
+        check_eq(&ran.code, &0, &ran.err)?;
+        check_eq(&ran.out.contains("\"session\":\"wwww\""), &listed, project)?;
+    }
+    Ok(())
+}
+
+#[test]
 fn the_help_of_grep_says_what_a_call_and_a_result_match_by() -> TestResult {
     check_help(
         &History::new("root")?,
@@ -136,4 +176,80 @@ fn the_help_of_grep_says_what_a_call_and_a_result_match_by() -> TestResult {
             "a tool call matches by its input alone, and the text of a tool result only with --type result",
         ],
     )
+}
+
+#[test]
+fn records_help_shows_how_to_take_out_the_writes_and_edits_of_a_file() -> TestResult {
+    let history = History::new("root")?;
+    let example = "ccdig records --type call --touched notes/plan.md --tool Write,Edit,MultiEdit --fields timestamp,tool,input";
+    check_help(&history, &["records"], &[example])?;
+    let plan = "/home/tester/blog/notes/plan.md";
+    let call = |uuid: &str, at: &str, tool: &str, input: &serde_json::Value| {
+        json!({"type": "assistant", "uuid": uuid, "sessionId": "wrwr", "timestamp": at, "message": {"content": [{"type": "tool_use", "id": format!("t-{uuid}"), "name": tool, "input": input}]}}).to_string()
+    };
+    let lines = [
+        call(
+            "w-1",
+            "2026-10-15T00:00:00Z",
+            "Write",
+            &json!({"file_path": plan, "content": "# Plan\n"}),
+        ),
+        call(
+            "w-2",
+            "2026-10-15T00:00:10Z",
+            "Bash",
+            &json!({"command": "cat notes/plan.md"}),
+        ),
+        call(
+            "w-3",
+            "2026-10-15T00:00:20Z",
+            "Edit",
+            &json!({"file_path": plan, "old_string": "Plan", "new_string": "Plan A"}),
+        ),
+        call(
+            "w-4",
+            "2026-10-15T00:00:30Z",
+            "Write",
+            &json!({"file_path": "/home/tester/blog/src/plan.rs", "content": "x"}),
+        ),
+    ];
+    let refs: Vec<&str> = lines.iter().map(String::as_str).collect();
+    history.write("-home-tester-blog/wrwr.jsonl", fixture_time()?, &refs)?;
+    let ran = history.run(&[
+        "records",
+        "--session",
+        "wrwr",
+        "--type",
+        "call",
+        "--touched",
+        "notes/plan.md",
+        "--tool",
+        "Write,Edit,MultiEdit",
+        "--fields",
+        "timestamp,tool,input",
+        "--tz",
+        "UTC",
+    ]);
+    check_eq(&ran.code, &0, &ran.err)?;
+    let tools: Vec<String> = ran
+        .out
+        .lines()
+        .map(|line| {
+            serde_json::from_str::<serde_json::Value>(line)
+                .ok()
+                .and_then(|record| {
+                    record
+                        .get("tool")
+                        .and_then(serde_json::Value::as_str)
+                        .map(str::to_owned)
+                })
+                .unwrap_or_default()
+        })
+        .collect();
+    check_eq(
+        &tools,
+        &vec!["Write".to_owned(), "Edit".to_owned()],
+        &ran.out,
+    )?;
+    Ok(())
 }

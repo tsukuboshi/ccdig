@@ -358,6 +358,8 @@ pub enum Command {
                       Read on where --tool-chars or --message-chars cut a text off with the\n\
                       range the cut names, as in\n\
                       \x20 ccdig records --type call --tool-chars 2001-4000\n\
+                      Take out what was written to a file, its writes and edits in order, with\n\
+                      \x20 ccdig records --type call --touched notes/plan.md --tool Write,Edit,MultiEdit --fields timestamp,tool,input\n\
                       Main keys by type: prompt: text, kind, questions; reply: text, final, model;\n\
                       call: tool, input, tool_use_id, result, result_at, duration_ms;\n\
                       result: tool, input, tool_use_id, status, denial, text. input holds the\n\
@@ -467,6 +469,9 @@ pub enum Command {
                       that moved, as from ~/work/blog to ~/src/blog, is found in both places by the\n\
                       part they share, as in\n\
                       \x20 ccdig sessions --project blog --format md\n\
+                      which also finds the sessions started in a worktree of it; find the session\n\
+                      that wrote a file, its sub-agents' calls included, with\n\
+                      \x20 ccdig sessions --touched src/report.rs --subagents\n\
                       Each line holds every key, so for a tool that reads the output, as an AI\n\
                       agent, keep it small with --fields and --limit, or read a table, as in\n\
                       \x20 ccdig sessions --fields session,started_at,session_titles --limit 20\n\
@@ -702,7 +707,10 @@ pub struct Common {
     /// leading =, whose directory is named this or after this path; . is
     /// the current directory, matched whole; with a leading !, leave them
     /// out (repeatable). A session started in a parent directory that moved
-    /// under this one is not of this one.
+    /// under this one is not of this one. Nor is a session started in a
+    /// worktree of it, as under .claude/worktrees, whose directory is named
+    /// apart: find both by a part of the name they share, as --project
+    /// blog.
     #[arg(
         long = "project",
         value_name = "NAME",

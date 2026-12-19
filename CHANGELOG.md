@@ -50,6 +50,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   as `started_at` and `first_prompt`, are of the prompts selected, which
   `--since`, `--until`, and `--branch` change, and Markdown says above the
   table which of those flags were given.
+- The help of `--project` says that `--project .` leaves out a session
+  started in a worktree of the project, and how to find both by a part of
+  their name, and the help of `sessions` shows how to find the session
+  that wrote a file with `--touched` and `--subagents`.
 
 ## [0.1.3] - 2026-12-12
 

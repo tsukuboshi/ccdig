@@ -177,7 +177,7 @@ the prompts. `--format` takes `jsonl` (default), `json`, `md`, or `html`.
 | --- | --- |
 | `--type` | Picks the types of record `--grep` and `--igrep` search and count in `match_counts`, as `records --type` takes them; `prompt,reply` by default |
 | `--subagents` | Counts the matches, the calls `--touched` tests, and the `commits` of each session's sub-agent transcripts toward the session |
-| `--touched PATH` | Keeps the sessions with a call that edited or wrote this file, or a file under this directory, or a Bash command that names it; with a leading `!`, those with no such call |
+| `--touched PATH` | Keeps the sessions with a call that edited or wrote this file, or a file under this directory, or a Bash command that names it; with a leading `!`, those with no such call. `sessions --touched src/report.rs --subagents` finds the session that wrote a file, its sub-agents' calls included, and `records --type call --touched notes/plan.md --tool Write,Edit,MultiEdit --fields timestamp,tool,input` takes out its writes and edits in order |
 | `--touched-tool NAME` | Counts only the calls of this tool for `--touched`, comma-separated or repeated, or with a leading `!`, leaves its calls out |
 | `--started-since`, `--started-until` | Keep the sessions whose first prompt, whatever the filters select, falls between them |
 | `--sort SORT` | `time` (default), newest first, or `prompt-matches`, `reply-matches`, or `total-matches`, the most matches first |
@@ -485,7 +485,7 @@ of a repeatable flag on both sides add up.
 | --- | --- |
 | `--since`, `--until` | Records from the first to the last day, `YYYY-MM-DD`, or minute or second, `YYYY-MM-DDTHH:MM[:SS]`, with a space for the `T` if you like. In `sessions`, they move `started_at` and `first_prompt` to the first prompt in the range |
 | `--tz` | Day boundaries and the times in the output, Markdown and JSON alike, in this IANA zone. Defaults to the system time zone (`TZ`, else `/etc/localtime`) |
-| `--project` | Projects whose directory name or cwd contains the value; with a leading `=`, those whose directory name is the value, or the name Claude Code gives the directory of a session started in that path, and `.` for `=` and the current directory, so a session started in a parent directory that moved under it is not one of them. `\=` starts a value that contains `=` |
+| `--project` | Projects whose directory name or cwd contains the value; with a leading `=`, those whose directory name is the value, or the name Claude Code gives the directory of a session started in that path, and `.` for `=` and the current directory, so a session started in a parent directory that moved under it is not one of them, nor is one started in a worktree of it, as under `.claude/worktrees`, whose directory Claude Code names apart: find both by a part of the name they share, as `--project blog`. `\=` starts a value that contains `=` |
 | `--session` | The session whose ID starts with the value, or with `current`, the session ccdig runs in. A whole ID names that session; a value that only starts more than one ID of the sessions the other filters keep, as a short ID can, is an error that lists them, as git does with a short hash; with a leading `!`, it leaves them all out |
 | `--branch` | Records on this git branch; comma-separated or repeated, as `--branch main,develop` |
 | `--grep` | Records whose text matches the regular expression; `sessions` searches the prompts and the replies unless `--type` names other types, such as `--type prompt,reply,call,result` |
