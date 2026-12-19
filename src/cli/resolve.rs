@@ -21,6 +21,7 @@ use crate::record::{Cuts, Kind, RECORD_KEYS, SESSION_KEYS, STATS_KEYS};
 use crate::redact::{ExtraMasks, rule_names};
 use crate::render::digest::Limits;
 use crate::render::json::{Fields, Run};
+use crate::render::lines::{DEFAULT_LINE_COLUMNS, LINE_COLUMNS};
 use crate::stats::{By, Grouping, Sort};
 use crate::text::{Lang, Span};
 use crate::when::{DayRange, TimeFormat};
@@ -1090,6 +1091,11 @@ fn records_config(given: RecordsFlags, environment: &Environment) -> Result<Conf
     let format: Format = output.format.into();
     let written = time_format(output.time_format, format)?;
     let fields = fields(output.fields, &RECORD_KEYS)?;
+    let columns = if format == Format::Lines {
+        line_columns(&fields)?
+    } else {
+        Vec::new()
+    };
     let cuts = Cuts {
         message: char_span(message_chars, "--message-chars")?,
         tool: char_span(tool_chars, "--tool-chars")?,
@@ -1110,7 +1116,11 @@ fn records_config(given: RecordsFlags, environment: &Environment) -> Result<Conf
     let flags = Flags::with_env(common, environment)?;
     let mut shared = flags.shared(narrowing, format.is_read(), environment)?;
     shared.time_format = written;
+    if format == Format::Lines && shared.query.grep.include.is_empty() {
+        return Err(Failure::LinesNeedGrep);
+    }
     Ok(Config::Records {
+        columns,
         cuts,
         fields,
         format,
@@ -1118,6 +1128,38 @@ fn records_config(given: RecordsFlags, environment: &Environment) -> Result<Conf
         max_chars,
         shared: Box::new(shared),
     })
+}
+
+/// The keys `--format lines` writes before each line: those `fields`
+/// names, in the order named, or the default ones, less those it leaves
+/// out.
+///
+/// # Errors
+///
+/// When `fields` names a key `--format lines` does not write.
+fn line_columns(fields: &Fields) -> Result<Vec<&'static str>, Failure> {
+    if let Some(name) = fields
+        .include
+        .iter()
+        .chain(&fields.exclude)
+        .find(|name| !LINE_COLUMNS.contains(&name.as_str()))
+    {
+        return Err(Failure::LinesField { name: name.clone() });
+    }
+    let named: Vec<&'static str> = fields
+        .include
+        .iter()
+        .filter_map(|name| LINE_COLUMNS.iter().copied().find(|column| column == name))
+        .collect();
+    let picked = if named.is_empty() {
+        DEFAULT_LINE_COLUMNS.to_vec()
+    } else {
+        named
+    };
+    Ok(picked
+        .into_iter()
+        .filter(|column| fields.keeps(column))
+        .collect())
 }
 
 /// How to read the transcripts for the filters in `narrowing`: what a
@@ -1180,6 +1222,9 @@ fn sessions_config(given: SessionsFlags, environment: &Environment) -> Result<Co
         ..Narrowing::default()
     };
     let format: Format = given.output.format.into();
+    if format == Format::Lines {
+        return Err(Failure::LinesForRecords);
+    }
     let written = time_format(given.output.time_format, format)?;
     let picked = fields(given.output.fields, &SESSION_KEYS)?;
     let mut shared = flags.shared(narrowing, format.is_read(), environment)?;
@@ -1253,6 +1298,9 @@ fn stats_config(given: StatsFlags, environment: &Environment) -> Result<Config, 
     let (kinds, mut narrowing) = picked(given.selection, given.activity, given.prompted)?;
     by_turns(&mut narrowing, given.turned, kinds)?;
     let format: Format = given.output.format.into();
+    if format == Format::Lines {
+        return Err(Failure::LinesForRecords);
+    }
     let written = time_format(given.output.time_format, format)?;
     let picked_fields = fields(given.output.fields, &STATS_KEYS)?;
     let keys = grouping_keys(given.by, given.sort)?;

@@ -154,6 +154,20 @@ pub enum Failure {
     /// own around the records.
     #[error("--lang needs --format md or html, as json and jsonl write the records alone")]
     LangNeedsWords,
+    /// `--fields` names a key `--format lines` does not write before a line.
+    #[error(
+        "--format lines writes only timestamp, session, project, type, turn, or tool before each line, not {name:?}"
+    )]
+    LinesField {
+        /// The key named.
+        name: String,
+    },
+    /// `--format lines` is given to a command other than `records`.
+    #[error("--format lines is for records; use jsonl, json, md, or html")]
+    LinesForRecords,
+    /// `--format lines` is given without a pattern whose lines to write.
+    #[error("--format lines needs --grep or --igrep with a pattern that does not start with !")]
+    LinesNeedGrep,
     /// The history root cannot be listed.
     #[error("list projects: {0}")]
     ListProjects(#[source] io::Error),
@@ -359,6 +373,9 @@ impl Failure {
             | Self::GrepModeNeedsGrep
             | Self::KindValue { kinds: _, types: _ }
             | Self::LangNeedsWords
+            | Self::LinesField { name: _ }
+            | Self::LinesForRecords
+            | Self::LinesNeedGrep
             | Self::MaskValues {
                 given: _,
                 reason: _,

@@ -14,7 +14,7 @@ fn a_value_a_flag_does_not_take_lists_those_it_takes_on_the_same_line() -> TestR
         ),
         (
             &["records", "--format", "text"][..],
-            "ccdig: invalid value 'text' for '--format <FORMAT>': use html, json, jsonl, or md\n",
+            "ccdig: invalid value 'text' for '--format <FORMAT>': use html, json, jsonl, lines, or md\n",
         ),
         (
             &["sessions", "--sort", "newest"][..],

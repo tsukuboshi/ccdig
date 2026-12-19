@@ -2,7 +2,10 @@
 //! that read the history at least once, in a command of some example, so a
 //! reader can follow them all from examples.
 
-use crate::cli::args::history_flags;
+use core::error::Error;
+
+use super::History;
+use crate::cli::args::{format_names, history_flags};
 use crate::testing::{TestResult, check_eq};
 
 /// Each README and the heading of its use cases, kept in the binary so no
@@ -96,6 +99,72 @@ fn the_use_case_code_leaves_the_comments_out() -> TestResult {
         &use_case_code(readme, "Use cases")?,
         &"ccdig records --since 1\n".to_owned(),
         "code",
+    )?;
+    Ok(())
+}
+
+/// The example commands the help of ccdig and of each command that reads
+/// the history shows, each with the lines a `\\` at its end goes on to,
+/// joined.
+fn help_examples() -> Result<String, Box<dyn Error>> {
+    let history = History::new("root")?;
+    let mut code = String::new();
+    for command in ["records", "sessions", "stats", "digest", ""] {
+        let args: Vec<&str> = [command, "--help"]
+            .into_iter()
+            .filter(|arg| !arg.is_empty())
+            .collect();
+        let mut goes_on = false;
+        for line in history.run(&args).out.lines() {
+            if goes_on || line.trim_start().starts_with("ccdig ") {
+                code.push_str(line);
+                code.push('\n');
+                goes_on = line.ends_with('\\');
+            }
+        }
+    }
+    Ok(code)
+}
+
+#[test]
+fn the_use_cases_show_every_format_but_the_default_and_the_help_the_new_ones() -> TestResult {
+    let formats: Vec<String> = format_names()
+        .into_iter()
+        .filter(|name| name != "jsonl")
+        .collect();
+    for (name, readme, heading) in READMES {
+        let code = use_case_code(readme, heading)?;
+        let missing: Vec<&String> = formats
+            .iter()
+            .filter(|format| !shows(&code, &format!("--format {format}")))
+            .collect();
+        check_eq(
+            &missing,
+            &Vec::new(),
+            &format!("formats the use cases of {name} miss"),
+        )?;
+    }
+    // The help shows the values added since the use cases were checked.
+    let help = help_examples()?;
+    check_eq(&shows(&help, "--format lines"), &true, &help)?;
+    Ok(())
+}
+
+#[test]
+fn the_use_cases_and_the_help_count_the_same_lines_with_uniq() -> TestResult {
+    for (name, readme, heading) in READMES {
+        let code = use_case_code(readme, heading)?;
+        check_eq(
+            &code.contains("--format lines --fields type | sort | uniq -c"),
+            &true,
+            name,
+        )?;
+    }
+    let help = help_examples()?;
+    check_eq(
+        &help.contains("--format lines --fields type | sort | uniq -c"),
+        &true,
+        &help,
     )?;
     Ok(())
 }

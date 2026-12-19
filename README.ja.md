@@ -152,6 +152,14 @@ ccdig records --session '!current' --type prompt,reply,call --igrep deploy \
 # 収まらなかった件数を stderr に出す
 ccdig records --session b799 --type prompt,reply --final true --max-chars 20000
 
+# "deploy" に触れた行を 1 行ずつ並べ、たくさんの一致をざっと見る
+# --format lines: 一致した行を、時刻・セッション・種類の後に 1 行ずつ出す
+ccdig records --type prompt,reply,call --igrep deploy --format lines
+
+# 同じ一致行を件数付きでまとめる
+# --fields type: 各行の前を種類だけにして、uniq -c で同じ行を数える
+ccdig records --type prompt,reply,call,result --igrep deploy --format lines --fields type | sort | uniq -c | sort -rn
+
 # src/main.rs を変えた呼び出しを、セッションと時刻とツールだけで出す
 ccdig records --touched src/main.rs --fields session,timestamp,tool
 

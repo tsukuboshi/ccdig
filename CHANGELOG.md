@@ -12,6 +12,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 - `sessions` writes `session_title`, the session's last title, as
   `records` names it, or `null` without one. The schema is now 26.
+- `records --format lines` writes one line per line `--grep` or `--igrep`
+  matched, after its time, the first 8 characters of its session, and its
+  type, tab by tab; `--fields` picks those columns from `timestamp`,
+  `session`, `project`, `type`, `turn`, and `tool`.
 
 ### Changed
 

@@ -156,6 +156,14 @@ ccdig records --session '!current' --type prompt,reply,call --igrep deploy \
 # many did not fit
 ccdig records --session b799 --type prompt,reply --final true --max-chars 20000
 
+# Every line that mentions "deploy", one line each, to scan many matches
+# --format lines: each matched line after its time, session, and type
+ccdig records --type prompt,reply,call --igrep deploy --format lines
+
+# The same matched lines put together, each with how many times it came
+# --fields type: only the type before each line, so uniq -c counts the lines
+ccdig records --type prompt,reply,call,result --igrep deploy --format lines --fields type | sort | uniq -c | sort -rn
+
 # The calls that changed src/main.rs, with the session, time, and tool
 ccdig records --touched src/main.rs --fields session,timestamp,tool
 

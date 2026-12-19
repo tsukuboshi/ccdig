@@ -21,6 +21,7 @@ mod index;
 mod keys;
 mod kinds;
 mod lang;
+mod lines;
 mod max_chars;
 mod mentions;
 mod notes;
@@ -1648,7 +1649,7 @@ fn help_lists_the_commands_and_the_flags_by_use() -> TestResult {
         &sessions,
     )?;
     check_eq(
-        &records.contains("[possible values: html, json, jsonl, md]"),
+        &records.contains("[possible values: html, json, jsonl, lines, md]"),
         &true,
         "format values",
     )?;

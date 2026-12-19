@@ -16,6 +16,7 @@ use crate::redact::Counts;
 use crate::render::digest::digest;
 use crate::render::html::{self, Masking};
 use crate::render::json::{self, Fields, Run, document, lines, version};
+use crate::render::lines::lines as render_lines;
 use crate::render::markdown;
 use crate::stats::{Grouping, columns, tally};
 use crate::when::Stamp;
@@ -81,13 +82,20 @@ pub fn execute(config: Config) -> Result<Printed, Failure> {
             )
         }
         Config::Records {
+            columns,
             cuts,
             fields,
             format,
             kinds,
             max_chars,
             shared,
-        } => records(cuts, &fields, format, (kinds, max_chars), &shared),
+        } => records(
+            cuts,
+            (&fields, &columns),
+            format,
+            (kinds, max_chars),
+            &shared,
+        ),
         Config::Sessions {
             fields,
             format,
@@ -243,7 +251,7 @@ fn stats(
 /// `cuts`, and writes the parts `fields` keeps in `format`.
 fn records(
     cuts: Cuts,
-    fields: &Fields,
+    (fields, columns): (&Fields, &[&str]),
     format: Format,
     (kinds, max_chars): (Types, Option<usize>),
     shared: &Shared,
@@ -267,28 +275,32 @@ fn records(
         corpus.records.truncate(fit);
         rest
     });
-    let out = write(
-        format,
-        fields,
-        &corpus.records,
-        &shared.run,
-        Writers {
-            html: |records: &[_]| {
-                let masked = records.iter().map(Record::masked);
-                html::records(
-                    records,
-                    &shared.zone,
-                    fields,
-                    shared.lang,
-                    &masking(shared, masked),
-                    omitted,
-                )
+    let out = if format == Format::Lines {
+        render_lines(&corpus.records, columns)?
+    } else {
+        write(
+            format,
+            fields,
+            &corpus.records,
+            &shared.run,
+            Writers {
+                html: |records: &[_]| {
+                    let masked = records.iter().map(Record::masked);
+                    html::records(
+                        records,
+                        &shared.zone,
+                        fields,
+                        shared.lang,
+                        &masking(shared, masked),
+                        omitted,
+                    )
+                },
+                markdown: |records: &[_]| {
+                    markdown::records(records, &shared.zone, fields, shared.lang, omitted)
+                },
             },
-            markdown: |records: &[_]| {
-                markdown::records(records, &shared.zone, fields, shared.lang, omitted)
-            },
-        },
-    )?;
+        )?
+    };
     let mut done = printed(
         shared,
         out,
@@ -701,7 +713,8 @@ where
     match format {
         Format::Html => (writers.html)(records),
         Format::Json => document(FILTER_VERSION, VERSION, run, records, fields),
-        Format::Jsonl => lines(records, fields),
+        // Only `records` takes lines, which it writes itself.
+        Format::Jsonl | Format::Lines => lines(records, fields),
         Format::Markdown => (writers.markdown)(records),
     }
 }

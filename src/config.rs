@@ -28,6 +28,8 @@ pub enum Config {
     },
     /// `records`.
     Records {
+        /// With `--format lines`, the keys to write before each line.
+        columns: Vec<&'static str>,
         /// How many characters to keep of each text.
         cuts: Cuts,
         /// The keys to write.
@@ -83,6 +85,8 @@ pub enum Format {
     Json,
     /// One JSON object per line.
     Jsonl,
+    /// For `records`, one line per line a search matched.
+    Lines,
     /// Markdown for reading.
     Markdown,
 }

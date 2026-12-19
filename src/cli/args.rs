@@ -351,6 +351,10 @@ pub enum Command {
                       \x20 ccdig records --type prompt,reply,call --igrep deploy --around-records 2 --format md\n\
                       or the lines around it in each record with --around-lines, as in\n\
                       \x20 ccdig records --type call --tool Bash --igrep error --around-lines 3 --format md\n\
+                      or each matched line alone, after its time, session, and type, with\n\
+                      \x20 ccdig records --type prompt,reply,call --igrep deploy --format lines\n\
+                      and the same matched lines put together, each with how many times it came, with\n\
+                      \x20 ccdig records --type prompt,reply,call,result --igrep deploy --format lines --fields type | sort | uniq -c | sort -rn\n\
                       --around-records and --around-turns list only the records the other filters\n\
                       keep, of the types --type picks and the kinds --kind keeps, so a plan turned\n\
                       down shows with the prompts around it, as in\n\
@@ -1018,6 +1022,10 @@ pub enum Format {
     Json,
     /// One JSON object per line.
     Jsonl,
+    /// For records, one line per line --grep or --igrep matched, after its
+    /// time, session, and type, tab by tab; a record matched only across
+    /// lines writes none.
+    Lines,
     /// Markdown for reading.
     #[value(name = "md")]
     Markdown,
@@ -1125,7 +1133,8 @@ pub struct Output {
     )]
     pub fields: Vec<String>,
     /// Output format: JSON Lines by default, on a terminal and in a pipe
-    /// alike; md to read; html for one page to pass on.
+    /// alike; md to read; html for one page to pass on; and for records,
+    /// lines, one line per line a search matched.
     #[arg(
         long,
         default_value = "jsonl",
@@ -1222,6 +1231,7 @@ impl From<Format> for config::Format {
             Format::Html => Self::Html,
             Format::Json => Self::Json,
             Format::Jsonl => Self::Jsonl,
+            Format::Lines => Self::Lines,
             Format::Markdown => Self::Markdown,
         }
     }
@@ -1432,6 +1442,16 @@ fn top() -> ClapCommand {
         "help" | "version" => arg,
         _ => arg.hide(true),
     })
+}
+
+/// The values `--format` of `records` takes, in order.
+#[cfg(test)]
+pub fn format_names() -> Vec<String> {
+    Format::value_variants()
+        .iter()
+        .filter_map(ValueEnum::to_possible_value)
+        .map(|value| value.get_name().to_owned())
+        .collect()
 }
 
 /// The long flags the help of `command` shows, as `--name`, sorted.
