@@ -795,7 +795,8 @@ pub struct Common {
         display_order = 54
     )]
     pub forbid: Vec<String>,
-    /// Print at most this many records, or with stats, groups.
+    /// Print at most this many records, or with stats, groups; records and
+    /// sessions say on stderr how many more there were.
     #[arg(long, value_name = "N", help_heading = "Output", display_order = 61)]
     pub limit: Option<usize>,
     /// The language of the headings, labels, and notes that md, html, and

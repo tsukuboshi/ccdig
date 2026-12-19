@@ -24,6 +24,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - A search of `records` that lists the session ccdig runs in says so on
   stderr and how to leave it out with `--session '!current'`, as
   `sessions` does.
+- `records` and `sessions` say on stderr how many records or sessions
+  `--limit` left out, as in
+  `ccdig: --limit 40 left out the next 12 records; raise it to list them`.
 
 ## [0.1.3] - 2026-12-12
 

@@ -46,6 +46,15 @@ pub struct Printed {
     pub warnings: Vec<String>,
 }
 
+/// How many records and sessions `--limit` left out.
+#[derive(Clone, Copy, Debug, Default)]
+struct LeftOut {
+    /// The records.
+    records: usize,
+    /// The sessions.
+    sessions: usize,
+}
+
 /// How a subcommand writes its records in the formats a person reads.
 struct Writers<H, M> {
     /// The page.
@@ -62,7 +71,7 @@ struct Writers<H, M> {
 pub fn execute(config: Config) -> Result<Printed, Failure> {
     match config {
         Config::Digest { limits, shared } => {
-            let corpus = gather(&shared, SessionSort::Time, Prompts::with_replies)?;
+            let (corpus, _) = gather(&shared, SessionSort::Time, Prompts::with_replies)?;
             printed(
                 &shared,
                 digest(&corpus.records, &shared.zone, limits, shared.lang)?,
@@ -114,7 +123,7 @@ fn sessions(
     shared: &Shared,
     sort: SessionSort,
 ) -> Result<Printed, Failure> {
-    let corpus = gather(shared, sort, Prompts::default)?;
+    let (corpus, left_out) = gather(shared, sort, Prompts::default)?;
     let matches = shared.reading.mentions.is_some();
     let out = write(
         format,
@@ -150,6 +159,8 @@ fn sessions(
         matches,
         corpus.sessions.iter().map(|session| session.id.as_str()),
     ));
+    done.notes
+        .extend(limit_left_out(shared.limit, left_out.sessions, "session"));
     Ok(done)
 }
 
@@ -179,7 +190,7 @@ fn stats(
 ) -> Result<Printed, Failure> {
     // Turns are numbered only when a filter reads them.
     let numbered = shared.query.final_reply.is_some() || !shared.query.turns.is_empty();
-    let corpus = gather(shared, SessionSort::Time, || {
+    let (corpus, _) = gather(shared, SessionSort::Time, || {
         Records::counting_empty_thinking(kinds, grouping.durations, numbered)
     })?;
     let groups = tally(&corpus.records, grouping, &shared.zone)?;
@@ -223,7 +234,8 @@ fn records(
     (kinds, max_chars): (Types, Option<usize>),
     shared: &Shared,
 ) -> Result<Printed, Failure> {
-    let mut corpus = gather(shared, SessionSort::Time, || Records::with_results(kinds))?;
+    let (mut corpus, left_out) =
+        gather(shared, SessionSort::Time, || Records::with_results(kinds))?;
     let elsewhere = corpus.elsewhere;
     for record in &mut corpus.records {
         // Before the cut, which would leave the JSON unreadable.
@@ -267,6 +279,8 @@ fn records(
         corpus.warnings,
         corpus.records.iter().map(Record::masked),
     )?;
+    done.notes
+        .extend(limit_left_out(shared.limit, left_out.records, "record"));
     if let Some(max) = max_chars.filter(|_| omitted > 0) {
         let next = if omitted == 1 {
             "record".to_owned()
@@ -348,12 +362,13 @@ fn calls_also_match(calls: usize) -> Option<String> {
 
 /// Reads every transcript into records of the kind `new_picker` picks, with
 /// the sessions in the order `sort` asks for, keeping at most `--limit` of
-/// them, with their times in the zone the day range was read in.
+/// them, with their times in the zone the day range was read in, and how
+/// many `--limit` left out.
 fn gather<P, F>(
     shared: &Shared,
     sort: SessionSort,
     new_picker: F,
-) -> Result<Corpus<P::Record>, Failure>
+) -> Result<(Corpus<P::Record>, LeftOut), Failure>
 where
     P: Pick,
     F: Fn() -> P,
@@ -377,10 +392,12 @@ where
             (Reverse(of_type), Reverse(total))
         });
     }
+    let mut left_out = LeftOut::default();
     if let Some(limit) = shared.limit {
-        corpus
-            .records
-            .truncate(limit_end(&corpus.records, limit, shared.reading.around));
+        let end = limit_end(&corpus.records, limit, shared.reading.around);
+        left_out.records = corpus.records.len().saturating_sub(end);
+        corpus.records.truncate(end);
+        left_out.sessions = corpus.sessions.len().saturating_sub(limit);
         corpus.sessions.truncate(limit);
     }
     // Sorting and joining compared instants; only the offset written, and
@@ -401,7 +418,19 @@ where
             first.timestamp = shown(first.timestamp);
         }
     }
-    Ok(corpus)
+    Ok((corpus, left_out))
+}
+
+/// The note that `--limit`, given as `limit`, left out the next `count`
+/// records or sessions, `what` in the singular; `None` when it left out
+/// none.
+fn limit_left_out(limit: Option<usize>, count: usize, what: &str) -> Option<String> {
+    let given = limit.filter(|_| count > 0)?;
+    Some(if count == 1 {
+        format!("ccdig: --limit {given} left out the next {what}; raise it to list it")
+    } else {
+        format!("ccdig: --limit {given} left out the next {count} {what}s; raise it to list them")
+    })
 }
 
 /// How many of `records` `--limit` keeps: those up to the `limit`-th that

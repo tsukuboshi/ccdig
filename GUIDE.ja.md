@@ -513,7 +513,9 @@ ccdig digest --kind text --since 2026-11-16 --session '!current'
 
 `--limit N` は先頭 N 件のレコードを出します。`--around-records` か `--around-turns` を付けたときは、
 一致したレコードを N 件数え、最後に一致したレコードの後ろの文脈も残します。
-`stats` では先頭 N グループを残します。
+`stats` では先頭 N グループを残します。`records` と `sessions` は、残さなかった
+ものがあると、その件数を標準エラーに書きます。例:
+`ccdig: --limit 40 left out the next 12 records; raise it to list them`。
 `--format` はコマンドごとに違います。「コマンド」の節を参照してください。
 
 `records`・`sessions`・`stats` は `--fields` も受け付けます。JSON と JSON Lines

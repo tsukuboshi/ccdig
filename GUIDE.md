@@ -538,7 +538,9 @@ masked; the Masking section lists the rules.
 
 `--limit N` prints the first N records. With `--around-records` or `--around-turns`, it counts the
 records that matched and keeps the context after the last of them. With
-`stats`, it keeps the first N groups.
+`stats`, it keeps the first N groups. When it leaves some out, `records`
+and `sessions` say on stderr how many, as in
+`ccdig: --limit 40 left out the next 12 records; raise it to list them`.
 `--format` belongs to each command; see Commands.
 
 `records`, `sessions`, and `stats` take `--fields` too: in JSON and JSON

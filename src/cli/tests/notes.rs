@@ -63,3 +63,48 @@ fn a_records_search_that_finds_the_session_ccdig_runs_in_says_how_to_leave_it_ou
     }
     Ok(())
 }
+
+#[test]
+fn limit_says_how_many_records_and_sessions_it_left_out() -> TestResult {
+    let history = History::new("root")?;
+    let total = history
+        .run_week(&["records", "--type", "prompt"])
+        .out
+        .lines()
+        .count();
+    let sessions = history.run_week(&["sessions"]).out.lines().count();
+    let all_but_one = total.saturating_sub(1).to_string();
+    // (command, --limit, the note)
+    for (command, limit, want) in [
+        (
+            "records",
+            "1",
+            format!(
+                "ccdig: --limit 1 left out the next {} records; raise it to list them\n",
+                total.saturating_sub(1)
+            ),
+        ),
+        (
+            "records",
+            all_but_one.as_str(),
+            format!("ccdig: --limit {all_but_one} left out the next record; raise it to list it\n"),
+        ),
+        ("records", "1000", String::new()),
+        (
+            "sessions",
+            "0",
+            format!(
+                "ccdig: --limit 0 left out the next {sessions} sessions; raise it to list them\n"
+            ),
+        ),
+    ] {
+        let mut args = vec![command, "--limit", limit];
+        if command == "records" {
+            args.extend(["--type", "prompt"]);
+        }
+        let ran = history.run_week(&args);
+        check_eq(&ran.code, &0, &ran.err)?;
+        check_eq(&ran.err, &want, &args.join(" "))?;
+    }
+    Ok(())
+}
