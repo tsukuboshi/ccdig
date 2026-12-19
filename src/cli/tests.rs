@@ -14,6 +14,7 @@ mod elsewhere;
 mod exit;
 mod fields;
 mod forbid;
+mod help;
 mod hints;
 mod html;
 mod index;

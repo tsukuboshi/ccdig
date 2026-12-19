@@ -40,6 +40,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - The help of `records`, `sessions`, and `stats` starts with an index
   of every flag by the heading it is shown under, so `--help | head`
   names them all.
+- The help of `--grep` says that a tool call matches by its input alone,
+  and the text of a tool result only with `--type result`.
 
 ## [0.1.3] - 2026-12-12
 

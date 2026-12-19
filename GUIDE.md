@@ -509,7 +509,10 @@ of a repeatable flag on both sides add up.
   a value. With only values that start with `!`, every transcript is read.
 - `--grep` searches the text as it will be printed: after masking, so a
   secret cannot be found by its value. It reads the prompt or reply text,
-  a call's input as compact JSON, or a result's text.
+  a call's input as compact JSON, or a result's text. A call matches by its
+  input alone, not by the result it carries, so a search of the output of
+  a command needs `--type result`, as in
+  `ccdig records --type result --tool Bash --igrep 'permission denied'`.
 
 ### Input
 

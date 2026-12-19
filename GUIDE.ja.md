@@ -482,7 +482,9 @@ ccdig digest --kind text --since 2026-11-16 --session '!current'
 - `--grep` は、出力されるときのテキスト、つまりマスク後のテキストを
   検索します。そのため、秘密情報をその値で探し当てることはできません。
   対象は、依頼文や返答のテキスト、呼び出しの入力を詰めた JSON、結果の
-  テキストです。
+  テキストです。呼び出しは入力だけで照合し、持っている結果では照合しないので、
+  コマンドの出力を探すときは `--type result` が要ります。例:
+  `ccdig records --type result --tool Bash --igrep 'permission denied'`。
 
 ### 入力
 
