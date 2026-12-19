@@ -319,6 +319,16 @@ pub enum Command {
     /// they were written.
     #[command(
         display_order = 1,
+        long_about = "List prompts, replies, tool calls, and tool results in the order they were written.\n\
+                      \n\
+                      Flags by heading:\n\
+                      \x20 Records: --type, --around-records, --around-turns, --around-lines\n\
+                      \x20 Filters: --since, --until, --tz, --project, --session, --branch, --grep, --grep-mode, --igrep,\n\
+                      \x20   --tool, --status, --denial, --skill, --kind, --final, --superseded, --touched, --turn\n\
+                      \x20 Input: --root, --subagents, --on-skip\n\
+                      \x20 Masking: --mask, --mask-values, --no-mask, --mask-report, --reveal-masked, --forbid\n\
+                      \x20 Output: --format, --limit, --time-format, --message-chars, --no-preview, --tool-chars,\n\
+                      \x20   --fields, --max-chars, --lang",
         after_help = "Without --type or a flag for some types, such as --tool or --kind, a search\n\
                       reads prompts and replies; add the tool calls with --type prompt,reply,call.\n\
                       Such a search says on stderr how many tool calls and results match too.\n\
@@ -423,6 +433,15 @@ pub enum Command {
     /// List sessions that have at least one selected prompt.
     #[command(
         display_order = 2,
+        long_about = "List sessions that have at least one selected prompt.\n\
+                      \n\
+                      Flags by heading:\n\
+                      \x20 Filters: --since, --until, --started-since, --tz, --project, --started-until, --session,\n\
+                      \x20   --branch, --grep, --grep-mode, --igrep, --touched-tool, --touched\n\
+                      \x20 Input: --root, --subagents, --on-skip\n\
+                      \x20 Masking: --mask, --mask-values, --no-mask, --mask-report, --reveal-masked, --forbid\n\
+                      \x20 Output: --format, --limit, --time-format, --fields, --keep-pastes, --sort, --lang\n\
+                      \x20 Records: --type",
         after_help = "--grep and --igrep search the prompts and replies, and count the matches\n\
                       of each session; search the tool calls and results too with --type, and\n\
                       the sub-agents with --subagents, as in\n\
@@ -542,6 +561,16 @@ pub enum Command {
     /// --by names.
     #[command(
         display_order = 3,
+        long_about = "Count the records that records would list, grouped by the keys --by names.\n\
+                      \n\
+                      Flags by heading:\n\
+                      \x20 Groups: --by, --min-count\n\
+                      \x20 Records: --type\n\
+                      \x20 Filters: --since, --until, --tz, --project, --session, --branch, --grep, --grep-mode, --igrep,\n\
+                      \x20   --tool, --status, --denial, --skill, --kind, --final, --superseded, --touched, --turn\n\
+                      \x20 Input: --root, --subagents, --on-skip\n\
+                      \x20 Masking: --mask, --mask-values, --no-mask, --mask-report, --reveal-masked, --forbid\n\
+                      \x20 Output: --format, --limit, --time-format, --fields, --sort, --lang",
         after_help = "Without --by, all the records are one line, of count 0 when there are none.\n\
                       --type and the filters pick the records as records does: prompts\n\
                       and replies by default.\n\
@@ -1387,6 +1416,20 @@ fn top() -> ClapCommand {
         "help" | "version" => arg,
         _ => arg.hide(true),
     })
+}
+
+/// The long flags the help of `command` shows, as `--name`, sorted.
+#[cfg(test)]
+pub fn command_flags(command: &str) -> Vec<String> {
+    let mut flags: Vec<String> = Cli::command()
+        .get_subcommands()
+        .filter(|sub| sub.get_name() == command)
+        .flat_map(ClapCommand::get_arguments)
+        .filter(|arg| !arg.is_hide_set())
+        .filter_map(|arg| arg.get_long().map(|long| format!("--{long}")))
+        .collect();
+    flags.sort();
+    flags
 }
 
 /// The long flags the commands that read the history show in their help,

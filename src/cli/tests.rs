@@ -16,6 +16,7 @@ mod fields;
 mod forbid;
 mod hints;
 mod html;
+mod index;
 mod keys;
 mod kinds;
 mod lang;

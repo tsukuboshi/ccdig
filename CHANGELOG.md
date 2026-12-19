@@ -37,6 +37,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - The top help has two more recipes: a search for a word with the lines
   around each match, and a search of the commands run before, in past
   sessions.
+- The help of `records`, `sessions`, and `stats` starts with an index
+  of every flag by the heading it is shown under, so `--help | head`
+  names them all.
 
 ## [0.1.3] - 2026-12-12
 

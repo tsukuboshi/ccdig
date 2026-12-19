@@ -15,7 +15,10 @@ it and to see what it is for, read [README.md](README.md) first.
 | `digest` | A size-capped Markdown digest of the prompts | `--kind`, `--superseded`, `--message-chars`, `--max-session-chars` |
 | `version` | The installed version | `--format` |
 
-Every command also takes the options under Shared options.
+Every command also takes the options under Shared options. The help of
+`records`, `sessions`, and `stats` starts with an index of every option by
+the heading it is told under, so `ccdig records --help | head -20` names
+them all.
 
 ### records
 
