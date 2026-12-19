@@ -138,11 +138,6 @@ fn sessions(
             },
         },
     )?;
-    let found_current = matches
-        && shared
-            .current
-            .as_ref()
-            .is_some_and(|id| corpus.sessions.iter().any(|session| session.id == *id));
     let mut done = printed(
         shared,
         out,
@@ -150,13 +145,27 @@ fn sessions(
         corpus.warnings,
         corpus.sessions.iter().map(|session| session.masked.clone()),
     )?;
-    if found_current {
-        done.notes.push(
-            "ccdig: the session ccdig runs in matches too; leave it out with --session '!current'"
-                .to_owned(),
-        );
-    }
+    done.notes.extend(current_found(
+        shared,
+        matches,
+        corpus.sessions.iter().map(|session| session.id.as_str()),
+    ));
     Ok(done)
+}
+
+/// The note that a search, when `searched`, found the session ccdig runs
+/// in, among the sessions of `listed`, and how to leave it out; `None`
+/// when it did not, and outside Claude Code.
+fn current_found<'id>(
+    shared: &Shared,
+    searched: bool,
+    mut listed: impl Iterator<Item = &'id str>,
+) -> Option<String> {
+    let current = shared.current.as_deref()?;
+    (searched && listed.any(|id| id == current)).then(|| {
+        "ccdig: the session ccdig runs in matches too; leave it out with --session '!current'"
+            .to_owned()
+    })
 }
 
 /// Runs `stats`: counts the records of `kinds` in the groups `grouping`
@@ -268,6 +277,14 @@ fn records(
             "ccdig: --max-chars {max} left out the next {next}; raise it, or narrow the records with --turn or --limit"
         ));
     }
+    done.notes.extend(current_found(
+        shared,
+        !shared.query.grep.include.is_empty(),
+        corpus
+            .records
+            .iter()
+            .map(|record| record.head().session_id.as_str()),
+    ));
     done.notes.extend(calls_also_match(elsewhere));
     if fields.keeps("result") {
         let carried = corpus

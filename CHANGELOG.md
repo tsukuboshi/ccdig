@@ -21,6 +21,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   a fixed set of values.
 - `records --fields time` names the key it stands for:
   `--fields: "time" is not a key; use "timestamp"`.
+- A search of `records` that lists the session ccdig runs in says so on
+  stderr and how to leave it out with `--session '!current'`, as
+  `sessions` does.
 
 ## [0.1.3] - 2026-12-12
 

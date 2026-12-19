@@ -493,7 +493,9 @@ of a repeatable flag on both sides add up.
 - `--session current` is the session Claude Code runs ccdig in, read from
   `CLAUDE_CODE_SESSION_ID`, so `--session '!current'` leaves out the
   session that is doing the search. Outside Claude Code, `current` is an
-  error.
+  error. A search of `records` or `sessions` that lists the session ccdig
+  runs in says so on stderr, as `sessions` does, unless `--session` names
+  `current`.
 - Give the whole ID to pick one session, as an ID that starts another
   matches it too. Claude Code names each transcript after its session, so
   `--session` opens only the transcripts whose name starts with a value

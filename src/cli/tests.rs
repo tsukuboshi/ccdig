@@ -21,6 +21,7 @@ mod kinds;
 mod lang;
 mod max_chars;
 mod mentions;
+mod notes;
 mod overview;
 mod plans;
 mod properties;

@@ -466,7 +466,9 @@ ccdig digest --kind text --since 2026-11-16 --session '!current'
 - `--session current` は、Claude Code が ccdig を実行しているセッションを
   指し、`CLAUDE_CODE_SESSION_ID` から読みます。`--session '!current'` で、
   検索している当のセッションを除けます。Claude Code の外では `current` は
-  エラーになります。
+  エラーになります。`records` と `sessions` の検索が実行中のセッションを
+  出すときは、`sessions` の節のとおり標準エラーにそう書きます。
+  `--session` で `current` を指定したときは書きません。
 - 1 つのセッションに絞るときは ID 全体を渡してください。ID が別の ID の
   先頭と同じなら、そちらにも一致します。Claude Code は transcript を
   セッションの ID で名付けるので、`--session` は名前が値で始まる
