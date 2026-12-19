@@ -671,7 +671,7 @@ have the same keys from `type` to `turn`, and end with `redacted`,
 | Type | Keys in between |
 | --- | --- |
 | `reply`, `thinking` | `text`, `final`, `model`, `skill`, `subagent`, `subagent_type`, `subagent_description`, `parent_tool_use_id`, `usage` |
-| `call` | `tool`, `input`, `plan_missing`, `tool_use_id`, `result`, `result_at`, `duration_ms`, `skill`, `subagent`, `subagent_type`, `subagent_description`, `parent_tool_use_id`, `usage` |
+| `call` | `tool`, `input`, `plan_missing`, `plan_source`, `tool_use_id`, `result`, `result_at`, `duration_ms`, `skill`, `subagent`, `subagent_type`, `subagent_description`, `parent_tool_use_id`, `usage` |
 | `result` | `tool`, `input`, `tool_use_id`, `status`, `denial`, `text`, `subagent`, `subagent_type`, `subagent_description`, `parent_tool_use_id` |
 | `summary` | `text` |
 
@@ -886,7 +886,10 @@ the first four `Prompt`, an `answer` `Answer`, and a `plan` `Plan`.
   then held is not known. Without one, the call has `plan_missing: true`
   and `input` stays as it was; the other calls of `ExitPlanMode` have
   `plan_missing: false`, and the calls of the other tools
-  `plan_missing: null`. The plan of a
+  `plan_missing: null`. `plan_source` says where the plan in `input`
+  comes from: `input` when Claude Code wrote it there, `file` when it was
+  taken from the plan file, and `null` when the plan is missing and for
+  the other tools. The plan of a
   prompt of kind `plan` comes from the same input. Read the plans with:
 
   ```sh

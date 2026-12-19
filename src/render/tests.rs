@@ -798,6 +798,7 @@ fn the_new_kinds_as_json_lines_and_markdown() -> TestResult {
     let call = ToolCall {
         model: String::new(),
         plan_missing: None,
+        plan_source: None,
         usage: None,
         masked: Counts::default(),
         head: blog_head("2026-10-13T01:25:00Z")?,
@@ -937,6 +938,7 @@ fn call_at(
     Ok(ToolCall {
         model: String::new(),
         plan_missing: None,
+        plan_source: None,
         usage: None,
         masked: Counts::default(),
         head: Head {

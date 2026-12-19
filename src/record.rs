@@ -37,7 +37,7 @@ pub const FIRST_MATCH_CHARS: usize = 200;
 
 /// The keys a line of `records` can have, in the order the kinds write
 /// them, for `--fields`.
-pub const RECORD_KEYS: [&str; 42] = [
+pub const RECORD_KEYS: [&str; 43] = [
     "type",
     "agent",
     "agent_version",
@@ -53,6 +53,7 @@ pub const RECORD_KEYS: [&str; 42] = [
     "tool",
     "input",
     "plan_missing",
+    "plan_source",
     "tool_use_id",
     "result",
     "result_at",
@@ -842,6 +843,11 @@ pub struct ToolCall {
     /// transcript holds it, and `false` when the input has the plan;
     /// `None`, written as `null`, for the other tools.
     pub plan_missing: Option<bool>,
+    /// For `ExitPlanMode`: where the plan in `input` comes from, `input`
+    /// when Claude Code wrote it there, or `file` when it was taken from
+    /// the plan file written before the call; `None`, written as `null`,
+    /// when the plan is missing, and for the other tools.
+    pub plan_source: Option<&'static str>,
     /// The call's ID, which its result refers to.
     pub tool_use_id: String,
     /// What the call came to, as its result in the same file says, masked;

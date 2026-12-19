@@ -640,7 +640,7 @@ Markdown と HTML は人が読むための時刻を書くので、`--time-format
 | 種類 | 間に入るキー |
 | --- | --- |
 | `reply`, `thinking` | `text`, `final`, `model`, `skill`, `subagent`, `subagent_type`, `subagent_description`, `parent_tool_use_id`, `usage` |
-| `call` | `tool`, `input`, `plan_missing`, `tool_use_id`, `result`, `result_at`, `duration_ms`, `skill`, `subagent`, `subagent_type`, `subagent_description`, `parent_tool_use_id`, `usage` |
+| `call` | `tool`, `input`, `plan_missing`, `plan_source`, `tool_use_id`, `result`, `result_at`, `duration_ms`, `skill`, `subagent`, `subagent_type`, `subagent_description`, `parent_tool_use_id`, `usage` |
 | `result` | `tool`, `input`, `tool_use_id`, `status`, `denial`, `text`, `subagent`, `subagent_type`, `subagent_description`, `parent_tool_use_id` |
 | `summary` | `text` |
 
@@ -840,7 +840,9 @@ Markdown と HTML の見出しは、最初の 4 つが `Prompt`、`answer` が `
   中身が分からないので補いません。補えなかった呼び出しは
   `plan_missing: true` を持ち、`input` は元のままです。`ExitPlanMode` の
   ほかの呼び出しは `plan_missing: false`、ほかのツールの呼び出しは
-  `plan_missing: null` です。種類が `plan` の依頼文の計画も、
+  `plan_missing: null` です。`plan_source` は `input` の計画の出どころで、
+  Claude Code が入力に書いたものなら `input`、プランファイルから補ったものなら
+  `file`、計画が無いときとほかのツールでは `null` です。種類が `plan` の依頼文の計画も、
   同じ入力から取ります。計画は次のように読めます。
 
   ```sh

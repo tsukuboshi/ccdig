@@ -19,6 +19,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - `records` and `sessions` write `project_name`, the project directory's
   name without the home directory Claude Code wrote at its start, as
   `blog` for `-Users-alice-blog`.
+- A call of `ExitPlanMode` writes `plan_source`, `input` when its plan
+  was in its input and `file` when it was taken from the plan file
+  written before it.
 
 ### Changed
 

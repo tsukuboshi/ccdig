@@ -372,10 +372,11 @@ pub enum Command {
                       \x20 ccdig records --type call --tool Edit | jq -r '.input.file_path'\n\
                       \x20 ccdig records --type call --tool Bash | jq -r '.input.command'\n\
                       A call of ExitPlanMode whose input Claude Code wrote without the plan takes\n\
-                      it from the plan file written before it, or has plan_missing: true.\n\
+                      it from the plan file written before it, with plan_source: file, or has\n\
+                      plan_missing: true.\n\
                       Keys for --fields: type, agent, agent_version, session, session_title,\n\
                       session_title_then, project, project_name, cwd, branch, timestamp, turn, tool, input,\n\
-                      plan_missing, tool_use_id, result, result_at, duration_ms, status, denial, text,\n\
+                      plan_missing, plan_source, tool_use_id, result, result_at, duration_ms, status, denial, text,\n\
                       kind, slash_command, questions, plan, approved, bash_output, permission_mode, superseded,\n\
                       final, model, skill, subagent, subagent_type, subagent_description,\n\
                       parent_tool_use_id, usage, redacted, source, matched, matches."

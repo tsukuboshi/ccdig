@@ -295,6 +295,10 @@ pub struct ToolUse {
     pub input: Value,
     /// The tool's name, such as `Bash`.
     pub name: String,
+    /// For `ExitPlanMode`: whether the plan in the input was taken from a
+    /// plan file written before the call, as Claude Code wrote the input
+    /// without it.
+    pub plan_from_file: bool,
     /// For `ExitPlanMode`: whether Claude Code wrote the input without the
     /// plan and no plan file written before it in the transcript holds it.
     pub plan_missing: bool,
@@ -544,6 +548,7 @@ fn tool_use(fields: &Map<String, Value>) -> Block {
         input: fields.get("input").cloned().unwrap_or(Value::Null),
         name: name.to_owned(),
         plan_missing: false,
+        plan_from_file: false,
     })
 }
 

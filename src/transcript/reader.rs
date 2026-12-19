@@ -236,6 +236,7 @@ impl PlanFiles {
             input.insert("plan".to_owned(), Value::from(plan.as_str()));
             input.insert("planFilePath".to_owned(), Value::from(file.as_str()));
         }
+        call.plan_from_file = true;
     }
 
     /// Notes the plan files the calls on `entry` write or edit, and the

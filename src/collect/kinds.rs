@@ -949,6 +949,8 @@ impl Pick for Tools {
                     tool: call.name.clone(),
                     input,
                     plan_missing: (call.name == PLAN).then_some(call.plan_missing),
+                    plan_source: (call.name == PLAN && !call.plan_missing)
+                        .then_some(if call.plan_from_file { "file" } else { "input" }),
                     tool_use_id: call.id.clone(),
                     result: None,
                     result_timestamp: None,
