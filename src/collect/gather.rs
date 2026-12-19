@@ -124,7 +124,13 @@ where
         let head = first.head();
         let last_kept = last.head().timestamp;
         models_masked.merge(&commits_masked);
-        let masked = printed(first, first_match.as_ref(), (&titles, &models_masked));
+        let mut masked = printed(first, first_match.as_ref(), (&titles, &models_masked));
+        // `session_title` writes the last title once more.
+        if let Some(last_title) = titles.last()
+            && last_title.0 == head.session_title
+        {
+            masked.merge(&last_title.1);
+        }
         // `printed` counted the path with the first record.
         let shown_file = mask.meta(&session.file.path.to_string_lossy(), &mut Counts::default());
         let (resume, resume_unavailable) = resume(&head.session_id, &session.cwd, mask, &mut dirs);
@@ -134,6 +140,7 @@ where
             corpus.sessions.push(Session {
                 agent: AGENT,
                 id: head.session_id.clone(),
+                last_title: head.session_title.clone(),
                 titles: titles.into_iter().map(|(title, _, _)| title).collect(),
                 project: head.project.clone(),
                 cwd: head.cwd.clone(),

@@ -147,6 +147,7 @@ fn sample_session() -> Result<Session, String> {
         masked: Counts::default(),
         agent: AGENT,
         id: BLOG_SESSION.to_owned(),
+        last_title: "Weekly report | draft".to_owned(),
         titles: vec!["Weekly report | draft".to_owned()],
         project: "-Users-alice-blog".to_owned(),
         cwd: "/Users/alice/blog".to_owned(),

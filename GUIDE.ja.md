@@ -291,6 +291,7 @@ Claude Code は多くの思考ブロックで署名だけを残し、本文を�
 | --- | --- |
 | `agent` | `claude-code` |
 | `session` | セッション ID |
+| `session_title` | 最後のタイトル。`records` と同じ名前で、無ければ `null` |
 | `session_titles` | セッションに付いたすべてのタイトル。変わるたびに 1 つずつ順に並べるので、長いセッションの話題の移り変わりが分かる。無ければ `[]`。再開や分岐で作られたコピーは、コピーしたレコードと一緒に引き継いだタイトルを除き、自分のタイトルが無ければ引き継いだうちの最後の 1 つを残す。`records` と `stats --by session` は最後のタイトルを `session_title` として書く |
 | `project` | プロジェクトのディレクトリ名 |
 | `cwd`, `branch` | 選ばれた最初の依頼文のもの。その行に記録が無ければ `null` |
@@ -430,7 +431,7 @@ ccdig digest --kind text --since 2026-11-16 --session '!current'
 この 2 つの意味は「JSON の包み」の節にあります。
 
 ```json
-{"version":"0.1.3","schema_version":25,"filter_version":"strict-v6"}
+{"version":"0.1.3","schema_version":26,"filter_version":"strict-v6"}
 ```
 
 ## 共通オプション
@@ -521,7 +522,8 @@ ccdig digest --kind text --since 2026-11-16 --session '!current'
 JSON Lines で、同じセッションのどのレコードにも繰り返し入るキーを省き、
 `sessions --fields '!usage'` はトークン数を省きます。Markdown と HTML は
 これらのキーをレコードごとには書かないので、読むときに `--fields` は要りません。コマンドが書かない
-キーを指定するとエラーです。Markdown と HTML でも、各見出しの種類は常に出し、
+キーを指定するとエラーです。別の名前のキーのつもりで打った名前には、
+`--fields: "time" is not a key; use "timestamp"` のように、そのキーを示します。Markdown と HTML でも、各見出しの種類は常に出し、
 `records` の `usage` のように Markdown に出ないキーは
 指定しても何も変わりません。`--fields '!session_title'` や
 `--fields text` のように `session_title` を残さない `--fields` は、
@@ -864,7 +866,7 @@ Markdown と HTML の見出しは、最初の 4 つが `Prompt`、`answer` が `
 `--format json` は、レコードをバージョンと実行時のフラグで包みます。
 
 ```json
-{"schema_version":25,"filter_version":"strict-v6","version":"0.1.3",
+{"schema_version":26,"filter_version":"strict-v6","version":"0.1.3",
  "run":{"since":"2026-10-05","until":"2026-10-11","tz":"Asia/Tokyo",
         "mask":["email","user"],"mask_values":["repo","person"],
         "no_mask":false},

@@ -26,6 +26,7 @@ mod plans;
 mod properties;
 mod responses;
 mod resume;
+mod session_title;
 mod shell;
 mod started;
 mod stats;
@@ -1198,7 +1199,7 @@ fn version_and_help() -> TestResult {
     check_eq(
         &json.out,
         &format!(
-            "{{\"version\":\"{VERSION}\",\"schema_version\":25,\"filter_version\":\"strict-v6\"}}\n"
+            "{{\"version\":\"{VERSION}\",\"schema_version\":26,\"filter_version\":\"strict-v6\"}}\n"
         ),
         "version --format json",
     )?;
@@ -3019,7 +3020,7 @@ fn the_json_envelope_records_how_the_output_was_made() -> TestResult {
     )?;
     check_eq(
         &document.get("schema_version"),
-        &Some(&serde_json::json!(25_i32)),
+        &Some(&serde_json::json!(26_i32)),
         "schema",
     )?;
     check_eq(

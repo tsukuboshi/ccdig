@@ -252,7 +252,12 @@ fn session_titles_lists_every_title_once_each_time_it_changes() -> TestResult {
         ])),
         &session.to_string(),
     )?;
-    check_eq(&session.get("session_title"), &None, &session.to_string())?;
+    // The last title, as the records name it.
+    check_eq(
+        &session.get("session_title"),
+        &Some(&serde_json::json!("Plan the move")),
+        &session.to_string(),
+    )?;
     Ok(())
 }
 

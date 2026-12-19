@@ -31,6 +31,10 @@ use regex::Regex;
 /// to point from the old name to the new one.
 const RENAMED_KEYS: [(&str, &str); 1] = [("title", "session_title")];
 
+/// The names a user may type for a key that has another, each with the
+/// key, for `--fields` to point from the one to the other.
+const ALIASED_KEYS: [(&str, &str); 1] = [("time", "timestamp")];
+
 /// The shared flags with the environment's defaults filled in, and what
 /// they ask to be looked up.
 struct Flags {
@@ -788,6 +792,15 @@ fn fields(names: Vec<String>, known: &[&str]) -> Result<Fields, Failure> {
         {
             return Err(Failure::RenamedField {
                 now,
+                name: unknown.clone(),
+            });
+        }
+        if let Some(&(_, key)) = ALIASED_KEYS
+            .iter()
+            .find(|&&(alias, key)| alias == unknown && known.contains(&key))
+        {
+            return Err(Failure::AliasedField {
+                key,
                 name: unknown.clone(),
             });
         }

@@ -8,12 +8,19 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- `sessions` writes `session_title`, the session's last title, as
+  `records` names it, or `null` without one. The schema is now 26.
+
 ### Changed
 
 - A value a flag does not take, such as `--type tool_call`, is reported
   on one line with the values the flag takes: `--type`, `--format`,
   `--sort`, `--by`, `--status`, `--grep-mode`, and the others that take
   a fixed set of values.
+- `records --fields time` names the key it stands for:
+  `--fields: "time" is not a key; use "timestamp"`.
 
 ## [0.1.3] - 2026-12-12
 

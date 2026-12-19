@@ -49,3 +49,29 @@ fn a_value_a_flag_does_not_take_lists_those_it_takes_on_the_same_line() -> TestR
     )?;
     Ok(())
 }
+
+#[test]
+fn a_key_named_for_another_names_the_key_it_stands_for() -> TestResult {
+    let history = History::new("root")?;
+    for args in [
+        &["records", "--fields", "time,text"][..],
+        &["records", "--fields", "!time"][..],
+    ] {
+        let ran = history.run(args);
+        check_eq(&ran.code, &2, &args.join(" "))?;
+        check_eq(
+            ran.err.as_str(),
+            "ccdig: --fields: \"time\" is not a key; use \"timestamp\"\n",
+            &args.join(" "),
+        )?;
+    }
+    let sessions = history.run(&["sessions", "--fields", "time"]);
+    check_eq(
+        &sessions
+            .err
+            .starts_with("ccdig: --fields: unknown key \"time\": use "),
+        &true,
+        &sessions.err,
+    )?;
+    Ok(())
+}

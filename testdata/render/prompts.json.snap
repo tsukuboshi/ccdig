@@ -2,7 +2,7 @@
 source: src/testing.rs
 ---
 {
-  "schema_version": 25,
+  "schema_version": 26,
   "filter_version": "strict-v3",
   "version": "0.1.0",
   "run": {

@@ -5,6 +5,15 @@ use std::io;
 /// An error that stops a command. The message is printed after `ccdig: `.
 #[derive(Debug, thiserror::Error)]
 pub enum Failure {
+    /// `--fields` names a key by another name a user may type for it, as
+    /// `time` for `timestamp`.
+    #[error("--fields: {name:?} is not a key; use {key:?}")]
+    AliasedField {
+        /// The key it stands for.
+        key: &'static str,
+        /// The name given.
+        name: String,
+    },
     /// A value of `--session` is the start of more than one session ID.
     #[error(
         "--session {prefix} names more than one session: {}; give more of the ID",
@@ -320,7 +329,8 @@ impl Failure {
     )]
     pub const fn is_usage(&self) -> bool {
         match *self {
-            Self::AmbiguousSession { ids: _, prefix: _ }
+            Self::AliasedField { key: _, name: _ }
+            | Self::AmbiguousSession { ids: _, prefix: _ }
             | Self::AroundNeedsGrep { flag: _ }
             | Self::AroundRecordsWithTurns
             | Self::ByGrepNeedsGrep

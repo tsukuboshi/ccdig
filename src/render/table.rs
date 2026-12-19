@@ -111,8 +111,12 @@ pub fn sessions<'records>(
     let shown: Vec<_> = SESSION_COLUMNS
         .into_iter()
         .filter(|column| {
-            fields.keeps(column.key)
-                && (!column.named || fields.names(column.key))
+            // The Title column shows the last title too.
+            let named = |key: &str| {
+                fields.names(key) || (key == "session_titles" && fields.names("session_title"))
+            };
+            (fields.keeps(column.key) || named(column.key))
+                && (!column.named || named(column.key))
                 && (matches
                     || !matches!(
                         column.key,

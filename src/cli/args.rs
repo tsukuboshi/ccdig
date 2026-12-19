@@ -442,7 +442,7 @@ pub enum Command {
                       \x20 ccdig sessions --started-since 2026-11-16 --format md\n\
                       In Markdown and HTML, a table shows only the columns of the keys --fields names, as in\n\
                       \x20 ccdig sessions --igrep deploy --fields session,match_counts,first_match,session_titles --format md\n\
-                      Keys for --fields: agent, session, session_titles, project, cwd, branch,\n\
+                      Keys for --fields: agent, session, session_title, session_titles, project, cwd, branch,\n\
                       file, modified_at, started_at, ended_at, prompt_count, first_prompt, match_counts,\n\
                       first_match, read_match_command, usage, models, commits, resume_command, resume_unavailable."
     )]

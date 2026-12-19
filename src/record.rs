@@ -82,9 +82,10 @@ pub const RECORD_KEYS: [&str; 41] = [
 ];
 
 /// The keys of a line of `sessions`, in order, for `--fields`.
-pub const SESSION_KEYS: [&str; 20] = [
+pub const SESSION_KEYS: [&str; 21] = [
     "agent",
     "session",
+    "session_title",
     "session_titles",
     "project",
     "cwd",
@@ -481,6 +482,10 @@ pub struct Session {
     /// The session ID, written as `session`, the name `--session` uses.
     #[serde(rename = "session")]
     pub id: String,
+    /// The session's last title, masked, as its records' `session_title`
+    /// says it, or empty, written as `null`.
+    #[serde(rename = "session_title", serialize_with = "null_if_empty")]
+    pub last_title: String,
     /// Every title the session had, masked, each once each time it
     /// changed, in order; empty when it had none.
     #[serde(rename = "session_titles")]

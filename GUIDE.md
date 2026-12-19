@@ -313,7 +313,8 @@ A record has these keys, in this order:
 | --- | --- |
 | `agent` | `claude-code` |
 | `session` | The session ID |
-| `session_titles` | Every title the session had, each once each time it changed, in order, so the topics of a long session show; `[]` without one. A resumed or forked copy leaves out the titles that came with the records it copied, keeping the last of them when it has none of its own. `records` and `stats --by session` write the last one as `session_title` |
+| `session_title` | The last title, as `records` names it, or `null` without one |
+| `session_titles` | Every title the session had, each once each time it changed, in order, so the topics of a long session show; `[]` without one. A resumed or forked copy leaves out the titles that came with the records it copied, keeping the last of them when it has none of its own. `records` and `stats --by session` write the last one as `session_title` too |
 | `project` | The project directory's name |
 | `cwd`, `branch` | Those of the first selected prompt, `null` when its line does not say them |
 | `file` | The transcript file |
@@ -457,7 +458,7 @@ prints the version together with `schema_version` and `filter_version`, describe
 JSON envelope:
 
 ```json
-{"version":"0.1.3","schema_version":25,"filter_version":"strict-v6"}
+{"version":"0.1.3","schema_version":26,"filter_version":"strict-v6"}
 ```
 
 ## Shared options
@@ -546,7 +547,8 @@ with the filters, so
 `--fields '!agent,!session_title,!project,!cwd,!branch'` drops the keys
 every record of a session repeats in JSON and JSON Lines, and
 `sessions --fields '!usage'` drops the tokens. Markdown and HTML write
-none of those keys in each record, so reading them needs no `--fields`. A key the command does not write is an error. In Markdown and
+none of those keys in each record, so reading them needs no `--fields`. A key the command does not write is an error, and one typed for a key of
+another name names that one, as `--fields: "time" is not a key; use "timestamp"`. In Markdown and
 HTML, the type in each heading always shows, and a key it does
 not show, such as `usage` of `records`, changes nothing. A `--fields`
 without `session_title`, as `--fields '!session_title'` or
@@ -906,7 +908,7 @@ the first four `Prompt`, an `answer` `Answer`, and a `plan` `Plan`.
 run:
 
 ```json
-{"schema_version":25,"filter_version":"strict-v6","version":"0.1.3",
+{"schema_version":26,"filter_version":"strict-v6","version":"0.1.3",
  "run":{"since":"2026-10-05","until":"2026-10-11","tz":"Asia/Tokyo",
         "mask":["email","user"],"mask_values":["repo","person"],
         "no_mask":false},
