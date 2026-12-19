@@ -1323,14 +1323,20 @@ fn the_top_help_leads_with_recipes_and_names_the_flags_to_read_prompts() -> Test
         "  ccdig records --session <id> --turn 76 --type reply --message-chars 301-1500\n",
         "  # Pick up another session: what was asked and what each turn came to\n",
         "  ccdig records --session <id> --type prompt,reply --final true --superseded false --format md\n",
+        "  # Find a word, with the lines around each match\n",
+        "  ccdig records --igrep <word> --around-lines 2 --format md\n",
+        "  # Find the commands run before, in past sessions\n",
+        "  ccdig records --session '!current' --type call --tool Bash --igrep <word>\n",
         "Examples:\n",
     ];
     for args in [&[][..], &["--help"][..], &["-h"][..]] {
         let out = history.run(args).out;
         check_eq(&in_order(&out, &recipes), &true, &out)?;
-        // An agent reads the help with `| head -40`.
-        let head = out.lines().take(40).collect::<Vec<_>>().join("\n");
+        // An agent reads the help with `| head -45`.
+        let head = out.lines().take(45).collect::<Vec<_>>().join("\n");
         for part in [
+            "--igrep <word> --around-lines 2",
+            "--type call --tool Bash --igrep <word>",
             "  ccdig records --session <id> --turn 76 --type reply --message-chars 301-1500",
             "  ccdig records --session <id> --type prompt,reply --final true --superseded false --format md",
             "--superseded false keeps the last of a prompt sent again",

@@ -34,6 +34,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - The help of `records --message-chars` says that it cuts the plan a
   prompt approved or turned down too, and a line on stderr says how many
   plans it cut.
+- The top help has two more recipes: a search for a word with the lines
+  around each match, and a search of the commands run before, in past
+  sessions.
 
 ## [0.1.3] - 2026-12-12
 

@@ -50,6 +50,10 @@ const KIND_FLAGS: [&str; 2] = ["--kind", "--kinds"];
                   \x20 ccdig records --session <id> --turn 76 --type reply --message-chars 301-1500\n\
                   \x20 # Pick up another session: what was asked and what each turn came to\n\
                   \x20 ccdig records --session <id> --type prompt,reply --final true --superseded false --format md\n\
+                  \x20 # Find a word, with the lines around each match\n\
+                  \x20 ccdig records --igrep <word> --around-lines 2 --format md\n\
+                  \x20 # Find the commands run before, in past sessions\n\
+                  \x20 ccdig records --session '!current' --type call --tool Bash --igrep <word>\n\
                   \n\
                   Examples:\n\
                   \x20 # Search past sessions\n\
