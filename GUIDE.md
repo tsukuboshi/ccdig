@@ -975,9 +975,12 @@ lines, or a search matched it and not its call, which then shows as
 context. `--limit` counts a result shown under its call, as JSON lists
 it, so Markdown and HTML can show fewer records than the limit. A tool's output that is a JSON object or array is indented, with
 its escapes such as `\u65e5` decoded; JSON and JSON Lines keep it as the
-tool wrote it. A sub-agent's record names the sub-agent at the
-end of its own heading too, as in ``### 2026-10-13 10:25:01 JST - Tool call -
-`agent-1` ``, so it stands apart from the session's own records. The
+tool wrote it. Each record's heading ends with the first 8 characters of
+its session ID, so one heading read alone, as by `grep`, says which
+session it is of; `--fields '!session'` leaves it out, and HTML does not
+write it. A sub-agent's record names the sub-agent at the
+end of its own heading too, before the session, as in ``### 2026-10-13 10:25:01 JST - Tool call -
+`agent-1` - `aaaaaaaa` ``, so it stands apart from the session's own records. The
 heading of a sub-agent's transcript also says its type and, on one line,
 its description, as in ``- Subagent type: `Explore` ``.
 

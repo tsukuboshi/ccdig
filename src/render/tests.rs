@@ -475,8 +475,8 @@ fn markdown_record_headings_tell_apart_records_within_a_minute() -> TestResult {
         0,
     )?;
     for heading in [
-        "### 2026-10-13 10:00:05 JST - Prompt\n",
-        "### 2026-10-13 10:00:40 JST - Prompt\n",
+        "### 2026-10-13 10:00:05 JST - Prompt - `11111111`\n",
+        "### 2026-10-13 10:00:40 JST - Prompt - `11111111`\n",
     ] {
         check_eq(&out.contains(heading), &true, heading)?;
     }

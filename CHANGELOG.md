@@ -58,6 +58,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   started in a worktree of the project, and how to find both by a part of
   their name, and the help of `sessions` shows how to find the session
   that wrote a file with `--touched` and `--subagents`.
+- The heading of each record of Markdown ends with the first 8
+  characters of its session ID, which `--fields '!session'` leaves out.
 
 ## [0.1.3] - 2026-12-12
 

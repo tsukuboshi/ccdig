@@ -157,7 +157,7 @@ fn sessions_and_the_digest_count_the_answers_as_prompts() -> TestResult {
             "md",
         ])
         .out;
-    check_eq(&md.matches(" - Answer\n").count(), &2, &md)?;
+    check_eq(&md.matches(" - Answer - `rrrr`\n").count(), &2, &md)?;
     check_eq(&md.matches(" - Plan").count(), &3, &md)?;
     check_eq(&md.matches(" - Rejection").count(), &0, &md)?;
     Ok(())
@@ -673,7 +673,7 @@ fn a_plan_shows_as_approve_or_reject_under_a_plan_heading() -> TestResult {
     let md = history
         .run(&["records", "--session", "xxxx", "--format", "md"])
         .out;
-    check_eq(&md.matches(" - Plan\n").count(), &2, &md)?;
+    check_eq(&md.matches(" - Plan - `xxxx`\n").count(), &2, &md)?;
     check_eq(
         &md.matches("- Proceed with this plan?\n  - [x] Approve\n  - [ ] Reject\n")
             .count(),
@@ -704,8 +704,8 @@ fn a_plan_shows_as_approve_or_reject_under_a_plan_heading() -> TestResult {
         .out;
     check_eq(
         &(
-            commented.matches(" - Plan\n").count(),
-            commented.matches(" - Prompt\n").count(),
+            commented.matches(" - Plan - `jjjj`\n").count(),
+            commented.matches(" - Prompt - `jjjj`\n").count(),
             commented.matches(" - Rejection").count(),
         ),
         &(2, 1, 0),

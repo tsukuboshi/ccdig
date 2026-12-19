@@ -134,8 +134,9 @@ fn fact_line(fact: &Fact<'_>, lang: Lang) -> String {
 }
 
 /// The heading of `item`, with its time in `zone`, its turn, and its label,
-/// marked when it is context, and followed by its sub-agent, as a reader
-/// searching the records may see this heading alone.
+/// marked when it is context, and followed by its sub-agent and the start
+/// of its session ID, as a reader searching the records may see this
+/// heading alone.
 fn item_heading(item: &view::Item<'_>, zone: &TimeZone, lang: Lang) -> Result<String, Failure> {
     let mut parts = Vec::new();
     if let Some(stamp) = item.stamp {
@@ -154,6 +155,9 @@ fn item_heading(item: &view::Item<'_>, zone: &TimeZone, lang: Lang) -> Result<St
     }
     if let Some(name) = item.subagent {
         out.extend([" - ", &code_span(name)]);
+    }
+    if let Some(id) = item.session {
+        out.extend([" - ", &code_span(id)]);
     }
     Ok(out)
 }

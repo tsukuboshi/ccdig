@@ -123,7 +123,7 @@ fn markdown_html_and_the_digest_show_a_command_as_a_prompt() -> TestResult {
     let md = history
         .run(&["records", "--session", "ssss", "--format", "md"])
         .out;
-    check_eq(&md.matches(" - Prompt\n").count(), &4, &md)?;
+    check_eq(&md.matches(" - Prompt - `ssss`\n").count(), &4, &md)?;
     check_eq(
         &md.contains(
             "```text\n!git push\n```\n\n- Output\n\n```text\nTo origin\n * main -> main\nwarning: <slow>\n```\n",

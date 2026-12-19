@@ -10,7 +10,7 @@ source: src/testing.rs
 - Project: `-Users-alice-blog`
 - Session: `wwww`
 
-### 2026-10-15 09:00:10 JST - Tool call
+### 2026-10-15 09:00:10 JST - Tool call - `wwww`
 
 - Tool: `Write`
 

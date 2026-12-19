@@ -10,9 +10,9 @@ source: src/testing.rs
 - Project: `-Users-alice-blog`
 - Session: `11111111-1111-4111-8111-111111111111`
 
-### 2026-10-13 10:23:00 JST - turn 1 - Prompt
+### 2026-10-13 10:23:00 JST - turn 1 - Prompt - `11111111`
 
-### 2026-10-13 10:23:00 JST - turn 1 - Answer
+### 2026-10-13 10:23:00 JST - turn 1 - Answer - `11111111`
 
 - \# A?
   - [x] a
@@ -42,7 +42,7 @@ source: src/testing.rs
     words
     ```
 
-### 2026-10-13 10:23:00 JST - turn 1 - Plan
+### 2026-10-13 10:23:00 JST - turn 1 - Plan - `11111111`
 
 - Proceed with this plan?
   - [x] Approve
@@ -57,15 +57,15 @@ source: src/testing.rs
 - keep <b> as is
 ```
 
-### 2026-10-13 10:23:00 JST - turn 1 - Prompt
+### 2026-10-13 10:23:00 JST - turn 1 - Prompt - `11111111`
 
-### 2026-10-13 10:23:00 JST - turn 1 - Answer
+### 2026-10-13 10:23:00 JST - turn 1 - Answer - `11111111`
 
-### 2026-10-13 10:24:00 JST - Thinking
+### 2026-10-13 10:24:00 JST - Thinking - `11111111`
 
-### 2026-10-13 10:24:01 JST - Reply (context)
+### 2026-10-13 10:24:01 JST - Reply (context) - `11111111`
 
-### 2026-10-13 10:24:02 JST - Reply
+### 2026-10-13 10:24:02 JST - Reply - `11111111`
 
 - Line 1 (`hit`)
 
@@ -80,7 +80,7 @@ before
 second hit
 ```
 
-### 2026-10-13 10:25:00 JST - turn 2 - Tool call
+### 2026-10-13 10:25:00 JST - turn 2 - Tool call - `11111111`
 
 - Tool: `Bash`
 
@@ -104,7 +104,7 @@ a.txt
 b.txt
 ```
 
-### 2026-10-13 10:25:00 JST - turn 2 - Tool call
+### 2026-10-13 10:25:00 JST - turn 2 - Tool call - `11111111`
 
 - Tool: `ExitPlanMode`
 - `input.plan`
@@ -117,7 +117,7 @@ two
 - Result: error
 - Denial: `user-rejected`
 
-### 2026-10-13 10:25:01 JST - turn 2 - Tool result
+### 2026-10-13 10:25:01 JST - turn 2 - Tool result - `11111111`
 
 - Tool: `ExitPlanMode`
 - Error: yes
@@ -128,7 +128,7 @@ two
 The user said no.
 ```
 
-### 2026-10-13 10:25:00 JST - turn 2 - Tool call (context)
+### 2026-10-13 10:25:00 JST - turn 2 - Tool call (context) - `11111111`
 
 - Tool: `Bash`
 
@@ -140,12 +140,12 @@ The user said no.
 
 - Result: error
 
-### 2026-10-13 10:25:01 JST - turn 2 - Tool result
+### 2026-10-13 10:25:01 JST - turn 2 - Tool result - `11111111`
 
 - Tool: `Bash`
 - Error: yes
 
-### 2026-10-13 10:25:00 JST - turn 2 - Tool call
+### 2026-10-13 10:25:00 JST - turn 2 - Tool call - `11111111`
 
 - Tool: `Bash`
 - `input.command` lines 1-2 (`git`)
@@ -157,7 +157,7 @@ git commit
 
 - Result: (none)
 
-### 2026-10-13 10:26:00 JST - Summary
+### 2026-10-13 10:26:00 JST - Summary - `11111111`
 
 ## Weekly report draft
 
@@ -166,4 +166,4 @@ git commit
 - Subagent: `agent-7`
 - Subagent type: `Explore`
 
-### 2026-10-13 10:25:30 JST - Reply - `agent-7`
+### 2026-10-13 10:25:30 JST - Reply - `agent-7` - `11111111`

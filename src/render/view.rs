@@ -20,6 +20,9 @@ use crate::text::{cut_short, marked_parts, one_line};
 use crate::when::Stamp;
 use alloc::borrow::Cow;
 
+/// How many characters of a session ID the heading of a record shows.
+const SESSION_CHARS: usize = 8;
+
 /// How many of the strings a search matched a run of lines names.
 const MATCHED_LISTED: usize = 5;
 
@@ -149,6 +152,9 @@ pub struct Item<'records> {
     /// keeps it and the prompt shows whole rather than as the lines a
     /// search matched, under its text; empty for the other records.
     pub plan: &'records str,
+    /// The first characters of the session ID, when `--fields` keeps
+    /// `session`, as one heading can be read alone.
+    pub session: Option<&'records str>,
     /// When the record was written.
     pub stamp: Option<Stamp>,
     /// The sub-agent the record comes from.
@@ -691,11 +697,22 @@ fn item<'records>(
                 ""
             },
         },
+        session: fields
+            .keeps("session")
+            .then(|| short_id(&head.session_id)),
         stamp: fields.keeps("timestamp").then_some(head.timestamp),
         subagent: subagent(turn, fields),
         turn: (head.turn > 0 && fields.keeps("turn")).then_some(head.turn),
         verdict: said.verdict,
     })
+}
+
+/// The first `SESSION_CHARS` characters of `id`.
+fn short_id(id: &str) -> &str {
+    id.char_indices()
+        .nth(SESSION_CHARS)
+        .and_then(|(end, _)| id.get(..end))
+        .unwrap_or(id)
 }
 
 /// What `prompt`, shown whole, says beyond its text, as `fields` keeps

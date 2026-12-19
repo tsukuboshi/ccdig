@@ -11,7 +11,7 @@ source: src/testing.rs
 - Session: `eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee`
 - Model: `claude-opus-5-5`
 
-### 2026-10-13 12:00:05 JST - turn 1 - Tool call
+### 2026-10-13 12:00:05 JST - turn 1 - Tool call - `eeeeeeee`
 
 - Tool: `Agent`
 
@@ -29,7 +29,7 @@ source: src/testing.rs
 In src/cart.rs.
 ```
 
-### 2026-10-13 12:01:05 JST - turn 1 - Reply (final)
+### 2026-10-13 12:01:05 JST - turn 1 - Reply (final) - `eeeeeeee`
 
 ```text
 The total is computed in src/cart.rs.
@@ -44,13 +44,13 @@ The total is computed in src/cart.rs.
 - Subagent type: `Explore`
 - Description: Find the cart total
 
-### 2026-10-13 12:00:10 JST - Reply - `agent-a1`
+### 2026-10-13 12:00:10 JST - Reply - `agent-a1` - `eeeeeeee`
 
 ```text
 Searching src.
 ```
 
-### 2026-10-13 12:00:10 JST - Tool call - `agent-a1`
+### 2026-10-13 12:00:10 JST - Tool call - `agent-a1` - `eeeeeeee`
 
 - Tool: `Agent`
 
@@ -68,7 +68,7 @@ Searching src.
 src/cart.rs
 ```
 
-### 2026-10-13 12:00:45 JST - Reply (final) - `agent-a1`
+### 2026-10-13 12:00:45 JST - Reply (final) - `agent-a1` - `eeeeeeee`
 
 ```text
 In src/cart.rs.
@@ -83,7 +83,7 @@ In src/cart.rs.
 - Subagent type: `general-purpose`
 - Description: Look in \*src\* and # lib
 
-### 2026-10-13 12:00:30 JST - Reply (final) - `agent-a2`
+### 2026-10-13 12:00:30 JST - Reply (final) - `agent-a2` - `eeeeeeee`
 
 ```text
 Found src/cart.rs.

@@ -244,7 +244,7 @@ fn fields_picks_what_markdown_shows_by_the_same_keys() -> TestResult {
         .run(&[&base[..], &["--fields", "!text,!turn"]].concat())
         .out;
     check_eq(
-        &no_text.contains("### 2026-10-13 10:00:01 JST - Prompt\n"),
+        &no_text.contains("### 2026-10-13 10:00:01 JST - Prompt - `aaaaaaaa`\n"),
         &true,
         &no_text,
     )?;

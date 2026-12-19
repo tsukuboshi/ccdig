@@ -296,7 +296,7 @@ fn results_in_markdown_carry_the_tool_and_the_status() -> TestResult {
         .out;
     check_eq(&out.starts_with("# Records\n"), &true, "heading")?;
     check_eq(
-        &out.contains(" - Tool result\n\n- Tool: `Bash`\n- Error: yes\n"),
+        &out.contains(" - Tool result - `dddddddd`\n\n- Tool: `Bash`\n- Error: yes\n"),
         &true,
         "failed call",
     )?;
@@ -632,9 +632,9 @@ fn markdown_shows_a_result_under_its_call_and_not_again() -> TestResult {
         &true,
         &ran.out,
     )?;
-    check_eq(&ran.out.matches(" - Tool call\n").count(), &2, &ran.out)?;
+    check_eq(&ran.out.matches(" - Tool call - `dddddddd`\n").count(), &2, &ran.out)?;
     // Only the result whose call is not in the file stands alone.
-    check_eq(&ran.out.matches(" - Tool result\n").count(), &1, &ran.out)?;
+    check_eq(&ran.out.matches(" - Tool result - `dddddddd`\n").count(), &1, &ran.out)?;
     check_eq(
         &ran.out
             .contains("- Records: 3 (call 2, result 1), 2 calls with their results\n"),
@@ -717,10 +717,10 @@ fn markdown_keeps_a_matched_result_whose_call_is_context() -> TestResult {
         &true,
         &ran.out,
     )?;
-    check_eq(&ran.out.matches(" - Tool result\n").count(), &1, &ran.out)?;
+    check_eq(&ran.out.matches(" - Tool result - `dddddddd`\n").count(), &1, &ran.out)?;
     check_eq(&ran.out.matches("cart is empty").count(), &1, &ran.out)?;
     check_eq(
-        &ran.out.contains(" - Tool call (context)\n"),
+        &ran.out.contains(" - Tool call (context) - `dddddddd`\n"),
         &true,
         &ran.out,
     )?;
@@ -840,12 +840,12 @@ fn every_record_names_the_turn_of_the_prompt_it_follows() -> TestResult {
         )
         .out;
     check_eq(
-        &md.contains("### 2026-10-15 09:00:08 JST - turn 2 - Reply (final)\n"),
+        &md.contains("### 2026-10-15 09:00:08 JST - turn 2 - Reply (final) - `nnnn`\n"),
         &true,
         &md,
     )?;
     check_eq(
-        &md.contains("### 2026-10-15 09:00:00 JST - Reply (final)\n"),
+        &md.contains("### 2026-10-15 09:00:00 JST - Reply (final) - `nnnn`\n"),
         &true,
         &md,
     )?;
@@ -1059,17 +1059,17 @@ fn markdown_marks_the_last_reply_of_a_turn_in_its_heading() -> TestResult {
     check_eq(
         &headings(&[]),
         &vec![
-            "### 2026-10-15 00:00:02 UTC - turn 1 - Reply".to_owned(),
-            "### 2026-10-15 00:00:05 UTC - turn 1 - Reply (final)".to_owned(),
-            "### 2026-10-15 00:00:07 UTC - turn 2 - Reply (final)".to_owned(),
+            "### 2026-10-15 00:00:02 UTC - turn 1 - Reply - `ffff`".to_owned(),
+            "### 2026-10-15 00:00:05 UTC - turn 1 - Reply (final) - `ffff`".to_owned(),
+            "### 2026-10-15 00:00:07 UTC - turn 2 - Reply (final) - `ffff`".to_owned(),
         ],
         "English",
     )?;
     check_eq(
         &headings(&["--lang", "ja", "--final", "true"]),
         &vec![
-            "### 2026-10-15 00:00:05 UTC - \u{30bf}\u{30fc}\u{30f3} 1 - \u{8fd4}\u{7b54} (\u{6700}\u{7d42})".to_owned(),
-            "### 2026-10-15 00:00:07 UTC - \u{30bf}\u{30fc}\u{30f3} 2 - \u{8fd4}\u{7b54} (\u{6700}\u{7d42})".to_owned(),
+            "### 2026-10-15 00:00:05 UTC - \u{30bf}\u{30fc}\u{30f3} 1 - \u{8fd4}\u{7b54} (\u{6700}\u{7d42}) - `ffff`".to_owned(),
+            "### 2026-10-15 00:00:07 UTC - \u{30bf}\u{30fc}\u{30f3} 2 - \u{8fd4}\u{7b54} (\u{6700}\u{7d42}) - `ffff`".to_owned(),
         ],
         "Japanese, the last replies alone",
     )?;
