@@ -376,8 +376,10 @@ pub enum Command {
         #[command(flatten)]
         turned: Turned,
         /// Keep this many characters of the text of each prompt, reply, and
-        /// summary, or with FROM-TO, those characters, counted from 1, to
-        /// read on where a cut left off [default: all of them].
+        /// summary, and of the plan a prompt approved or turned down, or with
+        /// FROM-TO, those characters, counted from 1, to read on where a cut
+        /// left off, saying on stderr how many plans it cut [default: all of
+        /// them].
         #[arg(
             long,
             value_name = "N|FROM-TO",

@@ -3,6 +3,8 @@
 
 use core::error::Error;
 
+use serde_json::json;
+
 use super::{History, environment, fixture_time};
 use crate::cli::environment::Environment;
 use crate::testing::{TestResult, check_eq};
@@ -105,6 +107,42 @@ fn limit_says_how_many_records_and_sessions_it_left_out() -> TestResult {
         let ran = history.run_week(&args);
         check_eq(&ran.code, &0, &ran.err)?;
         check_eq(&ran.err, &want, &args.join(" "))?;
+    }
+    Ok(())
+}
+
+/// A history with session `pppp`, whose plan of 26 characters the user
+/// turned down, after a prompt of 4.
+fn history_with_a_plan() -> Result<History, Box<dyn Error>> {
+    let history = History::new("root")?;
+    let rejected = "The user doesn't want to proceed with this tool use. The tool use was rejected (eg. if it was a file edit, the new_string was NOT written to the file). STOP what you are doing and wait for the user to tell you how to proceed.";
+    let lines = [
+        json!({"type": "user", "uuid": "p-1", "sessionId": "pppp", "timestamp": "2026-10-15T00:00:00Z", "message": {"role": "user", "content": "plan"}}),
+        json!({"type": "assistant", "uuid": "p-2", "sessionId": "pppp", "timestamp": "2026-10-15T00:00:10Z", "message": {"content": [{"type": "tool_use", "id": "t-p", "name": "ExitPlanMode", "input": {"plan": "abcdefghijklmnopqrstuvwxyz"}}]}}),
+        json!({"type": "user", "uuid": "p-3", "sessionId": "pppp", "timestamp": "2026-10-15T00:00:20Z", "toolDenialKind": "user-rejected", "message": {"role": "user", "content": [{"type": "tool_result", "tool_use_id": "t-p", "is_error": true, "content": rejected}]}}),
+    ]
+    .map(|line| line.to_string());
+    let refs: Vec<&str> = lines.iter().map(String::as_str).collect();
+    history.write("-Users-alice-blog/pppp.jsonl", fixture_time()?, &refs)?;
+    Ok(history)
+}
+
+#[test]
+fn message_chars_says_how_many_plans_it_cut() -> TestResult {
+    let history = history_with_a_plan()?;
+    let note = "ccdig: --message-chars cut the plan of 1 prompt too; read on with the range its cut names\n";
+    for (chars, want) in [("10", note), ("30", ""), ("11-20", note)] {
+        let ran = history.run_week(&[
+            "records",
+            "--session",
+            "pppp",
+            "--type",
+            "prompt",
+            "--message-chars",
+            chars,
+        ]);
+        check_eq(&ran.code, &0, &ran.err)?;
+        check_eq(ran.err.as_str(), want, chars)?;
     }
     Ok(())
 }

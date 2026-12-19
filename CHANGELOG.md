@@ -31,6 +31,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   match too, in the note on stderr that counted the tool calls, as in
   `2 tool calls and 1 result also match`, and the help of `--type` says
   that the text `Write` and `Edit` wrote is in a call's input.
+- The help of `records --message-chars` says that it cuts the plan a
+  prompt approved or turned down too, and a line on stderr says how many
+  plans it cut.
 
 ## [0.1.3] - 2026-12-12
 

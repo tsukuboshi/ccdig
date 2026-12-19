@@ -146,7 +146,7 @@ Claude Code は多くの思考ブロックで署名だけを残し、本文を�
 | --- | --- |
 | `--format` | `jsonl`（既定）は 1 行に 1 つの JSON オブジェクト、`json` は 1 つの文書、`md` は読むための Markdown、`html` は人に渡す 1 枚のページを書く |
 | `--max-chars N` | 本文の文字数の合計が N 以下に収まる間だけレコードを出す。数え方は `stats` の `chars` と同じで、`--message-chars` と `--tool-chars` の後の本文に、呼び出しが持つ結果も足す。超えるレコードから後は出さず（最初の 1 件で超えるか、収まるのが前後の文脈だけなら 0 件）、その件数を stderr と、Markdown と HTML では文書の末尾に 1 行出す |
-| `--message-chars N` | 依頼文・返答・要約の本文の先頭 N 文字を残し、`… (M more characters, next: N+1-2N)` を付ける。`--message-chars FROM-TO` は、`cut -c` と同じく 1 から数えて FROM から TO までの文字を `(K characters before) …` の後に残すので、切ったときに示された範囲で続きを読める |
+| `--message-chars N` | 依頼文・返答・要約の本文の先頭 N 文字を残し、`… (M more characters, next: N+1-2N)` を付ける。`--message-chars FROM-TO` は、`cut -c` と同じく 1 から数えて FROM から TO までの文字を `(K characters before) …` の後に残すので、切ったときに示された範囲で続きを読める。依頼文が承認または差し戻したプランも切り、切ったプランの数を stderr に 1 行出す |
 | `--tool-chars N` | ツールの入力にある文字列と、ツールの結果の出力（呼び出しが持つ結果も含む）に同じことをする。ファイル全体を書く `Write` で出力が埋まらずに済む。`FROM-TO` も取る。その場合、入力の文字列のうち TO - FROM + 1 文字以下のもの（ファイルのパスのように、その文字数で切ったときに切られなかったもの）はそのまま残す |
 | `--no-preview` | 質問への回答と、`AskUserQuestion` の呼び出しとその結果から、選んだ選択肢のプレビューを省き、ラベルとメモを残す |
 

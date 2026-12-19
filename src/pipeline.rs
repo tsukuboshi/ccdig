@@ -237,12 +237,15 @@ fn records(
     let (mut corpus, left_out) =
         gather(shared, SessionSort::Time, || Records::with_results(kinds))?;
     let elsewhere = corpus.elsewhere;
+    let mut plans_cut = 0_usize;
     for record in &mut corpus.records {
         // Before the cut, which would leave the JSON unreadable.
         if format.is_read() {
             shared.mask.indent_json(record);
         }
-        record.cut(cuts, shared.lang);
+        if record.cut(cuts, shared.lang) {
+            plans_cut = plans_cut.saturating_add(1);
+        }
     }
     let omitted = max_chars.map_or(0, |max| {
         let fit = fitting(&corpus.records, max, fields.keeps("result"));
@@ -299,6 +302,16 @@ fn records(
             .iter()
             .map(|record| record.head().session_id.as_str()),
     ));
+    done.notes.extend(match plans_cut {
+        0 => None,
+        1 => Some(
+            "ccdig: --message-chars cut the plan of 1 prompt too; read on with the range its cut names"
+                .to_owned(),
+        ),
+        _ => Some(format!(
+            "ccdig: --message-chars cut the plans of {plans_cut} prompts too; read on with the range each cut names"
+        )),
+    });
     done.notes.extend(also_match(&elsewhere));
     if fields.keeps("result") {
         let carried = corpus

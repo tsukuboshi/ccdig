@@ -1276,14 +1276,20 @@ impl Turn {
     /// what `cuts` keeps: a prompt's and its plan, a reply's, a summary's,
     /// or a thinking block's to `message`, and a tool's input and output,
     /// and what a shell command wrote, to
-    /// `tool`, with the notes of each cut in `lang`.
-    pub fn cut(&mut self, cuts: Cuts, lang: Lang) {
+    /// `tool`, with the notes of each cut in `lang`. Returns whether it
+    /// cut a prompt's plan.
+    pub fn cut(&mut self, cuts: Cuts, lang: Lang) -> bool {
         if cuts.without_previews {
             self.drop_previews();
         }
+        let mut plan_cut = false;
         if let Self::Prompt(ref mut prompt) = *self {
-            if let Some(span) = cuts.message {
-                prompt.plan = cut_span(&prompt.plan, span, lang);
+            if let Some(span) = cuts.message
+                && !prompt.plan.is_empty()
+            {
+                let kept = cut_span(&prompt.plan, span, lang);
+                plan_cut = kept != prompt.plan;
+                prompt.plan = kept;
             }
             if let Some(span) = cuts.tool {
                 prompt.output = cut_span(&prompt.output, span, lang);
@@ -1319,7 +1325,7 @@ impl Turn {
             ),
         };
         let Some(span) = given else {
-            return;
+            return plan_cut;
         };
         if let Some(text) = own_text {
             *text = cut_span(text, span, lang);
@@ -1332,6 +1338,7 @@ impl Turn {
             line.text = cut_text(&line.text, span.take, lang);
             line.spans = cut_spans(&line.spans, span.take);
         }
+        plan_cut
     }
 
     /// Leaves out the previews of the options a question offered: from an
