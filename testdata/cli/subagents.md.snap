@@ -11,7 +11,7 @@ source: src/testing.rs
 - Session: `eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee`
 - Model: `claude-opus-5-5`
 
-### 2026-10-13 12:00:05 JST - turn 1 - Tool call - `eeeeeeee`
+### 2026-10-13 12:00:05 JST - turn 1 - Tool call - `Agent` (ok) - `eeeeeeee`
 
 - Tool: `Agent`
 
@@ -50,7 +50,7 @@ The total is computed in src/cart.rs.
 Searching src.
 ```
 
-### 2026-10-13 12:00:10 JST - Tool call - `agent-a1` - `eeeeeeee`
+### 2026-10-13 12:00:10 JST - Tool call - `Agent` (ok) - `agent-a1` - `eeeeeeee`
 
 - Tool: `Agent`
 

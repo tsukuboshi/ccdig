@@ -153,6 +153,13 @@ fn item_heading(item: &view::Item<'_>, zone: &TimeZone, lang: Lang) -> Result<St
     if !item.matched {
         out.extend([" ", words::context(lang)]);
     }
+    if let Some((tool, failed)) = item.heading_tool {
+        let ended = failed.map(|found| format!("({})", words::ending(lang, Some(found))));
+        let named: Vec<String> = tool.map(code_span).into_iter().chain(ended).collect();
+        if !named.is_empty() {
+            out.extend([" - ", &named.join(" ")]);
+        }
+    }
     if let Some(name) = item.subagent {
         out.extend([" - ", &code_span(name)]);
     }

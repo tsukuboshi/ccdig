@@ -130,6 +130,10 @@ pub struct Item<'records> {
     /// plan the prompt answers, shown with the options in place of its
     /// text; empty for the other records.
     pub comment: &'records str,
+    /// For a call, its tool when `--fields` keeps `tool`, and whether the
+    /// tool reported a failure when the call carries its result and
+    /// `--fields` keeps `result`; `None` for the other records.
+    pub heading_tool: Option<(Option<&'records str>, Option<bool>)>,
     /// Whether it is the last reply of its turn, when `--fields` keeps
     /// `final`.
     pub is_final: bool,
@@ -682,6 +686,23 @@ fn item<'records>(
         .filter(|id| !id.is_empty()),
         is_final: matches!(*turn, Turn::Reply(ref reply) if reply.is_final == Some(true))
             && fields.keeps("final"),
+        heading_tool: match *turn {
+            Turn::Call(ref call) => Some((
+                fields
+                    .keeps("tool")
+                    .then_some(call.tool.as_str())
+                    .filter(|name| !name.is_empty()),
+                call.result
+                    .as_ref()
+                    .filter(|_| fields.keeps("result"))
+                    .map(|found| found.is_error),
+            )),
+            Turn::Prompt(_)
+            | Turn::Reply(_)
+            | Turn::Result(_)
+            | Turn::Summary(_)
+            | Turn::Thinking(_) => None,
+        },
         label: label(turn),
         matched: turn.matched(),
         comment: said.comment,
@@ -697,9 +718,7 @@ fn item<'records>(
                 ""
             },
         },
-        session: fields
-            .keeps("session")
-            .then(|| short_id(&head.session_id)),
+        session: fields.keeps("session").then(|| short_id(&head.session_id)),
         stamp: fields.keeps("timestamp").then_some(head.timestamp),
         subagent: subagent(turn, fields),
         turn: (head.turn > 0 && fields.keeps("turn")).then_some(head.turn),

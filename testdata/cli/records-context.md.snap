@@ -28,7 +28,7 @@ The cloud edition uses zip.
 line eight
 ```
 
-### 2026-10-15 09:00:20 JST - turn 1 - Tool call - `eeee`
+### 2026-10-15 09:00:20 JST - turn 1 - Tool call - `Write` (ok) - `eeee`
 
 - Tool: `Write`
 - `input.content` lines 2-4, matched 3 (`cloud edition`)

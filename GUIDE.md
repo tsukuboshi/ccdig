@@ -980,7 +980,10 @@ its session ID, so one heading read alone, as by `grep`, says which
 session it is of; `--fields '!session'` leaves it out, and HTML does not
 write it. A sub-agent's record names the sub-agent at the
 end of its own heading too, before the session, as in ``### 2026-10-13 10:25:01 JST - Tool call -
-`agent-1` - `aaaaaaaa` ``, so it stands apart from the session's own records. The
+`Read` (ok) - `agent-1` - `aaaaaaaa` ``, so it stands apart from the session's own records.
+As there, the heading of a call names its tool and, when it carries its
+result, how it ended, `(ok)` or `(error)`, so a failed call is found by
+its heading. The
 heading of a sub-agent's transcript also says its type and, on one line,
 its description, as in ``- Subagent type: `Explore` ``.
 

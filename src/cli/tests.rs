@@ -782,7 +782,7 @@ fn records_in_markdown_read_as_one_thread() -> TestResult {
         "## List posts",
         "- Prompt - `c0c0`\n\n```text\nlist the posts",
         "- Reply (final) - `c0c0`\n\n```text\nListing them.",
-        "- Tool call - `c0c0`\n\n- Tool: `Bash`",
+        "- Tool call - `Bash` (ok) - `c0c0`\n\n- Tool: `Bash`",
         "- Prompt - `c0c0`\n\n```text\nthanks",
     ]
     .iter()

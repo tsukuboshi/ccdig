@@ -100,7 +100,7 @@ before
 second hit
 ```
 
-### 2026-10-13 10:25:00 JST - turn 2 - Tool call - `11111111`
+### 2026-10-13 10:25:00 JST - turn 2 - Tool call - `Bash` - `11111111`
 
 - Tool: `Bash`
 
@@ -118,7 +118,7 @@ step 2
 ```
 
 
-### 2026-10-13 10:25:00 JST - turn 2 - Tool call - `11111111`
+### 2026-10-13 10:25:00 JST - turn 2 - Tool call - `ExitPlanMode` - `11111111`
 
 - Tool: `ExitPlanMode`
 - `input.plan`
@@ -138,7 +138,7 @@ two
 The user said no.
 ```
 
-### 2026-10-13 10:25:00 JST - turn 2 - Tool call (context) - `11111111`
+### 2026-10-13 10:25:00 JST - turn 2 - Tool call (context) - `Bash` - `11111111`
 
 - Tool: `Bash`
 
@@ -157,7 +157,7 @@ The user said no.
 exit 1
 ```
 
-### 2026-10-13 10:25:00 JST - turn 2 - Tool call - `11111111`
+### 2026-10-13 10:25:00 JST - turn 2 - Tool call - `Bash` - `11111111`
 
 - Tool: `Bash`
 - `input.command` lines 1-2 (`git`)

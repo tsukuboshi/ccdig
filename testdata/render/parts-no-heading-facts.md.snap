@@ -97,7 +97,7 @@ before
 second hit
 ```
 
-### Tool call
+### Tool call - `Bash` (ok)
 
 - Tool: `Bash`
 
@@ -121,7 +121,7 @@ a.txt
 b.txt
 ```
 
-### Tool call
+### Tool call - `ExitPlanMode` (error)
 
 - Tool: `ExitPlanMode`
 - `input.plan`
@@ -145,7 +145,7 @@ two
 The user said no.
 ```
 
-### Tool call (context)
+### Tool call (context) - `Bash` (error)
 
 - Tool: `Bash`
 
@@ -166,7 +166,7 @@ The user said no.
 exit 1
 ```
 
-### Tool call
+### Tool call - `Bash`
 
 - Tool: `Bash`
 - `input.command` lines 1-2 (`git`)

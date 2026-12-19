@@ -632,9 +632,13 @@ fn markdown_shows_a_result_under_its_call_and_not_again() -> TestResult {
         &true,
         &ran.out,
     )?;
-    check_eq(&ran.out.matches(" - Tool call - `dddddddd`\n").count(), &2, &ran.out)?;
+    check_eq(&ran.out.matches(" - Tool call - `").count(), &2, &ran.out)?;
     // Only the result whose call is not in the file stands alone.
-    check_eq(&ran.out.matches(" - Tool result - `dddddddd`\n").count(), &1, &ran.out)?;
+    check_eq(
+        &ran.out.matches(" - Tool result - `dddddddd`\n").count(),
+        &1,
+        &ran.out,
+    )?;
     check_eq(
         &ran.out
             .contains("- Records: 3 (call 2, result 1), 2 calls with their results\n"),
@@ -717,10 +721,15 @@ fn markdown_keeps_a_matched_result_whose_call_is_context() -> TestResult {
         &true,
         &ran.out,
     )?;
-    check_eq(&ran.out.matches(" - Tool result - `dddddddd`\n").count(), &1, &ran.out)?;
+    check_eq(
+        &ran.out.matches(" - Tool result - `dddddddd`\n").count(),
+        &1,
+        &ran.out,
+    )?;
     check_eq(&ran.out.matches("cart is empty").count(), &1, &ran.out)?;
     check_eq(
-        &ran.out.contains(" - Tool call (context) - `dddddddd`\n"),
+        &ran.out
+            .contains(" - Tool call (context) - `Bash` (error) - `dddddddd`\n"),
         &true,
         &ran.out,
     )?;
