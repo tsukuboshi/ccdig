@@ -331,6 +331,7 @@ A record has these keys, in this order:
 | `project` | The project directory's name |
 | `project_name` | The name without the home directory, as a record's |
 | `cwd`, `branch` | Those of the first selected prompt, `null` when its line does not say them |
+| `branches` | Every git branch the lines of the session's own transcript were on, each once in the order it first appears; `[]` when they say none. Markdown and HTML show it as a column only when `--fields` names it, so `sessions --branch feat/x --fields session,started_at,branches --format md` finds the sessions of a branch |
 | `file` | The transcript file |
 | `modified_at` | When the file was last written to |
 | `started_at`, `ended_at`, `prompt_count`, `first_prompt`, `match_counts`, `first_match`, `read_match_command` | As above |

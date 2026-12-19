@@ -84,7 +84,7 @@ pub const RECORD_KEYS: [&str; 43] = [
 ];
 
 /// The keys of a line of `sessions`, in order, for `--fields`.
-pub const SESSION_KEYS: [&str; 22] = [
+pub const SESSION_KEYS: [&str; 23] = [
     "agent",
     "session",
     "session_title",
@@ -93,6 +93,7 @@ pub const SESSION_KEYS: [&str; 22] = [
     "project_name",
     "cwd",
     "branch",
+    "branches",
     "file",
     "modified_at",
     "started_at",
@@ -510,6 +511,10 @@ pub struct Session {
     /// `--branch` uses, or empty, written as `null`.
     #[serde(rename = "branch", serialize_with = "null_if_empty")]
     pub git_branch: String,
+    /// Every git branch the session's lines were on, masked as `branch`
+    /// is, each once in the order it first appears; empty when they say
+    /// none.
+    pub branches: Vec<String>,
     /// The transcript file.
     pub file: String,
     /// The file's modification time, for tools that assign sessions to

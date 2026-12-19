@@ -477,6 +477,9 @@ pub enum Command {
                       which also finds the sessions started in a worktree of it; find the session\n\
                       that wrote a file, its sub-agents' calls included, with\n\
                       \x20 ccdig sessions --touched src/report.rs --subagents\n\
+                      branches lists every branch a session's lines were on; find the sessions of\n\
+                      a branch with\n\
+                      \x20 ccdig sessions --branch feat/x --fields session,started_at,branches --format md\n\
                       Each line holds every key, so for a tool that reads the output, as an AI\n\
                       agent, keep it small with --fields and --limit, or read a table, as in\n\
                       \x20 ccdig sessions --fields session,started_at,session_titles --limit 20\n\
@@ -484,7 +487,7 @@ pub enum Command {
                       In Markdown and HTML, a table shows only the columns of the keys --fields names, as in\n\
                       \x20 ccdig sessions --igrep deploy --fields session,match_counts,first_match,session_titles --format md\n\
                       Keys for --fields: agent, session, session_title, session_titles, project, project_name, cwd, branch,\n\
-                      file, modified_at, started_at, ended_at, prompt_count, first_prompt, match_counts,\n\
+                      branches, file, modified_at, started_at, ended_at, prompt_count, first_prompt, match_counts,\n\
                       first_match, read_match_command, usage, models, commits, resume_command, resume_unavailable."
     )]
     Sessions {

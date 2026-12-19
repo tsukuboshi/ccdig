@@ -149,6 +149,8 @@ pub fn sessions<'records>(
                         .as_deref()
                         .map_or(Cell::Empty, Cell::Code),
                     "commits" => Cell::Commits(&session.commits),
+                    "branches" if session.branches.is_empty() => Cell::Empty,
+                    "branches" => Cell::Codes(&session.branches),
                     "models" if session.models.is_empty() => Cell::Empty,
                     "models" => Cell::Codes(&session.models),
                     "first_prompt" => Cell::Text(&session.first_prompt),

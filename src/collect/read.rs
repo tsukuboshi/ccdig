@@ -28,6 +28,9 @@ use crate::when::Stamp;
 
 /// What a transcript file yielded.
 pub struct Read<T> {
+    /// In a session's own transcript, every git branch its lines were on,
+    /// unmasked, each once in the order it first appears.
+    pub branches: Vec<String>,
     /// With `Reading::commits`, the commits the file's Bash calls made in
     /// the range, in order.
     pub commits: Vec<Made>,
@@ -733,6 +736,21 @@ fn matches_on<'file>(
         .collect()
 }
 
+/// Notes where `entry` was written: its working directory in `cwd` when
+/// none is noted yet, and its git branch in `branches` when it is new and
+/// `file` is a session's own transcript.
+fn note_place((cwd, branches): (&mut String, &mut Vec<String>), file: &SessionFile, entry: &Entry) {
+    if cwd.is_empty() {
+        entry.cwd.clone_into(cwd);
+    }
+    if file.parent.is_none()
+        && !entry.git_branch.is_empty()
+        && !branches.contains(&entry.git_branch)
+    {
+        branches.push(entry.git_branch.clone());
+    }
+}
+
 /// The type, line ID, and block of each of `drafts`, copied, as only
 /// `Mask::seal` gives a record out.
 fn keys_of(
@@ -998,6 +1016,7 @@ where
     let mut responses = HashSet::new();
     let mut last: Option<Stamp> = None;
     let mut cwd = String::new();
+    let mut branches = Vec::new();
     let opens = reading.started.is_some() && file.parent.is_none();
     let mut openings = Vec::new();
     for item in &mut lines {
@@ -1006,9 +1025,7 @@ where
             titles.see(entry.title, (file.parent.is_none(), line), mask);
             continue;
         }
-        if cwd.is_empty() {
-            entry.cwd.clone_into(&mut cwd);
-        }
+        note_place((&mut cwd, &mut branches), file, &entry);
         last = later(last, &entry, query);
         if reading.usage {
             tally(&entry, query, &mut responses, &mut used);
@@ -1069,6 +1086,7 @@ where
     let records = seal_all(kept, &picker, query, mask, (&sealing, reading.around));
     let skipped = Skipped::of(lines.stats(), untimed);
     Ok(Read {
+        branches,
         commits: committing.made(),
         cwd,
         elsewhere,

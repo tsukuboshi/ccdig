@@ -571,6 +571,7 @@ where
                 openings.push((file, mem::take(&mut read.openings)));
                 if !read.records.is_empty() {
                     sessions.push(FileRecords {
+                        branches: read.branches,
                         cwd: read.cwd,
                         file,
                         last: read.last,

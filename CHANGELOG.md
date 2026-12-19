@@ -22,6 +22,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - A call of `ExitPlanMode` writes `plan_source`, `input` when its plan
   was in its input and `file` when it was taken from the plan file
   written before it.
+- `sessions` writes `branches`, every git branch the lines of a session
+  were on, each once in the order it first appears, a column of Markdown
+  and HTML when `--fields` names it.
 
 ### Changed
 

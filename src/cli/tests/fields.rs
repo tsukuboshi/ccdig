@@ -163,11 +163,11 @@ fn fields_names_an_unknown_key() -> TestResult {
     for (args, want) in [
         (
             &["sessions", "--fields", "txt"][..],
-            "ccdig: --fields: unknown key \"txt\": use agent, session, session_title, session_titles, project, project_name, cwd, branch, file, modified_at, started_at, ended_at, prompt_count, first_prompt, match_counts, first_match, read_match_command, usage, models, commits, resume_command, or resume_unavailable\n",
+            "ccdig: --fields: unknown key \"txt\": use agent, session, session_title, session_titles, project, project_name, cwd, branch, branches, file, modified_at, started_at, ended_at, prompt_count, first_prompt, match_counts, first_match, read_match_command, usage, models, commits, resume_command, or resume_unavailable\n",
         ),
         (
             &["sessions", "--fields", "!session_titles,!txt"][..],
-            "ccdig: --fields: unknown key \"txt\": use agent, session, session_title, session_titles, project, project_name, cwd, branch, file, modified_at, started_at, ended_at, prompt_count, first_prompt, match_counts, first_match, read_match_command, usage, models, commits, resume_command, or resume_unavailable\n",
+            "ccdig: --fields: unknown key \"txt\": use agent, session, session_title, session_titles, project, project_name, cwd, branch, branches, file, modified_at, started_at, ended_at, prompt_count, first_prompt, match_counts, first_match, read_match_command, usage, models, commits, resume_command, or resume_unavailable\n",
         ),
         (
             &["records", "--fields", "text,title"][..],

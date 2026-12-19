@@ -306,6 +306,7 @@ Claude Code は多くの思考ブロックで署名だけを残し、本文を�
 | `project` | プロジェクトのディレクトリ名 |
 | `project_name` | ホームディレクトリを除いた名前。レコードのものと同じ |
 | `cwd`, `branch` | 選ばれた最初の依頼文のもの。その行に記録が無ければ `null` |
+| `branches` | セッション本体の transcript の行が乗っていたすべての git ブランチ。初めて現れた順に 1 つずつ並べ、無ければ `[]`。Markdown と HTML は `--fields` で名指ししたときだけ列にするので、`sessions --branch feat/x --fields session,started_at,branches --format md` でブランチのセッションを探せる |
 | `file` | transcript のファイル |
 | `modified_at` | ファイルの最終書き込み時刻 |
 | `started_at`, `ended_at`, `prompt_count`, `first_prompt`, `match_counts`, `first_match`, `read_match_command` | 上のとおり |

@@ -23,6 +23,8 @@ use crate::when::{DayRange, Stamp};
 
 /// A file's selected records, with what the session record needs of it.
 pub struct FileRecords<'file, T> {
+    /// Every git branch its lines were on, unmasked, each once in order.
+    pub branches: Vec<String>,
     /// With `Reading::commits`, the commits its Bash calls, and its
     /// sub-agents', made in the range, in order.
     pub commits: Vec<Made>,
@@ -124,6 +126,11 @@ where
         let head = first.head();
         let last_kept = last.head().timestamp;
         models_masked.merge(&commits_masked);
+        let branches: Vec<String> = session
+            .branches
+            .iter()
+            .map(|branch| mask.meta(branch, &mut models_masked))
+            .collect();
         let mut masked = printed(first, first_match.as_ref(), (&titles, &models_masked));
         // `session_title` writes the last title once more.
         if let Some(last_title) = titles.last()
@@ -146,6 +153,7 @@ where
                 project_name: head.project_name.clone(),
                 cwd: head.cwd.clone(),
                 git_branch: head.git_branch.clone(),
+                branches,
                 file: shown_file,
                 mtime: session.modified,
                 started_at: head.timestamp,

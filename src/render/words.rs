@@ -16,13 +16,14 @@ use crate::record::Kind;
 use crate::text::{Lang, escape_inline, one_line};
 
 /// The columns of the `sessions` table, in the order they are shown.
-pub const SESSION_COLUMNS: [Column; 14] = [
+pub const SESSION_COLUMNS: [Column; 15] = [
     Column::text("started_at", "Started", "開始"),
     Column::text("ended_at", "Ended", "終了"),
     Column::text("session", "Session", "セッション"),
     Column::text("project", "Project", "プロジェクト"),
     Column::text("cwd", "Cwd", "作業ディレクトリ"),
     Column::text("branch", "Branch", "ブランチ"),
+    Column::named("branches", "Branches", "ブランチ一覧"),
     Column::number("prompt_count", "Prompts", "プロンプト数"),
     Column::number("match_counts", "Matches", "一致数"),
     Column::text("first_match", "First match", "最初の一致"),

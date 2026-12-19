@@ -154,6 +154,7 @@ fn sample_session() -> Result<Session, String> {
         project_name: "blog".to_owned(),
         cwd: "/Users/alice/blog".to_owned(),
         git_branch: "main".to_owned(),
+        branches: vec!["main".to_owned()],
         file: BLOG_FILE.to_owned(),
         mtime: at("2026-10-13T02:00:00Z")?,
         started_at: at("2026-10-13T01:23:45.678Z")?,
