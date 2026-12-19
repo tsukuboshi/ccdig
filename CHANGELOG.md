@@ -81,6 +81,12 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   and `--final true` says on stderr how many of the prompts listed, typed
   as plain text, have no reply in their turn in the whole file.
 
+### Documentation
+
+- The README and GUIDE.md say that Markdown is for an agent, or you, to
+  read, and HTML what goes to people: the use case of sharing a log with
+  people writes HTML alone.
+
 ## [0.1.3] - 2026-12-12
 
 ### Changed

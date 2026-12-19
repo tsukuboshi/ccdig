@@ -10,8 +10,8 @@ CLI です。
 成否・スキルを組み合わせて必要な部分に絞り込み、`stats` で件数や
 トークン数を数えられます。`records`・`sessions`・`stats` は、
 端末でもパイプでも既定で加工しやすい JSON Lines を出し、`--format md` を
-付けると読みやすい Markdown を出します。`--format html` で、
-そのまま人に渡せる 1 枚のページも出せます。
+付けるとエージェントや自分が読む Markdown を出します。人に渡すときは
+`--format html` で 1 枚のページにします。
 よくある秘密情報は既定でマスクし、メールアドレス・IP アドレス・ユーザー名・
 指定した値も追加でマスクできます。
 
@@ -194,11 +194,15 @@ ccdig digest --since 2026-10-05 --until 2026-10-11 \
 # --message-chars 800: 1 件 800 字に切り詰める
 ccdig records --project . --session '!current' --type reply --final true \
   --message-chars 800 --format md
+
+# ブランチ feature/login での依頼文を、PR をエージェントにレビューさせる材料にする
+ccdig digest --branch feature/login
 ```
 
 ### ログを人に共有する
 
-セッションを会話の流れのまま Markdown や 1 枚の HTML ページにして、人に渡せます。
+セッションを会話の流れのまま 1 枚の HTML ページにして、人に渡せます。
+Markdown はエージェントや自分が読むためのもので、人に渡すのは、何も入れずにブラウザで読めるページです。
 よくある秘密情報は既定でマスクされ、顧客名やリポジトリ名もファイルに書いておけば `［repo1］` のような表記に置き換わります。何をいくつマスクしたかは、渡す前に確かめられます。
 HTML のページはスクリプトを動かさず外部から何も読み込まないので、作業の経緯として PR に添える、エージェントが何を実行して何を変えたかを顧客に渡す、PDF にして報告書に添付する、といった使い方ができます。
 マスクの効き方を確かめる出力は秘密情報をそのまま含むので、人に渡さず、トランスクリプトに残る Claude Code の中でも実行しないでください。
@@ -207,24 +211,21 @@ HTML のページはスクリプトを動かさず外部から何も読み込ま
 # 1 セッションを、メールアドレス・IP アドレス・ユーザー名・
 # ファイルに書いた値もマスクして出す
 # --mask-report text: 何をいくつマスクしたかを stderr に出す
-ccdig records --session 1a2b --format md --mask email,ip,user \
-  --mask-values @secrets.json --mask-report text
+ccdig records --session 1a2b --format html --mask email,ip,user \
+  --mask-values @secrets.json --mask-report text > session.html
 
 # 同じセッションをマスクせずに出し、マスクの効き方を手元で確かめる
 # Claude Code の中ではなく手元の端末で実行し、人に渡さない
-ccdig records --session 1a2b --format md --no-mask
+ccdig records --session 1a2b --format html --no-mask > unmasked.html
 
 # マスクした値を、git のメールアドレスも含めて 1 つずつ確かめる
 # --reveal-masked: マスクした値を stderr にだけ出す
 # Claude Code の中ではなく手元の端末で実行し、人に渡さない
 ccdig records --session 1a2b --mask git-email --reveal-masked > /dev/null
 
-# ブランチ feature/login での依頼文を、PR に添えるダイジェストにする
-ccdig digest --branch feature/login
-
 # 米国西海岸のメンバーに渡すログを出す
 # --tz: 時刻を相手の現地時刻で出す
-ccdig records --session 1a2b --format md --tz America/Los_Angeles
+ccdig records --session 1a2b --format html --tz America/Los_Angeles > session.html
 
 # 顧客向けに、ターン 1〜3 と 7 を 1 枚のページにし、渡す前に絞り込んで
 # 確かめる
