@@ -2,23 +2,17 @@
 source: src/testing.rs
 ---
 # Records
-
 - Records: 14 (prompt 5, thinking 1, reply 2, call 3, result 2, summary 1) + 2 context, 3 calls with their results
-
 ## Weekly report draft
-
 ### Prompt
-
 ```text
 plain
 ```
-
 ### Answer
-
 - \# A?
   - [x] a
 
-    The \*first\* \<b\>one\</b\>
+    The \*first\* \<b>one\</b>
 
     ```text
     fn a() {
@@ -31,7 +25,7 @@ plain
     <b>not</b> picked
     ```
 
-  Notes: 1. keep \<it\> short
+  Notes: 1. keep \<it> short
 - B?
   - [ ] c
 
@@ -42,152 +36,106 @@ plain
     - my own
     words
     ```
-
 ### Plan
-
 - Proceed with this plan?
   - [x] Approve
   - [ ] Reject
 
 - Plan
-
 ```text
 # Plan
 
 - step one
 - keep <b> as is
 ```
-
 ### Prompt
-
 ```text
 not that
 ```
-
 ### Answer
-
 ```text
 "B?"="my own"
 ```
-
 ### Thinking
-
 ```text
 Let me think.
 ```
-
 ### Reply (context)
-
 ```text
 Nearby.
 ```
-
 ### Reply
-
 - Line 1 (`hit`)
-
 ```text
 first hit
 ```
-
 - Lines 3-4, matched 4 (`hit`)
-
 ```text
 before
 second hit
 ```
-
-### Tool call
-
+### Tool call - `Bash` (ok)
 - Tool: `Bash`
-
 ```json
 {
   "command": "ls"
 }
 ```
-
 - `input.plan`
-
 ```text
 step 1
 step 2
 ```
-
 - Result: ok
-
 ```text
 a.txt
 b.txt
 ```
-
-### Tool call
-
+### Tool call - `ExitPlanMode` (error)
 - Tool: `ExitPlanMode`
 - `input.plan`
-
 ```text
 one
 two
 ```
-
 - Result: error
 - Denial: `user-rejected`
-
 ### Tool result
-
 - Tool: `ExitPlanMode`
 - Error: yes
 - Denial: `user-rejected`
 - Line 1 (`no`)
-
 ```text
 The user said no.
 ```
-
-### Tool call (context)
-
+### Tool call (context) - `Bash` (error)
 - Tool: `Bash`
-
 ```json
 {
   "command": "false"
 }
 ```
-
 - Result: error
-
 ### Tool result
-
 - Tool: `Bash`
 - Error: yes
-
 ```text
 exit 1
 ```
-
-### Tool call
-
+### Tool call - `Bash`
 - Tool: `Bash`
 - `input.command` lines 1-2 (`git`)
-
 ```text
 git add .
 git commit
 ```
-
 - Result: (none)
-
 ### Summary
-
 ```text
 Compacted.
 ```
-
 ## Weekly report draft
-
 ### Reply
-
 ```text
 Looked.
 ```

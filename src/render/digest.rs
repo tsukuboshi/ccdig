@@ -4,6 +4,7 @@ use alloc::borrow::Cow;
 
 use jiff::tz::TimeZone;
 
+use super::markdown::tight;
 use super::words;
 use crate::failure::Failure;
 use crate::record::{Head, Kind, Prompt, without_previews};
@@ -52,16 +53,10 @@ pub fn digest(
     lang: Lang,
 ) -> Result<String, Failure> {
     let mut out = String::new();
-    for (index, group) in prompts
-        .chunk_by(|left, right| left.source.file == right.source.file)
-        .enumerate()
-    {
-        if index > 0 {
-            out.push('\n');
-        }
+    for group in prompts.chunk_by(|left, right| left.source.file == right.source.file) {
         session(&mut out, group, zone, limits, lang)?;
     }
-    Ok(out)
+    Ok(tight(&out))
 }
 
 /// Names the project by its cwd with the home directory shown as `~`.

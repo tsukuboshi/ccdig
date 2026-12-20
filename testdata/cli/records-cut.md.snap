@@ -2,18 +2,12 @@
 source: src/testing.rs
 ---
 # Records
-
 - Records: 1 (call 1)
-
 ## (untitled)
-
 - Project: `-Users-alice-blog`
 - Session: `wwww`
-
-### 2026-10-15 09:00:10 JST - Tool call
-
+### 2026-10-15T09:00:10+09:00 - Tool call - `Write` - `wwww`
 - Tool: `Write`
-
 ```json
 {
   "file_path": "/tmp/a.md",
@@ -25,5 +19,4 @@ source: src/testing.rs
   "count": 12
 }
 ```
-
 - Result: (none)

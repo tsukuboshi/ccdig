@@ -3,6 +3,7 @@
 //! and the output goes back as text for the caller to write.
 
 use core::cmp::Reverse;
+use std::collections::HashSet;
 
 use serde::Serialize;
 
@@ -16,6 +17,7 @@ use crate::redact::Counts;
 use crate::render::digest::digest;
 use crate::render::html::{self, Masking};
 use crate::render::json::{self, Fields, Run, document, lines, version};
+use crate::render::lines::lines as render_lines;
 use crate::render::markdown;
 use crate::stats::{Grouping, columns, tally};
 use crate::when::Stamp;
@@ -46,6 +48,15 @@ pub struct Printed {
     pub warnings: Vec<String>,
 }
 
+/// How many records and sessions `--limit` left out.
+#[derive(Clone, Copy, Debug, Default)]
+struct LeftOut {
+    /// The records.
+    records: usize,
+    /// The sessions.
+    sessions: usize,
+}
+
 /// How a subcommand writes its records in the formats a person reads.
 struct Writers<H, M> {
     /// The page.
@@ -62,7 +73,7 @@ struct Writers<H, M> {
 pub fn execute(config: Config) -> Result<Printed, Failure> {
     match config {
         Config::Digest { limits, shared } => {
-            let corpus = gather(&shared, SessionSort::Time, Prompts::with_replies)?;
+            let (corpus, _) = gather(&shared, SessionSort::Time, Prompts::with_replies)?;
             printed(
                 &shared,
                 digest(&corpus.records, &shared.zone, limits, shared.lang)?,
@@ -72,13 +83,20 @@ pub fn execute(config: Config) -> Result<Printed, Failure> {
             )
         }
         Config::Records {
+            columns,
             cuts,
             fields,
             format,
             kinds,
             max_chars,
             shared,
-        } => records(cuts, &fields, format, (kinds, max_chars), &shared),
+        } => records(
+            cuts,
+            (&fields, &columns),
+            format,
+            (kinds, max_chars),
+            &shared,
+        ),
         Config::Sessions {
             fields,
             format,
@@ -114,7 +132,7 @@ fn sessions(
     shared: &Shared,
     sort: SessionSort,
 ) -> Result<Printed, Failure> {
-    let corpus = gather(shared, sort, Prompts::default)?;
+    let (corpus, left_out) = gather(shared, sort, Prompts::default)?;
     let matches = shared.reading.mentions.is_some();
     let out = write(
         format,
@@ -134,15 +152,24 @@ fn sessions(
                 )
             },
             markdown: |sessions: &[Session]| {
-                markdown::sessions(sessions, &shared.zone, matches, fields, shared.lang)
+                let narrowed: Vec<&str> = [
+                    (shared.run.since.is_some(), "--since"),
+                    (shared.run.until.is_some(), "--until"),
+                    (!shared.query.branches.is_empty(), "--branch"),
+                ]
+                .into_iter()
+                .filter_map(|(given, flag)| given.then_some(flag))
+                .collect();
+                markdown::sessions(
+                    sessions,
+                    &shared.zone,
+                    (matches, &narrowed),
+                    fields,
+                    shared.lang,
+                )
             },
         },
     )?;
-    let found_current = matches
-        && shared
-            .current
-            .as_ref()
-            .is_some_and(|id| corpus.sessions.iter().any(|session| session.id == *id));
     let mut done = printed(
         shared,
         out,
@@ -150,13 +177,29 @@ fn sessions(
         corpus.warnings,
         corpus.sessions.iter().map(|session| session.masked.clone()),
     )?;
-    if found_current {
-        done.notes.push(
-            "ccdig: the session ccdig runs in matches too; leave it out with --session '!current'"
-                .to_owned(),
-        );
-    }
+    done.notes.extend(current_found(
+        shared,
+        matches,
+        corpus.sessions.iter().map(|session| session.id.as_str()),
+    ));
+    done.notes
+        .extend(limit_left_out(shared.limit, left_out.sessions, "session"));
     Ok(done)
+}
+
+/// The note that a search, when `searched`, found the session ccdig runs
+/// in, among the sessions of `listed`, and how to leave it out; `None`
+/// when it did not, and outside Claude Code.
+fn current_found<'id>(
+    shared: &Shared,
+    searched: bool,
+    mut listed: impl Iterator<Item = &'id str>,
+) -> Option<String> {
+    let current = shared.current.as_deref()?;
+    (searched && listed.any(|id| id == current)).then(|| {
+        "ccdig: the session ccdig runs in matches too; leave it out with --session '!current'"
+            .to_owned()
+    })
 }
 
 /// Runs `stats`: counts the records of `kinds` in the groups `grouping`
@@ -170,7 +213,7 @@ fn stats(
 ) -> Result<Printed, Failure> {
     // Turns are numbered only when a filter reads them.
     let numbered = shared.query.final_reply.is_some() || !shared.query.turns.is_empty();
-    let corpus = gather(shared, SessionSort::Time, || {
+    let (corpus, _) = gather(shared, SessionSort::Time, || {
         Records::counting_empty_thinking(kinds, grouping.durations, numbered)
     })?;
     let groups = tally(&corpus.records, grouping, &shared.zone)?;
@@ -209,19 +252,23 @@ fn stats(
 /// `cuts`, and writes the parts `fields` keeps in `format`.
 fn records(
     cuts: Cuts,
-    fields: &Fields,
+    (fields, columns): (&Fields, &[&str]),
     format: Format,
     (kinds, max_chars): (Types, Option<usize>),
     shared: &Shared,
 ) -> Result<Printed, Failure> {
-    let mut corpus = gather(shared, SessionSort::Time, || Records::with_results(kinds))?;
+    let (mut corpus, left_out) =
+        gather(shared, SessionSort::Time, || Records::with_results(kinds))?;
     let elsewhere = corpus.elsewhere;
+    let mut plans_cut = 0_usize;
     for record in &mut corpus.records {
         // Before the cut, which would leave the JSON unreadable.
         if format.is_read() {
             shared.mask.indent_json(record);
         }
-        record.cut(cuts, shared.lang);
+        if record.cut(cuts, shared.lang) {
+            plans_cut = plans_cut.saturating_add(1);
+        }
     }
     let omitted = max_chars.map_or(0, |max| {
         let fit = fitting(&corpus.records, max, fields.keeps("result"));
@@ -229,28 +276,32 @@ fn records(
         corpus.records.truncate(fit);
         rest
     });
-    let out = write(
-        format,
-        fields,
-        &corpus.records,
-        &shared.run,
-        Writers {
-            html: |records: &[_]| {
-                let masked = records.iter().map(Record::masked);
-                html::records(
-                    records,
-                    &shared.zone,
-                    fields,
-                    shared.lang,
-                    &masking(shared, masked),
-                    omitted,
-                )
+    let out = if format == Format::Lines {
+        render_lines(&corpus.records, columns)?
+    } else {
+        write(
+            format,
+            fields,
+            &corpus.records,
+            &shared.run,
+            Writers {
+                html: |records: &[_]| {
+                    let masked = records.iter().map(Record::masked);
+                    html::records(
+                        records,
+                        &shared.zone,
+                        fields,
+                        shared.lang,
+                        &masking(shared, masked),
+                        omitted,
+                    )
+                },
+                markdown: |records: &[_]| {
+                    markdown::records(records, &shared.zone, fields, shared.lang, omitted)
+                },
             },
-            markdown: |records: &[_]| {
-                markdown::records(records, &shared.zone, fields, shared.lang, omitted)
-            },
-        },
-    )?;
+        )?
+    };
     let mut done = printed(
         shared,
         out,
@@ -258,6 +309,8 @@ fn records(
         corpus.warnings,
         corpus.records.iter().map(Record::masked),
     )?;
+    done.notes
+        .extend(limit_left_out(shared.limit, left_out.records, "record"));
     if let Some(max) = max_chars.filter(|_| omitted > 0) {
         let next = if omitted == 1 {
             "record".to_owned()
@@ -268,7 +321,28 @@ fn records(
             "ccdig: --max-chars {max} left out the next {next}; raise it, or narrow the records with --turn or --limit"
         ));
     }
-    done.notes.extend(calls_also_match(elsewhere));
+    done.notes.extend(current_found(
+        shared,
+        !shared.query.grep.include.is_empty(),
+        corpus
+            .records
+            .iter()
+            .map(|record| record.head().session_id.as_str()),
+    ));
+    done.notes.extend(match plans_cut {
+        0 => None,
+        1 => Some(
+            "ccdig: --message-chars cut the plan of 1 prompt too; read on with the range its cut names"
+                .to_owned(),
+        ),
+        _ => Some(format!(
+            "ccdig: --message-chars cut the plans of {plans_cut} prompts too; read on with the range each cut names"
+        )),
+    });
+    if shared.query.final_reply == Some(true) {
+        done.notes.extend(turns_without_reply(&corpus.records));
+    }
+    done.notes.extend(also_match(&elsewhere));
     if fields.keeps("result") {
         let carried = corpus
             .records
@@ -315,28 +389,73 @@ fn results_carried(calls: usize) -> Option<String> {
     }
 }
 
-/// The note that `calls` tool calls, which a search without `--type` left
-/// out, match too, and how to list them; `None` when none does.
-fn calls_also_match(calls: usize) -> Option<String> {
-    match calls {
+/// The note that some prompts of `records`, as `--final true` lists them,
+/// are plain text whose turn has no reply in the whole file, as when it was
+/// interrupted, whatever the filters keep; `None` when there are none.
+fn turns_without_reply(records: &[Turn]) -> Option<String> {
+    let silent: HashSet<(&str, usize)> = records
+        .iter()
+        .filter_map(|turn| match *turn {
+            Turn::Prompt(ref prompt) if prompt.unanswered => {
+                Some((prompt.source.file.as_str(), prompt.head.turn))
+            }
+            Turn::Call(_)
+            | Turn::Prompt(_)
+            | Turn::Reply(_)
+            | Turn::Result(_)
+            | Turn::Summary(_)
+            | Turn::Thinking(_) => None,
+        })
+        .collect();
+    match silent.len() {
         0 => None,
         1 => Some(
-            "ccdig: 1 tool call also matches; list it with --type prompt,reply,call".to_owned(),
+            "ccdig: 1 turn listed has no reply, as when it was interrupted or is still running"
+                .to_owned(),
         ),
-        _ => Some(format!(
-            "ccdig: {calls} tool calls also match; list them with --type prompt,reply,call"
+        count => Some(format!(
+            "ccdig: {count} turns listed have no reply, as when they were interrupted or are still running"
         )),
     }
 }
 
+/// The note that the records of `counted`, by type, which a search without
+/// `--type` left out, match too, and how to list them; `None` when none
+/// does.
+fn also_match(counted: &[(&'static str, usize)]) -> Option<String> {
+    let named: Vec<String> = counted
+        .iter()
+        .map(|&(kind, count)| {
+            let name = if kind == "call" { "tool call" } else { kind };
+            if count == 1 {
+                format!("1 {name}")
+            } else {
+                format!("{count} {name}s")
+            }
+        })
+        .collect();
+    let types: Vec<&str> = counted.iter().map(|&(kind, _)| kind).collect();
+    let one = matches!(counted, [(_, 1)]);
+    (!named.is_empty()).then(|| {
+        format!(
+            "ccdig: {} also {}; list {} with --type prompt,reply,{}",
+            named.join(" and "),
+            if one { "matches" } else { "match" },
+            if one { "it" } else { "them" },
+            types.join(",")
+        )
+    })
+}
+
 /// Reads every transcript into records of the kind `new_picker` picks, with
 /// the sessions in the order `sort` asks for, keeping at most `--limit` of
-/// them, with their times in the zone the day range was read in.
+/// them, with their times in the zone the day range was read in, and how
+/// many `--limit` left out.
 fn gather<P, F>(
     shared: &Shared,
     sort: SessionSort,
     new_picker: F,
-) -> Result<Corpus<P::Record>, Failure>
+) -> Result<(Corpus<P::Record>, LeftOut), Failure>
 where
     P: Pick,
     F: Fn() -> P,
@@ -360,10 +479,12 @@ where
             (Reverse(of_type), Reverse(total))
         });
     }
+    let mut left_out = LeftOut::default();
     if let Some(limit) = shared.limit {
-        corpus
-            .records
-            .truncate(limit_end(&corpus.records, limit, shared.reading.around));
+        let end = limit_end(&corpus.records, limit, shared.reading.around);
+        left_out.records = corpus.records.len().saturating_sub(end);
+        corpus.records.truncate(end);
+        left_out.sessions = corpus.sessions.len().saturating_sub(limit);
         corpus.sessions.truncate(limit);
     }
     // Sorting and joining compared instants; only the offset written, and
@@ -384,7 +505,19 @@ where
             first.timestamp = shown(first.timestamp);
         }
     }
-    Ok(corpus)
+    Ok((corpus, left_out))
+}
+
+/// The note that `--limit`, given as `limit`, left out the next `count`
+/// records or sessions, `what` in the singular; `None` when it left out
+/// none.
+fn limit_left_out(limit: Option<usize>, count: usize, what: &str) -> Option<String> {
+    let given = limit.filter(|_| count > 0)?;
+    Some(if count == 1 {
+        format!("ccdig: --limit {given} left out the next {what}; raise it to list it")
+    } else {
+        format!("ccdig: --limit {given} left out the next {count} {what}s; raise it to list them")
+    })
 }
 
 /// How many of `records` `--limit` keeps: those up to the `limit`-th that
@@ -614,7 +747,8 @@ where
     match format {
         Format::Html => (writers.html)(records),
         Format::Json => document(FILTER_VERSION, VERSION, run, records, fields),
-        Format::Jsonl => lines(records, fields),
+        // Only `records` takes lines, which it writes itself.
+        Format::Jsonl | Format::Lines => lines(records, fields),
         Format::Markdown => (writers.markdown)(records),
     }
 }

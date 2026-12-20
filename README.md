@@ -9,8 +9,8 @@ how you work. Combine filters for time, project, session, branch, text,
 record type, tool, outcome, and skill to narrow the history down to the
 part that matters, and count the records and tokens with `stats`. `records`, `sessions`, and `stats` write
 JSON Lines to process by default, on a terminal and in a pipe alike; give
-`--format md` for Markdown to read, or `--format html` for one page to
-pass on. Common secrets are masked by default,
+`--format md` for Markdown for an agent, or you, to read, or
+`--format html` for one page to pass on to people. Common secrets are masked by default,
 and email addresses, IP addresses, your user name, and values you list
 can be masked too.
 
@@ -76,6 +76,10 @@ ccdig records --session 1a2b --type reply --message-chars 1500 --format md
 # Read on where the cut left off
 # --message-chars FROM-TO: the range named at the end of a text cut short
 ccdig records --session 1a2b --turn 76 --type reply --message-chars 1501-3000 --format md
+
+# Read on from a record, by the time its JSON or Markdown wrote
+# --since: takes the time with its offset as written, whatever --tz is
+ccdig records --session 1a2b --since 2026-10-15T09:01:00+09:00 --type prompt,reply --format md
 
 # Before picking up another session, what it asked for and what each turn
 # came to
@@ -149,15 +153,27 @@ ccdig records --session '!current' --type prompt,reply,call --igrep deploy \
 # --fields: leaves out the keys every record repeats
 ccdig records --session '!current' --type prompt,reply,call --igrep deploy \
   --message-chars 500 --tool-chars 200 \
-  --fields '!agent,!session_title,!project,!cwd,!branch'
+  --fields '!agent,!session_title,!project,!project_name,!cwd,!branch'
 
 # A session as its prompts and final replies
 # --max-chars: fits the texts in 20000 characters, saying on stderr how
 # many did not fit
 ccdig records --session b799 --type prompt,reply --final true --max-chars 20000
 
+# Every line that mentions "deploy", one line each, to scan many matches
+# --format lines: each matched line after its time, session, and type
+ccdig records --type prompt,reply,call --igrep deploy --format lines
+
+# The same matched lines put together, each with how many times it came
+# --fields type: only the type before each line, so uniq -c counts the lines
+ccdig records --type prompt,reply,call,result --igrep deploy --format lines --fields type | sort | uniq -c | sort -rn
+
 # The calls that changed src/main.rs, with the session, time, and tool
 ccdig records --touched src/main.rs --fields session,timestamp,tool
+
+# The calls that changed a Rust file under src, however deep
+# --touched 'src/**/*.rs': * matches within a part of a path, ** across parts
+ccdig records --touched 'src/**/*.rs' --fields session,timestamp,tool
 
 # The sessions that edited or wrote src/cli
 # --touched-tool: leaves out the Bash commands that only name it
@@ -188,12 +204,16 @@ ccdig digest --since 2026-10-05 --until 2026-10-11 \
 # --message-chars 800: cuts each reply to 800 characters
 ccdig records --project . --session '!current' --type reply --final true \
   --message-chars 800 --format md
+
+# The prompts on the branch feature/login, for an agent to review its PR
+ccdig digest --branch feature/login
 ```
 
 ### Share a log with people
 
-A session can go out to people as Markdown or as one HTML page, in the
-order it was written. Common secrets are masked by default, and the names
+A session can go out to people as one HTML page, in the order it was
+written. Markdown is for an agent, or you, to read; what goes to people
+is the page, which reads in a browser without anything installed. Common secrets are masked by default, and the names
 of customers and repositories listed in a file read as labels such as
 `［repo1］`; what was masked, and how many times, can be checked before
 it goes out. The HTML page runs no script and loads nothing, so it can be
@@ -207,24 +227,21 @@ keep it.
 # One session, also masking emails, IPs, the user name, and the values
 # listed in a file
 # --mask-report text: says on stderr what was masked, and how many times
-ccdig records --session 1a2b --format md --mask email,ip,user \
-  --mask-values @secrets.json --mask-report text
+ccdig records --session 1a2b --format html --mask email,ip,user \
+  --mask-values @secrets.json --mask-report text > session.html
 
 # The same session unmasked, to check the masks on your own machine
 # Run it on your own terminal, not inside Claude Code, and never pass it on
-ccdig records --session 1a2b --format md --no-mask
+ccdig records --session 1a2b --format html --no-mask > unmasked.html
 
 # Each value the masks hid, the git email too
 # --reveal-masked: writes the values on stderr alone
 # Run it on your own terminal, not inside Claude Code, and never pass it on
 ccdig records --session 1a2b --mask git-email --reveal-masked > /dev/null
 
-# The prompts on the branch feature/login, as a digest to attach to a PR
-ccdig digest --branch feature/login
-
 # A log for a teammate on the US west coast
 # --tz: writes the times in their local time
-ccdig records --session 1a2b --format md --tz America/Los_Angeles
+ccdig records --session 1a2b --format html --tz America/Los_Angeles > session.html
 
 # For a customer: turns 1 to 3 and 7 as one page, trimmed and checked
 # before it goes out

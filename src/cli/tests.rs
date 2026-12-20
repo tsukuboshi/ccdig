@@ -7,6 +7,8 @@
 
 mod around;
 mod around_turns;
+mod branches;
+mod columns;
 mod commits;
 mod context;
 mod denials;
@@ -14,22 +16,33 @@ mod elsewhere;
 mod exit;
 mod fields;
 mod forbid;
+mod headings;
+mod help;
+mod hints;
 mod html;
+mod index;
 mod keys;
 mod kinds;
 mod lang;
+mod lines;
+mod markdown;
 mod max_chars;
 mod mentions;
+mod notes;
+mod notifications;
 mod overview;
 mod plans;
+mod project_name;
 mod properties;
 mod responses;
 mod resume;
+mod session_title;
 mod shell;
 mod started;
 mod stats;
 mod subagents;
 mod timeline;
+mod times;
 mod touched;
 mod use_cases;
 
@@ -165,6 +178,18 @@ impl History {
         write_transcript(&path, mtime, lines)?;
         Ok(path)
     }
+}
+
+/// The headings of the records `md` writes, without their `### `.
+fn record_headings(md: &str) -> Vec<&str> {
+    md.lines()
+        .filter_map(|line| line.strip_prefix("### "))
+        .collect()
+}
+
+/// `uuids` as owned strings, to compare with what a run printed.
+fn owned(uuids: &[&str]) -> Vec<String> {
+    uuids.iter().map(|&uuid| uuid.to_owned()).collect()
 }
 
 /// The JSON Lines `ran` printed, parsed, or its stderr when it failed.
@@ -773,10 +798,10 @@ fn records_in_markdown_read_as_one_thread() -> TestResult {
     let positions: Vec<Option<usize>> = [
         "# Records",
         "## List posts",
-        "- Prompt\n\n```text\nlist the posts",
-        "- Reply (final)\n\n```text\nListing them.",
-        "- Tool call\n\n- Tool: `Bash`",
-        "- Prompt\n\n```text\nthanks",
+        "- Prompt - `c0c0`\n```text\nlist the posts",
+        "- Reply (final) - `c0c0`\n```text\nListing them.",
+        "- Tool call - `Bash` (ok) - `c0c0`\n- Tool: `Bash`",
+        "- Prompt - `c0c0`\n```text\nthanks",
     ]
     .iter()
     .map(|part| out.find(part))
@@ -1075,15 +1100,15 @@ fn the_old_names_of_renamed_flags_are_unknown_flags() -> TestResult {
     for (args, want) in [
         (
             &["records", "--mask-report", "values"][..],
-            "ccdig: invalid value 'values' for '--mask-report <FORMAT>'\n",
+            "ccdig: invalid value 'values' for '--mask-report <FORMAT>': use json or text\n",
         ),
         (
             &["stats", "--sort", "cache_read"][..],
-            "ccdig: invalid value 'cache_read' for '--sort <SORT>'\n",
+            "ccdig: invalid value 'cache_read' for '--sort <SORT>': use cache-read-tokens, chars, count, key, or output-tokens\n",
         ),
         (
             &["stats", "--sort", "output"][..],
-            "ccdig: invalid value 'output' for '--sort <SORT>'\n",
+            "ccdig: invalid value 'output' for '--sort <SORT>': use cache-read-tokens, chars, count, key, or output-tokens\n",
         ),
     ] {
         check_eq(&history.run(args).err, &want.to_owned(), &args.join(" "))?;
@@ -1197,7 +1222,7 @@ fn version_and_help() -> TestResult {
     check_eq(
         &json.out,
         &format!(
-            "{{\"version\":\"{VERSION}\",\"schema_version\":25,\"filter_version\":\"strict-v6\"}}\n"
+            "{{\"version\":\"{VERSION}\",\"schema_version\":26,\"filter_version\":\"strict-v6\"}}\n"
         ),
         "version --format json",
     )?;
@@ -1241,7 +1266,7 @@ fn help_shows_examples_and_where_the_record_flags_are() -> TestResult {
     let records = history.run(&["records", "--help"]).out;
     for part in [
         "Without --type or a flag for some types, such as --tool or --kind, a search\nreads prompts and replies",
-        "add the tool calls with --type prompt,reply,call.\nSuch a search says on stderr how many tool calls match too.\nA tool call's input can be long",
+        "add the tool calls with --type prompt,reply,call.\nSuch a search says on stderr how many tool calls and results match too.\nA tool call's input can be long",
         "ccdig records --type prompt,reply,call --igrep deploy \\\n    --message-chars 500",
         "or cut the texts and, in JSON and JSON Lines, leave out the keys every\nrecord of a session repeats, as in",
         "Markdown and HTML write none of those keys in each record; read replies with\n  ccdig records --session 1a2b --type reply --message-chars 1500 --format md\nor a session as its prompts and the last reply of each turn, with\n  ccdig records --session 1a2b --type prompt,reply --final true --format md\n",
@@ -1269,7 +1294,7 @@ fn help_shows_examples_and_where_the_record_flags_are() -> TestResult {
         "in sessions, they search the prompts and the replies by default, and with --type the records of the types it picks, such as --type prompt,reply,call,result",
         "Given more than once, they keep the sessions that match one of them; keep\nthose that match every one, each in any of their records, as in\n  ccdig sessions --igrep deploy --igrep rollback --grep-mode all --format md\n",
         "Run from inside Claude Code, a search finds the prompt that asked for it,\nand says so on stderr; leave out the session it runs in with\n--session '!current', as in\n  ccdig sessions --session '!current' --igrep deploy --format md\n",
-        "started_at and first_prompt are those of the first prompt selected, so for a\nsession resumed in the range, --since lists it from the prompt it resumed with;\nkeep the sessions that started in a week, from their first prompt, with\n  ccdig sessions --started-since 2026-11-16 --started-until 2026-11-22\n",
+        "--since lists it from the prompt it resumed with;\nkeep the sessions that started in a week, from their first prompt, with\n  ccdig sessions --started-since 2026-11-16 --started-until 2026-11-22\n",
         "--started-since <WHEN>",
         "--started-until <WHEN>",
     ] {
@@ -1320,14 +1345,20 @@ fn the_top_help_leads_with_recipes_and_names_the_flags_to_read_prompts() -> Test
         "  ccdig records --session <id> --turn 76 --type reply --message-chars 301-1500\n",
         "  # Pick up another session: what was asked and what each turn came to\n",
         "  ccdig records --session <id> --type prompt,reply --final true --superseded false --format md\n",
+        "  # Find a word, with the lines around each match\n",
+        "  ccdig records --igrep <word> --around-lines 2 --format md\n",
+        "  # Find the commands run before, in past sessions\n",
+        "  ccdig records --session '!current' --type call --tool Bash --igrep <word>\n",
         "Examples:\n",
     ];
     for args in [&[][..], &["--help"][..], &["-h"][..]] {
         let out = history.run(args).out;
         check_eq(&in_order(&out, &recipes), &true, &out)?;
-        // An agent reads the help with `| head -40`.
-        let head = out.lines().take(40).collect::<Vec<_>>().join("\n");
+        // An agent reads the help with `| head -45`.
+        let head = out.lines().take(45).collect::<Vec<_>>().join("\n");
         for part in [
+            "--igrep <word> --around-lines 2",
+            "--type call --tool Bash --igrep <word>",
             "  ccdig records --session <id> --turn 76 --type reply --message-chars 301-1500",
             "  ccdig records --session <id> --type prompt,reply --final true --superseded false --format md",
             "--superseded false keeps the last of a prompt sent again",
@@ -1637,7 +1668,7 @@ fn help_lists_the_commands_and_the_flags_by_use() -> TestResult {
         &sessions,
     )?;
     check_eq(
-        &records.contains("[possible values: html, json, jsonl, md]"),
+        &records.contains("[possible values: html, json, jsonl, lines, md]"),
         &true,
         "format values",
     )?;
@@ -2754,9 +2785,9 @@ fn labeled_mask_values_get_a_number_per_label_kept_across_fields() -> TestResult
     ]);
     check_eq(&ran.code, &0, &ran.err)?;
     for want in [
-        "\"project\":\"-Users-alice-\u{FF3B}repo1\u{FF3D}\",\"cwd\":\"/Users/alice/\u{FF3B}repo1\u{FF3D}\"",
+        "\"project\":\"-Users-alice-\u{FF3B}repo1\u{FF3D}\",\"project_name\":\"-Users-alice-\u{FF3B}repo1\u{FF3D}\",\"cwd\":\"/Users/alice/\u{FF3B}repo1\u{FF3D}\"",
         "\"text\":\"ask \u{FF3B}person1\u{FF3D} and \u{FF3B}person1\u{FF3D} about \u{FF3B}repo3\u{FF3D}, token=\\\"***REDACTED***\\\", ***REDACTED***\"",
-        "\"project\":\"-Users-alice-\u{FF3B}repo2\u{FF3D}\",\"cwd\":\"/Users/alice/\u{FF3B}repo2\u{FF3D}\"",
+        "\"project\":\"-Users-alice-\u{FF3B}repo2\u{FF3D}\",\"project_name\":\"-Users-alice-\u{FF3B}repo2\u{FF3D}\",\"cwd\":\"/Users/alice/\u{FF3B}repo2\u{FF3D}\"",
         "\"text\":\"deploy \u{FF3B}repo2\u{FF3D}\"",
     ] {
         check_eq(
@@ -2932,7 +2963,7 @@ fn mask_report_counts_what_was_masked_in_the_printed_records_by_rule() -> TestRe
     check_eq(
         sessions.err.as_str(),
         "ccdig: masked 2 by values/place, 1 by credential-assignment\n",
-        "sessions count their own fields: here the project and the file, and the first prompt",
+        "sessions count their own fields: here the project, once though its name repeats it, and the file, and the first prompt",
     )?;
     Ok(())
 }
@@ -3018,7 +3049,7 @@ fn the_json_envelope_records_how_the_output_was_made() -> TestResult {
     )?;
     check_eq(
         &document.get("schema_version"),
-        &Some(&serde_json::json!(25_i32)),
+        &Some(&serde_json::json!(26_i32)),
         "schema",
     )?;
     check_eq(
@@ -3252,9 +3283,9 @@ fn the_local_zone_comes_from_tz_in_the_environment() -> TestResult {
     for (value, want) in [
         (
             "Asia/Tokyo",
-            "### 2026-10-13 10:00:01 JST - turn 1 - Prompt",
+            "### 2026-10-13T10:00:01+09:00 - turn 1 - Prompt",
         ),
-        ("", "### 2026-10-13 01:00:01 UTC - turn 1 - Prompt"),
+        ("", "### 2026-10-13T01:00:01+00:00 - turn 1 - Prompt"),
     ] {
         let ran = history.run_in(&tz(value), &args);
         check_eq(&ran.code, &0, &ran.err)?;

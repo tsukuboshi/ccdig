@@ -409,7 +409,7 @@ fn sessions_in_markdown_have_a_matches_column_only_with_grep() -> TestResult {
     plain.extend(["--format", "md"]);
     let without = history.run_week(&plain).out;
     check_eq(
-        &without.contains("| Started | Ended | Session | Project | Cwd | Branch | Prompts | Models | First prompt | Title |"),
+        &without.contains("| Started | Session | Project | Prompts | Title |"),
         &true,
         &without,
     )?;
@@ -417,9 +417,7 @@ fn sessions_in_markdown_have_a_matches_column_only_with_grep() -> TestResult {
     grep.extend(["--igrep", "cloud"]);
     let with = history.run_week(&grep).out;
     check_eq(
-        &with.contains(
-            "| Started | Ended | Session | Project | Cwd | Branch | Prompts | Matches | First match | Models | First prompt | Title |",
-        ),
+        &with.contains("| Started | Session | Project | Prompts | Matches | First match | Title |"),
         &true,
         &with,
     )?;
@@ -598,9 +596,8 @@ fn sessions_in_markdown_show_the_first_match_with_a_search() -> TestResult {
     let ran = history.run_week(&args);
     check_eq(&ran.code, &0, &ran.err)?;
     check_eq(
-        &ran.out.contains(
-            "| Started | Ended | Session | Project | Cwd | Branch | Prompts | Matches | First match | Models | First prompt | Title |",
-        ),
+        &ran.out
+            .contains("| Started | Session | Project | Prompts | Matches | First match | Title |"),
         &true,
         &ran.out,
     )?;
@@ -1006,7 +1003,7 @@ fn sessions_type_and_subagents_pick_what_grep_counts() -> TestResult {
     ]);
     check_eq(
         &md.out
-            .starts_with("# Sessions\n\n- Sessions: 1\n- Matches: 2 (call 1, result 1)\n"),
+            .starts_with("# Sessions\n- Sessions: 1\n- Matches: 2 (call 1, result 1)\n"),
         &true,
         &md.out,
     )?;

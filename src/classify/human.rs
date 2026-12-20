@@ -115,6 +115,29 @@ pub fn classify(entry: &Entry) -> Reason {
     Reason::Human
 }
 
+/// Whether `entry`, which `classify` says `reason` of, is a notification
+/// Claude Code wrote to the model, as when a task in the background ended:
+/// one of a non-human origin, or one that starts with
+/// `<task-notification>`. The model answers it as it answers a prompt.
+pub fn is_notification(entry: &Entry, reason: Reason) -> bool {
+    match reason {
+        Reason::NonHumanOrigin => true,
+        Reason::HarnessTag => {
+            skip_ascii_space(&entry.content.text).starts_with("<task-notification")
+        }
+        Reason::CompactSummary
+        | Reason::Empty
+        | Reason::Human
+        | Reason::Interrupted
+        | Reason::Meta
+        | Reason::NotUser
+        | Reason::Rejection
+        | Reason::Shell
+        | Reason::Sidechain
+        | Reason::ToolResult => false,
+    }
+}
+
 /// Skips ASCII whitespace: tab, newline, form feed, carriage return, and
 /// space, but not Unicode spaces.
 pub fn skip_ascii_space(text: &str) -> &str {

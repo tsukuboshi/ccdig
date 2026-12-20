@@ -15,7 +15,10 @@ it and to see what it is for, read [README.md](README.md) first.
 | `digest` | A size-capped Markdown digest of the prompts | `--kind`, `--superseded`, `--message-chars`, `--max-session-chars` |
 | `version` | The installed version | `--format` |
 
-Every command also takes the options under Shared options.
+Every command also takes the options under Shared options. The help of
+`records`, `sessions`, and `stats` starts with an index of every option by
+the heading it is told under, so `ccdig records --help | head -20` names
+them all.
 
 ### records
 
@@ -39,11 +42,13 @@ text.
 
 When `--grep` or `--igrep` searches without `--type` or an option that
 picks the types, such as `--tool` or `--kind`, a line on stderr after the
-output says how many tool calls match too, as in
-`ccdig: 2 tool calls also match; list them with --type prompt,reply,call`.
+output says how many tool calls and tool results match too, as in
+`ccdig: 2 tool calls and 1 result also match; list them with --type prompt,reply,call,result`.
 Counting them takes about as long as listing them would; give `--type`
 to skip it. The line leaves the exit status as it is, under
-`--on-skip fail` too, and tool results are not counted.
+`--on-skip fail` too. A tool call matches by its input, so the text that
+`Write` or `Edit` wrote, in `input.content` or `input.new_string`, is
+found in a call.
 
 Nine options apply to some types only:
 
@@ -114,7 +119,10 @@ Nine options apply to some types only:
   `,`, and `:`. A value matches a path whose parts, between the slashes or
   backslashes, hold its parts in a row, so `src/cli` matches
   `/repo/src/cli/args.rs` but not `/repo/src/client.rs`, and a value that
-  starts with `/` matches from the root. A value with a leading `!` leaves
+  starts with `/` matches from the root. A part can be a glob: `*` matches
+  any characters of a part and `?` one, and a part `**` any number of
+  parts, so `src/**/*.rs` matches `/repo/src/cli/args.rs` and
+  `/repo/src/main.rs`. A value with a leading `!` leaves
   a path out of the calls that change one, so a read is never kept, and a
   value with no part but `/` and `.` is an error. A command is matched as written, so a relative path in it
   matches only a relative value, and a command that only reads a file,
@@ -129,6 +137,9 @@ Nine options apply to some types only:
   filter, from the same file. They have `matched` false, and in Markdown
   `(context)` after their type. A record a `!` pattern leaves out is not
   listed as context either. It needs a pattern without a leading `!`.
+  As `--kind` is a filter too, a plan turned down shows with the prompts
+  around it, and not the replies between them, with
+  `ccdig records --type prompt --kind plan,text --grep 'want to proceed' --around-records 1 --format md`.
 - `--around-turns N` also lists the records of each turn with a record
   `--grep` or `--igrep` matched, and of the N turns before and after it,
   as `--around-records` does with records. The turns are those of the
@@ -154,9 +165,9 @@ Five options shape the output:
 
 | Flag | Does |
 | --- | --- |
-| `--format` | `jsonl` (default) writes one JSON object per line, `json` one document, `md` Markdown to read, and `html` one page to pass on |
+| `--format` | `jsonl` (default) writes one JSON object per line, `json` one document, `md` Markdown for an agent, or you, to read, `html` one page to pass on to people, and `lines` one line per line a search matched, as `2026-10-15T09:00:00+09:00<TAB>1a2b3c4d<TAB>prompt<TAB>please deploy it`. `lines` needs `--grep` or `--igrep`; `--fields` picks the columns before each line, of `timestamp`, `session`, `project`, `type`, `turn`, and `tool`, in the order it names them, `timestamp,session,type` by default, and `session` writes the first 8 characters of the ID. A record that matched across lines, and context, write no line |
 | `--max-chars N` | Lists the records only while their texts add up to at most N characters, counted as `stats` counts `chars` after `--message-chars` and `--tool-chars`, with the result a call carries. The record that would go over and those after it are left out, all of them when the first goes over or only context fits, and a line on stderr, and at the end of Markdown and HTML, says how many |
-| `--message-chars N` | Keeps the first N characters of the text of each prompt, reply, and summary, followed by `… (M more characters, next: N+1-2N)`. `--message-chars FROM-TO` keeps the characters from FROM to TO, counted from 1 as `cut -c` counts, after `(K characters before) …`, so the range a cut names reads on where it left off |
+| `--message-chars N` | Keeps the first N characters of the text of each prompt, reply, and summary, followed by `… (M more characters, next: N+1-2N)`. `--message-chars FROM-TO` keeps the characters from FROM to TO, counted from 1 as `cut -c` counts, after `(K characters before) …`, so the range a cut names reads on where it left off. It cuts the plan a prompt approved or turned down too, and a line on stderr says how many plans it cut |
 | `--tool-chars N` | Does the same to each string in a tool's input, and to each tool result's output, the one a call carries too, so a `Write` of a whole file does not fill the output. It also takes `FROM-TO`, which leaves whole a string of an input no longer than TO - FROM + 1 characters, one the cut of that many left whole, such as a file's path |
 | `--no-preview` | Leaves the preview of each option chosen out of the answers to a question and of the `AskUserQuestion` calls and their results, keeping the labels and the notes |
 
@@ -169,7 +180,7 @@ the prompts. `--format` takes `jsonl` (default), `json`, `md`, or `html`.
 | --- | --- |
 | `--type` | Picks the types of record `--grep` and `--igrep` search and count in `match_counts`, as `records --type` takes them; `prompt,reply` by default |
 | `--subagents` | Counts the matches, the calls `--touched` tests, and the `commits` of each session's sub-agent transcripts toward the session |
-| `--touched PATH` | Keeps the sessions with a call that edited or wrote this file, or a file under this directory, or a Bash command that names it; with a leading `!`, those with no such call |
+| `--touched PATH` | Keeps the sessions with a call that edited or wrote this file, or a file under this directory, or a Bash command that names it; with a leading `!`, those with no such call. `sessions --touched src/report.rs --subagents` finds the session that wrote a file, its sub-agents' calls included, and `records --type call --touched notes/plan.md --tool Write,Edit,MultiEdit --fields timestamp,tool,input` takes out its writes and edits in order |
 | `--touched-tool NAME` | Counts only the calls of this tool for `--touched`, comma-separated or repeated, or with a leading `!`, leaves its calls out |
 | `--started-since`, `--started-until` | Keep the sessions whose first prompt, whatever the filters select, falls between them |
 | `--sort SORT` | `time` (default), newest first, or `prompt-matches`, `reply-matches`, or `total-matches`, the most matches first |
@@ -208,6 +219,11 @@ the prompts. `--format` takes `jsonl` (default), `json`, `md`, or `html`.
   when they turned a tool call down counts as a prompt, and so do the
   answers to a question and a plan approved or turned down, and the shell
   commands typed with `!`.
+- `started_at`, `first_prompt`, `cwd`, `branch`, and `prompt_count` are of
+  the selected prompts, so `--since`, `--until`, and `--branch` change
+  them, and Markdown says above the table which of those flags were
+  given, naming the columns of those keys the table shows, as in
+  `- Started and Prompts are of the prompts --branch keeps`.
 - `first_prompt` is the first selected prompt, masked, on one line and
   cut to 200 characters, as the `text` of `first_match` is, so a session
   without a title can be told apart. A paste and its `<pasted_content>`
@@ -253,11 +269,19 @@ the prompts. `--format` takes `jsonl` (default), `json`, `md`, or `html`.
   sub-agents. Markdown and HTML show them as a column only when
   `--fields` names `commits`, as in
   `sessions --fields session,session_titles,commits --format md`.
-- Markdown and HTML show `started_at`, `ended_at`, `session`,
-  `project`, `cwd`, `branch`, `prompt_count`, `models`,
-  `first_prompt`, and `session_titles` as a table in this order, with
-  `match_counts` and `first_match` after `prompt_count` when there are
-  matches. `--fields` leaves out the columns of the keys it leaves out.
+- The table of sessions in Markdown and HTML shows `started_at`,
+  `session`, `project`, `prompt_count`, and `session_titles` by default,
+  in this order, with `match_counts` and `first_match` after
+  `prompt_count` when there are matches. Its Session column is the first
+  8 characters of the ID, as the headings of the records write it, or
+  more where another ID in the table starts the same, up to the first
+  character they differ in, and its Project column is `project_name`,
+  which `--fields` names or leaves out as `project` or `project_name`;
+  JSON and JSON Lines have both whole. `ended_at`, `cwd`, `branch`, `models`, and `first_prompt` are
+  columns only when `--fields` names them, in the order of the keys of a
+  record, as in
+  `ccdig sessions --fields started_at,ended_at,session,project,cwd,branch,prompt_count,session_titles --format md`.
+  `--fields` leaves out the columns of the keys it leaves out.
   The Title column shows the first title and the last, as
   `Plan the move → Move the blog`, or one when they are the same, whether
   `--fields` names `session_titles` or not, as `--fields` picks the
@@ -313,9 +337,12 @@ A record has these keys, in this order:
 | --- | --- |
 | `agent` | `claude-code` |
 | `session` | The session ID |
-| `session_titles` | Every title the session had, each once each time it changed, in order, so the topics of a long session show; `[]` without one. A resumed or forked copy leaves out the titles that came with the records it copied, keeping the last of them when it has none of its own. `records` and `stats --by session` write the last one as `session_title` |
+| `session_title` | The last title, as `records` names it, or `null` without one |
+| `session_titles` | Every title the session had, each once each time it changed, in order, so the topics of a long session show; `[]` without one. A resumed or forked copy leaves out the titles that came with the records it copied, keeping the last of them when it has none of its own. `records` and `stats --by session` write the last one as `session_title` too |
 | `project` | The project directory's name |
+| `project_name` | The name without the home directory, as a record's |
 | `cwd`, `branch` | Those of the first selected prompt, `null` when its line does not say them |
+| `branches` | Every git branch the lines of the session's own transcript were on, each once in the order it first appears; `[]` when they say none. Markdown and HTML show it as a column only when `--fields` names it, so `sessions --branch feat/x --fields session,started_at,branches --format md` finds the sessions of a branch |
 | `file` | The transcript file |
 | `modified_at` | When the file was last written to |
 | `started_at`, `ended_at`, `prompt_count`, `first_prompt`, `match_counts`, `first_match`, `read_match_command` | As above |
@@ -457,7 +484,7 @@ prints the version together with `schema_version` and `filter_version`, describe
 JSON envelope:
 
 ```json
-{"version":"0.1.3","schema_version":25,"filter_version":"strict-v6"}
+{"version":"0.1.3","schema_version":26,"filter_version":"strict-v6"}
 ```
 
 ## Shared options
@@ -469,9 +496,9 @@ of a repeatable flag on both sides add up.
 
 | Flag | Keeps |
 | --- | --- |
-| `--since`, `--until` | Records from the first to the last day, `YYYY-MM-DD`, or minute or second, `YYYY-MM-DDTHH:MM[:SS]`, with a space for the `T` if you like. In `sessions`, they move `started_at` and `first_prompt` to the first prompt in the range |
+| `--since`, `--until` | Records from the first to the last day, `YYYY-MM-DD`, or minute or second, `YYYY-MM-DDTHH:MM[:SS]`, with a space for the `T` if you like, in `--tz`; or a time with its offset, as JSON writes it, such as `2026-10-15T09:01:00.538+09:00` or `2026-10-15T00:01:00Z`, which names that instant whatever `--tz` is, and as `--until`, takes in the whole second, or with a fraction, the instant alone. In `sessions`, they move `started_at` and `first_prompt` to the first prompt in the range |
 | `--tz` | Day boundaries and the times in the output, Markdown and JSON alike, in this IANA zone. Defaults to the system time zone (`TZ`, else `/etc/localtime`) |
-| `--project` | Projects whose directory name or cwd contains the value; with a leading `=`, those whose directory name is the value, or the name Claude Code gives the directory of a session started in that path, and `.` for `=` and the current directory, so a session started in a parent directory that moved under it is not one of them. `\=` starts a value that contains `=` |
+| `--project` | Projects whose directory name or cwd contains the value; with a leading `=`, those whose directory name is the value, or the name Claude Code gives the directory of a session started in that path, and `.` for `=` and the current directory, so a session started in a parent directory that moved under it is not one of them, nor is one started in a worktree of it, as under `.claude/worktrees`, whose directory Claude Code names apart: find both by a part of the name they share, as `--project blog`. `\=` starts a value that contains `=` |
 | `--session` | The session whose ID starts with the value, or with `current`, the session ccdig runs in. A whole ID names that session; a value that only starts more than one ID of the sessions the other filters keep, as a short ID can, is an error that lists them, as git does with a short hash; with a leading `!`, it leaves them all out |
 | `--branch` | Records on this git branch; comma-separated or repeated, as `--branch main,develop` |
 | `--grep` | Records whose text matches the regular expression; `sessions` searches the prompts and the replies unless `--type` names other types, such as `--type prompt,reply,call,result` |
@@ -492,7 +519,9 @@ of a repeatable flag on both sides add up.
 - `--session current` is the session Claude Code runs ccdig in, read from
   `CLAUDE_CODE_SESSION_ID`, so `--session '!current'` leaves out the
   session that is doing the search. Outside Claude Code, `current` is an
-  error.
+  error. A search of `records` or `sessions` that lists the session ccdig
+  runs in says so on stderr, as `sessions` does, unless `--session` names
+  `current`.
 - Give the whole ID to pick one session, as an ID that starts another
   matches it too. Claude Code names each transcript after its session, so
   `--session` opens only the transcripts whose name starts with a value
@@ -501,7 +530,10 @@ of a repeatable flag on both sides add up.
   a value. With only values that start with `!`, every transcript is read.
 - `--grep` searches the text as it will be printed: after masking, so a
   secret cannot be found by its value. It reads the prompt or reply text,
-  a call's input as compact JSON, or a result's text.
+  a call's input as compact JSON, or a result's text. A call matches by its
+  input alone, not by the result it carries, so a search of the output of
+  a command needs `--type result`, as in
+  `ccdig records --type result --tool Bash --igrep 'permission denied'`.
 
 ### Input
 
@@ -535,7 +567,9 @@ masked; the Masking section lists the rules.
 
 `--limit N` prints the first N records. With `--around-records` or `--around-turns`, it counts the
 records that matched and keeps the context after the last of them. With
-`stats`, it keeps the first N groups.
+`stats`, it keeps the first N groups. When it leaves some out, `records`
+and `sessions` say on stderr how many, as in
+`ccdig: --limit 40 left out the next 12 records; raise it to list them`.
 `--format` belongs to each command; see Commands.
 
 `records`, `sessions`, and `stats` take `--fields` too: in JSON and JSON
@@ -543,10 +577,11 @@ Lines it writes only the keys it names, comma-separated or repeated, in
 the order the records write them, and in Markdown and HTML it shows only
 the parts and the columns of those keys. A key with a leading `!` is left out instead, as
 with the filters, so
-`--fields '!agent,!session_title,!project,!cwd,!branch'` drops the keys
+`--fields '!agent,!session_title,!project,!project_name,!cwd,!branch'` drops the keys
 every record of a session repeats in JSON and JSON Lines, and
 `sessions --fields '!usage'` drops the tokens. Markdown and HTML write
-none of those keys in each record, so reading them needs no `--fields`. A key the command does not write is an error. In Markdown and
+none of those keys in each record, so reading them needs no `--fields`. A key the command does not write is an error, and one typed for a key of
+another name names that one, as `--fields: "time" is not a key; use "timestamp"`. In Markdown and
 HTML, the type in each heading always shows, and a key it does
 not show, such as `usage` of `records`, changes nothing. A `--fields`
 without `session_title`, as `--fields '!session_title'` or
@@ -569,8 +604,11 @@ with the fraction, and the whole milliseconds since the Unix epoch, as
 numbers. jq can subtract those, as its `strptime` reads neither the
 fraction nor an offset such as `+09:00`, so
 `ccdig records --time-format unix-ms | jq '.timestamp'` prints numbers.
-Markdown and HTML write times for people, so `--time-format` with them
-is an error.
+Markdown writes each time as RFC 3339 with whole seconds and the
+offset of `--tz`, as `2026-10-13T10:25:01+09:00`, so an agent reading it
+can pass a time to `--since` or `--until` as written. HTML writes times
+for people, as `2026-10-13 10:25:01 JST`. Neither takes another form, so
+`--time-format` with them is an error.
 
 ### Environment variables
 
@@ -632,7 +670,7 @@ can be guessed from another:
 {"type":"prompt","agent":"claude-code","agent_version":"2.1.326",
  "session":"<uuid>","session_title":"Weekly report draft",
  "session_title_then":"Weekly report draft",
- "project":"-Users-alice-blog","cwd":"/Users/alice/blog","branch":"main",
+ "project":"-Users-alice-blog","project_name":"blog","cwd":"/Users/alice/blog","branch":"main",
  "timestamp":"2026-10-13T10:00:01+09:00","turn":1,
  "text":"/weekly-report last week","kind":"slash","slash_command":"/weekly-report",
  "questions":[],"plan":null,"approved":null,"bash_output":null,"permission_mode":null,"superseded":false,"redacted":false,
@@ -647,8 +685,8 @@ have the same keys from `type` to `turn`, and end with `redacted`,
 
 | Type | Keys in between |
 | --- | --- |
-| `reply`, `thinking` | `text`, `final`, `model`, `skill`, `subagent`, `subagent_type`, `subagent_description`, `parent_tool_use_id`, `usage` |
-| `call` | `tool`, `input`, `plan_missing`, `tool_use_id`, `result`, `result_at`, `duration_ms`, `skill`, `subagent`, `subagent_type`, `subagent_description`, `parent_tool_use_id`, `usage` |
+| `reply`, `thinking` | `text`, `final`, `reply_to`, `model`, `skill`, `subagent`, `subagent_type`, `subagent_description`, `parent_tool_use_id`, `usage` |
+| `call` | `tool`, `input`, `plan_missing`, `plan_source`, `tool_use_id`, `result`, `result_at`, `duration_ms`, `skill`, `subagent`, `subagent_type`, `subagent_description`, `parent_tool_use_id`, `usage` |
 | `result` | `tool`, `input`, `tool_use_id`, `status`, `denial`, `text`, `subagent`, `subagent_type`, `subagent_description`, `parent_tool_use_id` |
 | `summary` | `text` |
 
@@ -677,6 +715,10 @@ Every key is always present unless `--fields` leaves it out. The `kind` of a pro
 the record type is `type`, which `--type` picks. Markdown and HTML head
 the first four `Prompt`, an `answer` `Answer`, and a `plan` `Plan`.
 
+- `project_name` is `project` without the home directory Claude Code
+  wrote at its start, as `blog` for `-Users-alice-blog` when `HOME` is
+  `/Users/alice`: `~` for the home directory itself, and `project` whole
+  for a project elsewhere.
 - `result` of a call is what its result in the same file says, masked:
   `status`, `denial`, and `text`, as a result has them, or `null` when
   the file has no result for it.
@@ -802,7 +844,16 @@ the first four `Prompt`, an `answer` `Answer`, and a `plan` `Plan`.
   as its prompts and what each came to. `--final` cannot go with
   `--around-records`, as `--superseded` cannot. The `usage` of a response whose
   first record `--final true` leaves out moves to the next record of that
-  response that is kept, and shows nowhere when none is.
+  response that is kept, and shows nowhere when none is. A task
+  notification, which Claude Code writes when a task in the background
+  ends, starts a response too, so the last reply to each notification is
+  `final` as well. `reply_to` says what the response of a reply answers:
+  `prompt` or `notification`; it is `null` before either, as in a
+  sub-agent's transcript, and for a thinking block. With `--final true`,
+  a line on stderr says how many of the prompts listed, typed as plain
+  text, have no reply in their turn in the whole file, whatever the
+  filters keep, as when a turn was interrupted; a shell command or a slash
+  command, which wants no reply, is not counted.
 - `superseded` is `true` for a prompt the user sent another prompt in
   place of, later in the file: one that follows the same line, as when
   they press Esc and edit the prompt, or interrupt the reply and send it
@@ -859,7 +910,10 @@ the first four `Prompt`, an `answer` `Answer`, and a `plan` `Plan`.
   then held is not known. Without one, the call has `plan_missing: true`
   and `input` stays as it was; the other calls of `ExitPlanMode` have
   `plan_missing: false`, and the calls of the other tools
-  `plan_missing: null`. The plan of a
+  `plan_missing: null`. `plan_source` says where the plan in `input`
+  comes from: `input` when Claude Code wrote it there, `file` when it was
+  taken from the plan file, and `null` when the plan is missing and for
+  the other tools. The plan of a
   prompt of kind `plan` comes from the same input. Read the plans with:
 
   ```sh
@@ -906,7 +960,7 @@ the first four `Prompt`, an `answer` `Answer`, and a `plan` `Plan`.
 run:
 
 ```json
-{"schema_version":25,"filter_version":"strict-v6","version":"0.1.3",
+{"schema_version":26,"filter_version":"strict-v6","version":"0.1.3",
  "run":{"since":"2026-10-05","until":"2026-10-11","tz":"Asia/Tokyo",
         "mask":["email","user"],"mask_values":["repo","person"],
         "no_mask":false},
@@ -933,8 +987,10 @@ results, as in
 so an empty list reads
 `- Records: 0`. `sessions` and `stats` start with how many sessions or
 groups they list, and a search of `sessions` with how many matches, by
-type. The sessions table has a `Session` and a `Cwd` column, which
-`records --session` and `--project` take.
+type. The sessions table has a `Session` and a `Project` column, which
+`records --session` and `--project` take. Markdown, the digest included,
+puts no blank line next to a heading or a code fence, which need none,
+and keeps those between paragraphs, before a table, and before `---`.
 
 `records --format md` puts the records of each transcript file under one
 heading with the project, the session, and the models, permission modes,
@@ -953,9 +1009,15 @@ lines, or a search matched it and not its call, which then shows as
 context. `--limit` counts a result shown under its call, as JSON lists
 it, so Markdown and HTML can show fewer records than the limit. A tool's output that is a JSON object or array is indented, with
 its escapes such as `\u65e5` decoded; JSON and JSON Lines keep it as the
-tool wrote it. A sub-agent's record names the sub-agent at the
-end of its own heading too, as in ``### 2026-10-13 10:25:01 JST - Tool call -
-`agent-1` ``, so it stands apart from the session's own records. The
+tool wrote it. Each record's heading ends with the first 8 characters of
+its session ID, so one heading read alone, as by `grep`, says which
+session it is of; `--fields '!session'` leaves it out, and HTML does not
+write it. A sub-agent's record names the sub-agent at the
+end of its own heading too, before the session, as in ``### 2026-10-13T10:25:01+09:00 - Tool call -
+`Read` (ok) - `agent-1` - `aaaaaaaa` ``, so it stands apart from the session's own records.
+As there, the heading of a call names its tool and, when it carries its
+result, how it ended, `(ok)` or `(error)`, so a failed call is found by
+its heading. The
 heading of a sub-agent's transcript also says its type and, on one line,
 its description, as in ``- Subagent type: `Explore` ``.
 
@@ -967,7 +1029,6 @@ as those of a file a tool read:
 
 ````markdown
 - Lines 41-43, matched 42
-
 ```text
 ...
 ```
@@ -977,7 +1038,9 @@ Markdown and digest output treat transcript fields as untrusted: the C0
 control characters and DEL show as their Control Pictures, such as `␛`
 for ESC and `␍` for a lone CR, the C1 controls and bidi overrides become
 U+FFFD, metadata is flattened to one line, titles escape inline Markdown and HTML, and digest prompts sit
-in code spans.
+in code spans. Only what would change the Markdown is escaped, so a
+`!`, a `>` in a line, and an `&` that starts no character reference,
+as in `!gps > out & done`, stay as they are.
 
 ### HTML
 
@@ -1099,6 +1162,10 @@ The exit status tells a script why a run ended, so it can tell a name
 | 2 | The command line is wrong: an unknown flag, a value a flag does not take, or flags that do not go together |
 | 3 | `--forbid` found what it looks for; nothing was written |
 | 4 | `--on-skip fail` and input was skipped; the output was written |
+
+An error is one line on stderr after `ccdig: `. For a value a flag does not
+take, the line lists the values it takes, as in
+`invalid value 'tool_call' for '--type <TYPE>': use call, prompt, reply, result, summary, or thinking`.
 
 ## Masking
 

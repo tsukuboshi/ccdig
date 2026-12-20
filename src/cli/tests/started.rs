@@ -173,11 +173,11 @@ fn a_bad_start_names_its_flag() -> TestResult {
     for (args, want) in [
         (
             &["--started-since", "last week"][..],
-            "ccdig: parse started-since: \"last week\" is not a YYYY-MM-DD day or a YYYY-MM-DDTHH:MM[:SS] time\n",
+            "ccdig: parse started-since: \"last week\" is not a YYYY-MM-DD day, a YYYY-MM-DDTHH:MM[:SS] time, or an RFC 3339 time with its offset, such as 2026-10-15T09:00:00+09:00\n",
         ),
         (
             &["--started-until", "10/19"][..],
-            "ccdig: parse started-until: \"10/19\" is not a YYYY-MM-DD day or a YYYY-MM-DDTHH:MM[:SS] time\n",
+            "ccdig: parse started-until: \"10/19\" is not a YYYY-MM-DD day, a YYYY-MM-DDTHH:MM[:SS] time, or an RFC 3339 time with its offset, such as 2026-10-15T09:00:00+09:00\n",
         ),
         (
             &[

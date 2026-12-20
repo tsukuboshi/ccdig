@@ -1,5 +1,5 @@
 //! Tests for the note `records` writes on stderr when a search left the
-//! tool calls out by default and some of them match too.
+//! tool calls and results out by default and some of them match too.
 
 use core::error::Error;
 
@@ -13,6 +13,10 @@ const SESSION: &str = "eeee";
 
 /// The note for one call.
 const ONE: &str = "ccdig: 1 tool call also matches; list it with --type prompt,reply,call";
+
+/// The note for one call and one result.
+const BOTH: &str =
+    "ccdig: 1 tool call and 1 result also match; list them with --type prompt,reply,call,result";
 
 /// The note that the one call listed carries its result.
 const CARRIED: &str = "ccdig: 1 tool call carries its result; leave it out with --fields '!result'";
@@ -114,15 +118,15 @@ fn run(history: &History, args: &[&str]) -> Ran {
 }
 
 #[test]
-fn a_search_says_how_many_calls_match_too_and_how_to_list_them() -> TestResult {
+fn a_search_says_how_many_calls_and_results_match_too_and_how_to_list_them() -> TestResult {
     let history = history_with_a_written_note()?;
     let ran = run(&history, &["records", "--igrep", "comparison"]);
     check_eq(&ran.code, &0, &ran.err)?;
     check_eq(&ran.out.lines().count(), &1, "the reply alone")?;
     check_eq(&ran.out.contains("\"type\":\"reply\""), &true, &ran.out)?;
-    // The result also says "comparison", and is not counted.
-    check_note(&ran, ONE)?;
-    // The run the note suggests lists the call it counted.
+    // The result says "comparison" too.
+    check_note(&ran, BOTH)?;
+    // The run the note suggests lists the call and the result it counted.
     let listed = run(
         &history,
         &[
@@ -130,16 +134,25 @@ fn a_search_says_how_many_calls_match_too_and_how_to_list_them() -> TestResult {
             "--igrep",
             "comparison",
             "--type",
-            "prompt,reply,call",
+            "prompt,reply,call,result",
         ],
     );
     // That run says the call carries its result, which may be what the
     // search did not want to show.
     check_note(&listed, CARRIED)?;
     check_eq(
-        &listed.out.matches("\"type\":\"call\"").count(),
-        &1,
+        &(
+            listed.out.matches("\"type\":\"call\"").count(),
+            listed.out.matches("\"type\":\"result\"").count(),
+        ),
+        &(1, 1),
         &listed.out,
+    )?;
+    // A result alone is counted alone.
+    let result = run(&history, &["records", "--igrep", "saved"]);
+    check_note(
+        &result,
+        "ccdig: 1 result also matches; list it with --type prompt,reply,result",
     )?;
     Ok(())
 }
@@ -230,7 +243,7 @@ fn the_note_does_not_fail_a_run_under_on_skip_fail() -> TestResult {
         &history,
         &["records", "--igrep", "comparison", "--on-skip", "fail"],
     );
-    check_note(&ran, ONE)?;
+    check_note(&ran, BOTH)?;
     Ok(())
 }
 
@@ -258,7 +271,7 @@ fn a_call_copied_into_a_resumed_session_counts_once() -> TestResult {
         "--igrep",
         "comparison",
     ]);
-    check_note(&ran, ONE)?;
+    check_note(&ran, BOTH)?;
     Ok(())
 }
 

@@ -2,34 +2,23 @@
 source: src/testing.rs
 ---
 # Records
-
 - Records: 2 (result 2)
-
 ## Weekly report draft
-
 - Project: `-Users-alice-blog`
 - Session: `11111111-1111-4111-8111-111111111111`
 - Subagent: `agent-1`
-
-### 2026-10-13 10:25:01 JST - Tool result - `agent-1`
-
+### 2026-10-13T10:25:01+09:00 - Tool result - `agent-1` - `11111111`
 - Tool: `Bash`
 - Error: yes
-
 ```text
 fatal: not a git repository
 ```
-
 ## Weekly report draft
-
 - Project: `-Users-alice-blog`
 - Session: `11111111-1111-4111-8111-111111111111`
-
-### 2026-10-13 10:25:01 JST - Tool result
-
+### 2026-10-13T10:25:01+09:00 - Tool result - `11111111`
 - Tool: (unknown)
 - Error: no
-
 ```text
 ok
 ```

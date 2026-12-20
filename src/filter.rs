@@ -481,19 +481,79 @@ pub fn turn_ranges(values: Vec<String>) -> Result<Filter<(usize, usize)>, Failur
 /// Whether `path` is or is under `want`, a `--touched` value: the parts of
 /// `want` appear in a row among the parts of `path`, from the root when
 /// `want` is absolute. A part is matched whole, so `src/cli` is not in
-/// `src/client`.
+/// `src/client`, but as a glob: `*` matches any characters of a part, `?`
+/// one, and a part `**` any number of parts, none included.
 pub fn touches(want: &str, path: &str) -> bool {
     let wanted = path_parts(want);
     let parts = path_parts(path);
     if wanted.is_empty() {
         return false;
     }
+    let starts = glob_starts(&wanted, &parts);
     if want.starts_with('/') {
-        return path.starts_with('/') && parts.starts_with(&wanted);
+        return path.starts_with('/') && starts.first() == Some(&true);
     }
-    parts
-        .windows(wanted.len())
-        .any(|run| run == wanted.as_slice())
+    starts.contains(&true)
+}
+
+/// For each place in `parts`, from the first to past the last, whether the
+/// glob parts of `wanted` match the parts from there on, a part `**` any
+/// number of them. Each glob part is tested against each part once, so no
+/// run of `**` makes it slow.
+fn glob_starts(wanted: &[&str], parts: &[&str]) -> Vec<bool> {
+    let width = parts.len().saturating_add(1);
+    // `after` holds the row of the glob parts after the one at hand.
+    let mut after = vec![true; width];
+    for &glob in wanted.iter().rev() {
+        let mut row = vec![false; width];
+        for at in (0..width).rev() {
+            let next = at.saturating_add(1);
+            let matched = if glob == "**" {
+                after.get(at) == Some(&true) || (at < parts.len() && row.get(next) == Some(&true))
+            } else {
+                parts.get(at).is_some_and(|&part| part_matches(glob, part))
+                    && after.get(next) == Some(&true)
+            };
+            if let Some(slot) = row.get_mut(at) {
+                *slot = matched;
+            }
+        }
+        after = row;
+    }
+    after
+}
+
+/// Whether `part` of a path matches `glob`, whose `*` matches any
+/// characters and `?` one.
+fn part_matches(glob: &str, part: &str) -> bool {
+    let pattern: Vec<char> = glob.chars().collect();
+    let text: Vec<char> = part.chars().collect();
+    // Whether the pattern so far matches each prefix of the text.
+    let mut row = vec![false; text.len().saturating_add(1)];
+    if let Some(start) = row.first_mut() {
+        *start = true;
+    }
+    for &wild in &pattern {
+        let mut next = vec![false; row.len()];
+        for at in 0..row.len() {
+            let before = at.checked_sub(1);
+            let matched = match wild {
+                '*' => {
+                    row.get(at) == Some(&true)
+                        || before.is_some_and(|prev| next.get(prev) == Some(&true))
+                }
+                '?' => before.is_some_and(|prev| row.get(prev) == Some(&true)),
+                literal => before.is_some_and(|prev| {
+                    row.get(prev) == Some(&true) && text.get(prev) == Some(&literal)
+                }),
+            };
+            if let Some(slot) = next.get_mut(at) {
+                *slot = matched;
+            }
+        }
+        row = next;
+    }
+    row.last() == Some(&true)
 }
 
 /// Whether a word of the shell command `command` is a path `touches`

@@ -2,39 +2,21 @@
 source: src/testing.rs
 ---
 # Records
-
 - Records: 14 (prompt 5, thinking 1, reply 2, call 3, result 2, summary 1) + 2 context
-
 ### Prompt
-
 ### Answer
-
 ### Plan
-
 ### Prompt
-
 ### Answer
-
 ### Thinking
-
 ### Reply (context)
-
 ### Reply
-
 ### Tool call
-
 ### Tool call
-
 ### Tool result
-
 ### Tool call (context)
-
 ### Tool result
-
 ### Tool call
-
 ### Summary
-
 ---
-
 ### Reply

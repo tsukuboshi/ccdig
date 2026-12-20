@@ -5,8 +5,8 @@ use core::error::Error;
 use serde_json::json;
 
 use super::{
-    AGENT_FILE, BLOG_FILE, BLOG_SESSION, bare_prompt, blog_head, call_at, every_part, fields,
-    found, outcome, reply_at, result_at, sample_groups, sample_session, tokyo,
+    AGENT_FILE, BLOG_FILE, bare_prompt, blog_head, call_at, every_part, fields, found, outcome,
+    reply_at, result_at, sample_groups, sample_session, tokyo,
 };
 use crate::record::{
     FirstMatch, Group, Head, MatchCounts, Prompt, Reply, Search, Session, Spawned, Summary,
@@ -655,10 +655,8 @@ fn sessions_show_as_one_table_without_the_match_columns_when_nothing_was_searche
         Lang::En,
         &Masking::Off,
     )?;
-    let head = "<thead>\n<tr><th>Started</th><th>Ended</th><th>Session</th><th>Project</th><th>Cwd</th><th>Branch</th><th class=\"number\">Prompts</th><th>Models</th><th>First prompt</th><th>Title</th></tr>\n</thead>";
-    let row = format!(
-        "<tr><td><time datetime=\"2026-10-13T01:23:45.678Z\">2026-10-13 10:23 JST</time></td><td><time datetime=\"2026-10-13T01:30:00Z\">2026-10-13 10:30 JST</time></td><td><code>{BLOG_SESSION}</code></td><td><code>-Users-alice-blog</code></td><td><code>/Users/alice/blog</code></td><td><code>main</code></td><td class=\"number\">2</td><td><code>claude-fable-5-2</code>, <code>claude-haiku-5-5</code></td><td>Draft the weekly report from these notes</td><td>Weekly report | draft</td></tr>"
-    );
+    let head = "<thead>\n<tr><th>Started</th><th>Session</th><th>Project</th><th class=\"number\">Prompts</th><th>Title</th></tr>\n</thead>";
+    let row = "<tr><td><time datetime=\"2026-10-13T01:23:45.678Z\">2026-10-13 10:23 JST</time></td><td><code>11111111</code></td><td><code>blog</code></td><td class=\"number\">2</td><td>Weekly report | draft</td></tr>";
     // (what, the markup)
     for (what, markup) in [
         ("the title", "<title>Sessions</title>"),
@@ -669,7 +667,7 @@ fn sessions_show_as_one_table_without_the_match_columns_when_nothing_was_searche
             "<p class=\"masking\">Not masked (--no-mask)</p>",
         ),
         ("the head of the table", head),
-        ("the row", row.as_str()),
+        ("the row", row),
     ] {
         check_eq(&out.contains(markup), &true, &format!("{what}:\n{out}"))?;
     }
@@ -782,7 +780,7 @@ fn a_search_adds_the_match_columns_and_counts_the_matches() -> TestResult {
         ),
         (
             "the match columns",
-            "<th class=\"number\">Prompts</th><th class=\"number\">Matches</th><th>First match</th><th>Models</th><th>First prompt</th><th>Title</th>",
+            "<th class=\"number\">Prompts</th><th class=\"number\">Matches</th><th>First match</th><th>Title</th>",
         ),
         (
             "the first match on one line, escaped, what matched marked",

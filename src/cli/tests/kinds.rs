@@ -296,7 +296,7 @@ fn results_in_markdown_carry_the_tool_and_the_status() -> TestResult {
         .out;
     check_eq(&out.starts_with("# Records\n"), &true, "heading")?;
     check_eq(
-        &out.contains(" - Tool result\n\n- Tool: `Bash`\n- Error: yes\n"),
+        &out.contains(" - Tool result - `dddddddd`\n- Tool: `Bash`\n- Error: yes\n"),
         &true,
         "failed call",
     )?;
@@ -628,13 +628,17 @@ fn markdown_shows_a_result_under_its_call_and_not_again() -> TestResult {
     check_eq(&ran.code, &0, &ran.err)?;
     check_eq(
         &ran.out
-            .contains("```\n\n- Result: error\n\n```text\ntest failed: cart is empty\n```\n"),
+            .contains("```\n- Result: error\n```text\ntest failed: cart is empty\n```\n"),
         &true,
         &ran.out,
     )?;
-    check_eq(&ran.out.matches(" - Tool call\n").count(), &2, &ran.out)?;
+    check_eq(&ran.out.matches(" - Tool call - `").count(), &2, &ran.out)?;
     // Only the result whose call is not in the file stands alone.
-    check_eq(&ran.out.matches(" - Tool result\n").count(), &1, &ran.out)?;
+    check_eq(
+        &ran.out.matches(" - Tool result - `dddddddd`\n").count(),
+        &1,
+        &ran.out,
+    )?;
     check_eq(
         &ran.out
             .contains("- Records: 3 (call 2, result 1), 2 calls with their results\n"),
@@ -664,7 +668,7 @@ fn markdown_says_when_a_call_has_no_result() -> TestResult {
         "md",
     ]);
     check_eq(
-        &ran.out.ends_with("```\n\n- Result: (none)\n"),
+        &ran.out.ends_with("```\n- Result: (none)\n"),
         &true,
         &ran.out,
     )?;
@@ -717,10 +721,15 @@ fn markdown_keeps_a_matched_result_whose_call_is_context() -> TestResult {
         &true,
         &ran.out,
     )?;
-    check_eq(&ran.out.matches(" - Tool result\n").count(), &1, &ran.out)?;
+    check_eq(
+        &ran.out.matches(" - Tool result - `dddddddd`\n").count(),
+        &1,
+        &ran.out,
+    )?;
     check_eq(&ran.out.matches("cart is empty").count(), &1, &ran.out)?;
     check_eq(
-        &ran.out.contains(" - Tool call (context)\n"),
+        &ran.out
+            .contains(" - Tool call (context) - `Bash` (error) - `dddddddd`\n"),
         &true,
         &ran.out,
     )?;
@@ -840,12 +849,12 @@ fn every_record_names_the_turn_of_the_prompt_it_follows() -> TestResult {
         )
         .out;
     check_eq(
-        &md.contains("### 2026-10-15 09:00:08 JST - turn 2 - Reply (final)\n"),
+        &md.contains("### 2026-10-15T09:00:08+09:00 - turn 2 - Reply (final) - `nnnn`\n"),
         &true,
         &md,
     )?;
     check_eq(
-        &md.contains("### 2026-10-15 09:00:00 JST - Reply (final)\n"),
+        &md.contains("### 2026-10-15T09:00:00+09:00 - Reply (final) - `nnnn`\n"),
         &true,
         &md,
     )?;
@@ -1059,17 +1068,17 @@ fn markdown_marks_the_last_reply_of_a_turn_in_its_heading() -> TestResult {
     check_eq(
         &headings(&[]),
         &vec![
-            "### 2026-10-15 00:00:02 UTC - turn 1 - Reply".to_owned(),
-            "### 2026-10-15 00:00:05 UTC - turn 1 - Reply (final)".to_owned(),
-            "### 2026-10-15 00:00:07 UTC - turn 2 - Reply (final)".to_owned(),
+            "### 2026-10-15T00:00:02+00:00 - turn 1 - Reply - `ffff`".to_owned(),
+            "### 2026-10-15T00:00:05+00:00 - turn 1 - Reply (final) - `ffff`".to_owned(),
+            "### 2026-10-15T00:00:07+00:00 - turn 2 - Reply (final) - `ffff`".to_owned(),
         ],
         "English",
     )?;
     check_eq(
         &headings(&["--lang", "ja", "--final", "true"]),
         &vec![
-            "### 2026-10-15 00:00:05 UTC - \u{30bf}\u{30fc}\u{30f3} 1 - \u{8fd4}\u{7b54} (\u{6700}\u{7d42})".to_owned(),
-            "### 2026-10-15 00:00:07 UTC - \u{30bf}\u{30fc}\u{30f3} 2 - \u{8fd4}\u{7b54} (\u{6700}\u{7d42})".to_owned(),
+            "### 2026-10-15T00:00:05+00:00 - \u{30bf}\u{30fc}\u{30f3} 1 - \u{8fd4}\u{7b54} (\u{6700}\u{7d42}) - `ffff`".to_owned(),
+            "### 2026-10-15T00:00:07+00:00 - \u{30bf}\u{30fc}\u{30f3} 2 - \u{8fd4}\u{7b54} (\u{6700}\u{7d42}) - `ffff`".to_owned(),
         ],
         "Japanese, the last replies alone",
     )?;
@@ -1295,7 +1304,7 @@ fn stats_count_the_thinking_blocks_without_text_apart() -> TestResult {
     ]);
     check_eq(&table.code, &0, &table.err)?;
     check_eq(
-        &table.out.lines().skip(5).collect::<Vec<_>>(),
+        &table.out.lines().skip(4).collect::<Vec<_>>(),
         &vec![
             "| Model | Count | Empty thinking count | Chars |",
             "| --- | ---: | ---: | ---: |",

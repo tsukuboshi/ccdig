@@ -34,9 +34,10 @@ use crate::when::{DayRange, Stamp};
 
 /// The selected records, and the sessions they came from, in output order.
 pub struct Corpus<T> {
-    /// With `Reading::elsewhere`, how many records of those kinds the
-    /// including patterns matched, each once across resumed copies.
-    pub elsewhere: usize,
+    /// With `Reading::elsewhere`, how many records of each of those kinds
+    /// the including patterns matched, each once across resumed copies, in
+    /// the order `Types::names` lists the kinds, without those of none.
+    pub elsewhere: Vec<(&'static str, usize)>,
     /// The records, grouped by transcript file.
     pub records: Vec<T>,
     /// One record per transcript file with any selected records.
@@ -191,6 +192,13 @@ pub trait Pick {
         false
     }
 
+    /// Whether `record` is plain text whose turn has no reply in the whole
+    /// file, as only the whole file tells: asked once every line has been
+    /// seen. Only prompts can be.
+    fn unanswered(&self, _record: &Self::Record) -> bool {
+        false
+    }
+
     /// Whether `entry` holds records of this kind. It sees every delivered
     /// entry in file order, so it can also take notes.
     fn wants(&mut self, entry: &Entry) -> bool;
@@ -262,6 +270,12 @@ pub trait Select: Record {
         None
     }
 
+    /// Where the kind says whether it is plain text with no reply in its
+    /// turn, `None` for a kind that does not.
+    fn unanswered_mut(&mut self) -> Option<&mut bool> {
+        None
+    }
+
     /// Where the kind carries the tokens of its response, `None` for a kind
     /// that does not.
     fn usage_mut(&mut self) -> Option<&mut Option<Usage>> {
@@ -326,6 +340,7 @@ impl Spot<'_> {
             session_title: String::new(),
             session_title_then: self.title.to_owned(),
             project: self.file.project.clone(),
+            project_name: String::new(),
             cwd: entry.cwd.clone(),
             git_branch: entry.git_branch.clone(),
             timestamp: self.timestamp,
@@ -455,30 +470,43 @@ impl Delegated {
 }
 
 /// The records of `Reading::elsewhere` the patterns matched across the
-/// files, by line ID and block, which a resumed copy repeats.
+/// files, by type, line ID, and block, which a resumed copy repeats.
 #[derive(Default)]
 struct Elsewhere {
     /// The keys of the records with a line ID.
-    keys: HashSet<(String, usize)>,
-    /// How many records without a line ID, which cannot be told apart.
-    unkeyed: usize,
+    keys: HashSet<(&'static str, String, usize)>,
+    /// How many records without a line ID of each type, which cannot be
+    /// told apart.
+    unkeyed: HashMap<&'static str, usize>,
 }
 
 impl Elsewhere {
-    /// Adds the records of one file, by line ID and block.
-    fn add(&mut self, keys: Vec<(String, usize)>) {
+    /// Adds the records of one file, by type, line ID, and block.
+    fn add(&mut self, keys: Vec<(&'static str, String, usize)>) {
         for key in keys {
-            if key.0.is_empty() {
-                self.unkeyed = self.unkeyed.saturating_add(1);
+            if key.1.is_empty() {
+                let count = self.unkeyed.entry(key.0).or_default();
+                *count = count.saturating_add(1);
             } else {
                 self.keys.insert(key);
             }
         }
     }
 
-    /// How many records there are, each once.
-    fn count(&self) -> usize {
-        self.keys.len().saturating_add(self.unkeyed)
+    /// How many records there are of each of the types `reading` counts,
+    /// each once, in their order, without the types of none.
+    fn counts(&self, reading: Reading) -> Vec<(&'static str, usize)> {
+        reading
+            .elsewhere
+            .map_or_else(Vec::new, Types::names)
+            .into_iter()
+            .filter_map(|kind| {
+                let keyed = self.keys.iter().filter(|key| key.0 == kind).count();
+                let count =
+                    keyed.saturating_add(self.unkeyed.get(kind).copied().unwrap_or_default());
+                (count > 0).then_some((kind, count))
+            })
+            .collect()
     }
 }
 
@@ -556,6 +584,7 @@ where
                 openings.push((file, mem::take(&mut read.openings)));
                 if !read.records.is_empty() {
                     sessions.push(FileRecords {
+                        branches: read.branches,
                         cwd: read.cwd,
                         file,
                         last: read.last,
@@ -594,7 +623,7 @@ where
         .map(|warning| mask.meta(warning, &mut Counts::default()))
         .collect();
     let mut corpus = gather(sessions, shown, mask, &query.grep, &reading);
-    corpus.elsewhere = elsewhere.count();
+    corpus.elsewhere = elsewhere.counts(reading);
     let kept: BTreeSet<&str> = corpus
         .records
         .iter()

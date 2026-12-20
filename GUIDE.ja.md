@@ -16,6 +16,8 @@ ccdig のコマンド・オプション・出力をすべて説明するリフ�
 | `version` | インストールされているバージョン | `--format` |
 
 どのコマンドも、「共通オプション」の節のオプションも取ります。
+`records`・`sessions`・`stats` のヘルプは、すべてのオプションを説明の見出しごとに並べた
+索引から始まるので、`ccdig records --help | head -20` で全部の名前が分かります。
 
 ### records
 
@@ -36,10 +38,11 @@ Claude Code は多くの思考ブロックで署名だけを残し、本文を�
 そうしたブロックは出さず、`stats` が `empty_thinking_count` に数えます。
 本文が無いので、`!` で始まらないパターンには一致しません。
 
-`--type` も、`--tool` や `--kind` のような種類を選ぶオプションも付けずに `--grep` か `--igrep` で検索すると、ツール呼び出しにも一致があれば、その件数を出力の後に stderr へ書きます。
-たとえば `ccdig: 2 tool calls also match; list them with --type prompt,reply,call` です。
+`--type` も、`--tool` や `--kind` のような種類を選ぶオプションも付けずに `--grep` か `--igrep` で検索すると、ツール呼び出しやツール結果にも一致があれば、その件数を出力の後に stderr へ書きます。
+たとえば `ccdig: 2 tool calls and 1 result also match; list them with --type prompt,reply,call,result` です。
 数えるには一覧するのと同じくらいの時間がかかるので、要らなければ `--type` を付けてください。
-この行は終了ステータスを変えず、`--on-skip fail` でも同じです。ツール結果は数えません。
+この行は終了ステータスを変えず、`--on-skip fail` でも同じです。ツール呼び出しは入力で一致するので、
+`Write` や `Edit` が書いた本文は、呼び出しの `input.content` や `input.new_string` で見つかります。
 
 次の 9 つのオプションは、一部の種類にだけ効きます。
 
@@ -104,6 +107,9 @@ Claude Code は多くの思考ブロックで署名だけを残し、本文を�
   値は、スラッシュかバックスラッシュで区切った要素がパスの要素の中に続けて
   現れれば一致します。そのため `src/cli` は `/repo/src/cli/args.rs` に一致し、
   `/repo/src/client.rs` には一致しません。`/` で始まる値はルートから照合します。
+  要素にはグロブも使えます。`*` は要素の中の任意の文字列、`?` は 1 文字、要素
+  `**` は 0 個以上の要素に一致するので、`src/**/*.rs` は `/repo/src/cli/args.rs` にも
+  `/repo/src/main.rs` にも一致します。
   先頭に `!` を付けた値は、パスを変える呼び出しの中からそのパスを除くので、
   読むだけの呼び出しは残りません。`/` と `.` 以外の要素が無い値はエラーです。
   コマンドは書かれたまま照合するので、コマンド中の相対パスは相対パスの値に
@@ -118,6 +124,8 @@ Claude Code は多くの思考ブロックで署名だけを残し、本文を�
   レコードです。これらは `matched` が false で、Markdown では種類の後に
   `(context)` が付きます。`!` 付きのパターンで除いたレコードは、前後の
   レコードとしても出ません。`!` で始まらないパターンが必要です。
+  `--kind` も絞り込みなので、差し戻したプランを、間の返答を挟まずに前後の依頼文と並べて読めます:
+  `ccdig records --type prompt --kind plan,text --grep 'want to proceed' --around-records 1 --format md`。
 - `--around-turns N` は、`--grep` か `--igrep` に一致したレコードがある
   ターンと、その前後 N ターンのレコードも出します。`--around-records` の
   レコードの代わりにターンで数えます。ターンは `--final` と `--superseded`
@@ -143,9 +151,9 @@ Claude Code は多くの思考ブロックで署名だけを残し、本文を�
 
 | フラグ | 働き |
 | --- | --- |
-| `--format` | `jsonl`（既定）は 1 行に 1 つの JSON オブジェクト、`json` は 1 つの文書、`md` は読むための Markdown、`html` は人に渡す 1 枚のページを書く |
+| `--format` | `jsonl`（既定）は 1 行に 1 つの JSON オブジェクト、`json` は 1 つの文書、`md` はエージェントや自分が読む Markdown、`html` は人に渡す 1 枚のページ、`lines` は検索に一致した 1 行につき 1 行を書く（例: `2026-10-15T09:00:00+09:00<TAB>1a2b3c4d<TAB>prompt<TAB>please deploy it`）。`lines` には `--grep` か `--igrep` が要る。`--fields` は各行の前の列を `timestamp`・`session`・`project`・`type`・`turn`・`tool` から指定した順に選び、既定は `timestamp,session,type`。`session` は ID の先頭 8 文字を書く。行をまたいで一致したレコードと前後の文脈は行を書かない |
 | `--max-chars N` | 本文の文字数の合計が N 以下に収まる間だけレコードを出す。数え方は `stats` の `chars` と同じで、`--message-chars` と `--tool-chars` の後の本文に、呼び出しが持つ結果も足す。超えるレコードから後は出さず（最初の 1 件で超えるか、収まるのが前後の文脈だけなら 0 件）、その件数を stderr と、Markdown と HTML では文書の末尾に 1 行出す |
-| `--message-chars N` | 依頼文・返答・要約の本文の先頭 N 文字を残し、`… (M more characters, next: N+1-2N)` を付ける。`--message-chars FROM-TO` は、`cut -c` と同じく 1 から数えて FROM から TO までの文字を `(K characters before) …` の後に残すので、切ったときに示された範囲で続きを読める |
+| `--message-chars N` | 依頼文・返答・要約の本文の先頭 N 文字を残し、`… (M more characters, next: N+1-2N)` を付ける。`--message-chars FROM-TO` は、`cut -c` と同じく 1 から数えて FROM から TO までの文字を `(K characters before) …` の後に残すので、切ったときに示された範囲で続きを読める。依頼文が承認または差し戻したプランも切り、切ったプランの数を stderr に 1 行出す |
 | `--tool-chars N` | ツールの入力にある文字列と、ツールの結果の出力（呼び出しが持つ結果も含む）に同じことをする。ファイル全体を書く `Write` で出力が埋まらずに済む。`FROM-TO` も取る。その場合、入力の文字列のうち TO - FROM + 1 文字以下のもの（ファイルのパスのように、その文字数で切ったときに切られなかったもの）はそのまま残す |
 | `--no-preview` | 質問への回答と、`AskUserQuestion` の呼び出しとその結果から、選んだ選択肢のプレビューを省き、ラベルとメモを残す |
 
@@ -158,7 +166,7 @@ Claude Code は多くの思考ブロックで署名だけを残し、本文を�
 | --- | --- |
 | `--type` | `--grep` と `--igrep` が検索し、`match_counts` に数えるレコードの種類を、`records --type` と同じ形で選ぶ。既定は `prompt,reply` |
 | `--subagents` | 各セッションのサブエージェントの履歴にある一致、`--touched` が調べる呼び出し、`commits` も、そのセッションに数える |
-| `--touched PATH` | このファイルかこのディレクトリ以下のファイルを編集・書き込みした呼び出しか、そのパスを名指しした Bash コマンドがあるセッションを残す。先頭に `!` を付けると、そうした呼び出しが無いセッションを残す |
+| `--touched PATH` | このファイルかこのディレクトリ以下のファイルを編集・書き込みした呼び出しか、そのパスを名指しした Bash コマンドがあるセッションを残す。先頭に `!` を付けると、そうした呼び出しが無いセッションを残す。`sessions --touched src/report.rs --subagents` で、サブエージェントの呼び出しも含めて、ファイルを書いたセッションを探せる。`records --type call --touched notes/plan.md --tool Write,Edit,MultiEdit --fields timestamp,tool,input` で、そのファイルへの書き込みと編集を順に取り出せる |
 | `--touched-tool NAME` | `--touched` で数える呼び出しを、このツールのものに絞る。カンマ区切りでも繰り返しでも指定でき、先頭に `!` を付けると、そのツールの呼び出しを除く |
 | `--started-since`, `--started-until` | フィルタに関係なく、最初の依頼文がその間にあるセッションを残す |
 | `--sort SORT` | 既定の `time` は新しい順、`prompt-matches`・`reply-matches`・`total-matches` は一致の多い順に並べる |
@@ -193,6 +201,12 @@ Claude Code は多くの思考ブロックで署名だけを残し、本文を�
   ツール結果の時刻なので、依頼文が 1 件のセッションでも作業の終わりが分かります。
   ツールの呼び出しを却下したときに打ったコメントも、依頼文として数えます。
   質問への回答、プランへの応答、`!` で打ったシェルコマンドも同じです。
+- `started_at`・`first_prompt`・`cwd`・`branch`・`prompt_count` は選ばれた依頼文の
+  ものなので、`--since`・`--until`・`--branch` で変わります。Markdown は、
+  これらのうち指定したフラグを、表に出ているこれらの列の名前とともに、表の上に
+  1 行で示します。英語では
+  `- Started and Prompts are of the prompts --branch keeps`
+  のように書きます。
 - `first_prompt` は、選ばれた最初の依頼文です。`first_match` の `text` と
   同じく、マスク後、1 行にまとめて 200 文字で切ります。タイトルの無い
   セッションも見分けられます。貼り付けは `<pasted_content>` タグごと
@@ -234,10 +248,17 @@ Claude Code は多くの思考ブロックで署名だけを残し、本文を�
   問いません。`--subagents` を付けると、サブエージェントのコミットも加えます。
   Markdown と HTML は、`--fields` で `commits` を名指ししたときだけ列にします
   （例: `sessions --fields session,session_titles,commits --format md`）。
-- Markdown と HTML は、`started_at`・`ended_at`・`session`・
-  `project`・`cwd`・`branch`・`prompt_count`・`models`・
-  `first_prompt`・`session_titles` をこの順に表にします。一致があれば
-  `match_counts` と `first_match` を `prompt_count` の後に加えます。
+- Markdown と HTML のセッションの表は、既定で `started_at`・
+  `session`・`project`・`prompt_count`・`session_titles` をこの順に
+  出します。一致があれば `match_counts` と `first_match` を
+  `prompt_count` の後に加えます。Session 列はレコードの見出しと同じく ID の
+  先頭 8 文字で、表の中に先頭が同じ ID があれば、違う文字まで伸ばします。
+  Project 列は `project_name` で、`--fields` では `project` でも
+  `project_name` でも名指し・除外できます。JSON と JSON Lines には
+  どちらも全体が入ります。`ended_at`・`cwd`・`branch`・`models`・
+  `first_prompt` は、`--fields` で名指ししたときだけ、レコードのキーの順に列に
+  します（例:
+  `ccdig sessions --fields started_at,ended_at,session,project,cwd,branch,prompt_count,session_titles --format md`）。
   `--fields` で除いたキーの列は出しません。
   Title 列は `Plan the move → Move the blog` のように最初と最後のタイトルを
   出し、同じなら 1 つだけ出します。`--fields` で `session_titles` を指定しても
@@ -291,9 +312,12 @@ Claude Code は多くの思考ブロックで署名だけを残し、本文を�
 | --- | --- |
 | `agent` | `claude-code` |
 | `session` | セッション ID |
+| `session_title` | 最後のタイトル。`records` と同じ名前で、無ければ `null` |
 | `session_titles` | セッションに付いたすべてのタイトル。変わるたびに 1 つずつ順に並べるので、長いセッションの話題の移り変わりが分かる。無ければ `[]`。再開や分岐で作られたコピーは、コピーしたレコードと一緒に引き継いだタイトルを除き、自分のタイトルが無ければ引き継いだうちの最後の 1 つを残す。`records` と `stats --by session` は最後のタイトルを `session_title` として書く |
 | `project` | プロジェクトのディレクトリ名 |
+| `project_name` | ホームディレクトリを除いた名前。レコードのものと同じ |
 | `cwd`, `branch` | 選ばれた最初の依頼文のもの。その行に記録が無ければ `null` |
+| `branches` | セッション本体の transcript の行が乗っていたすべての git ブランチ。初めて現れた順に 1 つずつ並べ、無ければ `[]`。Markdown と HTML は `--fields` で名指ししたときだけ列にするので、`sessions --branch feat/x --fields session,started_at,branches --format md` でブランチのセッションを探せる |
 | `file` | transcript のファイル |
 | `modified_at` | ファイルの最終書き込み時刻 |
 | `started_at`, `ended_at`, `prompt_count`, `first_prompt`, `match_counts`, `first_match`, `read_match_command` | 上のとおり |
@@ -430,7 +454,7 @@ ccdig digest --kind text --since 2026-11-16 --session '!current'
 この 2 つの意味は「JSON の包み」の節にあります。
 
 ```json
-{"version":"0.1.3","schema_version":25,"filter_version":"strict-v6"}
+{"version":"0.1.3","schema_version":26,"filter_version":"strict-v6"}
 ```
 
 ## 共通オプション
@@ -442,9 +466,9 @@ ccdig digest --kind text --since 2026-11-16 --session '!current'
 
 | フラグ | 残すもの |
 | --- | --- |
-| `--since`, `--until` | 開始から終了までのレコード。日付の `YYYY-MM-DD` か、分か秒までの時刻の `YYYY-MM-DDTHH:MM[:SS]` で指定し、`T` は空白でもよい。`sessions` では、`started_at` と `first_prompt` が範囲内の最初の依頼文のものになる |
+| `--since`, `--until` | 開始から終了までのレコード。日付の `YYYY-MM-DD` か、分か秒までの時刻の `YYYY-MM-DDTHH:MM[:SS]` で指定し、`T` は空白でもよく、`--tz` で解釈する。JSON が書くオフセット付きの時刻（`2026-10-15T09:01:00.538+09:00` や `2026-10-15T00:01:00Z`）も受け付け、`--tz` に関わらずその瞬間を指す。`--until` では、その秒の終わりまで、小数秒があればその瞬間までを含む。`sessions` では、`started_at` と `first_prompt` が範囲内の最初の依頼文のものになる |
 | `--tz` | 日の境界と出力の時刻（Markdown も JSON も）をこの IANA タイムゾーンで扱う。既定はシステムのタイムゾーン（`TZ`、なければ `/etc/localtime`） |
-| `--project` | ディレクトリ名か cwd にこの値を含むプロジェクト。先頭に `=` を付けると、ディレクトリ名がこの値か、このパスで起動したセッションに Claude Code が付ける名前に一致するものに絞る。`.` は `=` と今の作業ディレクトリを渡すのと同じで、親ディレクトリで起動してその下へ移ったセッションは含まない。`\=` で始めると `=` を含む値の部分一致になる |
+| `--project` | ディレクトリ名か cwd にこの値を含むプロジェクト。先頭に `=` を付けると、ディレクトリ名がこの値か、このパスで起動したセッションに Claude Code が付ける名前に一致するものに絞る。`.` は `=` と今の作業ディレクトリを渡すのと同じで、親ディレクトリで起動してその下へ移ったセッションも、`.claude/worktrees` の下のような worktree で起動したセッション（Claude Code が別の名前を付ける）も含まない。両方を探すときは、`--project blog` のように共通する名前の一部を渡す。`\=` で始めると `=` を含む値の部分一致になる |
 | `--session` | ID がこの値で始まるセッション。`current` なら ccdig を実行しているセッション。ID 全体と一致すればそのセッションを選ぶ。短い ID のように、ほかの絞り込みが残すセッションのうち複数の ID の先頭に当たるだけの値は、git の短いハッシュと同じく、候補を並べたエラーになる。先頭の `!` で外すときは、当たるものをすべて外す |
 | `--branch` | この git ブランチ上のレコード。`--branch main,develop` のようにカンマ区切りでも繰り返しでも指定できる |
 | `--grep` | テキストが正規表現に一致するレコード。`sessions` は、`--type` でほかの種類（例: `--type prompt,reply,call,result`）を指定しない限り、依頼文と返答を探す |
@@ -465,7 +489,9 @@ ccdig digest --kind text --since 2026-11-16 --session '!current'
 - `--session current` は、Claude Code が ccdig を実行しているセッションを
   指し、`CLAUDE_CODE_SESSION_ID` から読みます。`--session '!current'` で、
   検索している当のセッションを除けます。Claude Code の外では `current` は
-  エラーになります。
+  エラーになります。`records` と `sessions` の検索が実行中のセッションを
+  出すときは、`sessions` の節のとおり標準エラーにそう書きます。
+  `--session` で `current` を指定したときは書きません。
 - 1 つのセッションに絞るときは ID 全体を渡してください。ID が別の ID の
   先頭と同じなら、そちらにも一致します。Claude Code は transcript を
   セッションの ID で名付けるので、`--session` は名前が値で始まる
@@ -476,7 +502,9 @@ ccdig digest --kind text --since 2026-11-16 --session '!current'
 - `--grep` は、出力されるときのテキスト、つまりマスク後のテキストを
   検索します。そのため、秘密情報をその値で探し当てることはできません。
   対象は、依頼文や返答のテキスト、呼び出しの入力を詰めた JSON、結果の
-  テキストです。
+  テキストです。呼び出しは入力だけで照合し、持っている結果では照合しないので、
+  コマンドの出力を探すときは `--type result` が要ります。例:
+  `ccdig records --type result --tool Bash --igrep 'permission denied'`。
 
 ### 入力
 
@@ -510,18 +538,21 @@ ccdig digest --kind text --since 2026-11-16 --session '!current'
 
 `--limit N` は先頭 N 件のレコードを出します。`--around-records` か `--around-turns` を付けたときは、
 一致したレコードを N 件数え、最後に一致したレコードの後ろの文脈も残します。
-`stats` では先頭 N グループを残します。
+`stats` では先頭 N グループを残します。`records` と `sessions` は、残さなかった
+ものがあると、その件数を標準エラーに書きます。例:
+`ccdig: --limit 40 left out the next 12 records; raise it to list them`。
 `--format` はコマンドごとに違います。「コマンド」の節を参照してください。
 
 `records`・`sessions`・`stats` は `--fields` も受け付けます。JSON と JSON Lines
 で、指定したキーだけを、レコードが書く順に出します（カンマ区切りか
 繰り返しで指定）。Markdown と HTML では、そのキーの部分と列だけを出します。
 絞り込みと同じく先頭に `!` を付けたキーは逆に除くので、
-`--fields '!agent,!session_title,!project,!cwd,!branch'` は JSON と
+`--fields '!agent,!session_title,!project,!project_name,!cwd,!branch'` は JSON と
 JSON Lines で、同じセッションのどのレコードにも繰り返し入るキーを省き、
 `sessions --fields '!usage'` はトークン数を省きます。Markdown と HTML は
 これらのキーをレコードごとには書かないので、読むときに `--fields` は要りません。コマンドが書かない
-キーを指定するとエラーです。Markdown と HTML でも、各見出しの種類は常に出し、
+キーを指定するとエラーです。別の名前のキーのつもりで打った名前には、
+`--fields: "time" is not a key; use "timestamp"` のように、そのキーを示します。Markdown と HTML でも、各見出しの種類は常に出し、
 `records` の `usage` のように Markdown に出ないキーは
 指定しても何も変わりません。`--fields '!session_title'` や
 `--fields text` のように `session_title` を残さない `--fields` は、
@@ -543,8 +574,11 @@ JSON と JSON Lines はレコードだけを書くので、`--lang` を付ける
 jq の `strptime` は小数秒も `+09:00` のようなオフセットも読めませんが、数値なら
 そのまま引き算できます。たとえば
 `ccdig records --time-format unix-ms | jq '.timestamp'` は数値を出します。
-Markdown と HTML は人が読むための時刻を書くので、`--time-format` を付けると
-エラーになります。
+Markdown は時刻を、秒までの RFC 3339 に `--tz` のオフセットを付けて
+`2026-10-13T10:25:01+09:00` のように書きます。読んだエージェントは、その時刻を
+書かれたまま `--since` や `--until` に渡せます。HTML は人が読むための時刻を
+`2026-10-13 10:25:01 JST` のように書きます。どちらもほかの形を取らないので、
+`--time-format` を付けるとエラーになります。
 
 ### 環境変数
 
@@ -605,7 +639,7 @@ Markdown と HTML は人が読むための時刻を書くので、`--time-format
 {"type":"prompt","agent":"claude-code","agent_version":"2.1.326",
  "session":"<uuid>","session_title":"Weekly report draft",
  "session_title_then":"Weekly report draft",
- "project":"-Users-alice-blog","cwd":"/Users/alice/blog","branch":"main",
+ "project":"-Users-alice-blog","project_name":"blog","cwd":"/Users/alice/blog","branch":"main",
  "timestamp":"2026-10-13T10:00:01+09:00","turn":1,
  "text":"/weekly-report last week","kind":"slash","slash_command":"/weekly-report",
  "questions":[],"plan":null,"approved":null,"bash_output":null,"permission_mode":null,"superseded":false,"redacted":false,
@@ -620,8 +654,8 @@ Markdown と HTML は人が読むための時刻を書くので、`--time-format
 
 | 種類 | 間に入るキー |
 | --- | --- |
-| `reply`, `thinking` | `text`, `final`, `model`, `skill`, `subagent`, `subagent_type`, `subagent_description`, `parent_tool_use_id`, `usage` |
-| `call` | `tool`, `input`, `plan_missing`, `tool_use_id`, `result`, `result_at`, `duration_ms`, `skill`, `subagent`, `subagent_type`, `subagent_description`, `parent_tool_use_id`, `usage` |
+| `reply`, `thinking` | `text`, `final`, `reply_to`, `model`, `skill`, `subagent`, `subagent_type`, `subagent_description`, `parent_tool_use_id`, `usage` |
+| `call` | `tool`, `input`, `plan_missing`, `plan_source`, `tool_use_id`, `result`, `result_at`, `duration_ms`, `skill`, `subagent`, `subagent_type`, `subagent_description`, `parent_tool_use_id`, `usage` |
 | `result` | `tool`, `input`, `tool_use_id`, `status`, `denial`, `text`, `subagent`, `subagent_type`, `subagent_description`, `parent_tool_use_id` |
 | `summary` | `text` |
 
@@ -649,6 +683,10 @@ ccdig records --type call --tool Bash | jq -r '[.timestamp, .input.command] | @t
 Markdown と HTML の見出しは、最初の 4 つが `Prompt`、`answer` が `Answer`、
 `plan` が `Plan` です。
 
+- `project_name` は、`project` から Claude Code が先頭に書いたホームディレクトリを
+  除いた名前です。`HOME` が `/Users/alice` なら、`-Users-alice-blog` は `blog` に
+  なります。ホームディレクトリそのものは `~`、ほかの場所のプロジェクトは `project`
+  のままです。
 - 呼び出しの `result` は、同じファイルにあるその結果の内容（マスク後）で、
   結果と同じ `status`・`denial`・`text` を持ちます。ファイルに結果が無ければ
   `null` です。
@@ -762,7 +800,13 @@ Markdown と HTML の見出しは、最初の 4 つが `Prompt`、`answer` が `
   依頼文と各依頼の行き着いた先として読めます。`--final` は、`--superseded` と
   同じく `--around-records` と併用できません。応答の最初のレコードを `--final true`
   が除くと、その応答の `usage` は、同じ応答で次に残るレコードに移ります。
-  残るレコードが無ければ、どこにも出ません。
+  残るレコードが無ければ、どこにも出ません。バックグラウンドのタスクが
+  終わったときに Claude Code が書くタスク通知も応答を始めるので、通知ごとの
+  最後の返答も `final` です。`reply_to` は返答の応答が何に答えたかで、
+  `prompt` か `notification` です。どちらより前（サブエージェントの記録など）と
+  思考ブロックでは `null` です。`--final true` のときは、出したテキストの依頼文のうち、
+  絞り込みに関わらずファイル全体でそのターンに返答の無いもの（中断したターンなど）の数を
+  stderr に 1 行書きます。返答を求めないシェルコマンドとスラッシュコマンドは数えません。
 - `superseded` は、ユーザーがファイル内で後から別の依頼文を代わりに
   送った依頼文で `true` です。同じ行の後に続く依頼文のことで、Esc で
   依頼文を書き直したときや、返答を中断して送り直したときに生じます。
@@ -817,7 +861,9 @@ Markdown と HTML の見出しは、最初の 4 つが `Prompt`、`answer` が `
   中身が分からないので補いません。補えなかった呼び出しは
   `plan_missing: true` を持ち、`input` は元のままです。`ExitPlanMode` の
   ほかの呼び出しは `plan_missing: false`、ほかのツールの呼び出しは
-  `plan_missing: null` です。種類が `plan` の依頼文の計画も、
+  `plan_missing: null` です。`plan_source` は `input` の計画の出どころで、
+  Claude Code が入力に書いたものなら `input`、プランファイルから補ったものなら
+  `file`、計画が無いときとほかのツールでは `null` です。種類が `plan` の依頼文の計画も、
   同じ入力から取ります。計画は次のように読めます。
 
   ```sh
@@ -864,7 +910,7 @@ Markdown と HTML の見出しは、最初の 4 つが `Prompt`、`answer` が `
 `--format json` は、レコードをバージョンと実行時のフラグで包みます。
 
 ```json
-{"schema_version":25,"filter_version":"strict-v6","version":"0.1.3",
+{"schema_version":26,"filter_version":"strict-v6","version":"0.1.3",
  "run":{"since":"2026-10-05","until":"2026-10-11","tz":"Asia/Tokyo",
         "mask":["email","user"],"mask_values":["repo","person"],
         "no_mask":false},
@@ -890,7 +936,8 @@ Markdown と HTML の見出しは、最初の 4 つが `Prompt`、`answer` が `
 `- Records: 0` です。`sessions` と `stats` は、出すセッションかグループの
 件数を最初に示し、`sessions` の検索では一致の件数も種類別に示します。
 セッションの表には、`records --session` と `--project` に渡せる
-`Session` 列と `Cwd` 列があります。
+`Session` 列と `Project` 列があります。Markdown は、ダイジェストも含めて、見出しとコードフェンスの
+前後には要らない空行を入れず、段落の間、表の前、`---` の前の空行は残します。
 
 `records --format md` は、履歴ファイルごとのレコードを 1 つの見出しの下にまとめ、
 見出しにはプロジェクト、セッションと、表示しているレコードに出てくるモデル・権限モード・
@@ -908,9 +955,14 @@ Claude Code のバージョンを、初めて出た順に 1 回ずつ記しま�
 出しません。`--limit` は JSON と同じく呼び出しの下に出した結果も数えるので、
 Markdown と HTML には上限より少ないレコードが出ることがあります。
 ツールの出力が JSON のオブジェクトか配列なら字下げし、`\u65e5` のような
-エスケープを戻します。JSON と JSON Lines は、ツールが書いたままにします。サブエージェントのレコードは、自分の見出しの末尾にも
-サブエージェント名を付けます（例: ``### 2026-10-13 10:25:01 JST - Tool call -
-`agent-1` ``）。セッション本体のレコードと見分けられます。
+エスケープを戻します。JSON と JSON Lines は、ツールが書いたままにします。
+各レコードの見出しの末尾には、セッション ID の先頭 8 文字を付けます。`grep` などで
+見出しだけを読んでも、どのセッションのレコードか分かります。`--fields '!session'` で
+省け、HTML には書きません。サブエージェントのレコードは、自分の見出しのセッションの前にも
+サブエージェント名を付けます（例: ``### 2026-10-13T10:25:01+09:00 - Tool call -
+`Read` (ok) - `agent-1` - `aaaaaaaa` ``）。セッション本体のレコードと見分けられます。
+この例のとおり、呼び出しの見出しにはツール名と、結果を持つときはその成否
+（`(ok)` か `(error)`）も付けるので、失敗した呼び出しを見出しで探せます。
 サブエージェントの transcript の見出しには、種別と、1 行にまとめた目的も
 出します（例: ``- Subagent type: `Explore` ``）。
 
@@ -921,7 +973,6 @@ Markdown と HTML には上限より少ないレコードが出ることがあ�
 
 ````markdown
 - Lines 41-43, matched 42
-
 ```text
 ...
 ```
@@ -931,7 +982,9 @@ Markdown とダイジェストの出力は、履歴のフィールドを信頼�
 扱います。C0 の制御文字と DEL は、ESC の `␛` や単独の CR の `␍` のように
 Control Pictures の記号で出し、C1 の制御文字と双方向テキストの上書き文字は
 U+FFFD に置き換え、メタデータは 1 行にまとめ、タイトルはインラインの Markdown と HTML を
-エスケープし、ダイジェストの依頼文はコードスパンに入れます。
+エスケープし、ダイジェストの依頼文はコードスパンに入れます。エスケープするのは
+Markdown の構造を変える文字だけなので、`!gps > out & done` のように、`!` と行の途中の `>`、
+文字参照を始めない `&` はそのまま出します。
 
 ### HTML
 
@@ -1042,6 +1095,10 @@ ID・パス・名前は折り返さず、ページより広い表はその中で
 | 2 | コマンドラインの誤り。知らないフラグ、フラグが受け付けない値、一緒に使えないフラグ |
 | 3 | `--forbid` が探すものを見つけた。何も書いていない |
 | 4 | `--on-skip fail` で入力を読み飛ばした。出力は書いた |
+
+エラーは stderr の `ccdig: ` に続く 1 行です。フラグが受け付けない値のときは、
+受け付ける値をその行に並べます。例:
+`invalid value 'tool_call' for '--type <TYPE>': use call, prompt, reply, result, summary, or thinking`。
 
 ## マスク
 

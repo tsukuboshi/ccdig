@@ -5,6 +5,7 @@
 pub mod digest;
 pub mod html;
 pub mod json;
+pub mod lines;
 pub mod markdown;
 mod table;
 mod view;

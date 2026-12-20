@@ -10,9 +10,12 @@ use std::sync::LazyLock;
 
 use regex::Regex;
 
-/// The characters that can start emphasis, code, links, images, raw HTML,
-/// entities, or a table cell in inline Markdown.
-const INLINE_SPECIAL: &str = "\\`*_[]<>!&|";
+/// The characters that can start emphasis, code, links, raw HTML, or a
+/// table cell in inline Markdown. An image needs the `[` after its `!`, and
+/// raw HTML and an autolink the `<` before a `>`, so `!` and `>` need no
+/// escape in a line; `&` needs one only before a character reference, which
+/// `escape_inline` tells.
+const INLINE_SPECIAL: &str = "\\`*_[]<|";
 
 /// Where Claude Code starts the tag it puts around pasted text, up to the
 /// paste's id.
@@ -346,13 +349,32 @@ fn is_punctuation(ch: char) -> bool {
 /// any ASCII punctuation.
 pub fn escape_inline(text: &str) -> String {
     let mut escaped = String::with_capacity(text.len());
-    for ch in text.chars() {
-        if INLINE_SPECIAL.contains(ch) {
+    for (at, ch) in text.char_indices() {
+        let reference = ch == '&'
+            && text
+                .get(at.saturating_add(1)..)
+                .is_some_and(starts_a_reference);
+        if INLINE_SPECIAL.contains(ch) || reference {
             escaped.push('\\');
         }
         escaped.push(ch);
     }
     escaped
+}
+
+/// Whether `rest`, what follows a `&`, makes it a character reference in
+/// Markdown: a name of letters and digits, `#` and decimal digits, or `#x`
+/// and hexadecimal digits, then `;`.
+fn starts_a_reference(rest: &str) -> bool {
+    let hex = rest.strip_prefix("#x").or_else(|| rest.strip_prefix("#X"));
+    let decimal = rest.strip_prefix('#');
+    let (body, digits): (&str, fn(char) -> bool) = match (hex, decimal) {
+        (Some(after), _) => (after, |ch| ch.is_ascii_hexdigit()),
+        (None, Some(after)) => (after, |ch| ch.is_ascii_digit()),
+        (None, None) => (rest, |ch| ch.is_ascii_alphanumeric()),
+    };
+    let count = body.chars().take_while(|&ch| digits(ch)).count();
+    count > 0 && body.chars().nth(count) == Some(';')
 }
 
 /// Backslash-escapes the marker that would make `text`, a line that

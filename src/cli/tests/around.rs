@@ -5,7 +5,7 @@ use core::error::Error;
 
 use serde_json::Value;
 
-use super::{History, fixture_time};
+use super::{History, fixture_time, record_headings};
 use crate::testing::{TestResult, check_eq, snapshot, without_style};
 
 /// A history with a session `ffff` in which a prompt asks about the cloud
@@ -192,20 +192,18 @@ fn markdown_marks_a_record_of_context() -> TestResult {
     let history = history_with_a_thread()?;
     let ran = history.run_week(&search(&["--around-records", "1", "--format", "md"]));
     check_eq(&ran.code, &0, &ran.err)?;
-    let headings: Vec<&str> = ran
-        .out
-        .lines()
-        .filter(|line| line.starts_with("### "))
+    let headings: Vec<&str> = record_headings(&ran.out)
+        .into_iter()
         .map(|line| line.split_once(" - ").map_or(line, |pair| pair.1))
         .collect();
     check_eq(
         &headings,
         &vec![
-            "turn 1 - Prompt",
-            "turn 1 - Reply (final) (context)",
-            "turn 2 - Reply (final) (context)",
-            "turn 3 - Reply (final)",
-            "turn 4 - Prompt (context)",
+            "turn 1 - Prompt - `ffff`",
+            "turn 1 - Reply (final) (context) - `ffff`",
+            "turn 2 - Reply (final) (context) - `ffff`",
+            "turn 3 - Reply (final) - `ffff`",
+            "turn 4 - Prompt (context) - `ffff`",
         ],
         &ran.out,
     )?;

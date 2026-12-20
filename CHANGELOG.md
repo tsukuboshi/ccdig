@@ -8,6 +8,106 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- `--since`, `--until`, `--started-since`, and `--started-until` take a
+  time with its offset, as JSON writes it, such as
+  `2026-10-15T09:01:00+09:00`, which names that instant whatever `--tz` is.
+- `sessions` writes `session_title`, the session's last title, as
+  `records` names it, or `null` without one. The schema is now 26.
+- `records --format lines` writes one line per line `--grep` or `--igrep`
+  matched, after its time, the first 8 characters of its session, and its
+  type, tab by tab; `--fields` picks those columns from `timestamp`,
+  `session`, `project`, `type`, `turn`, and `tool`.
+- `records` and `sessions` write `project_name`, the project directory's
+  name without the home directory Claude Code wrote at its start, as
+  `blog` for `-Users-alice-blog`.
+- A call of `ExitPlanMode` writes `plan_source`, `input` when its plan
+  was in its input and `file` when it was taken from the plan file
+  written before it.
+- `sessions` writes `branches`, every git branch the lines of a session
+  were on, each once in the order it first appears, a column of Markdown
+  and HTML when `--fields` names it.
+- A reply writes `reply_to`, `prompt` or `notification`, what its
+  response answers.
+- `--touched` takes a glob: `*` and `?` match within a part of a path,
+  and a part `**` any number of parts, as in `src/**/*.rs`, in
+  `records`, `stats`, and `sessions`.
+
+### Changed
+
+- The table of `sessions` in Markdown and HTML shows Started, Session,
+  Project, Prompts, and Title, with Matches and First match after a
+  search. Session is the first 8 characters of the ID, more where
+  another ID in the table starts the same, and Project is
+  `project_name`; Ended, Cwd, Branch, Models, and First prompt are
+  columns when `--fields` names them. The line above the table of
+  Markdown names only the columns of the prompts selected it shows.
+- Markdown writes each time, in the headings of the records and the cells
+  of the tables, as RFC 3339 with whole seconds and the offset of `--tz`,
+  such as `2026-10-13T10:25:01+09:00`, which `--since` takes as written,
+  in place of `2026-10-13 10:25:01 JST` and `2026-10-13 10:25 JST`. HTML
+  writes the times for people as before.
+- A value a flag does not take, such as `--type tool_call`, is reported
+  on one line with the values the flag takes: `--type`, `--format`,
+  `--sort`, `--by`, `--status`, `--grep-mode`, and the others that take
+  a fixed set of values.
+- `records --fields time` names the key it stands for:
+  `--fields: "time" is not a key; use "timestamp"`.
+- A search of `records` that lists the session ccdig runs in says so on
+  stderr and how to leave it out with `--session '!current'`, as
+  `sessions` does.
+- `records` and `sessions` say on stderr how many records or sessions
+  `--limit` left out, as in
+  `ccdig: --limit 40 left out the next 12 records; raise it to list them`.
+- A search of `records` without `--type` counts the tool results that
+  match too, in the note on stderr that counted the tool calls, as in
+  `2 tool calls and 1 result also match`, and the help of `--type` says
+  that the text `Write` and `Edit` wrote is in a call's input.
+- The help of `records --message-chars` says that it cuts the plan a
+  prompt approved or turned down too, and a line on stderr says how many
+  plans it cut.
+- The top help has two more recipes: a search for a word with the lines
+  around each match, and a search of the commands run before, in past
+  sessions.
+- The help of `records`, `sessions`, and `stats` starts with an index
+  of every flag by the heading it is shown under, so `--help | head`
+  names them all.
+- The help of `--grep` says that a tool call matches by its input alone,
+  and the text of a tool result only with `--type result`.
+- The help of `records` says that `--around-records` and `--around-turns`
+  list only the records the other filters keep, as of the kinds `--kind`
+  keeps, with an example that shows a plan turned down with the prompts
+  around it.
+- The help of `sessions` says that `cwd`, `branch`, and `prompt_count`,
+  as `started_at` and `first_prompt`, are of the prompts selected, which
+  `--since`, `--until`, and `--branch` change, and Markdown says above the
+  table which of those flags were given.
+- The help of `--project` says that `--project .` leaves out a session
+  started in a worktree of the project, and how to find both by a part of
+  their name, and the help of `sessions` shows how to find the session
+  that wrote a file with `--touched` and `--subagents`.
+- The heading of each record of Markdown ends with the first 8
+  characters of its session ID, which `--fields '!session'` leaves out.
+- The heading of a tool call in Markdown names its tool and, when it
+  carries its result, how it ended, as in ``- `Bash` (error)``.
+- A task notification, which Claude Code writes when a task in the
+  background ends, starts a response whose last reply is `final` too,
+  and `--final true` says on stderr how many of the prompts listed, typed
+  as plain text, have no reply in their turn in the whole file.
+- Markdown escapes only what would change it: a `!`, a `>` in a line,
+  and an `&` that starts no character reference stay as they are, so a
+  first prompt such as `!gps` no longer shows as `\!gps`.
+- Markdown, the digest included, puts no blank line next to a heading or
+  a code fence, which need none, and keeps those between paragraphs,
+  before a table, and before `---`, so it reads in fewer lines.
+
+### Documentation
+
+- The README and GUIDE.md say that Markdown is for an agent, or you, to
+  read, and HTML what goes to people: the use case of sharing a log with
+  people writes HTML alone.
+
 ## [0.1.3] - 2026-12-12
 
 ### Changed

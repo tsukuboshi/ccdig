@@ -28,6 +28,9 @@ use crate::when::Stamp;
 
 /// What a transcript file yielded.
 pub struct Read<T> {
+    /// In a session's own transcript, every git branch its lines were on,
+    /// unmasked, each once in the order it first appears.
+    pub branches: Vec<String>,
     /// With `Reading::commits`, the commits the file's Bash calls made in
     /// the range, in order.
     pub commits: Vec<Made>,
@@ -36,8 +39,8 @@ pub struct Read<T> {
     /// needs, as Claude Code keeps a session under it.
     pub cwd: String,
     /// With `Reading::elsewhere`, the records of those kinds the including
-    /// patterns matched, by line ID and block, in file order.
-    pub elsewhere: Vec<(String, usize)>,
+    /// patterns matched, by type, line ID, and block, in file order.
+    pub elsewhere: Vec<(&'static str, String, usize)>,
     /// The time of the last prompt, reply, tool call, or tool result read
     /// in the range, whether the filters kept it or not.
     pub last: Option<Stamp>,
@@ -733,6 +736,32 @@ fn matches_on<'file>(
         .collect()
 }
 
+/// Notes where `entry` was written: its working directory in `cwd` when
+/// none is noted yet, and its git branch in `branches` when it is new and
+/// `file` is a session's own transcript.
+fn note_place((cwd, branches): (&mut String, &mut Vec<String>), file: &SessionFile, entry: &Entry) {
+    if cwd.is_empty() {
+        entry.cwd.clone_into(cwd);
+    }
+    if file.parent.is_none()
+        && !entry.git_branch.is_empty()
+        && !branches.contains(&entry.git_branch)
+    {
+        branches.push(entry.git_branch.clone());
+    }
+}
+
+/// The type, line ID, and block of each of `drafts`, copied, as only
+/// `Mask::seal` gives a record out.
+fn keys_of(
+    drafts: Vec<(usize, Draft<Turn>)>,
+) -> impl Iterator<Item = (&'static str, String, usize)> {
+    drafts.into_iter().map(|(block, draft)| {
+        let record = draft.record();
+        (record.kind(), record.source().uuid.clone(), block)
+    })
+}
+
 /// Notes in `found`, when there is one, the calls of `entry` that changed
 /// a path or named one in a shell command, from their input before masking,
 /// and that the filters but `--grep` let through, each with the sides of
@@ -861,6 +890,9 @@ where
         draft.answer(mask, |id| picker.outcome(id));
         draft.time_answer(|id| picker.answered_at(id));
         draft.write_output(mask, |line| picker.output(line));
+        if picker.unanswered(draft.record()) {
+            draft.mark_unanswered();
+        }
         let superseded = picker.superseded(draft.record());
         if superseded {
             draft.mark_superseded();
@@ -987,6 +1019,7 @@ where
     let mut responses = HashSet::new();
     let mut last: Option<Stamp> = None;
     let mut cwd = String::new();
+    let mut branches = Vec::new();
     let opens = reading.started.is_some() && file.parent.is_none();
     let mut openings = Vec::new();
     for item in &mut lines {
@@ -995,9 +1028,7 @@ where
             titles.see(entry.title, (file.parent.is_none(), line), mask);
             continue;
         }
-        if cwd.is_empty() {
-            entry.cwd.clone_into(&mut cwd);
-        }
+        note_place((&mut cwd, &mut branches), file, &entry);
         last = later(last, &entry, query);
         if reading.usage {
             tally(&entry, query, &mut responses, &mut used);
@@ -1013,12 +1044,13 @@ where
         }
         touches_on(touching.as_mut(), &entry, at, query);
         committing.see(&entry, query, mask);
-        elsewhere.extend(
-            matches_on(others.as_mut(), &entry, at, query, false)
-                .into_iter()
-                // Only `Mask::seal` gives a record out, so the key is copied.
-                .map(|(block, draft)| (draft.record().source().uuid.clone(), block)),
-        );
+        elsewhere.extend(keys_of(matches_on(
+            others.as_mut(),
+            &entry,
+            at,
+            query,
+            false,
+        )));
         if !wanted.assistant && wanted.calls_to.is_empty() && entry.role == Role::Assistant {
             continue;
         }
@@ -1057,6 +1089,7 @@ where
     let records = seal_all(kept, &picker, query, mask, (&sealing, reading.around));
     let skipped = Skipped::of(lines.stats(), untimed);
     Ok(Read {
+        branches,
         commits: committing.made(),
         cwd,
         elsewhere,

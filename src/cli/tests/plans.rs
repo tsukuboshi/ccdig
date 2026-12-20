@@ -110,6 +110,32 @@ fn history() -> Result<History, Box<dyn Error>> {
 }
 
 #[test]
+fn plan_source_says_whether_the_plan_was_in_the_input_or_a_plan_file() -> TestResult {
+    let history = history()?;
+    let calls = json_lines(history.run(&[
+        "records",
+        "--session",
+        "pw01",
+        "--session",
+        "pw04",
+        "--type",
+        "call",
+        "--tool",
+        "ExitPlanMode,Write",
+        "--fields",
+        "session,tool,plan_source",
+    ]))?;
+    let want = vec![
+        json!({"session": "pw01", "tool": "Write", "plan_source": null}),
+        json!({"session": "pw01", "tool": "ExitPlanMode", "plan_source": "file"}),
+        json!({"session": "pw01", "tool": "ExitPlanMode", "plan_source": "input"}),
+        json!({"session": "pw04", "tool": "ExitPlanMode", "plan_source": null}),
+    ];
+    check_eq(&calls, &want, "the sources of the plans")?;
+    Ok(())
+}
+
+#[test]
 fn an_empty_plan_call_takes_the_plan_file_written_before_it() -> TestResult {
     let history = history()?;
     let calls = json_lines(history.run(&[
@@ -141,7 +167,7 @@ fn an_empty_plan_call_takes_the_plan_file_written_before_it() -> TestResult {
     let help = history.run(&["records", "--help"]).out;
     let words = as_words(&help);
     check_eq(
-        &words.contains("A call of ExitPlanMode whose input Claude Code wrote without the plan takes it from the plan file written before it, or has plan_missing: true."),
+        &words.contains("A call of ExitPlanMode whose input Claude Code wrote without the plan takes it from the plan file written before it, with plan_source: file, or has plan_missing: true."),
         &true,
         &help,
     )?;

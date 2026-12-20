@@ -6,7 +6,7 @@ use std::ffi::{OsStr, OsString};
 use std::path::PathBuf;
 
 use clap::builder::{EnumValueParser, PossibleValue, TypedValueParser};
-use clap::error::{ContextKind, ErrorKind};
+use clap::error::{ContextKind, ContextValue, ErrorKind};
 use clap::{
     Arg, Args, Command as ClapCommand, CommandFactory as _, FromArgMatches as _, Parser,
     Subcommand, ValueEnum,
@@ -50,6 +50,10 @@ const KIND_FLAGS: [&str; 2] = ["--kind", "--kinds"];
                   \x20 ccdig records --session <id> --turn 76 --type reply --message-chars 301-1500\n\
                   \x20 # Pick up another session: what was asked and what each turn came to\n\
                   \x20 ccdig records --session <id> --type prompt,reply --final true --superseded false --format md\n\
+                  \x20 # Find a word, with the lines around each match\n\
+                  \x20 ccdig records --igrep <word> --around-lines 2 --format md\n\
+                  \x20 # Find the commands run before, in past sessions\n\
+                  \x20 ccdig records --session '!current' --type call --tool Bash --igrep <word>\n\
                   \n\
                   Examples:\n\
                   \x20 # Search past sessions\n\
@@ -154,7 +158,9 @@ pub struct Turned {
     /// Keep only the last reply of each turn, what the turn came to
     /// (true), or only the replies before it (false); the other types
     /// stay. Last is in the whole history, whatever the filters keep,
-    /// and in a turn still running, the last so far.
+    /// and in a turn still running, the last so far; a task notification
+    /// starts a response whose last reply is final too, and `reply_to` says
+    /// what a reply answers.
     #[arg(
         long = "final",
         value_name = "BOOL",
@@ -261,7 +267,8 @@ pub struct Selection {
     pub tools: Vec<String>,
     /// Keep the edits and writes of this file, or of a file under this
     /// directory, and the Bash commands that name it, or with a leading !,
-    /// leave them out (repeatable).
+    /// leave them out (repeatable); * and ? match within a part of the path
+    /// and ** across parts, as in 'src/**/*.rs'.
     #[arg(
         long = "touched",
         value_name = "PATH",
@@ -315,16 +322,26 @@ pub enum Command {
     /// they were written.
     #[command(
         display_order = 1,
+        long_about = "List prompts, replies, tool calls, and tool results in the order they were written.\n\
+                      \n\
+                      Flags by heading:\n\
+                      \x20 Records: --type, --around-records, --around-turns, --around-lines\n\
+                      \x20 Filters: --since, --until, --tz, --project, --session, --branch, --grep, --grep-mode, --igrep,\n\
+                      \x20   --tool, --status, --denial, --skill, --kind, --final, --superseded, --touched, --turn\n\
+                      \x20 Input: --root, --subagents, --on-skip\n\
+                      \x20 Masking: --mask, --mask-values, --no-mask, --mask-report, --reveal-masked, --forbid\n\
+                      \x20 Output: --format, --limit, --time-format, --message-chars, --no-preview, --tool-chars,\n\
+                      \x20   --fields, --max-chars, --lang",
         after_help = "Without --type or a flag for some types, such as --tool or --kind, a search\n\
                       reads prompts and replies; add the tool calls with --type prompt,reply,call.\n\
-                      Such a search says on stderr how many tool calls match too.\n\
+                      Such a search says on stderr how many tool calls and results match too.\n\
                       A tool call's input can be long: narrow it with --limit, as in\n\
                       \x20 ccdig records --type prompt,reply,call --igrep deploy --limit 20\n\
                       or cut the texts and, in JSON and JSON Lines, leave out the keys every\n\
                       record of a session repeats, as in\n\
                       \x20 ccdig records --type prompt,reply,call --igrep deploy \\\n\
                       \x20   --message-chars 500 --tool-chars 100 \\\n\
-                      \x20   --fields '!agent,!session_title,!project,!cwd,!branch'\n\
+                      \x20   --fields '!agent,!session_title,!project,!project_name,!cwd,!branch'\n\
                       Markdown and HTML write none of those keys in each record; read replies with\n\
                       \x20 ccdig records --session 1a2b --type reply --message-chars 1500 --format md\n\
                       or a session as its prompts and the last reply of each turn, with\n\
@@ -337,9 +354,21 @@ pub enum Command {
                       \x20 ccdig records --type prompt,reply,call --igrep deploy --around-records 2 --format md\n\
                       or the lines around it in each record with --around-lines, as in\n\
                       \x20 ccdig records --type call --tool Bash --igrep error --around-lines 3 --format md\n\
+                      or each matched line alone, after its time, session, and type, with\n\
+                      \x20 ccdig records --type prompt,reply,call --igrep deploy --format lines\n\
+                      and the same matched lines put together, each with how many times it came, with\n\
+                      \x20 ccdig records --type prompt,reply,call,result --igrep deploy --format lines --fields type | sort | uniq -c | sort -rn\n\
+                      --around-records and --around-turns list only the records the other filters\n\
+                      keep, of the types --type picks and the kinds --kind keeps, so a plan turned\n\
+                      down shows with the prompts around it, as in\n\
+                      \x20 ccdig records --type prompt --kind plan,text --grep 'want to proceed' --around-records 1 --format md\n\
+                      Read on from a record with the timestamp JSON writes for it, as in\n\
+                      \x20 ccdig records --session 1a2b --since 2026-10-15T09:01:00+09:00 --type prompt,reply --format md\n\
                       Read on where --tool-chars or --message-chars cut a text off with the\n\
                       range the cut names, as in\n\
                       \x20 ccdig records --type call --tool-chars 2001-4000\n\
+                      Take out what was written to a file, its writes and edits in order, with\n\
+                      \x20 ccdig records --type call --touched notes/plan.md --tool Write,Edit,MultiEdit --fields timestamp,tool,input\n\
                       Main keys by type: prompt: text, kind, questions; reply: text, final, model;\n\
                       call: tool, input, tool_use_id, result, result_at, duration_ms;\n\
                       result: tool, input, tool_use_id, status, denial, text. input holds the\n\
@@ -348,12 +377,13 @@ pub enum Command {
                       \x20 ccdig records --type call --tool Edit | jq -r '.input.file_path'\n\
                       \x20 ccdig records --type call --tool Bash | jq -r '.input.command'\n\
                       A call of ExitPlanMode whose input Claude Code wrote without the plan takes\n\
-                      it from the plan file written before it, or has plan_missing: true.\n\
+                      it from the plan file written before it, with plan_source: file, or has\n\
+                      plan_missing: true.\n\
                       Keys for --fields: type, agent, agent_version, session, session_title,\n\
-                      session_title_then, project, cwd, branch, timestamp, turn, tool, input,\n\
-                      plan_missing, tool_use_id, result, result_at, duration_ms, status, denial, text,\n\
+                      session_title_then, project, project_name, cwd, branch, timestamp, turn, tool, input,\n\
+                      plan_missing, plan_source, tool_use_id, result, result_at, duration_ms, status, denial, text,\n\
                       kind, slash_command, questions, plan, approved, bash_output, permission_mode, superseded,\n\
-                      final, model, skill, subagent, subagent_type, subagent_description,\n\
+                      final, reply_to, model, skill, subagent, subagent_type, subagent_description,\n\
                       parent_tool_use_id, usage, redacted, source, matched, matches."
     )]
     Records {
@@ -376,8 +406,10 @@ pub enum Command {
         #[command(flatten)]
         turned: Turned,
         /// Keep this many characters of the text of each prompt, reply, and
-        /// summary, or with FROM-TO, those characters, counted from 1, to
-        /// read on where a cut left off [default: all of them].
+        /// summary, and of the plan a prompt approved or turned down, or with
+        /// FROM-TO, those characters, counted from 1, to read on where a cut
+        /// left off, saying on stderr how many plans it cut [default: all of
+        /// them].
         #[arg(
             long,
             value_name = "N|FROM-TO",
@@ -417,6 +449,15 @@ pub enum Command {
     /// List sessions that have at least one selected prompt.
     #[command(
         display_order = 2,
+        long_about = "List sessions that have at least one selected prompt.\n\
+                      \n\
+                      Flags by heading:\n\
+                      \x20 Filters: --since, --until, --started-since, --tz, --project, --started-until, --session,\n\
+                      \x20   --branch, --grep, --grep-mode, --igrep, --touched-tool, --touched\n\
+                      \x20 Input: --root, --subagents, --on-skip\n\
+                      \x20 Masking: --mask, --mask-values, --no-mask, --mask-report, --reveal-masked, --forbid\n\
+                      \x20 Output: --format, --limit, --time-format, --fields, --keep-pastes, --sort, --lang\n\
+                      \x20 Records: --type",
         after_help = "--grep and --igrep search the prompts and replies, and count the matches\n\
                       of each session; search the tool calls and results too with --type, and\n\
                       the sub-agents with --subagents, as in\n\
@@ -428,22 +469,34 @@ pub enum Command {
                       and says so on stderr; leave out the session it runs in with\n\
                       --session '!current', as in\n\
                       \x20 ccdig sessions --session '!current' --igrep deploy --format md\n\
-                      started_at and first_prompt are those of the first prompt selected, so for a\n\
-                      session resumed in the range, --since lists it from the prompt it resumed with;\n\
+                      started_at, first_prompt, cwd, and branch are those of the first prompt selected,\n\
+                      and prompt_count counts the prompts selected, so --since, --until, and --branch\n\
+                      change them, and md says so above the table; for a session resumed in the range,\n\
+                      --since lists it from the prompt it resumed with;\n\
                       keep the sessions that started in a week, from their first prompt, with\n\
                       \x20 ccdig sessions --started-since 2026-11-16 --started-until 2026-11-22\n\
                       --project matches part of the directory name of a project, so a repository\n\
                       that moved, as from ~/work/blog to ~/src/blog, is found in both places by the\n\
                       part they share, as in\n\
                       \x20 ccdig sessions --project blog --format md\n\
+                      which also finds the sessions started in a worktree of it; find the session\n\
+                      that wrote a file, its sub-agents' calls included, with\n\
+                      \x20 ccdig sessions --touched src/report.rs --subagents\n\
+                      branches lists every branch a session's lines were on; find the sessions of\n\
+                      a branch with\n\
+                      \x20 ccdig sessions --branch feat/x --fields session,started_at,branches --format md\n\
                       Each line holds every key, so for a tool that reads the output, as an AI\n\
                       agent, keep it small with --fields and --limit, or read a table, as in\n\
                       \x20 ccdig sessions --fields session,started_at,session_titles --limit 20\n\
                       \x20 ccdig sessions --started-since 2026-11-16 --format md\n\
+                      Markdown and HTML show Started, Session (the start of its ID), Project (project_name),\n\
+                      Prompts, and Title, with Matches and First match after a search; name the others,\n\
+                      as Ended, Cwd, and Branch, in --fields to add them, as in\n\
+                      \x20 ccdig sessions --fields started_at,ended_at,session,project,cwd,branch,prompt_count,session_titles --format md\n\
                       In Markdown and HTML, a table shows only the columns of the keys --fields names, as in\n\
                       \x20 ccdig sessions --igrep deploy --fields session,match_counts,first_match,session_titles --format md\n\
-                      Keys for --fields: agent, session, session_titles, project, cwd, branch,\n\
-                      file, modified_at, started_at, ended_at, prompt_count, first_prompt, match_counts,\n\
+                      Keys for --fields: agent, session, session_title, session_titles, project, project_name, cwd, branch,\n\
+                      branches, file, modified_at, started_at, ended_at, prompt_count, first_prompt, match_counts,\n\
                       first_match, read_match_command, usage, models, commits, resume_command, resume_unavailable."
     )]
     Sessions {
@@ -473,8 +526,9 @@ pub enum Command {
         #[arg(long, help_heading = "Output", display_order = 65)]
         keep_pastes: bool,
         /// Keep the sessions that started on or after this day or time,
-        /// YYYY-MM-DD or YYYY-MM-DDTHH:MM[:SS] (in --tz): those whose first
-        /// prompt, whatever --since and the other filters select, is then.
+        /// YYYY-MM-DD or YYYY-MM-DDTHH:MM[:SS] (in --tz), or a time with its
+        /// offset: those whose first prompt, whatever --since and the other
+        /// filters select, is then.
         #[arg(
             long,
             value_name = "WHEN",
@@ -483,7 +537,8 @@ pub enum Command {
         )]
         started_since: Option<String>,
         /// Keep the sessions that started on or before this day, minute, or
-        /// second, YYYY-MM-DD or YYYY-MM-DDTHH:MM[:SS] (in --tz).
+        /// second, YYYY-MM-DD or YYYY-MM-DDTHH:MM[:SS] (in --tz), or a time
+        /// with its offset.
         #[arg(
             long,
             value_name = "WHEN",
@@ -509,7 +564,8 @@ pub enum Command {
         tools: Vec<String>,
         /// Keep the sessions with a call that edited or wrote this file, or
         /// a file under this directory, or a Bash command that names it;
-        /// with a leading !, keep those with no such call (repeatable).
+        /// with a leading !, keep those with no such call (repeatable); *
+        /// and ? match within a part of the path and ** across parts.
         /// Unlike records, where ! leaves records out, ! here leaves out
         /// the sessions that touched the path.
         #[arg(
@@ -536,11 +592,23 @@ pub enum Command {
     /// --by names.
     #[command(
         display_order = 3,
+        long_about = "Count the records that records would list, grouped by the keys --by names.\n\
+                      \n\
+                      Flags by heading:\n\
+                      \x20 Groups: --by, --min-count\n\
+                      \x20 Records: --type\n\
+                      \x20 Filters: --since, --until, --tz, --project, --session, --branch, --grep, --grep-mode, --igrep,\n\
+                      \x20   --tool, --status, --denial, --skill, --kind, --final, --superseded, --touched, --turn\n\
+                      \x20 Input: --root, --subagents, --on-skip\n\
+                      \x20 Masking: --mask, --mask-values, --no-mask, --mask-report, --reveal-masked, --forbid\n\
+                      \x20 Output: --format, --limit, --time-format, --fields, --sort, --lang",
         after_help = "Without --by, all the records are one line, of count 0 when there are none.\n\
                       --type and the filters pick the records as records does: prompts\n\
                       and replies by default.\n\
                       \x20 ccdig stats --by session --type call --tool ExitPlanMode --min-count 2\n\
                       \x20 ccdig stats --by week,tool --type call --since 2026-11-01 --format md\n\
+                      --touched takes a glob, * and ? within a part of a path and ** across parts, as in\n\
+                      \x20 ccdig stats --by session --type call --touched 'src/**/*.rs'\n\
                       Count the prompts each pattern matches, in one read of the history, with\n\
                       --by grep, as in\n\
                       \x20 ccdig stats --type prompt --kind text --igrep 'commit' --igrep '^continue' --by grep\n\
@@ -631,7 +699,8 @@ pub enum Command {
 )]
 pub struct Common {
     /// First day or time to include, YYYY-MM-DD or YYYY-MM-DDTHH:MM[:SS]
-    /// (record time, in --tz).
+    /// (record time, in --tz), or a time with its offset as JSON writes
+    /// it, as 2026-10-15T09:01:00+09:00, whatever --tz is.
     #[arg(
         long,
         value_name = "WHEN",
@@ -640,7 +709,8 @@ pub struct Common {
     )]
     pub since: Option<String>,
     /// Last day, minute, or second to include, YYYY-MM-DD or
-    /// YYYY-MM-DDTHH:MM[:SS] (record time, in --tz).
+    /// YYYY-MM-DDTHH:MM[:SS] (record time, in --tz), or a time with its
+    /// offset as JSON writes it.
     #[arg(
         long,
         value_name = "WHEN",
@@ -661,7 +731,10 @@ pub struct Common {
     /// leading =, whose directory is named this or after this path; . is
     /// the current directory, matched whole; with a leading !, leave them
     /// out (repeatable). A session started in a parent directory that moved
-    /// under this one is not of this one.
+    /// under this one is not of this one. Nor is a session started in a
+    /// worktree of it, as under .claude/worktrees, whose directory is named
+    /// apart: find both by a part of the name they share, as --project
+    /// blog.
     #[arg(
         long = "project",
         value_name = "NAME",
@@ -699,8 +772,10 @@ pub struct Common {
     /// records and --around-lines the lines around a match, and in sessions,
     /// they search the prompts and the replies by default, and with --type
     /// the records of the types it picks, such as --type
-    /// prompt,reply,call,result; \b marks where a word starts or ends, so
-    /// --igrep '\bbox\b' matches box but not inbox or sandbox.
+    /// prompt,reply,call,result; a tool call matches by its input alone, and
+    /// the text of a tool result only with --type result; \b marks where a
+    /// word starts or ends, so --igrep '\bbox\b' matches box but not inbox
+    /// or sandbox.
     #[arg(
         long = "grep",
         value_name = "REGEX",
@@ -795,7 +870,8 @@ pub struct Common {
         display_order = 54
     )]
     pub forbid: Vec<String>,
-    /// Print at most this many records, or with stats, groups.
+    /// Print at most this many records, or with stats, groups; records and
+    /// sessions say on stderr how many more there were.
     #[arg(long, value_name = "N", help_heading = "Output", display_order = 61)]
     pub limit: Option<usize>,
     /// The language of the headings, labels, and notes that md, html, and
@@ -921,7 +997,7 @@ pub enum Lang {
 /// What `--type` can pick.
 #[derive(Clone, Copy, Eq, PartialEq, ValueEnum)]
 pub enum RecordType {
-    /// Tool calls.
+    /// Tool calls; the text Write and Edit wrote is in a call's input.
     Call,
     /// The prompts a person typed: text, slash commands, ! commands, answers
     /// to a dialog, and plans approved or rejected; --kind narrows them in
@@ -966,6 +1042,10 @@ pub enum Format {
     Json,
     /// One JSON object per line.
     Jsonl,
+    /// For records, one line per line --grep or --igrep matched, after its
+    /// time, session, and type, tab by tab; a record matched only across
+    /// lines writes none.
+    Lines,
     /// Markdown for reading.
     #[value(name = "md")]
     Markdown,
@@ -1073,7 +1153,8 @@ pub struct Output {
     )]
     pub fields: Vec<String>,
     /// Output format: JSON Lines by default, on a terminal and in a pipe
-    /// alike; md to read; html for one page to pass on.
+    /// alike; md to read; html for one page to pass on; and for records,
+    /// lines, one line per line a search matched.
     #[arg(
         long,
         default_value = "jsonl",
@@ -1170,6 +1251,7 @@ impl From<Format> for config::Format {
             Format::Html => Self::Html,
             Format::Json => Self::Json,
             Format::Jsonl => Self::Jsonl,
+            Format::Lines => Self::Lines,
             Format::Markdown => Self::Markdown,
         }
     }
@@ -1318,17 +1400,26 @@ where
     })
 }
 
-/// What to say after an error about an unknown flag a user may type for
-/// `--type`, kept on the error's one line. A renamed flag gets no hint:
-/// its old name is unknown, as any other.
+/// What to add to the error's one line, with what parts them: for a value a
+/// flag does not take, the values it takes, which clap writes on lines of
+/// their own; and for an unknown flag a user may type for `--type`, where
+/// the record types are picked. A renamed flag gets no hint: its old name
+/// is unknown, as any other.
 fn hint(error: &clap::Error) -> Option<String> {
+    if error.kind() == ErrorKind::InvalidValue {
+        let value = error.get(ContextKind::ValidValue)?;
+        let ContextValue::Strings(ref values) = *value else {
+            return None;
+        };
+        return (!values.is_empty()).then(|| format!(": use {}", listed(values)));
+    }
     if error.kind() != ErrorKind::UnknownArgument {
         return None;
     }
     let arg = error.get(ContextKind::InvalidArg)?.to_string();
     KIND_FLAGS.contains(&arg.as_str()).then(|| {
         format!(
-            "records, stats, and digest pick prompts by how they were typed with --kind; pick the record types with --type: {}",
+            "; records, stats, and digest pick prompts by how they were typed with --kind; pick the record types with --type: {}",
             value_names::<RecordType>()
         )
     })
@@ -1349,7 +1440,7 @@ where
             let first = rendered.lines().next().unwrap_or_default();
             let line = first.strip_prefix("error: ").unwrap_or(first);
             return Parsed::Usage(
-                hint(&error).map_or_else(|| line.to_owned(), |hint| format!("{line}; {hint}")),
+                hint(&error).map_or_else(|| line.to_owned(), |hint| format!("{line}{hint}")),
             );
         }
         Err(error) => return Parsed::Print(error.render().to_string()),
@@ -1371,6 +1462,30 @@ fn top() -> ClapCommand {
         "help" | "version" => arg,
         _ => arg.hide(true),
     })
+}
+
+/// The values `--format` of `records` takes, in order.
+#[cfg(test)]
+pub fn format_names() -> Vec<String> {
+    Format::value_variants()
+        .iter()
+        .filter_map(ValueEnum::to_possible_value)
+        .map(|value| value.get_name().to_owned())
+        .collect()
+}
+
+/// The long flags the help of `command` shows, as `--name`, sorted.
+#[cfg(test)]
+pub fn command_flags(command: &str) -> Vec<String> {
+    let mut flags: Vec<String> = Cli::command()
+        .get_subcommands()
+        .filter(|sub| sub.get_name() == command)
+        .flat_map(ClapCommand::get_arguments)
+        .filter(|arg| !arg.is_hide_set())
+        .filter_map(|arg| arg.get_long().map(|long| format!("--{long}")))
+        .collect();
+    flags.sort();
+    flags
 }
 
 /// The long flags the commands that read the history show in their help,

@@ -17,8 +17,15 @@ use crate::when::Stamp;
 pub struct Draft<T>(T);
 
 /// The masking applied to what is printed: the built-in rules and the masks
-/// `--mask` and `--mask-values` ask for, or none under `--no-mask`.
-pub struct Mask(Option<Redactor>);
+/// `--mask` and `--mask-values` ask for, or none under `--no-mask`; and the
+/// home directory as Claude Code names a project after it, which `seal`
+/// takes off the start of a project's name for `project_name`.
+pub struct Mask {
+    /// The home directory as a project's name starts with it, or empty.
+    home: String,
+    /// The rules, or `None` under `--no-mask`.
+    rules: Option<Redactor>,
+}
 
 /// The masked title of a record's transcript, and what masking it counted.
 pub struct Title<'title> {
@@ -93,6 +100,13 @@ where
     pub fn mark_superseded(&mut self) {
         if let Some(superseded) = self.0.superseded_mut() {
             *superseded = true;
+        }
+    }
+
+    /// Marks the record as plain text with no reply in its turn.
+    pub fn mark_unanswered(&mut self) {
+        if let Some(unanswered) = self.0.unanswered_mut() {
+            *unanswered = true;
         }
     }
 
@@ -198,7 +212,7 @@ impl Mask {
     /// Masks every string in `value`, reporting whether anything changed
     /// and counting what it masked in `counts`.
     pub fn json(&self, value: &mut Value, counts: &mut Counts) -> bool {
-        self.0
+        self.rules
             .as_ref()
             .is_some_and(|rules| rules.redact_json_counted(value, counts))
     }
@@ -207,7 +221,7 @@ impl Mask {
     /// path, a branch, a tool's name, or another field that is not text,
     /// counting what it masked in `counts`.
     pub fn meta(&self, field: &str, counts: &mut Counts) -> String {
-        self.0.as_ref().map_or_else(
+        self.rules.as_ref().map_or_else(
             || field.to_owned(),
             |rules| rules.meta_counted(field, counts),
         )
@@ -220,11 +234,34 @@ impl Mask {
     /// When the rules do not compile, which is a bug.
     pub fn new(off: bool, extra: ExtraMasks) -> Result<Self, Failure> {
         if off {
-            return Ok(Self(None));
+            return Ok(Self {
+                home: String::new(),
+                rules: None,
+            });
         }
         Redactor::with(extra)
-            .map(|rules| Self(Some(rules)))
+            .map(|rules| Self {
+                home: String::new(),
+                rules: Some(rules),
+            })
             .map_err(Failure::Rules)
+    }
+
+    /// The name of the project directory `project` without the home
+    /// directory at its start: `~` for the home directory itself, and
+    /// `project` whole when it does not start with it.
+    fn project_name(&self, project: &str) -> String {
+        if self.home.is_empty() {
+            return project.to_owned();
+        }
+        match project.strip_prefix(self.home.as_str()) {
+            Some("") => "~".to_owned(),
+            Some(rest) => rest
+                .strip_prefix('-')
+                .filter(|name| !name.is_empty())
+                .map_or_else(|| project.to_owned(), str::to_owned),
+            None => project.to_owned(),
+        }
     }
 
     /// The record in `draft`, with `title` as its session title and its
@@ -243,6 +280,8 @@ impl Mask {
         let mut meta = Counts::default();
         head.cwd = self.meta(&head.cwd, &mut meta);
         head.git_branch = self.meta(&head.git_branch, &mut meta);
+        // `project_name` repeats what `project` holds, so its masks count once.
+        head.project_name = self.meta(&self.project_name(&head.project), &mut Counts::default());
         head.project = self.meta(&head.project, &mut meta);
         head.masked.merge(&meta);
         head.meta_masked = meta;
@@ -257,10 +296,16 @@ impl Mask {
     /// Masks `text`, reporting whether anything changed and counting what
     /// it masked in `counts`.
     pub fn text(&self, text: &str, counts: &mut Counts) -> (String, bool) {
-        self.0.as_ref().map_or_else(
+        self.rules.as_ref().map_or_else(
             || (text.to_owned(), false),
             |rules| rules.redact_counted(text, counts),
         )
+    }
+
+    /// This masking, with `home` as the home directory a project's name
+    /// starts with, as Claude Code names a project after a path.
+    pub fn with_home(self, home: String) -> Self {
+        Self { home, ..self }
     }
 }
 

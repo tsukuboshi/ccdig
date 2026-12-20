@@ -5,6 +5,15 @@ use std::io;
 /// An error that stops a command. The message is printed after `ccdig: `.
 #[derive(Debug, thiserror::Error)]
 pub enum Failure {
+    /// `--fields` names a key by another name a user may type for it, as
+    /// `time` for `timestamp`.
+    #[error("--fields: {name:?} is not a key; use {key:?}")]
+    AliasedField {
+        /// The key it stands for.
+        key: &'static str,
+        /// The name given.
+        name: String,
+    },
     /// A value of `--session` is the start of more than one session ID.
     #[error(
         "--session {prefix} names more than one session: {}; give more of the ID",
@@ -145,6 +154,20 @@ pub enum Failure {
     /// own around the records.
     #[error("--lang needs --format md or html, as json and jsonl write the records alone")]
     LangNeedsWords,
+    /// `--fields` names a key `--format lines` does not write before a line.
+    #[error(
+        "--format lines writes only timestamp, session, project, type, turn, or tool before each line, not {name:?}"
+    )]
+    LinesField {
+        /// The key named.
+        name: String,
+    },
+    /// `--format lines` is given to a command other than `records`.
+    #[error("--format lines is for records; use jsonl, json, md, or html")]
+    LinesForRecords,
+    /// `--format lines` is given without a pattern whose lines to write.
+    #[error("--format lines needs --grep or --igrep with a pattern that does not start with !")]
+    LinesNeedGrep,
     /// The history root cannot be listed.
     #[error("list projects: {0}")]
     ListProjects(#[source] io::Error),
@@ -247,7 +270,8 @@ pub enum Failure {
     #[error("format time: {0}")]
     TimeFormat(#[source] jiff::Error),
     /// `--time-format` is given with `--format md` or `html`, which write
-    /// the times for people.
+    /// the times in a form of their own: RFC 3339 in Markdown, for people
+    /// in HTML.
     #[error("--time-format needs --format jsonl or json")]
     TimeFormatNeedsJson,
     /// `sessions --touched-tool` is given without `--touched`, the calls
@@ -320,7 +344,8 @@ impl Failure {
     )]
     pub const fn is_usage(&self) -> bool {
         match *self {
-            Self::AmbiguousSession { ids: _, prefix: _ }
+            Self::AliasedField { key: _, name: _ }
+            | Self::AmbiguousSession { ids: _, prefix: _ }
             | Self::AroundNeedsGrep { flag: _ }
             | Self::AroundRecordsWithTurns
             | Self::ByGrepNeedsGrep
@@ -349,6 +374,9 @@ impl Failure {
             | Self::GrepModeNeedsGrep
             | Self::KindValue { kinds: _, types: _ }
             | Self::LangNeedsWords
+            | Self::LinesField { name: _ }
+            | Self::LinesForRecords
+            | Self::LinesNeedGrep
             | Self::MaskValues {
                 given: _,
                 reason: _,

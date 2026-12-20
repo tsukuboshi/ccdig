@@ -80,6 +80,7 @@ fn fields_with_a_leading_bang_leaves_the_keys_out() -> TestResult {
             "agent_version",
             "session",
             "session_title_then",
+            "project_name",
             "timestamp",
             "turn",
             "text",
@@ -162,11 +163,11 @@ fn fields_names_an_unknown_key() -> TestResult {
     for (args, want) in [
         (
             &["sessions", "--fields", "txt"][..],
-            "ccdig: --fields: unknown key \"txt\": use agent, session, session_titles, project, cwd, branch, file, modified_at, started_at, ended_at, prompt_count, first_prompt, match_counts, first_match, read_match_command, usage, models, commits, resume_command, or resume_unavailable\n",
+            "ccdig: --fields: unknown key \"txt\": use agent, session, session_title, session_titles, project, project_name, cwd, branch, branches, file, modified_at, started_at, ended_at, prompt_count, first_prompt, match_counts, first_match, read_match_command, usage, models, commits, resume_command, or resume_unavailable\n",
         ),
         (
             &["sessions", "--fields", "!session_titles,!txt"][..],
-            "ccdig: --fields: unknown key \"txt\": use agent, session, session_titles, project, cwd, branch, file, modified_at, started_at, ended_at, prompt_count, first_prompt, match_counts, first_match, read_match_command, usage, models, commits, resume_command, or resume_unavailable\n",
+            "ccdig: --fields: unknown key \"txt\": use agent, session, session_title, session_titles, project, project_name, cwd, branch, branches, file, modified_at, started_at, ended_at, prompt_count, first_prompt, match_counts, first_match, read_match_command, usage, models, commits, resume_command, or resume_unavailable\n",
         ),
         (
             &["records", "--fields", "text,title"][..],
@@ -174,7 +175,7 @@ fn fields_names_an_unknown_key() -> TestResult {
         ),
         (
             &["records", "--fields", "txt", "--format", "md"][..],
-            "ccdig: --fields: unknown key \"txt\": use type, agent, agent_version, session, session_title, session_title_then, project, cwd, branch, timestamp, turn, tool, input, plan_missing, tool_use_id, result, result_at, duration_ms, status, denial, text, kind, slash_command, questions, plan, approved, bash_output, permission_mode, superseded, final, model, skill, subagent, subagent_type, subagent_description, parent_tool_use_id, usage, redacted, source, matched, or matches\n",
+            "ccdig: --fields: unknown key \"txt\": use type, agent, agent_version, session, session_title, session_title_then, project, project_name, cwd, branch, timestamp, turn, tool, input, plan_missing, plan_source, tool_use_id, result, result_at, duration_ms, status, denial, text, kind, slash_command, questions, plan, approved, bash_output, permission_mode, superseded, final, reply_to, model, skill, subagent, subagent_type, subagent_description, parent_tool_use_id, usage, redacted, source, matched, or matches\n",
         ),
     ] {
         let ran = history.run(args);
@@ -233,7 +234,7 @@ fn fields_picks_what_markdown_shows_by_the_same_keys() -> TestResult {
     check_eq(
         &only_text
             .out
-            .contains("\n### Prompt\n\n```text\n/weekly-report last week\n```\n"),
+            .contains("\n### Prompt\n```text\n/weekly-report last week\n```\n"),
         &true,
         &only_text.out,
     )?;
@@ -244,7 +245,7 @@ fn fields_picks_what_markdown_shows_by_the_same_keys() -> TestResult {
         .run(&[&base[..], &["--fields", "!text,!turn"]].concat())
         .out;
     check_eq(
-        &no_text.contains("### 2026-10-13 10:00:01 JST - Prompt\n"),
+        &no_text.contains("### 2026-10-13T10:00:01+09:00 - Prompt - `aaaaaaaa`\n"),
         &true,
         &no_text,
     )?;
@@ -262,7 +263,7 @@ fn fields_picks_what_markdown_shows_by_the_same_keys() -> TestResult {
     check_eq(
         &sessions
             .out
-            .contains("\n| Session | Title |\n| --- | --- |\n| `aaaaaaaa-"),
+            .contains("\n| Session | Title |\n| --- | --- |\n| `aaaaaaaa` |"),
         &true,
         &sessions.out,
     )?;
@@ -318,7 +319,7 @@ fn markdown_leaves_out_a_table_with_no_column_and_shows_matches_on_their_own() -
         .run(&[&base[..], &["--fields", "matches"]].concat())
         .out;
     check_eq(
-        &matches.contains("- Line 1 (`weekly`)\n\n```text\n/weekly-report last week\n```\n"),
+        &matches.contains("- Line 1 (`weekly`)\n```text\n/weekly-report last week\n```\n"),
         &true,
         &matches,
     )?;

@@ -1,6 +1,7 @@
 //! Properties of the writers that hold for any records.
 
 use core::error::Error;
+use core::{iter, mem};
 use std::collections::HashSet;
 
 use proptest::bool::ANY;
@@ -8,10 +9,11 @@ use proptest::collection::vec;
 use proptest::prop_oneof;
 use proptest::sample::select;
 use proptest::strategy::Strategy;
+use pulldown_cmark::{Event, Options, Parser, Tag as PTag, TagEnd};
 use serde_json::{Value, json};
 
 use super::{
-    AGENT_FILE, BLOG_FILE, at, bare_prompt, blog_head, call_at, found, outcome, reply_at,
+    AGENT_FILE, BLOG_FILE, at, bare_prompt, blog_head, call_at, fields, found, outcome, reply_at,
     result_at, sample_session, source, tokyo,
 };
 use crate::record::{
@@ -52,6 +54,29 @@ const ATTACKS: &[&str] = &[
     "&lt;script&gt; &#60;b&#62;",
     "\"' onmouseover=alert(1) x='",
     "run &#x202E;txt.exe&#x202C; [a&#x1b;](https://ok.example/ \"&#x202E;\")",
+    "> quoted\n>> nested",
+    "!gps > out & done",
+    "!\\[x](y) !<b> &amp &copy; &#60 &#x3c;",
+    "a > b && c ! d &;",
+];
+
+/// The blocks of Markdown `tight` may meet, each as its lines.
+const BLOCKS: &[&str] = &[
+    "## heading",
+    "###### six",
+    "####### seven",
+    "#tag",
+    "a paragraph\nthat goes on",
+    "- a\n- b",
+    "- a\n\n    ```text\n    x\n\n    y\n    ```",
+    "```text\nx\n\n# y\n```",
+    "````\n```\nz\n````",
+    "~~~\nz\n\nw\n~~~",
+    "   ```\n   q\n   ```",
+    "``` a`b",
+    "| a | b |\n| --- | --- |\n| c | d |",
+    "---",
+    "> quoted",
 ];
 
 /// The elements the page may hold.
@@ -153,6 +178,7 @@ fn prompts(groups: &[Group]) -> Result<Vec<Prompt>, String> {
             session_title: title.clone(),
             session_title_then: title.clone(),
             project: project.clone(),
+            project_name: project.clone(),
             cwd: project.clone(),
             git_branch: String::new(),
             timestamp: at("2026-10-13T01:00:00Z")?,
@@ -281,7 +307,7 @@ fn the_digest_lists_or_counts_every_prompt_within_the_limits() -> TestResult {
     });
     for_all(&(sessions_of_prompts(), all_limits), |(groups, limits)| {
         let out = digest(&prompts(&groups)?, &tokyo()?, limits, Lang::En)?;
-        let sections: Vec<&str> = out.split("\n\n").collect();
+        let sections: Vec<&str> = out.split("\n## ").collect();
         check_eq(&sections.len(), &groups.len(), "sections")?;
         for (section, group) in sections.iter().zip(&groups) {
             let mut listed = 0_usize;
@@ -448,6 +474,7 @@ fn every_session_row_has_ten_cells_or_twelve_with_matches() -> TestResult {
                     sample_session().map(|session| Session {
                         titles: vec![row.0.clone()],
                         project: row.1.clone(),
+                        project_name: row.1.clone(),
                         id: row.3.clone(),
                         cwd: row.4.clone(),
                         first_prompt: row.5.clone(),
@@ -465,8 +492,30 @@ fn every_session_row_has_ten_cells_or_twelve_with_matches() -> TestResult {
                     })
                 })
                 .collect::<Result<_, _>>()?;
-            let out =
-                markdown::sessions(&sessions, &tokyo()?, matches, &Fields::default(), Lang::En)?;
+            let out = markdown::sessions(
+                &sessions,
+                &tokyo()?,
+                (matches, &[]),
+                // Every column, so each hostile text lands in a cell.
+                &fields(
+                    &[
+                        "started_at",
+                        "ended_at",
+                        "session",
+                        "project",
+                        "cwd",
+                        "branch",
+                        "prompt_count",
+                        "match_counts",
+                        "first_match",
+                        "models",
+                        "first_prompt",
+                        "session_titles",
+                    ],
+                    &[],
+                ),
+                Lang::En,
+            )?;
             let table: Vec<&str> = out.lines().filter(|line| line.starts_with('|')).collect();
             check_eq(&table.len(), &rows.len().saturating_add(2), &out)?;
             for row in table {
@@ -536,7 +585,8 @@ fn japanese_markdown_and_digest_are_built_as_the_english_ones_are() -> TestResul
                 })
             })
             .collect::<Result<_, _>>()?;
-        let tables = |lang| markdown::sessions(&sessions, &zone, true, &Fields::default(), lang);
+        let tables =
+            |lang| markdown::sessions(&sessions, &zone, (true, &[]), &Fields::default(), lang);
         check_eq(
             &skeleton(&tables(Lang::Ja)?),
             &skeleton(&tables(Lang::En)?),
@@ -743,6 +793,111 @@ fn the_page_has_only_the_elements_and_attributes_it_writes_and_no_id_twice() -> 
                 }
             }
         }
+        Ok(())
+    })
+}
+
+/// What `CommonMark` with tables reads in the cells of the rows of the table
+/// in `markdown`, each row's cells as their text; `None` when a cell reads
+/// anything but text, as emphasis, a link, an image, code, or raw HTML.
+#[expect(
+    clippy::unneeded_field_pattern,
+    reason = "naming each field of a heading keeps the rest pattern, which is denied, out"
+)]
+fn table_cells(markdown: &str) -> Option<Vec<Vec<String>>> {
+    let mut rows = Vec::new();
+    let mut cells: Vec<String> = Vec::new();
+    for event in Parser::new_ext(markdown, Options::ENABLE_TABLES) {
+        if let Event::Text(ref text) = event {
+            if let Some(cell) = cells.last_mut() {
+                cell.push_str(text);
+            }
+        } else if matches!(event, Event::Start(PTag::TableCell)) {
+            cells.push(String::new());
+        } else if matches!(event, Event::End(TagEnd::TableRow | TagEnd::TableHead)) {
+            rows.push(mem::take(&mut cells));
+        } else if !matches!(
+            event,
+            Event::Start(
+                PTag::Table(_)
+                    | PTag::TableHead
+                    | PTag::TableRow
+                    | PTag::Paragraph
+                    | PTag::Item
+                    | PTag::List(_)
+                    | PTag::Heading {
+                        level: _,
+                        id: _,
+                        classes: _,
+                        attrs: _,
+                    }
+            ) | Event::End(
+                TagEnd::Table
+                    | TagEnd::TableCell
+                    | TagEnd::Paragraph
+                    | TagEnd::Heading(_)
+                    | TagEnd::Item
+                    | TagEnd::List(_)
+            )
+        ) {
+            return None;
+        } else {
+            // The table and the lines around it.
+        }
+    }
+    Some(rows)
+}
+
+#[test]
+fn a_first_prompt_reads_back_whole_in_its_own_cell() -> TestResult {
+    let attacks = prop_oneof![hostile_text(), select(ATTACKS).prop_map(str::to_owned)];
+    for_all(&vec(attacks, 1..4), |prompts| {
+        let sessions: Vec<Session> = prompts
+            .iter()
+            .map(|text| {
+                sample_session().map(|session| Session {
+                    first_prompt: text.clone(),
+                    ..session
+                })
+            })
+            .collect::<Result<_, _>>()?;
+        let fields = Fields {
+            exclude: Vec::new(),
+            include: vec!["first_prompt".to_owned()],
+        };
+        let out = markdown::sessions(&sessions, &tokyo()?, (false, &[]), &fields, Lang::En)?;
+        let rows =
+            table_cells(&out).ok_or_else(|| format!("a cell reads more than text:\n{out}"))?;
+        let want: Vec<Vec<String>> = iter::once(vec!["First prompt".to_owned()])
+            .chain(prompts.iter().map(|text| vec![one_line(text)]))
+            .collect();
+        check_eq(&rows, &want, &out)?;
+        Ok(())
+    })
+}
+
+/// What `CommonMark` with tables reads in `markdown`, as its events.
+fn events(markdown: &str) -> Vec<String> {
+    Parser::new_ext(markdown, Options::ENABLE_TABLES)
+        .map(|event| format!("{event:?}"))
+        .collect()
+}
+
+#[test]
+fn tight_keeps_what_markdown_reads() -> TestResult {
+    let gaps = select(&["\n", "\n\n", "\n\n\n"][..]);
+    for_all(&vec((select(BLOCKS), gaps), 1..8), |blocks| {
+        let mut markdown = String::new();
+        for &(block, gap) in &blocks {
+            markdown.push_str(block);
+            markdown.push_str(gap);
+        }
+        let tightened = markdown::tight(&markdown);
+        check_eq(
+            &events(&tightened),
+            &events(&markdown),
+            &format!("{markdown:?}\n{tightened:?}"),
+        )?;
         Ok(())
     })
 }

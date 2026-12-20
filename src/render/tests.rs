@@ -55,6 +55,7 @@ fn blog_head(time: &str) -> Result<Head, String> {
         session_title: "Weekly report draft".to_owned(),
         session_title_then: "Weekly report draft".to_owned(),
         project: "-Users-alice-blog".to_owned(),
+        project_name: "blog".to_owned(),
         cwd: "/Users/alice/blog".to_owned(),
         git_branch: "main".to_owned(),
         timestamp: at(time)?,
@@ -80,6 +81,7 @@ fn bare_prompt(head: Head, file: &str, text: &str) -> Prompt {
         approved: None,
         output: String::new(),
         commented: false,
+        unanswered: false,
         redacted: false,
         source: source(file, 0, ""),
         search: Search::default(),
@@ -114,6 +116,7 @@ fn sample_prompts() -> Result<Vec<Prompt>, String> {
             approved: None,
             output: String::new(),
             commented: false,
+            unanswered: false,
             redacted: false,
             source: source(BLOG_FILE, 4, "u-1"),
             search: Search::default(),
@@ -133,6 +136,7 @@ fn sample_prompts() -> Result<Vec<Prompt>, String> {
             approved: None,
             output: String::new(),
             commented: false,
+            unanswered: false,
             redacted: true,
             source: source(BLOG_FILE, 9, "u-2"),
             search: Search::default(),
@@ -147,10 +151,13 @@ fn sample_session() -> Result<Session, String> {
         masked: Counts::default(),
         agent: AGENT,
         id: BLOG_SESSION.to_owned(),
+        last_title: "Weekly report | draft".to_owned(),
         titles: vec!["Weekly report | draft".to_owned()],
         project: "-Users-alice-blog".to_owned(),
+        project_name: "blog".to_owned(),
         cwd: "/Users/alice/blog".to_owned(),
         git_branch: "main".to_owned(),
+        branches: vec!["main".to_owned()],
         file: BLOG_FILE.to_owned(),
         mtime: at("2026-10-13T02:00:00Z")?,
         started_at: at("2026-10-13T01:23:45.678Z")?,
@@ -303,7 +310,7 @@ fn sessions_as_a_markdown_table() -> TestResult {
         &markdown::sessions(
             &[sample_session()?],
             &tokyo()?,
-            false,
+            (false, &[]),
             &Fields::default(),
             Lang::En,
         )?,
@@ -311,17 +318,34 @@ fn sessions_as_a_markdown_table() -> TestResult {
 }
 
 #[test]
-fn the_sessions_table_shows_when_each_ended_its_branch_models_and_first_prompt() -> TestResult {
+fn the_sessions_table_shows_when_each_ended_its_branch_models_and_first_prompt_when_named()
+-> TestResult {
     let table = markdown::sessions(
         &[sample_session()?],
         &tokyo()?,
-        false,
-        &Fields::default(),
+        (false, &[]),
+        &fields(
+            &[
+                "started_at",
+                "ended_at",
+                "session",
+                "project",
+                "cwd",
+                "branch",
+                "prompt_count",
+                "match_counts",
+                "first_match",
+                "models",
+                "first_prompt",
+                "session_titles",
+            ],
+            &[],
+        ),
         Lang::En,
     )?;
     let header = "| Started | Ended | Session | Project | Cwd | Branch | Prompts | Models | First prompt | Title |";
     check_eq(&table.contains(header), &true, &table)?;
-    let row = "| 2026-10-13 10:23 JST | 2026-10-13 10:30 JST | `11111111-1111-4111-8111-111111111111` | `-Users-alice-blog` | `/Users/alice/blog` | `main` | 2 | `claude-fable-5-2`, `claude-haiku-5-5` | Draft the weekly report from these notes | Weekly report \\| draft |";
+    let row = "| 2026-10-13T10:23:45+09:00 | 2026-10-13T10:30:00+09:00 | `11111111` | `blog` | `/Users/alice/blog` | `main` | 2 | `claude-fable-5-2`, `claude-haiku-5-5` | Draft the weekly report from these notes | Weekly report \\| draft |";
     check_eq(&table.contains(row), &true, &table)?;
     let mut bare = sample_session()?;
     bare.models.clear();
@@ -330,8 +354,20 @@ fn the_sessions_table_shows_when_each_ended_its_branch_models_and_first_prompt()
     let narrow = markdown::sessions(
         &[bare],
         &tokyo()?,
-        false,
-        &fields(&[], &["first_prompt", "ended_at"]),
+        (false, &[]),
+        &fields(
+            &[
+                "started_at",
+                "session",
+                "project",
+                "cwd",
+                "branch",
+                "prompt_count",
+                "models",
+                "session_titles",
+            ],
+            &[],
+        ),
         Lang::En,
     )?;
     check_eq(
@@ -341,7 +377,7 @@ fn the_sessions_table_shows_when_each_ended_its_branch_models_and_first_prompt()
         &format!("--fields leaves the columns out: {narrow}"),
     )?;
     check_eq(
-        &narrow.contains("| `-Users-alice-blog` |  |  | 2 |  | Weekly report"),
+        &narrow.contains("| `blog` |  |  | 2 |  | Weekly report"),
         &true,
         &format!("no cwd, branch, or models leaves the cells empty: {narrow}"),
     )?;
@@ -371,7 +407,7 @@ fn sessions_and_stats_tables_in_japanese() -> TestResult {
         &markdown::sessions(
             &[sample_session()?],
             &tokyo()?,
-            true,
+            (true, &[]),
             &Fields::default(),
             Lang::Ja,
         )?,
@@ -428,16 +464,16 @@ fn stats_by_week_without_usage_have_its_days_and_no_token_columns() -> TestResul
         Lang::En,
     )?;
     check_eq(
-        &out.lines().nth(5),
+        &out.lines().nth(4),
         &Some(
             "| Week | Week start | Week end | Count | Chars | Session count | First at | Last at |",
         ),
         &out,
     )?;
     check_eq(
-        &out.lines().nth(7),
+        &out.lines().nth(6),
         &Some(
-            "| `2026-W53` | `2026-12-28` | `2027-01-03` | 1 | 0 | 1 | 2026-10-14 00:05 UTC | 2026-10-14 00:05 UTC |",
+            "| `2026-W53` | `2026-12-28` | `2027-01-03` | 1 | 0 | 1 | 2026-10-14T00:05:00+00:00 | 2026-10-14T00:05:00+00:00 |",
         ),
         &out,
     )?;
@@ -474,8 +510,8 @@ fn markdown_record_headings_tell_apart_records_within_a_minute() -> TestResult {
         0,
     )?;
     for heading in [
-        "### 2026-10-13 10:00:05 JST - Prompt\n",
-        "### 2026-10-13 10:00:40 JST - Prompt\n",
+        "### 2026-10-13T10:00:05+09:00 - Prompt - `11111111`\n",
+        "### 2026-10-13T10:00:40+09:00 - Prompt - `11111111`\n",
     ] {
         check_eq(&out.contains(heading), &true, heading)?;
     }
@@ -608,7 +644,7 @@ fn a_title_is_one_escaped_line_or_named_untitled() -> TestResult {
         "[x](javascript:alert(1)) \u{202E}evil",
     );
     let want = concat!(
-        "title \\| with pipe ## fake section \\<img src=x onerror=alert(1)\\> ",
+        "title \\| with pipe ## fake section \\<img src=x onerror=alert(1)> ",
         "\\[x\\](javascript:alert(1)) \u{FFFD}evil",
     );
     check_eq(
@@ -784,6 +820,8 @@ fn the_new_kinds_as_json_lines_and_markdown() -> TestResult {
         head: blog_head("2026-10-13T01:24:00Z")?,
         text: "Drafted the report.".to_owned(),
         is_final: Some(false),
+        answers: None,
+        response: 0,
         model: "claude-opus-5-5".to_owned(),
         skill: "weekly-report".to_owned(),
         subagent: String::new(),
@@ -795,6 +833,7 @@ fn the_new_kinds_as_json_lines_and_markdown() -> TestResult {
     let call = ToolCall {
         model: String::new(),
         plan_missing: None,
+        plan_source: None,
         usage: None,
         masked: Counts::default(),
         head: blog_head("2026-10-13T01:25:00Z")?,
@@ -912,6 +951,8 @@ fn reply_at(time: &str, file: &str, line: usize, text: &str) -> Result<Reply, St
         head: blog_head(time)?,
         text: text.to_owned(),
         is_final: Some(false),
+        answers: None,
+        response: 0,
         model: String::new(),
         skill: String::new(),
         subagent: String::new(),
@@ -934,6 +975,7 @@ fn call_at(
     Ok(ToolCall {
         model: String::new(),
         plan_missing: None,
+        plan_source: None,
         usage: None,
         masked: Counts::default(),
         head: Head {
@@ -1345,7 +1387,7 @@ fn markdown_counts_the_records_by_type_with_the_context_apart() -> TestResult {
     let zone = TimeZone::UTC;
     check_eq(
         &markdown::records(&[], &zone, &Fields::default(), Lang::En, 0)?,
-        &"# Records\n\n- Records: 0\n".to_owned(),
+        &"# Records\n- Records: 0\n".to_owned(),
         "no records",
     )?;
     let head = blog_head("2026-10-13T01:00:00Z")?;
@@ -1367,7 +1409,7 @@ fn markdown_counts_the_records_by_type_with_the_context_apart() -> TestResult {
     ];
     let out = markdown::records(&turns, &zone, &Fields::default(), Lang::En, 0)?;
     check_eq(
-        &out.starts_with("# Records\n\n- Records: 3 (prompt 2, summary 1) + 1 context\n\n## "),
+        &out.starts_with("# Records\n- Records: 3 (prompt 2, summary 1) + 1 context\n## "),
         &true,
         &out,
     )?;
@@ -1418,7 +1460,7 @@ fn the_first_match_marks_the_matched_text_in_bold_outside_its_spaces() -> TestRe
         let table = markdown::sessions(
             &[session],
             &tokyo()?,
-            true,
+            (true, &[]),
             &fields(&["first_match"], &[]),
             Lang::En,
         )?;
@@ -1501,7 +1543,7 @@ fn a_match_bold_would_not_hold_is_a_code_span_as_commonmark_reads_it() -> TestRe
         let table = markdown::sessions(
             &[session],
             &tokyo()?,
-            true,
+            (true, &[]),
             &fields(&["first_match"], &[]),
             Lang::En,
         )?;
@@ -1597,37 +1639,36 @@ fn markdown_counts_the_sessions_the_matches_and_the_groups() -> TestResult {
     let plain = markdown::sessions(
         from_ref(&session),
         &zone,
-        false,
+        (false, &[]),
         &Fields::default(),
         Lang::En,
     )?;
     check_eq(
-        &plain.starts_with("# Sessions\n\n- Sessions: 1\n\n| Started |"),
+        &plain.starts_with("# Sessions\n- Sessions: 1\n\n| Started |"),
         &true,
         &plain,
     )?;
     let searched = markdown::sessions(
         &[session.clone(), session],
         &zone,
-        true,
+        (true, &[]),
         &Fields::default(),
         Lang::En,
     )?;
     check_eq(
-        &searched
-            .starts_with("# Sessions\n\n- Sessions: 2\n- Matches: 6 (prompt 6)\n\n| Started |"),
+        &searched.starts_with("# Sessions\n- Sessions: 2\n- Matches: 6 (prompt 6)\n\n| Started |"),
         &true,
         &searched,
     )?;
-    let none = markdown::sessions(&[], &zone, true, &Fields::default(), Lang::En)?;
+    let none = markdown::sessions(&[], &zone, (true, &[]), &Fields::default(), Lang::En)?;
     check_eq(
-        &none.starts_with("# Sessions\n\n- Sessions: 0\n- Matches: 0\n\n| Started |"),
+        &none.starts_with("# Sessions\n- Sessions: 0\n- Matches: 0\n\n| Started |"),
         &true,
         &none,
     )?;
     let stats = markdown::stats(&sample_groups()?, &[], &zone, &Fields::default(), Lang::En)?;
     check_eq(
-        &stats.starts_with("# Stats\n\n- Groups: 2\n- Chars: "),
+        &stats.starts_with("# Stats\n- Groups: 2\n- Chars: "),
         &true,
         &stats,
     )?;
@@ -1683,7 +1724,7 @@ fn markdown_shows_an_edit_as_one_diff_block() -> TestResult {
     )?)];
     let out = markdown::records(&turns, &tokyo()?, &Fields::default(), Lang::En, 0)?;
     let want = concat!(
-        "- `input.old_string` \u{2192} `input.new_string`\n\n",
+        "- `input.old_string` \u{2192} `input.new_string`\n",
         "```diff\n-let total = 0;\n+let mut total = 0;\n+total += 1;\n```\n",
     );
     check_eq(&out.contains(want), &true, &out)?;
@@ -1709,6 +1750,79 @@ fn a_call_counts_the_characters_of_its_result_when_it_shows_it() -> TestResult {
     )?);
     for (turn, results, want) in [(&call, true, 19), (&call, false, 16), (&bare, true, 16)] {
         check_eq(&turn.chars_shown(results), &want, &results.to_string())?;
+    }
+    Ok(())
+}
+
+#[test]
+fn a_typed_answer_with_lone_carriage_returns_starts_no_block() -> TestResult {
+    let answer = Turn::Prompt(Prompt {
+        kind: Kind::Answer,
+        options: vec![Asked {
+            question: "Q?".to_owned(),
+            choices: Vec::new(),
+            typed: "One PR\r> quoted\r# Heading".to_owned(),
+            notes: String::new(),
+            several: false,
+        }],
+        ..bare_prompt(blog_head("2026-10-13T01:23:00Z")?, BLOG_FILE, "One PR")
+    });
+    let out = markdown::records(&[answer], &tokyo()?, &Fields::default(), Lang::En, 0)?;
+    let mut page = String::new();
+    push_html(&mut page, Parser::new_ext(&out, Options::empty()));
+    check_eq(
+        &(page.contains("<blockquote>"), page.matches("<h1>").count()),
+        &(false, 1),
+        &format!("{out}\n{page}"),
+    )?;
+    Ok(())
+}
+
+#[test]
+fn tight_leaves_the_blank_lines_a_paragraph_or_a_fence_it_does_not_know_needs() -> TestResult {
+    for (name, markdown, want) in [
+        (
+            "a word after a #, which is no heading",
+            "para one\n\n#tag\n\npara two\n",
+            "para one\n\n#tag\n\npara two\n",
+        ),
+        (
+            "a heading of six #",
+            "para\n\n###### six\n\nnext\n",
+            "para\n###### six\nnext\n",
+        ),
+        (
+            "seven # make no heading",
+            "para\n\n####### seven\n\nnext\n",
+            "para\n\n####### seven\n\nnext\n",
+        ),
+        (
+            "a fence of tildes, with a blank line in it",
+            "- a\n\n~~~text\nx\n\ny\n~~~\n\nz\n",
+            "- a\n~~~text\nx\n\ny\n~~~\nz\n",
+        ),
+        (
+            "backticks in the info string open no fence",
+            "para\n\n``` a`b\n\nnext\n",
+            "para\n\n``` a`b\n\nnext\n",
+        ),
+        (
+            "a fence indented by three spaces, which could join a list item",
+            "para\n\n   ```\n   x\n   ```\n\nnext\n",
+            "para\n\n   ```\n   x\n   ```\n\nnext\n",
+        ),
+        (
+            "a fence indented by four, in a list item",
+            "- a\n\n    ```text\n    x\n\n    y\n    ```\n\n- b\n",
+            "- a\n\n    ```text\n    x\n\n    y\n    ```\n\n- b\n",
+        ),
+        (
+            "a heading as text in a fence",
+            "```text\nx\n\n# not a heading\n\ny\n```\n",
+            "```text\nx\n\n# not a heading\n\ny\n```\n",
+        ),
+    ] {
+        check_eq(markdown::tight(markdown).as_str(), want, name)?;
     }
     Ok(())
 }

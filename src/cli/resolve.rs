@@ -2,6 +2,7 @@
 //! given before and after the subcommand are merged, the environment fills
 //! in the defaults, and every value is checked and converted once.
 
+use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
 
 use super::args::{
@@ -21,6 +22,7 @@ use crate::record::{Cuts, Kind, RECORD_KEYS, SESSION_KEYS, STATS_KEYS};
 use crate::redact::{ExtraMasks, rule_names};
 use crate::render::digest::Limits;
 use crate::render::json::{Fields, Run};
+use crate::render::lines::{DEFAULT_LINE_COLUMNS, LINE_COLUMNS};
 use crate::stats::{By, Grouping, Sort};
 use crate::text::{Lang, Span};
 use crate::when::{DayRange, TimeFormat};
@@ -30,6 +32,10 @@ use regex::Regex;
 /// The keys renamed in the output, each by its old name, for `--fields`
 /// to point from the old name to the new one.
 const RENAMED_KEYS: [(&str, &str); 1] = [("title", "session_title")];
+
+/// The names a user may type for a key that has another, each with the
+/// key, for `--fields` to point from the one to the other.
+const ALIASED_KEYS: [(&str, &str); 1] = [("time", "timestamp")];
 
 /// The shared flags with the environment's defaults filled in, and what
 /// they ask to be looked up.
@@ -240,21 +246,7 @@ impl Flags {
         let grep = patterns(&self.common.grep, &self.common.igrep)?;
         let finds = !grep.include.is_empty();
         let (record_mode, sessions_all) = grep_modes(self.common.grep_mode, &narrowing, finds)?;
-        if let Some(around) = narrowing.around
-            && !finds
-        {
-            return Err(Failure::AroundNeedsGrep {
-                flag: match around {
-                    Around::Records(_) => "--around-records",
-                    Around::Turns(_) => "--around-turns",
-                },
-            });
-        }
-        if narrowing.context.is_some() && !finds {
-            return Err(Failure::AroundNeedsGrep {
-                flag: "--around-lines",
-            });
-        }
+        check_around(&narrowing, finds)?;
         let range = DayRange::parse(
             self.common.since.as_deref().unwrap_or_default(),
             self.common.until.as_deref().unwrap_or_default(),
@@ -287,7 +279,8 @@ impl Flags {
                 values: values.pairs,
                 skipped,
             },
-        )?;
+        )?
+        .with_home(project_of(environment.home.as_deref()));
         let names = mask_names(&common.masks);
         let reading = reading(&narrowing, finds, sessions_all, lang);
         Ok(Shared {
@@ -427,6 +420,21 @@ impl From<Activity> for Narrowing {
             ..Self::default()
         }
     }
+}
+
+/// Checks that `--around-records`, `--around-turns`, and `--around-lines`,
+/// when `narrowing` has them, have a pattern to find, which `finds` says.
+const fn check_around(narrowing: &Narrowing, finds: bool) -> Result<(), Failure> {
+    if finds {
+        return Ok(());
+    }
+    let flag = match narrowing.around {
+        Some(Around::Records(_)) => "--around-records",
+        Some(Around::Turns(_)) => "--around-turns",
+        None if narrowing.context.is_some() => "--around-lines",
+        None => return Ok(()),
+    };
+    Err(Failure::AroundNeedsGrep { flag })
 }
 
 /// Checks that each kind-specific flag given has a kind in `kinds` it
@@ -791,6 +799,15 @@ fn fields(names: Vec<String>, known: &[&str]) -> Result<Fields, Failure> {
                 name: unknown.clone(),
             });
         }
+        if let Some(&(_, key)) = ALIASED_KEYS
+            .iter()
+            .find(|&&(alias, key)| alias == unknown && known.contains(&key))
+        {
+            return Err(Failure::AliasedField {
+                key,
+                name: unknown.clone(),
+            });
+        }
         return Err(Failure::UnknownField {
             known: listed(known),
             name: unknown.clone(),
@@ -1077,6 +1094,11 @@ fn records_config(given: RecordsFlags, environment: &Environment) -> Result<Conf
     let format: Format = output.format.into();
     let written = time_format(output.time_format, format)?;
     let fields = fields(output.fields, &RECORD_KEYS)?;
+    let columns = if format == Format::Lines {
+        line_columns(&fields)?
+    } else {
+        Vec::new()
+    };
     let cuts = Cuts {
         message: char_span(message_chars, "--message-chars")?,
         tool: char_span(tool_chars, "--tool-chars")?,
@@ -1088,6 +1110,7 @@ fn records_config(given: RecordsFlags, environment: &Environment) -> Result<Conf
         context_by_default: (!format.is_read()).then_some(0),
         elsewhere: (by_default && kinds == Types::CONVERSATION).then_some(Types {
             calls: true,
+            results: true,
             ..Types::default()
         }),
         spawns: true,
@@ -1096,7 +1119,11 @@ fn records_config(given: RecordsFlags, environment: &Environment) -> Result<Conf
     let flags = Flags::with_env(common, environment)?;
     let mut shared = flags.shared(narrowing, format.is_read(), environment)?;
     shared.time_format = written;
+    if format == Format::Lines && shared.query.grep.include.is_empty() {
+        return Err(Failure::LinesNeedGrep);
+    }
     Ok(Config::Records {
+        columns,
         cuts,
         fields,
         format,
@@ -1104,6 +1131,38 @@ fn records_config(given: RecordsFlags, environment: &Environment) -> Result<Conf
         max_chars,
         shared: Box::new(shared),
     })
+}
+
+/// The keys `--format lines` writes before each line: those `fields`
+/// names, in the order named, or the default ones, less those it leaves
+/// out.
+///
+/// # Errors
+///
+/// When `fields` names a key `--format lines` does not write.
+fn line_columns(fields: &Fields) -> Result<Vec<&'static str>, Failure> {
+    if let Some(name) = fields
+        .include
+        .iter()
+        .chain(&fields.exclude)
+        .find(|name| !LINE_COLUMNS.contains(&name.as_str()))
+    {
+        return Err(Failure::LinesField { name: name.clone() });
+    }
+    let named: Vec<&'static str> = fields
+        .include
+        .iter()
+        .filter_map(|name| LINE_COLUMNS.iter().copied().find(|column| column == name))
+        .collect();
+    let picked = if named.is_empty() {
+        DEFAULT_LINE_COLUMNS.to_vec()
+    } else {
+        named
+    };
+    Ok(picked
+        .into_iter()
+        .filter(|column| fields.keeps(column))
+        .collect())
 }
 
 /// How to read the transcripts for the filters in `narrowing`: what a
@@ -1166,6 +1225,9 @@ fn sessions_config(given: SessionsFlags, environment: &Environment) -> Result<Co
         ..Narrowing::default()
     };
     let format: Format = given.output.format.into();
+    if format == Format::Lines {
+        return Err(Failure::LinesForRecords);
+    }
     let written = time_format(given.output.time_format, format)?;
     let picked = fields(given.output.fields, &SESSION_KEYS)?;
     let mut shared = flags.shared(narrowing, format.is_read(), environment)?;
@@ -1239,6 +1301,9 @@ fn stats_config(given: StatsFlags, environment: &Environment) -> Result<Config, 
     let (kinds, mut narrowing) = picked(given.selection, given.activity, given.prompted)?;
     by_turns(&mut narrowing, given.turned, kinds)?;
     let format: Format = given.output.format.into();
+    if format == Format::Lines {
+        return Err(Failure::LinesForRecords);
+    }
     let written = time_format(given.output.time_format, format)?;
     let picked_fields = fields(given.output.fields, &STATS_KEYS)?;
     let keys = grouping_keys(given.by, given.sort)?;
@@ -1340,6 +1405,20 @@ fn status_filter(statuses: &[Status]) -> Option<bool> {
         (false, true) => Some(false),
         (true, true) | (false, false) => None,
     }
+}
+
+/// `home` as Claude Code names a project directory after a path, each
+/// character but an ASCII letter or digit a `-`, without the `/` or `\`
+/// at its end, or empty without a home directory or for `/`.
+fn project_of(home: Option<&OsStr>) -> String {
+    let path = home.map_or_else(String::new, |dir| {
+        dir.to_string_lossy()
+            .trim_end_matches(['/', '\\'])
+            .to_owned()
+    });
+    path.chars()
+        .map(|ch| if ch.is_ascii_alphanumeric() { ch } else { '-' })
+        .collect()
 }
 
 /// The user name in `home`: its last part, or `None` for an empty or root

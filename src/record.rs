@@ -37,7 +37,7 @@ pub const FIRST_MATCH_CHARS: usize = 200;
 
 /// The keys a line of `records` can have, in the order the kinds write
 /// them, for `--fields`.
-pub const RECORD_KEYS: [&str; 41] = [
+pub const RECORD_KEYS: [&str; 44] = [
     "type",
     "agent",
     "agent_version",
@@ -45,6 +45,7 @@ pub const RECORD_KEYS: [&str; 41] = [
     "session_title",
     "session_title_then",
     "project",
+    "project_name",
     "cwd",
     "branch",
     "timestamp",
@@ -52,6 +53,7 @@ pub const RECORD_KEYS: [&str; 41] = [
     "tool",
     "input",
     "plan_missing",
+    "plan_source",
     "tool_use_id",
     "result",
     "result_at",
@@ -68,6 +70,7 @@ pub const RECORD_KEYS: [&str; 41] = [
     "permission_mode",
     "superseded",
     "final",
+    "reply_to",
     "model",
     "skill",
     "subagent",
@@ -82,13 +85,16 @@ pub const RECORD_KEYS: [&str; 41] = [
 ];
 
 /// The keys of a line of `sessions`, in order, for `--fields`.
-pub const SESSION_KEYS: [&str; 20] = [
+pub const SESSION_KEYS: [&str; 23] = [
     "agent",
     "session",
+    "session_title",
     "session_titles",
     "project",
+    "project_name",
     "cwd",
     "branch",
+    "branches",
     "file",
     "modified_at",
     "started_at",
@@ -183,6 +189,10 @@ pub struct Head {
     pub session_title_then: String,
     /// The project directory's name.
     pub project: String,
+    /// The project directory's name without the home directory Claude Code
+    /// wrote at its start, as `blog` for `-Users-alice-blog`; `~` for the
+    /// home directory itself, and the name whole for a project elsewhere.
+    pub project_name: String,
     /// The working directory.
     #[serde(serialize_with = "null_if_empty")]
     pub cwd: String,
@@ -322,6 +332,10 @@ pub struct Search {
     clippy::arbitrary_source_item_ordering,
     reason = "the JSON keys follow the declaration order"
 )]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "each says one thing of the prompt, apart from the others"
+)]
 pub struct Prompt {
     /// The shared keys.
     #[serde(flatten)]
@@ -392,6 +406,11 @@ pub struct Prompt {
     /// their answer; not written.
     #[serde(skip)]
     pub commented: bool,
+    /// Whether the prompt is plain text whose turn has no reply in the
+    /// whole file, whatever the filters keep, as when it was interrupted;
+    /// not written.
+    #[serde(skip)]
+    pub unanswered: bool,
 }
 
 /// What the Markdown writers need of every kind of record.
@@ -440,6 +459,12 @@ pub struct Reply {
     /// thinking block, which is never the last reply.
     #[serde(rename = "final")]
     pub is_final: Option<bool>,
+    /// What the response it is part of answers: `prompt`, what the user
+    /// typed, or `notification`, what Claude Code told the model, as when
+    /// a task in the background ended; `None`, written as `null`, before
+    /// either, as in a sub-agent's transcript.
+    #[serde(rename = "reply_to")]
+    pub answers: Option<&'static str>,
     /// The model that wrote it.
     pub model: String,
     /// The skill running at the time, or empty, written as `null`.
@@ -466,6 +491,10 @@ pub struct Reply {
     /// not written.
     #[serde(skip)]
     pub masked: Counts,
+    /// How many prompts and notifications the transcript file has up to
+    /// the line, which tells the responses apart for `final`; not written.
+    #[serde(skip)]
+    pub response: usize,
 }
 
 /// One session with at least one selected prompt: a line of
@@ -481,12 +510,19 @@ pub struct Session {
     /// The session ID, written as `session`, the name `--session` uses.
     #[serde(rename = "session")]
     pub id: String,
+    /// The session's last title, masked, as its records' `session_title`
+    /// says it, or empty, written as `null`.
+    #[serde(rename = "session_title", serialize_with = "null_if_empty")]
+    pub last_title: String,
     /// Every title the session had, masked, each once each time it
     /// changed, in order; empty when it had none.
     #[serde(rename = "session_titles")]
     pub titles: Vec<String>,
     /// The project directory's name.
     pub project: String,
+    /// The name without the home directory, as a record's
+    /// `project_name`.
+    pub project_name: String,
     /// The working directory of the first prompt, or empty, written as
     /// `null`.
     #[serde(serialize_with = "null_if_empty")]
@@ -495,6 +531,10 @@ pub struct Session {
     /// `--branch` uses, or empty, written as `null`.
     #[serde(rename = "branch", serialize_with = "null_if_empty")]
     pub git_branch: String,
+    /// Every git branch the session's lines were on, masked as `branch`
+    /// is, each once in the order it first appears; empty when they say
+    /// none.
+    pub branches: Vec<String>,
     /// The transcript file.
     pub file: String,
     /// The file's modification time, for tools that assign sessions to
@@ -828,6 +868,11 @@ pub struct ToolCall {
     /// transcript holds it, and `false` when the input has the plan;
     /// `None`, written as `null`, for the other tools.
     pub plan_missing: Option<bool>,
+    /// For `ExitPlanMode`: where the plan in `input` comes from, `input`
+    /// when Claude Code wrote it there, or `file` when it was taken from
+    /// the plan file written before the call; `None`, written as `null`,
+    /// when the plan is missing, and for the other tools.
+    pub plan_source: Option<&'static str>,
     /// The call's ID, which its result refers to.
     pub tool_use_id: String,
     /// What the call came to, as its result in the same file says, masked;
@@ -1271,14 +1316,20 @@ impl Turn {
     /// what `cuts` keeps: a prompt's and its plan, a reply's, a summary's,
     /// or a thinking block's to `message`, and a tool's input and output,
     /// and what a shell command wrote, to
-    /// `tool`, with the notes of each cut in `lang`.
-    pub fn cut(&mut self, cuts: Cuts, lang: Lang) {
+    /// `tool`, with the notes of each cut in `lang`. Returns whether it
+    /// cut a prompt's plan.
+    pub fn cut(&mut self, cuts: Cuts, lang: Lang) -> bool {
         if cuts.without_previews {
             self.drop_previews();
         }
+        let mut plan_cut = false;
         if let Self::Prompt(ref mut prompt) = *self {
-            if let Some(span) = cuts.message {
-                prompt.plan = cut_span(&prompt.plan, span, lang);
+            if let Some(span) = cuts.message
+                && !prompt.plan.is_empty()
+            {
+                let kept = cut_span(&prompt.plan, span, lang);
+                plan_cut = kept != prompt.plan;
+                prompt.plan = kept;
             }
             if let Some(span) = cuts.tool {
                 prompt.output = cut_span(&prompt.output, span, lang);
@@ -1314,7 +1365,7 @@ impl Turn {
             ),
         };
         let Some(span) = given else {
-            return;
+            return plan_cut;
         };
         if let Some(text) = own_text {
             *text = cut_span(text, span, lang);
@@ -1327,6 +1378,7 @@ impl Turn {
             line.text = cut_text(&line.text, span.take, lang);
             line.spans = cut_spans(&line.spans, span.take);
         }
+        plan_cut
     }
 
     /// Leaves out the previews of the options a question offered: from an

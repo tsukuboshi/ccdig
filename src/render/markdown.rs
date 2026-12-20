@@ -17,6 +17,52 @@ use crate::text::{
     holds_emphasis, marked_parts, one_line, one_line_spans,
 };
 
+/// The fence that opened a fenced block: its character, how many of it,
+/// and how many spaces indent it.
+#[derive(Clone, Copy)]
+struct Fence {
+    /// `` ` `` or `~`.
+    character: char,
+    /// How many spaces come before it.
+    indent: usize,
+    /// How many of `character` it has, three at least.
+    width: usize,
+}
+
+impl Fence {
+    /// Whether `line` closes the block this fence opened: as many of its
+    /// character at least, and nothing but spaces after them.
+    fn closes(self, line: &str) -> bool {
+        let trimmed = line.trim_start_matches(' ');
+        let width = trimmed
+            .chars()
+            .take_while(|&ch| ch == self.character)
+            .count();
+        width >= self.width
+            && trimmed
+                .get(width..)
+                .is_some_and(|rest| rest.trim_end().is_empty())
+    }
+
+    /// The fence `line` opens, if any: three or more backticks or tildes,
+    /// and for backticks, an info string without one.
+    fn opens(line: &str) -> Option<Self> {
+        let trimmed = line.trim_start_matches(' ');
+        let indent = line.len().saturating_sub(trimmed.len());
+        let character = trimmed
+            .chars()
+            .next()
+            .filter(|&ch| ch == '`' || ch == '~')?;
+        let width = trimmed.chars().take_while(|&ch| ch == character).count();
+        let info = trimmed.get(width..).unwrap_or_default();
+        (width >= 3 && !(character == '`' && info.contains('`'))).then_some(Self {
+            character,
+            indent,
+            width,
+        })
+    }
+}
+
 /// Records of any kind, each under a heading that names its kind. A record
 /// with `matches` shows those lines in place of its text. A result shows
 /// under its call, and not again on its own unless it lists matched lines
@@ -41,7 +87,69 @@ pub fn records(
     if omitted > 0 {
         out.extend(["\n- ", &words::records_omitted(lang, omitted), "\n"]);
     }
-    Ok(out)
+    Ok(tight(&out))
+}
+
+/// `markdown` without the blank lines next to an ATX heading or a fence,
+/// which interrupt the block before them, and with no two blank lines in a
+/// row. A blank line between paragraphs, before a table, or before a `---`
+/// stays, as those would run into the line before; the lines of a fenced
+/// block stay as they are. An indented fence keeps the blank lines around
+/// it, as without them it could join the list item before it, or say
+/// otherwise how a list reads; the input is taken to have its fences
+/// written by `fenced`, which writes none whose info string holds its
+/// fence character.
+pub fn tight(markdown: &str) -> String {
+    let lines: Vec<&str> = markdown.split('\n').collect();
+    let mut open: Option<Fence> = None;
+    // Whether each line is in a fenced block, and whether it interrupts the
+    // block before it: an ATX heading, or a fence that starts the line.
+    let mut kept: Vec<(&str, bool, bool)> = Vec::with_capacity(lines.len());
+    for line in lines {
+        let (inside, breaks) = match open {
+            Some(start) if start.closes(line) => {
+                open = None;
+                (false, start.indent == 0)
+            }
+            Some(_) => (true, false),
+            None => Fence::opens(line).map_or_else(
+                || (false, is_atx_heading(line)),
+                |start| {
+                    open = Some(start);
+                    (false, start.indent == 0)
+                },
+            ),
+        };
+        kept.push((line, inside, breaks));
+    }
+    let mut out: Vec<&str> = Vec::with_capacity(kept.len());
+    for (at, &(line, inside, _)) in kept.iter().enumerate() {
+        if line.is_empty() && !inside {
+            let after = kept
+                .get(at.saturating_add(1))
+                .is_some_and(|&(next, _, breaks)| breaks || next.is_empty());
+            let before = at
+                .checked_sub(1)
+                .and_then(|index| kept.get(index))
+                .is_some_and(|&(_, _, breaks)| breaks);
+            let last = at.saturating_add(1) == kept.len();
+            if (after || before) && !last {
+                continue;
+            }
+        }
+        out.push(line);
+    }
+    out.join("\n")
+}
+
+/// Whether `line` is an ATX heading that starts the line: one to six `#`,
+/// then a space, a tab, or the end of the line.
+fn is_atx_heading(line: &str) -> bool {
+    let marks = line.chars().take_while(|&ch| ch == '#').count();
+    (1..=6).contains(&marks)
+        && line
+            .get(marks..)
+            .is_some_and(|rest| rest.is_empty() || rest.starts_with([' ', '\t']))
 }
 
 /// `view` under one heading per transcript file, after the count line,
@@ -134,12 +242,13 @@ fn fact_line(fact: &Fact<'_>, lang: Lang) -> String {
 }
 
 /// The heading of `item`, with its time in `zone`, its turn, and its label,
-/// marked when it is context, and followed by its sub-agent, as a reader
-/// searching the records may see this heading alone.
+/// marked when it is context, and followed by its sub-agent and the start
+/// of its session ID, as a reader searching the records may see this
+/// heading alone.
 fn item_heading(item: &view::Item<'_>, zone: &TimeZone, lang: Lang) -> Result<String, Failure> {
     let mut parts = Vec::new();
     if let Some(stamp) = item.stamp {
-        parts.push(stamp.second_label(zone)?);
+        parts.push(stamp.rfc3339_in(zone)?);
     }
     if let Some(turn) = item.turn {
         parts.push(words::turn(lang, turn));
@@ -152,8 +261,18 @@ fn item_heading(item: &view::Item<'_>, zone: &TimeZone, lang: Lang) -> Result<St
     if !item.matched {
         out.extend([" ", words::context(lang)]);
     }
+    if let Some((tool, failed)) = item.heading_tool {
+        let ended = failed.map(|found| format!("({})", words::ending(lang, Some(found))));
+        let named: Vec<String> = tool.map(code_span).into_iter().chain(ended).collect();
+        if !named.is_empty() {
+            out.extend([" - ", &named.join(" ")]);
+        }
+    }
     if let Some(name) = item.subagent {
         out.extend([" - ", &code_span(name)]);
+    }
+    if let Some(id) = item.session {
+        out.extend([" - ", &code_span(id)]);
     }
     Ok(out)
 }
@@ -199,13 +318,13 @@ fn options(asked: &[Asked], lang: Lang) -> String {
         if !one.typed.is_empty() {
             out.extend(["  - [x] ", words::typed(lang), ":"]);
             // Words typed over several lines keep them, in a text block.
-            if one.typed.contains('\n') {
+            if one.typed.contains(['\n', '\r']) {
                 out.extend([
                     "\n\n",
                     &indented(&fenced("text", &clean_text(&one.typed)), "    "),
                 ]);
             } else {
-                out.extend([" ", &escape_inline(&one.typed), "\n"]);
+                out.extend([" ", &escape_inline(&one_line(&one.typed)), "\n"]);
             }
         }
         if !one.notes.is_empty() {
@@ -263,7 +382,9 @@ fn passage_text(passage: &Passage<'_>, lang: Lang) -> String {
 
 /// Sessions as a table, with how many prompts and replies a search
 /// matched in each, and the first of them, when `matches` is set, in the
-/// columns whose keys `fields` keeps.
+/// columns whose keys `fields` keeps, after a line that names the flags of
+/// `narrowed`, which narrowed the prompts the columns are of, when there are
+/// any.
 ///
 /// # Errors
 ///
@@ -271,7 +392,7 @@ fn passage_text(passage: &Passage<'_>, lang: Lang) -> String {
 pub fn sessions(
     records: &[Session],
     zone: &TimeZone,
-    matches: bool,
+    (matches, narrowed): (bool, &[&str]),
     fields: &Fields,
     lang: Lang,
 ) -> Result<String, Failure> {
@@ -284,8 +405,11 @@ pub fn sessions(
     if let Some((total, ref types)) = shown.matches {
         out.push_str(&words::match_count(lang, total, &words::by_type(types)));
     }
+    if !narrowed.is_empty() && !shown.narrowed.is_empty() {
+        out.push_str(&words::narrowed(lang, &shown.narrowed, narrowed));
+    }
     write_table(&mut out, &shown.table, zone, lang)?;
-    Ok(out)
+    Ok(tight(&out))
 }
 
 /// The lines of `ccdig stats` as a table: a column for each of `columns`,
@@ -306,7 +430,7 @@ pub fn stats(
     let shown = table::stats(groups, columns, fields, lang);
     let mut out = words::stats_head(lang, shown.groups, shown.chars);
     write_table(&mut out, &shown.table, zone, lang)?;
-    Ok(out)
+    Ok(tight(&out))
 }
 
 /// `table` after a blank line, with numbers aligned right and times in
@@ -380,7 +504,7 @@ fn cell(value: Cell<'_>, zone: &TimeZone, lang: Lang) -> Result<String, Failure>
             }
         }
         Cell::Text(text) => escape_inline(&one_line(text)),
-        Cell::Time(stamp) => stamp.minute_label(zone)?,
+        Cell::Time(stamp) => stamp.rfc3339_in(zone)?,
         Cell::Title(title) => words::title(lang, title),
         Cell::Titles(titles) => words::titles(lang, titles),
         Cell::Tokens(count) => count.to_string(),

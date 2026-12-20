@@ -10,8 +10,8 @@ CLI です。
 成否・スキルを組み合わせて必要な部分に絞り込み、`stats` で件数や
 トークン数を数えられます。`records`・`sessions`・`stats` は、
 端末でもパイプでも既定で加工しやすい JSON Lines を出し、`--format md` を
-付けると読みやすい Markdown を出します。`--format html` で、
-そのまま人に渡せる 1 枚のページも出せます。
+付けるとエージェントや自分が読む Markdown を出します。人に渡すときは
+`--format html` で 1 枚のページにします。
 よくある秘密情報は既定でマスクし、メールアドレス・IP アドレス・ユーザー名・
 指定した値も追加でマスクできます。
 
@@ -76,6 +76,10 @@ ccdig records --session 1a2b --type reply --message-chars 1500 --format md
 # 切れたところから続きを読む
 # --message-chars FROM-TO: 切り詰めた本文の末尾に出る範囲を渡す
 ccdig records --session 1a2b --turn 76 --type reply --message-chars 1501-3000 --format md
+
+# JSON や Markdown に書かれた時刻の記録から先を読む
+# --since: オフセット付きの時刻を書かれたまま渡す。--tz に関わらずその瞬間を指す
+ccdig records --session 1a2b --since 2026-10-15T09:01:00+09:00 --type prompt,reply --format md
 
 # 別のセッションの続きを始める前に、何を頼み、
 # 各ターンでどうなったかを読む
@@ -145,15 +149,27 @@ ccdig records --session '!current' --type prompt,reply,call --igrep deploy \
 # --fields: どのレコードでも同じになるキーを省く
 ccdig records --session '!current' --type prompt,reply,call --igrep deploy \
   --message-chars 500 --tool-chars 200 \
-  --fields '!agent,!session_title,!project,!cwd,!branch'
+  --fields '!agent,!session_title,!project,!project_name,!cwd,!branch'
 
 # セッションを依頼文と最後の返答で読む
 # --max-chars: 本文を 20000 字までに収め、
 # 収まらなかった件数を stderr に出す
 ccdig records --session b799 --type prompt,reply --final true --max-chars 20000
 
+# "deploy" に触れた行を 1 行ずつ並べ、たくさんの一致をざっと見る
+# --format lines: 一致した行を、時刻・セッション・種類の後に 1 行ずつ出す
+ccdig records --type prompt,reply,call --igrep deploy --format lines
+
+# 同じ一致行を件数付きでまとめる
+# --fields type: 各行の前を種類だけにして、uniq -c で同じ行を数える
+ccdig records --type prompt,reply,call,result --igrep deploy --format lines --fields type | sort | uniq -c | sort -rn
+
 # src/main.rs を変えた呼び出しを、セッションと時刻とツールだけで出す
 ccdig records --touched src/main.rs --fields session,timestamp,tool
+
+# src の下の Rust ファイルを、深さを問わず変えた呼び出し
+# --touched 'src/**/*.rs': * はパスの要素の中、** は要素をまたいで一致する
+ccdig records --touched 'src/**/*.rs' --fields session,timestamp,tool
 
 # src/cli を編集・書き込みしたセッションを出す
 # --touched-tool: パスを名指ししただけの Bash コマンドを除く
@@ -182,11 +198,15 @@ ccdig digest --since 2026-10-05 --until 2026-10-11 \
 # --message-chars 800: 1 件 800 字に切り詰める
 ccdig records --project . --session '!current' --type reply --final true \
   --message-chars 800 --format md
+
+# ブランチ feature/login での依頼文を、PR をエージェントにレビューさせる材料にする
+ccdig digest --branch feature/login
 ```
 
 ### ログを人に共有する
 
-セッションを会話の流れのまま Markdown や 1 枚の HTML ページにして、人に渡せます。
+セッションを会話の流れのまま 1 枚の HTML ページにして、人に渡せます。
+Markdown はエージェントや自分が読むためのもので、人に渡すのは、何も入れずにブラウザで読めるページです。
 よくある秘密情報は既定でマスクされ、顧客名やリポジトリ名もファイルに書いておけば `［repo1］` のような表記に置き換わります。何をいくつマスクしたかは、渡す前に確かめられます。
 HTML のページはスクリプトを動かさず外部から何も読み込まないので、作業の経緯として PR に添える、エージェントが何を実行して何を変えたかを顧客に渡す、PDF にして報告書に添付する、といった使い方ができます。
 マスクの効き方を確かめる出力は秘密情報をそのまま含むので、人に渡さず、トランスクリプトに残る Claude Code の中でも実行しないでください。
@@ -195,24 +215,21 @@ HTML のページはスクリプトを動かさず外部から何も読み込ま
 # 1 セッションを、メールアドレス・IP アドレス・ユーザー名・
 # ファイルに書いた値もマスクして出す
 # --mask-report text: 何をいくつマスクしたかを stderr に出す
-ccdig records --session 1a2b --format md --mask email,ip,user \
-  --mask-values @secrets.json --mask-report text
+ccdig records --session 1a2b --format html --mask email,ip,user \
+  --mask-values @secrets.json --mask-report text > session.html
 
 # 同じセッションをマスクせずに出し、マスクの効き方を手元で確かめる
 # Claude Code の中ではなく手元の端末で実行し、人に渡さない
-ccdig records --session 1a2b --format md --no-mask
+ccdig records --session 1a2b --format html --no-mask > unmasked.html
 
 # マスクした値を、git のメールアドレスも含めて 1 つずつ確かめる
 # --reveal-masked: マスクした値を stderr にだけ出す
 # Claude Code の中ではなく手元の端末で実行し、人に渡さない
 ccdig records --session 1a2b --mask git-email --reveal-masked > /dev/null
 
-# ブランチ feature/login での依頼文を、PR に添えるダイジェストにする
-ccdig digest --branch feature/login
-
 # 米国西海岸のメンバーに渡すログを出す
 # --tz: 時刻を相手の現地時刻で出す
-ccdig records --session 1a2b --format md --tz America/Los_Angeles
+ccdig records --session 1a2b --format html --tz America/Los_Angeles > session.html
 
 # 顧客向けに、ターン 1〜3 と 7 を 1 枚のページにし、渡す前に絞り込んで
 # 確かめる

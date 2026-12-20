@@ -13,6 +13,10 @@ use crate::record::{Commit, Group, MatchCounts, Session};
 use crate::text::Lang;
 use crate::when::Stamp;
 
+/// How many characters of a session ID the table shows, as the headings of
+/// the records write it, when no other ID in the table starts the same.
+const SHORT_ID: usize = 8;
+
 /// A table: its columns, and its rows, each with a cell per column.
 pub struct Table<'records> {
     /// The columns, in order.
@@ -70,6 +74,9 @@ pub struct Sessions<'records> {
     /// With a search, how many prompts and replies it matched in all, and
     /// how many of each type.
     pub matches: Option<(usize, Vec<(&'static str, usize)>)>,
+    /// The headings of the columns shown that are of the prompts
+    /// selected, which `--since`, `--until`, and `--branch` narrow.
+    pub narrowed: Vec<&'static str>,
     /// The table.
     pub table: Table<'records>,
 }
@@ -111,8 +118,18 @@ pub fn sessions<'records>(
     let shown: Vec<_> = SESSION_COLUMNS
         .into_iter()
         .filter(|column| {
-            fields.keeps(column.key)
-                && (!column.named || fields.names(column.key))
+            // The Title column shows the last title too, and the Project
+            // column shows project_name, which names and leaves it out as
+            // project does.
+            let named = |key: &str| {
+                fields.names(key)
+                    || (key == "session_titles" && fields.names("session_title"))
+                    || (key == "project" && fields.names("project_name"))
+            };
+            let kept = fields.keeps(column.key)
+                && (column.key != "project" || fields.keeps("project_name"));
+            (kept || named(column.key))
+                && (!column.named || named(column.key))
                 && (matches
                     || !matches!(
                         column.key,
@@ -120,16 +137,21 @@ pub fn sessions<'records>(
                     ))
         })
         .collect();
+    let lengths = id_lengths(records);
     let rows = records
         .iter()
-        .map(|session| {
+        .zip(lengths)
+        .map(|(session, length)| {
             shown
                 .iter()
                 .map(|column| match column.key {
                     "started_at" => Cell::Time(session.started_at),
                     "ended_at" => Cell::Time(session.ended_at),
-                    "session" => Cell::Code(&session.id),
-                    "project" => Cell::Code(&session.project),
+                    // The start of the ID, as the headings of the records
+                    // write it, and the project without the home directory:
+                    // JSON has them whole.
+                    "session" => Cell::Code(session.id.get(..length).unwrap_or(&session.id)),
+                    "project" => Cell::Code(&session.project_name),
                     "cwd" => Cell::Code(&session.cwd),
                     "branch" => Cell::Code(&session.git_branch),
                     "prompt_count" => Cell::Count(session.prompt_count),
@@ -145,6 +167,8 @@ pub fn sessions<'records>(
                         .as_deref()
                         .map_or(Cell::Empty, Cell::Code),
                     "commits" => Cell::Commits(&session.commits),
+                    "branches" if session.branches.is_empty() => Cell::Empty,
+                    "branches" => Cell::Codes(&session.branches),
                     "models" if session.models.is_empty() => Cell::Empty,
                     "models" => Cell::Codes(&session.models),
                     "first_prompt" => Cell::Text(&session.first_prompt),
@@ -156,6 +180,16 @@ pub fn sessions<'records>(
     Sessions {
         count: records.len(),
         matches: counted,
+        narrowed: shown
+            .iter()
+            .filter(|column| {
+                matches!(
+                    column.key,
+                    "started_at" | "cwd" | "branch" | "prompt_count" | "first_prompt"
+                )
+            })
+            .map(|column| column.heading(lang))
+            .collect(),
         table: Table {
             columns: shown
                 .iter()
@@ -167,6 +201,38 @@ pub fn sessions<'records>(
             rows,
         },
     }
+}
+
+/// How many characters of the ID of each of `records` the table shows, in
+/// their order: `SHORT_ID`, or more where another ID starts the same, up to
+/// the first character they differ in, as git shortens a hash.
+fn id_lengths(records: &[Session]) -> Vec<usize> {
+    let mut sorted: Vec<(&str, usize)> = records
+        .iter()
+        .enumerate()
+        .map(|(index, session)| (session.id.as_str(), index))
+        .collect();
+    sorted.sort_unstable();
+    let mut lengths = vec![SHORT_ID; records.len()];
+    // Sorted, an ID shares the longest start with one next to it. The same
+    // ID twice, as one session listed twice, cannot be told apart by more.
+    for pair in sorted.windows(2) {
+        if let [(first, one), (second, other)] = *pair
+            && first != second
+        {
+            let shared = first
+                .bytes()
+                .zip(second.bytes())
+                .take_while(|&(left, right)| left == right)
+                .count();
+            for index in [one, other] {
+                if let Some(length) = lengths.get_mut(index) {
+                    *length = (*length).max(shared.saturating_add(1));
+                }
+            }
+        }
+    }
+    lengths
 }
 
 /// The cells of what the records of `group` spent: its tokens, when

@@ -695,3 +695,13 @@ fn a_command_touches_a_path_one_of_its_words_is() -> TestResult {
     }
     Ok(())
 }
+
+#[test]
+fn a_glob_of_many_double_stars_matches_a_deep_path_quickly() -> TestResult {
+    let deep = format!("/{}x.rs", "d/".repeat(60));
+    let stars = format!("{}y.rs", "**/".repeat(30));
+    check_eq(&touches(&stars, &deep), &false, "no match")?;
+    let found = format!("{}x.rs", "**/".repeat(30));
+    check_eq(&touches(&found, &deep), &true, "a match")?;
+    Ok(())
+}

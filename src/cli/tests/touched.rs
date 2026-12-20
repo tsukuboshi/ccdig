@@ -76,6 +76,45 @@ fn records(history: &History, args: &[&str]) -> Result<Vec<Value>, Box<dyn Error
 }
 
 #[test]
+fn touched_takes_a_glob_whose_stars_match_within_a_part_or_across_parts() -> TestResult {
+    let history = history()?;
+    for (value, want) in [
+        ("*.md", vec!["t-write", "t-bash"]),
+        ("src/*.rs", vec!["t-other"]),
+        ("src/**/*.rs", vec!["t-edit", "t-other"]),
+        ("/home/tester/**/args.rs", vec!["t-edit"]),
+        ("src/c?i", vec!["t-edit"]),
+        ("!*.md", vec!["t-edit", "t-notebook", "t-other"]),
+    ] {
+        check_eq(
+            &strings(&records(&history, &["--touched", value])?, "tool_use_id"),
+            &want,
+            value,
+        )?;
+    }
+    let stats = json_lines(history.run(&[
+        "stats",
+        "--session",
+        SESSION,
+        "--type",
+        "call",
+        "--touched",
+        "**/*.rs",
+    ]))?;
+    check_eq(
+        &stats.first().and_then(|line| line.get("count")).cloned(),
+        &Some(Value::from(2_u64)),
+        "stats",
+    )?;
+    check_eq(
+        &listed(&sessions_history()?, &["--touched", "lint/rules/*.rs"])?,
+        &vec!["sa01".to_owned()],
+        "sessions",
+    )?;
+    Ok(())
+}
+
+#[test]
 fn touched_picks_the_calls_that_changed_a_path_or_name_it_in_a_shell() -> TestResult {
     let history = history()?;
     for (args, want) in [
