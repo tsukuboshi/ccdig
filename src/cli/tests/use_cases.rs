@@ -169,13 +169,16 @@ fn the_use_cases_and_the_help_count_the_same_lines_with_uniq() -> TestResult {
     Ok(())
 }
 
+/// Whether `code` gives `flag` a value that `wanted` holds of.
+fn gives(code: &str, flag: &str, wanted: fn(&str) -> bool) -> bool {
+    code.split(&format!("{flag} "))
+        .skip(1)
+        .any(|rest| rest.split_whitespace().next().is_some_and(wanted))
+}
+
 /// Whether `code` gives `--touched` a glob: a value with `*` or `?`.
 fn shows_a_glob(code: &str) -> bool {
-    code.split("--touched ").skip(1).any(|rest| {
-        rest.split_whitespace()
-            .next()
-            .is_some_and(|value| value.contains(['*', '?']))
-    })
+    gives(code, "--touched", |value| value.contains(['*', '?']))
 }
 
 #[test]
@@ -190,6 +193,31 @@ fn the_use_cases_and_the_help_show_a_glob_of_touched() -> TestResult {
         &shows_a_glob("ccdig records --touched src/main.rs"),
         &false,
         "a path",
+    )?;
+    Ok(())
+}
+
+/// Whether `code` gives `--since` a time with its offset, as JSON writes it.
+fn shows_an_offset(code: &str) -> bool {
+    gives(code, "--since", |value| {
+        value
+            .split_once('T')
+            .is_some_and(|(_, time)| time.ends_with('Z') || time.contains(['+', '-']))
+    })
+}
+
+#[test]
+fn the_use_cases_and_the_help_give_since_a_time_with_its_offset() -> TestResult {
+    for (name, readme, heading) in READMES {
+        let code = use_case_code(readme, heading)?;
+        check_eq(&shows_an_offset(&code), &true, name)?;
+    }
+    let help = help_examples()?;
+    check_eq(&shows_an_offset(&help), &true, &help)?;
+    check_eq(
+        &shows_an_offset("ccdig records --since 2026-10-15T09:00"),
+        &false,
+        "no offset",
     )?;
     Ok(())
 }

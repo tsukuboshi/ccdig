@@ -77,6 +77,10 @@ ccdig records --session 1a2b --type reply --message-chars 1500 --format md
 # --message-chars FROM-TO: the range named at the end of a text cut short
 ccdig records --session 1a2b --turn 76 --type reply --message-chars 1501-3000 --format md
 
+# Read on from a record, by the time its JSON or Markdown wrote
+# --since: takes the time with its offset as written, whatever --tz is
+ccdig records --session 1a2b --since 2026-10-15T09:01:00+09:00 --type prompt,reply --format md
+
 # Before picking up another session, what it asked for and what each turn
 # came to
 ccdig records --session 1a2b --type prompt,reply --final true --superseded false --format md

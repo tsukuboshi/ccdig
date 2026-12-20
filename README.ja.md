@@ -77,6 +77,10 @@ ccdig records --session 1a2b --type reply --message-chars 1500 --format md
 # --message-chars FROM-TO: 切り詰めた本文の末尾に出る範囲を渡す
 ccdig records --session 1a2b --turn 76 --type reply --message-chars 1501-3000 --format md
 
+# JSON や Markdown に書かれた時刻の記録から先を読む
+# --since: オフセット付きの時刻を書かれたまま渡す。--tz に関わらずその瞬間を指す
+ccdig records --session 1a2b --since 2026-10-15T09:01:00+09:00 --type prompt,reply --format md
+
 # 別のセッションの続きを始める前に、何を頼み、
 # 各ターンでどうなったかを読む
 ccdig records --session 1a2b --type prompt,reply --final true --superseded false --format md

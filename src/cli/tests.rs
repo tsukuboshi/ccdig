@@ -41,6 +41,7 @@ mod started;
 mod stats;
 mod subagents;
 mod timeline;
+mod times;
 mod touched;
 mod use_cases;
 
@@ -176,6 +177,11 @@ impl History {
         write_transcript(&path, mtime, lines)?;
         Ok(path)
     }
+}
+
+/// `uuids` as owned strings, to compare with what a run printed.
+fn owned(uuids: &[&str]) -> Vec<String> {
+    uuids.iter().map(|&uuid| uuid.to_owned()).collect()
 }
 
 /// The JSON Lines `ran` printed, parsed, or its stderr when it failed.

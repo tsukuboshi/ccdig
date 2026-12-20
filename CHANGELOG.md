@@ -10,6 +10,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- `--since`, `--until`, `--started-since`, and `--started-until` take a
+  time with its offset, as JSON writes it, such as
+  `2026-10-15T09:01:00+09:00`, which names that instant whatever `--tz` is.
 - `sessions` writes `session_title`, the session's last title, as
   `records` names it, or `null` without one. The schema is now 26.
 - `records --format lines` writes one line per line `--grep` or `--igrep`

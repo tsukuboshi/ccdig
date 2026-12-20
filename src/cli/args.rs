@@ -362,6 +362,8 @@ pub enum Command {
                       keep, of the types --type picks and the kinds --kind keeps, so a plan turned\n\
                       down shows with the prompts around it, as in\n\
                       \x20 ccdig records --type prompt --kind plan,text --grep 'want to proceed' --around-records 1 --format md\n\
+                      Read on from a record with the timestamp JSON writes for it, as in\n\
+                      \x20 ccdig records --session 1a2b --since 2026-10-15T09:01:00+09:00 --type prompt,reply --format md\n\
                       Read on where --tool-chars or --message-chars cut a text off with the\n\
                       range the cut names, as in\n\
                       \x20 ccdig records --type call --tool-chars 2001-4000\n\
@@ -520,8 +522,9 @@ pub enum Command {
         #[arg(long, help_heading = "Output", display_order = 65)]
         keep_pastes: bool,
         /// Keep the sessions that started on or after this day or time,
-        /// YYYY-MM-DD or YYYY-MM-DDTHH:MM[:SS] (in --tz): those whose first
-        /// prompt, whatever --since and the other filters select, is then.
+        /// YYYY-MM-DD or YYYY-MM-DDTHH:MM[:SS] (in --tz), or a time with its
+        /// offset: those whose first prompt, whatever --since and the other
+        /// filters select, is then.
         #[arg(
             long,
             value_name = "WHEN",
@@ -530,7 +533,8 @@ pub enum Command {
         )]
         started_since: Option<String>,
         /// Keep the sessions that started on or before this day, minute, or
-        /// second, YYYY-MM-DD or YYYY-MM-DDTHH:MM[:SS] (in --tz).
+        /// second, YYYY-MM-DD or YYYY-MM-DDTHH:MM[:SS] (in --tz), or a time
+        /// with its offset.
         #[arg(
             long,
             value_name = "WHEN",
@@ -691,7 +695,8 @@ pub enum Command {
 )]
 pub struct Common {
     /// First day or time to include, YYYY-MM-DD or YYYY-MM-DDTHH:MM[:SS]
-    /// (record time, in --tz).
+    /// (record time, in --tz), or a time with its offset as JSON writes
+    /// it, as 2026-10-15T09:01:00+09:00, whatever --tz is.
     #[arg(
         long,
         value_name = "WHEN",
@@ -700,7 +705,8 @@ pub struct Common {
     )]
     pub since: Option<String>,
     /// Last day, minute, or second to include, YYYY-MM-DD or
-    /// YYYY-MM-DDTHH:MM[:SS] (record time, in --tz).
+    /// YYYY-MM-DDTHH:MM[:SS] (record time, in --tz), or a time with its
+    /// offset as JSON writes it.
     #[arg(
         long,
         value_name = "WHEN",

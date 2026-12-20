@@ -29,6 +29,9 @@ pub struct DayRange {
 enum Bound {
     /// A whole day.
     Day(Date),
+    /// An instant given with its offset, as RFC 3339 writes it: a whole
+    /// second when it has no fraction, the instant alone when it has one.
+    Instant(Timestamp, bool),
     /// A whole minute.
     Minute(DateTime),
     /// A whole second.
@@ -69,6 +72,8 @@ impl Bound {
             // The day after, not 24 hours later: a day is not 24 hours
             // across a DST change.
             Self::Day(day) => start_of(day.tomorrow()?, zone),
+            Self::Instant(at, true) => at.checked_add(SignedDuration::from_secs(1)),
+            Self::Instant(at, false) => at.checked_add(SignedDuration::from_nanos(1)),
             Self::Minute(_) => self.start(zone)?.checked_add(SignedDuration::from_secs(60)),
             Self::Second(_) => self.start(zone)?.checked_add(SignedDuration::from_secs(1)),
         }
@@ -78,6 +83,7 @@ impl Bound {
     fn start(self, zone: &TimeZone) -> Result<Timestamp, jiff::Error> {
         match self {
             Self::Day(day) => start_of(day, zone),
+            Self::Instant(at, _) => Ok(at),
             Self::Minute(time) | Self::Second(time) => start_of_time(time, zone),
         }
     }
@@ -91,27 +97,39 @@ impl DayRange {
 
     /// Builds the range from `since` to `until`, each a `YYYY-MM-DD` day
     /// or a `YYYY-MM-DDTHH:MM[:SS]` time in `zone`, with `T` or a space
-    /// before the time. `until` includes the whole day, minute, or second
-    /// it names. An empty string leaves that end open.
+    /// before the time, or an RFC 3339 time with its offset, which names an
+    /// instant whatever `zone` is. `until` includes the whole day, minute,
+    /// or second it names, or with a fraction, the instant. An empty string
+    /// leaves that end open. A time of the right form past what jiff holds
+    /// is reported as that, not as a wrong form.
     pub fn parse(since: &str, until: &str, zone: &TimeZone) -> Result<Self, Failure> {
+        let unread = |text: &str| {
+            if offset_shaped(text) {
+                outside(text)
+            } else {
+                not_a_bound(text)
+            }
+        };
         let from = if since.is_empty() {
             None
         } else {
-            let bound = parse_bound(since).ok_or_else(|| Failure::Since(not_a_bound(since)))?;
+            let bound = parse_bound(since).ok_or_else(|| Failure::Since(unread(since)))?;
             Some(
                 bound
                     .start(zone)
-                    .map_err(|err| Failure::Since(err.to_string()))?,
+                    .ok()
+                    .ok_or_else(|| Failure::Since(outside(since)))?,
             )
         };
         let to = if until.is_empty() {
             None
         } else {
-            let bound = parse_bound(until).ok_or_else(|| Failure::Until(not_a_bound(until)))?;
+            let bound = parse_bound(until).ok_or_else(|| Failure::Until(unread(until)))?;
             Some(
                 bound
                     .end(zone)
-                    .map_err(|err| Failure::Until(err.to_string()))?,
+                    .ok()
+                    .ok_or_else(|| Failure::Until(outside(until)))?,
             )
         };
         if let (Some(first), Some(end)) = (from, to)
@@ -317,6 +335,19 @@ impl PartialEq for Stamp {
     }
 }
 
+/// `text` with a space or a `t` before the time read as `T`, and a `z` at
+/// its end as `Z`, as RFC 3339 allows them, so a time with its offset is
+/// read in the strict form transcripts hold.
+fn as_rfc3339(text: &str) -> String {
+    text.char_indices()
+        .map(|(index, ch)| match ch {
+            ' ' | 't' if index == 10 => 'T',
+            'z' if index.saturating_add(1) == text.len() => 'Z',
+            _ => ch,
+        })
+        .collect()
+}
+
 /// Reads up to nine digits of a fraction as nanoseconds, dropping the rest
 /// as Go did.
 fn nanoseconds(fraction: &[u8]) -> Option<i32> {
@@ -333,7 +364,9 @@ fn nanoseconds(fraction: &[u8]) -> Option<i32> {
 /// The message for a `--since` or `--until` that is neither a calendar day
 /// nor a time on one.
 fn not_a_bound(text: &str) -> String {
-    format!("{text:?} is not a YYYY-MM-DD day or a YYYY-MM-DDTHH:MM[:SS] time")
+    format!(
+        "{text:?} is not a YYYY-MM-DD day, a YYYY-MM-DDTHH:MM[:SS] time, or an RFC 3339 time with its offset, such as 2026-10-15T09:00:00+09:00"
+    )
 }
 
 /// Reads ASCII digits as a number; `None` if any byte is not a digit.
@@ -368,9 +401,40 @@ fn offset_seconds(zone: &[u8]) -> Option<i32> {
     }
 }
 
+/// Whether `text` has the form of a time with its offset, a day and a
+/// time that exist, whether or not jiff holds the instant.
+fn offset_shaped(text: &str) -> bool {
+    let normalized = as_rfc3339(text);
+    let (Some(civil), Some(rest)) = (normalized.get(..19), normalized.get(19..)) else {
+        return false;
+    };
+    let zone = rest.strip_prefix('.').map_or(rest, |tail| {
+        tail.trim_start_matches(|ch: char| ch.is_ascii_digit())
+    });
+    let fraction = rest.len().saturating_sub(zone.len());
+    fraction != 1
+        && matches!(parse_bound(civil), Some(Bound::Second(_)))
+        && offset_seconds(zone.as_bytes()).is_some()
+}
+
+/// The message for a `--since` or `--until` of the right form past the
+/// instants jiff holds, from the year -9999 to 9999.
+fn outside(text: &str) -> String {
+    format!("{text:?} is outside the times ccdig can handle")
+}
+
 /// Reads a `YYYY-MM-DD` day, or one followed by `T` or a space and a
-/// zero-padded `HH:MM` or `HH:MM:SS`, rejecting times that do not exist.
+/// zero-padded `HH:MM` or `HH:MM:SS`, rejecting times that do not exist;
+/// or an RFC 3339 time with its offset, as JSON and Markdown write it, with
+/// `T`, `t`, or a space before the time and `Z` or `z` for UTC.
 fn parse_bound(text: &str) -> Option<Bound> {
+    let normalized = as_rfc3339(text);
+    if let Some(stamp) = Stamp::parse_rfc3339(&normalized) {
+        // A fraction, even of zeros, names the instant; without one, the
+        // whole second, as `HH:MM:SS` without an offset does.
+        let whole = !normalized.contains('.');
+        return Some(Bound::Instant(stamp.instant, whole));
+    }
     let (date, time) = match text.as_bytes().get(10).copied() {
         None => return parse_day(text).map(Bound::Day),
         Some(b'T' | b' ') => (text.get(..10)?, text.get(11..)?),

@@ -5,7 +5,7 @@ use core::error::Error;
 
 use serde_json::Value;
 
-use super::{History, fixture_time, json_lines};
+use super::{History, fixture_time, json_lines, owned};
 use crate::testing::{TestResult, check_eq};
 
 /// A history with a session `mmmm` of two prompts of 4 and 2 characters,
@@ -62,11 +62,6 @@ fn listed(history: &History, args: &[&str]) -> Result<(Vec<String>, String), Box
         })
         .collect();
     Ok((uuids, err))
-}
-
-/// `uuids` as owned strings.
-fn owned(uuids: &[&str]) -> Vec<String> {
-    uuids.iter().map(|&uuid| uuid.to_owned()).collect()
 }
 
 #[test]
