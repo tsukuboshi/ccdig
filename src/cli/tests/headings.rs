@@ -18,15 +18,15 @@ fn the_heading_of_a_call_says_its_tool_and_how_it_ended() -> TestResult {
         (
             "en",
             [
-                "### 2026-10-13 11:00:05 JST - turn 1 - Tool call - `Bash` (error) - `dddddddd`",
-                "### 2026-10-13 11:01:00 JST - turn 1 - Tool call - `Read` (ok) - `dddddddd`",
+                "### 2026-10-13T11:00:05+09:00 - turn 1 - Tool call - `Bash` (error) - `dddddddd`",
+                "### 2026-10-13T11:01:00+09:00 - turn 1 - Tool call - `Read` (ok) - `dddddddd`",
             ],
         ),
         (
             "ja",
             [
-                "### 2026-10-13 11:00:05 JST - \u{30bf}\u{30fc}\u{30f3} 1 - \u{30c4}\u{30fc}\u{30eb}\u{547c}\u{3073}\u{51fa}\u{3057} - `Bash` (\u{30a8}\u{30e9}\u{30fc}) - `dddddddd`",
-                "### 2026-10-13 11:01:00 JST - \u{30bf}\u{30fc}\u{30f3} 1 - \u{30c4}\u{30fc}\u{30eb}\u{547c}\u{3073}\u{51fa}\u{3057} - `Read` (\u{6210}\u{529f}) - `dddddddd`",
+                "### 2026-10-13T11:00:05+09:00 - \u{30bf}\u{30fc}\u{30f3} 1 - \u{30c4}\u{30fc}\u{30eb}\u{547c}\u{3073}\u{51fa}\u{3057} - `Bash` (\u{30a8}\u{30e9}\u{30fc}) - `dddddddd`",
+                "### 2026-10-13T11:01:00+09:00 - \u{30bf}\u{30fc}\u{30f3} 1 - \u{30c4}\u{30fc}\u{30eb}\u{547c}\u{3073}\u{51fa}\u{3057} - `Read` (\u{6210}\u{529f}) - `dddddddd`",
             ],
         ),
     ] {
@@ -59,8 +59,8 @@ fn the_heading_of_a_call_says_its_tool_and_how_it_ended() -> TestResult {
     check_eq(
         &headings(&bare.out),
         &vec![
-            "### 2026-10-13 11:00:05 JST - turn 1 - Tool call",
-            "### 2026-10-13 11:01:00 JST - turn 1 - Tool call",
+            "### 2026-10-13T11:00:05+09:00 - turn 1 - Tool call",
+            "### 2026-10-13T11:01:00+09:00 - turn 1 - Tool call",
         ],
         &bare.out,
     )?;

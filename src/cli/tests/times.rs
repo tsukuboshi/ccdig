@@ -6,7 +6,7 @@ use core::error::Error;
 
 use serde_json::Value;
 
-use super::{History, json_lines, owned, strings};
+use super::{History, json_lines, owned, record_headings, strings};
 use crate::testing::{TestResult, check_eq, time};
 
 /// A history with session `tmtm`, whose prompts are a minute apart, the
@@ -178,6 +178,57 @@ fn a_time_that_is_none_of_the_forms_says_what_they_are() -> TestResult {
         ran.err.as_str(),
         "ccdig: parse since: \"2026-10-15T09:00+9\" is not a YYYY-MM-DD day, a YYYY-MM-DDTHH:MM[:SS] time, or an RFC 3339 time with its offset, such as 2026-10-15T09:00:00+09:00\n",
         "the message",
+    )?;
+    Ok(())
+}
+
+#[test]
+fn markdown_writes_each_time_as_since_takes_it() -> TestResult {
+    let history = history_with_times()?;
+    let md = history.run(&[
+        "records",
+        "--session",
+        "tmtm",
+        "--type",
+        "prompt",
+        "--tz",
+        "Asia/Tokyo",
+        "--format",
+        "md",
+    ]);
+    check_eq(&md.code, &0, &md.err)?;
+    let headings = record_headings(&md.out);
+    check_eq(
+        &headings.get(1).copied(),
+        &Some("2026-10-15T09:01:00+09:00 - turn 2 - Prompt - `tmtm`"),
+        &md.out,
+    )?;
+    let second = headings
+        .get(1)
+        .and_then(|heading| heading.split(' ').next())
+        .ok_or("no time in the heading")?;
+    for zone in ["Asia/Tokyo", "UTC"] {
+        check_eq(
+            &texts(&history, zone, &["--since", second])?,
+            &owned(&["t-2", "t-3"]),
+            zone,
+        )?;
+    }
+    let sessions = history.run(&[
+        "sessions",
+        "--session",
+        "tmtm",
+        "--tz",
+        "UTC",
+        "--format",
+        "md",
+        "--fields",
+        "started_at",
+    ]);
+    check_eq(
+        &sessions.out.contains("| 2026-10-15T00:00:00+00:00 |\n"),
+        &true,
+        &sessions.out,
     )?;
     Ok(())
 }

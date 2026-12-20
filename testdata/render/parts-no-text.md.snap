@@ -6,8 +6,8 @@ source: src/testing.rs
 ## Weekly report draft
 - Project: `-Users-alice-blog`
 - Session: `11111111-1111-4111-8111-111111111111`
-### 2026-10-13 10:23:00 JST - turn 1 - Prompt - `11111111`
-### 2026-10-13 10:23:00 JST - turn 1 - Answer - `11111111`
+### 2026-10-13T10:23:00+09:00 - turn 1 - Prompt - `11111111`
+### 2026-10-13T10:23:00+09:00 - turn 1 - Answer - `11111111`
 - \# A?
   - [x] a
 
@@ -35,7 +35,7 @@ source: src/testing.rs
     - my own
     words
     ```
-### 2026-10-13 10:23:00 JST - turn 1 - Plan - `11111111`
+### 2026-10-13T10:23:00+09:00 - turn 1 - Plan - `11111111`
 - Proceed with this plan?
   - [x] Approve
   - [ ] Reject
@@ -47,11 +47,11 @@ source: src/testing.rs
 - step one
 - keep <b> as is
 ```
-### 2026-10-13 10:23:00 JST - turn 1 - Prompt - `11111111`
-### 2026-10-13 10:23:00 JST - turn 1 - Answer - `11111111`
-### 2026-10-13 10:24:00 JST - Thinking - `11111111`
-### 2026-10-13 10:24:01 JST - Reply (context) - `11111111`
-### 2026-10-13 10:24:02 JST - Reply - `11111111`
+### 2026-10-13T10:23:00+09:00 - turn 1 - Prompt - `11111111`
+### 2026-10-13T10:23:00+09:00 - turn 1 - Answer - `11111111`
+### 2026-10-13T10:24:00+09:00 - Thinking - `11111111`
+### 2026-10-13T10:24:01+09:00 - Reply (context) - `11111111`
+### 2026-10-13T10:24:02+09:00 - Reply - `11111111`
 - Line 1 (`hit`)
 ```text
 first hit
@@ -61,7 +61,7 @@ first hit
 before
 second hit
 ```
-### 2026-10-13 10:25:00 JST - turn 2 - Tool call - `Bash` (ok) - `11111111`
+### 2026-10-13T10:25:00+09:00 - turn 2 - Tool call - `Bash` (ok) - `11111111`
 - Tool: `Bash`
 ```json
 {
@@ -78,7 +78,7 @@ step 2
 a.txt
 b.txt
 ```
-### 2026-10-13 10:25:00 JST - turn 2 - Tool call - `ExitPlanMode` (error) - `11111111`
+### 2026-10-13T10:25:00+09:00 - turn 2 - Tool call - `ExitPlanMode` (error) - `11111111`
 - Tool: `ExitPlanMode`
 - `input.plan`
 ```text
@@ -87,7 +87,7 @@ two
 ```
 - Result: error
 - Denial: `user-rejected`
-### 2026-10-13 10:25:01 JST - turn 2 - Tool result - `11111111`
+### 2026-10-13T10:25:01+09:00 - turn 2 - Tool result - `11111111`
 - Tool: `ExitPlanMode`
 - Error: yes
 - Denial: `user-rejected`
@@ -95,7 +95,7 @@ two
 ```text
 The user said no.
 ```
-### 2026-10-13 10:25:00 JST - turn 2 - Tool call (context) - `Bash` (error) - `11111111`
+### 2026-10-13T10:25:00+09:00 - turn 2 - Tool call (context) - `Bash` (error) - `11111111`
 - Tool: `Bash`
 ```json
 {
@@ -103,10 +103,10 @@ The user said no.
 }
 ```
 - Result: error
-### 2026-10-13 10:25:01 JST - turn 2 - Tool result - `11111111`
+### 2026-10-13T10:25:01+09:00 - turn 2 - Tool result - `11111111`
 - Tool: `Bash`
 - Error: yes
-### 2026-10-13 10:25:00 JST - turn 2 - Tool call - `Bash` - `11111111`
+### 2026-10-13T10:25:00+09:00 - turn 2 - Tool call - `Bash` - `11111111`
 - Tool: `Bash`
 - `input.command` lines 1-2 (`git`)
 ```text
@@ -114,10 +114,10 @@ git add .
 git commit
 ```
 - Result: (none)
-### 2026-10-13 10:26:00 JST - Summary - `11111111`
+### 2026-10-13T10:26:00+09:00 - Summary - `11111111`
 ## Weekly report draft
 - Project: `-Users-alice-blog`
 - Session: `11111111-1111-4111-8111-111111111111`
 - Subagent: `agent-7`
 - Subagent type: `Explore`
-### 2026-10-13 10:25:30 JST - Reply - `agent-7` - `11111111`
+### 2026-10-13T10:25:30+09:00 - Reply - `agent-7` - `11111111`

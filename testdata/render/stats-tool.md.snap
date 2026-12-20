@@ -7,4 +7,4 @@ source: src/testing.rs
 
 | Tool | Count | Chars | Session count | Week count | First at | Last at |
 | --- | ---: | ---: | ---: | ---: | --- | --- |
-|  | 1 | 0 | 2 | 1 | 2026-10-14 00:05 UTC | 2026-10-14 00:05 UTC |
+|  | 1 | 0 | 2 | 1 | 2026-10-14T00:05:00+00:00 | 2026-10-14T00:05:00+00:00 |

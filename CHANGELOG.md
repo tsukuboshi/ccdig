@@ -36,6 +36,11 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- Markdown writes each time, in the headings of the records and the cells
+  of the tables, as RFC 3339 with whole seconds and the offset of `--tz`,
+  such as `2026-10-13T10:25:01+09:00`, which `--since` takes as written,
+  in place of `2026-10-13 10:25:01 JST` and `2026-10-13 10:25 JST`. HTML
+  writes the times for people as before.
 - A value a flag does not take, such as `--type tool_call`, is reported
   on one line with the values the flag takes: `--type`, `--format`,
   `--sort`, `--by`, `--status`, `--grep-mode`, and the others that take

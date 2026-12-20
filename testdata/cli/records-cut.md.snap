@@ -6,7 +6,7 @@ source: src/testing.rs
 ## (untitled)
 - Project: `-Users-alice-blog`
 - Session: `wwww`
-### 2026-10-15 09:00:10 JST - Tool call - `Write` - `wwww`
+### 2026-10-15T09:00:10+09:00 - Tool call - `Write` - `wwww`
 - Tool: `Write`
 ```json
 {

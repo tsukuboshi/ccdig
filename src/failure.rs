@@ -270,7 +270,8 @@ pub enum Failure {
     #[error("format time: {0}")]
     TimeFormat(#[source] jiff::Error),
     /// `--time-format` is given with `--format md` or `html`, which write
-    /// the times for people.
+    /// the times in a form of their own: RFC 3339 in Markdown, for people
+    /// in HTML.
     #[error("--time-format needs --format jsonl or json")]
     TimeFormatNeedsJson,
     /// `sessions --touched-tool` is given without `--touched`, the calls

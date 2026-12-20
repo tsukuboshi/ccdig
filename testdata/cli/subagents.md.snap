@@ -7,7 +7,7 @@ source: src/testing.rs
 - Project: `-Users-alice-shop`
 - Session: `eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee`
 - Model: `claude-opus-5-5`
-### 2026-10-13 12:00:05 JST - turn 1 - Tool call - `Agent` (ok) - `eeeeeeee`
+### 2026-10-13T12:00:05+09:00 - turn 1 - Tool call - `Agent` (ok) - `eeeeeeee`
 - Tool: `Agent`
 ```json
 {
@@ -20,7 +20,7 @@ source: src/testing.rs
 ```text
 In src/cart.rs.
 ```
-### 2026-10-13 12:01:05 JST - turn 1 - Reply (final) - `eeeeeeee`
+### 2026-10-13T12:01:05+09:00 - turn 1 - Reply (final) - `eeeeeeee`
 ```text
 The total is computed in src/cart.rs.
 ```
@@ -31,11 +31,11 @@ The total is computed in src/cart.rs.
 - Subagent: `agent-a1`
 - Subagent type: `Explore`
 - Description: Find the cart total
-### 2026-10-13 12:00:10 JST - Reply - `agent-a1` - `eeeeeeee`
+### 2026-10-13T12:00:10+09:00 - Reply - `agent-a1` - `eeeeeeee`
 ```text
 Searching src.
 ```
-### 2026-10-13 12:00:10 JST - Tool call - `Agent` (ok) - `agent-a1` - `eeeeeeee`
+### 2026-10-13T12:00:10+09:00 - Tool call - `Agent` (ok) - `agent-a1` - `eeeeeeee`
 - Tool: `Agent`
 ```json
 {
@@ -48,7 +48,7 @@ Searching src.
 ```text
 src/cart.rs
 ```
-### 2026-10-13 12:00:45 JST - Reply (final) - `agent-a1` - `eeeeeeee`
+### 2026-10-13T12:00:45+09:00 - Reply (final) - `agent-a1` - `eeeeeeee`
 ```text
 In src/cart.rs.
 ```
@@ -59,7 +59,7 @@ In src/cart.rs.
 - Subagent: `agent-a2`
 - Subagent type: `general-purpose`
 - Description: Look in \*src\* and # lib
-### 2026-10-13 12:00:30 JST - Reply (final) - `agent-a2` - `eeeeeeee`
+### 2026-10-13T12:00:30+09:00 - Reply (final) - `agent-a2` - `eeeeeeee`
 ```text
 Found src/cart.rs.
 ```

@@ -179,6 +179,13 @@ impl History {
     }
 }
 
+/// The headings of the records `md` writes, without their `### `.
+fn record_headings(md: &str) -> Vec<&str> {
+    md.lines()
+        .filter_map(|line| line.strip_prefix("### "))
+        .collect()
+}
+
 /// `uuids` as owned strings, to compare with what a run printed.
 fn owned(uuids: &[&str]) -> Vec<String> {
     uuids.iter().map(|&uuid| uuid.to_owned()).collect()
@@ -3275,9 +3282,9 @@ fn the_local_zone_comes_from_tz_in_the_environment() -> TestResult {
     for (value, want) in [
         (
             "Asia/Tokyo",
-            "### 2026-10-13 10:00:01 JST - turn 1 - Prompt",
+            "### 2026-10-13T10:00:01+09:00 - turn 1 - Prompt",
         ),
-        ("", "### 2026-10-13 01:00:01 UTC - turn 1 - Prompt"),
+        ("", "### 2026-10-13T01:00:01+00:00 - turn 1 - Prompt"),
     ] {
         let ran = history.run_in(&tz(value), &args);
         check_eq(&ran.code, &0, &ran.err)?;

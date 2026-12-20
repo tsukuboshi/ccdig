@@ -431,7 +431,7 @@ fn markdown_is_a_table() -> TestResult {
             "",
             "| Tool | Count | Chars | Session count | Week count | First at | Last at | Median ms | P90 ms | P95 ms | Max ms |",
             "| --- | ---: | ---: | ---: | ---: | --- | --- | ---: | ---: | ---: | ---: |",
-            "| `ExitPlanMode` | 2 | 24 | 1 | 1 | 2026-10-15 09:00 JST | 2026-10-15 09:02 JST | 50000 | 60000 | 60000 | 60000 |",
+            "| `ExitPlanMode` | 2 | 24 | 1 | 1 | 2026-10-15T09:00:10+09:00 | 2026-10-15T09:02:00+09:00 | 50000 | 60000 | 60000 | 60000 |",
         ],
         "the usage columns, null on every line, are left out",
     )?;

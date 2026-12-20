@@ -849,12 +849,12 @@ fn every_record_names_the_turn_of_the_prompt_it_follows() -> TestResult {
         )
         .out;
     check_eq(
-        &md.contains("### 2026-10-15 09:00:08 JST - turn 2 - Reply (final) - `nnnn`\n"),
+        &md.contains("### 2026-10-15T09:00:08+09:00 - turn 2 - Reply (final) - `nnnn`\n"),
         &true,
         &md,
     )?;
     check_eq(
-        &md.contains("### 2026-10-15 09:00:00 JST - Reply (final) - `nnnn`\n"),
+        &md.contains("### 2026-10-15T09:00:00+09:00 - Reply (final) - `nnnn`\n"),
         &true,
         &md,
     )?;
@@ -1068,17 +1068,17 @@ fn markdown_marks_the_last_reply_of_a_turn_in_its_heading() -> TestResult {
     check_eq(
         &headings(&[]),
         &vec![
-            "### 2026-10-15 00:00:02 UTC - turn 1 - Reply - `ffff`".to_owned(),
-            "### 2026-10-15 00:00:05 UTC - turn 1 - Reply (final) - `ffff`".to_owned(),
-            "### 2026-10-15 00:00:07 UTC - turn 2 - Reply (final) - `ffff`".to_owned(),
+            "### 2026-10-15T00:00:02+00:00 - turn 1 - Reply - `ffff`".to_owned(),
+            "### 2026-10-15T00:00:05+00:00 - turn 1 - Reply (final) - `ffff`".to_owned(),
+            "### 2026-10-15T00:00:07+00:00 - turn 2 - Reply (final) - `ffff`".to_owned(),
         ],
         "English",
     )?;
     check_eq(
         &headings(&["--lang", "ja", "--final", "true"]),
         &vec![
-            "### 2026-10-15 00:00:05 UTC - \u{30bf}\u{30fc}\u{30f3} 1 - \u{8fd4}\u{7b54} (\u{6700}\u{7d42}) - `ffff`".to_owned(),
-            "### 2026-10-15 00:00:07 UTC - \u{30bf}\u{30fc}\u{30f3} 2 - \u{8fd4}\u{7b54} (\u{6700}\u{7d42}) - `ffff`".to_owned(),
+            "### 2026-10-15T00:00:05+00:00 - \u{30bf}\u{30fc}\u{30f3} 1 - \u{8fd4}\u{7b54} (\u{6700}\u{7d42}) - `ffff`".to_owned(),
+            "### 2026-10-15T00:00:07+00:00 - \u{30bf}\u{30fc}\u{30f3} 2 - \u{8fd4}\u{7b54} (\u{6700}\u{7d42}) - `ffff`".to_owned(),
         ],
         "Japanese, the last replies alone",
     )?;

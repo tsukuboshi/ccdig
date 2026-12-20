@@ -248,7 +248,7 @@ fn fact_line(fact: &Fact<'_>, lang: Lang) -> String {
 fn item_heading(item: &view::Item<'_>, zone: &TimeZone, lang: Lang) -> Result<String, Failure> {
     let mut parts = Vec::new();
     if let Some(stamp) = item.stamp {
-        parts.push(stamp.second_label(zone)?);
+        parts.push(stamp.rfc3339_in(zone)?);
     }
     if let Some(turn) = item.turn {
         parts.push(words::turn(lang, turn));
@@ -504,7 +504,7 @@ fn cell(value: Cell<'_>, zone: &TimeZone, lang: Lang) -> Result<String, Failure>
             }
         }
         Cell::Text(text) => escape_inline(&one_line(text)),
-        Cell::Time(stamp) => stamp.minute_label(zone)?,
+        Cell::Time(stamp) => stamp.rfc3339_in(zone)?,
         Cell::Title(title) => words::title(lang, title),
         Cell::Titles(titles) => words::titles(lang, titles),
         Cell::Tokens(count) => count.to_string(),

@@ -262,6 +262,13 @@ impl Stamp {
         self.instant.display_with_offset(self.offset).to_string()
     }
 
+    /// Formats the time in `zone` as RFC 3339 with whole seconds and the
+    /// zone's offset, as `2026-10-15T09:01:00+09:00`, for Markdown, which an
+    /// agent reads and may pass to `--since` as written.
+    pub fn rfc3339_in(&self, zone: &TimeZone) -> Result<String, Failure> {
+        strtime::format("%Y-%m-%dT%H:%M:%S%:z", &self.in_zone(zone)).map_err(Failure::TimeFormat)
+    }
+
     /// Formats the time in `zone` as `2006-01-02 15:04:05 MST`, for the
     /// records in Markdown, where replies a few seconds apart must still
     /// read in order.

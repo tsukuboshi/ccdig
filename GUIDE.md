@@ -596,8 +596,11 @@ with the fraction, and the whole milliseconds since the Unix epoch, as
 numbers. jq can subtract those, as its `strptime` reads neither the
 fraction nor an offset such as `+09:00`, so
 `ccdig records --time-format unix-ms | jq '.timestamp'` prints numbers.
-Markdown and HTML write times for people, so `--time-format` with them
-is an error.
+Markdown writes each time as RFC 3339 with whole seconds and the
+offset of `--tz`, as `2026-10-13T10:25:01+09:00`, so an agent reading it
+can pass a time to `--since` or `--until` as written. HTML writes times
+for people, as `2026-10-13 10:25:01 JST`. Neither takes another form, so
+`--time-format` with them is an error.
 
 ### Environment variables
 
@@ -1002,7 +1005,7 @@ tool wrote it. Each record's heading ends with the first 8 characters of
 its session ID, so one heading read alone, as by `grep`, says which
 session it is of; `--fields '!session'` leaves it out, and HTML does not
 write it. A sub-agent's record names the sub-agent at the
-end of its own heading too, before the session, as in ``### 2026-10-13 10:25:01 JST - Tool call -
+end of its own heading too, before the session, as in ``### 2026-10-13T10:25:01+09:00 - Tool call -
 `Read` (ok) - `agent-1` - `aaaaaaaa` ``, so it stands apart from the session's own records.
 As there, the heading of a call names its tool and, when it carries its
 result, how it ended, `(ok)` or `(error)`, so a failed call is found by

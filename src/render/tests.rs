@@ -328,7 +328,7 @@ fn the_sessions_table_shows_when_each_ended_its_branch_models_and_first_prompt()
     )?;
     let header = "| Started | Ended | Session | Project | Cwd | Branch | Prompts | Models | First prompt | Title |";
     check_eq(&table.contains(header), &true, &table)?;
-    let row = "| 2026-10-13 10:23 JST | 2026-10-13 10:30 JST | `11111111-1111-4111-8111-111111111111` | `-Users-alice-blog` | `/Users/alice/blog` | `main` | 2 | `claude-fable-5-2`, `claude-haiku-5-5` | Draft the weekly report from these notes | Weekly report \\| draft |";
+    let row = "| 2026-10-13T10:23:45+09:00 | 2026-10-13T10:30:00+09:00 | `11111111-1111-4111-8111-111111111111` | `-Users-alice-blog` | `/Users/alice/blog` | `main` | 2 | `claude-fable-5-2`, `claude-haiku-5-5` | Draft the weekly report from these notes | Weekly report \\| draft |";
     check_eq(&table.contains(row), &true, &table)?;
     let mut bare = sample_session()?;
     bare.models.clear();
@@ -444,7 +444,7 @@ fn stats_by_week_without_usage_have_its_days_and_no_token_columns() -> TestResul
     check_eq(
         &out.lines().nth(6),
         &Some(
-            "| `2026-W53` | `2026-12-28` | `2027-01-03` | 1 | 0 | 1 | 2026-10-14 00:05 UTC | 2026-10-14 00:05 UTC |",
+            "| `2026-W53` | `2026-12-28` | `2027-01-03` | 1 | 0 | 1 | 2026-10-14T00:05:00+00:00 | 2026-10-14T00:05:00+00:00 |",
         ),
         &out,
     )?;
@@ -481,8 +481,8 @@ fn markdown_record_headings_tell_apart_records_within_a_minute() -> TestResult {
         0,
     )?;
     for heading in [
-        "### 2026-10-13 10:00:05 JST - Prompt - `11111111`\n",
-        "### 2026-10-13 10:00:40 JST - Prompt - `11111111`\n",
+        "### 2026-10-13T10:00:05+09:00 - Prompt - `11111111`\n",
+        "### 2026-10-13T10:00:40+09:00 - Prompt - `11111111`\n",
     ] {
         check_eq(&out.contains(heading), &true, heading)?;
     }
