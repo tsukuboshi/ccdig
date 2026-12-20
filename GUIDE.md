@@ -1026,7 +1026,9 @@ Markdown and digest output treat transcript fields as untrusted: the C0
 control characters and DEL show as their Control Pictures, such as `␛`
 for ESC and `␍` for a lone CR, the C1 controls and bidi overrides become
 U+FFFD, metadata is flattened to one line, titles escape inline Markdown and HTML, and digest prompts sit
-in code spans.
+in code spans. Only what would change the Markdown is escaped, so a
+`!`, a `>` in a line, and an `&` that starts no character reference,
+as in `!gps > out & done`, stay as they are.
 
 ### HTML
 

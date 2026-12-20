@@ -615,7 +615,7 @@ fn a_title_is_one_escaped_line_or_named_untitled() -> TestResult {
         "[x](javascript:alert(1)) \u{202E}evil",
     );
     let want = concat!(
-        "title \\| with pipe ## fake section \\<img src=x onerror=alert(1)\\> ",
+        "title \\| with pipe ## fake section \\<img src=x onerror=alert(1)> ",
         "\\[x\\](javascript:alert(1)) \u{FFFD}evil",
     );
     check_eq(
@@ -1723,5 +1723,29 @@ fn a_call_counts_the_characters_of_its_result_when_it_shows_it() -> TestResult {
     for (turn, results, want) in [(&call, true, 19), (&call, false, 16), (&bare, true, 16)] {
         check_eq(&turn.chars_shown(results), &want, &results.to_string())?;
     }
+    Ok(())
+}
+
+#[test]
+fn a_typed_answer_with_lone_carriage_returns_starts_no_block() -> TestResult {
+    let answer = Turn::Prompt(Prompt {
+        kind: Kind::Answer,
+        options: vec![Asked {
+            question: "Q?".to_owned(),
+            choices: Vec::new(),
+            typed: "One PR\r> quoted\r# Heading".to_owned(),
+            notes: String::new(),
+            several: false,
+        }],
+        ..bare_prompt(blog_head("2026-10-13T01:23:00Z")?, BLOG_FILE, "One PR")
+    });
+    let out = markdown::records(&[answer], &tokyo()?, &Fields::default(), Lang::En, 0)?;
+    let mut page = String::new();
+    push_html(&mut page, Parser::new_ext(&out, Options::empty()));
+    check_eq(
+        &(page.contains("<blockquote>"), page.matches("<h1>").count()),
+        &(false, 1),
+        &format!("{out}\n{page}"),
+    )?;
     Ok(())
 }

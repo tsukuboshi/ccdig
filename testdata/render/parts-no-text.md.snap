@@ -17,7 +17,7 @@ source: src/testing.rs
 - \# A?
   - [x] a
 
-    The \*first\* \<b\>one\</b\>
+    The \*first\* \<b>one\</b>
 
     ```text
     fn a() {
@@ -30,7 +30,7 @@ source: src/testing.rs
     <b>not</b> picked
     ```
 
-  Notes: 1. keep \<it\> short
+  Notes: 1. keep \<it> short
 - B?
   - [ ] c
 

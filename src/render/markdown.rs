@@ -210,13 +210,13 @@ fn options(asked: &[Asked], lang: Lang) -> String {
         if !one.typed.is_empty() {
             out.extend(["  - [x] ", words::typed(lang), ":"]);
             // Words typed over several lines keep them, in a text block.
-            if one.typed.contains('\n') {
+            if one.typed.contains(['\n', '\r']) {
                 out.extend([
                     "\n\n",
                     &indented(&fenced("text", &clean_text(&one.typed)), "    "),
                 ]);
             } else {
-                out.extend([" ", &escape_inline(&one.typed), "\n"]);
+                out.extend([" ", &escape_inline(&one_line(&one.typed)), "\n"]);
             }
         }
         if !one.notes.is_empty() {

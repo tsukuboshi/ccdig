@@ -24,6 +24,7 @@ mod keys;
 mod kinds;
 mod lang;
 mod lines;
+mod markdown;
 mod max_chars;
 mod mentions;
 mod notes;

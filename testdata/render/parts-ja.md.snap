@@ -21,7 +21,7 @@ plain
 - \# A?
   - [x] a
 
-    The \*first\* \<b\>one\</b\>
+    The \*first\* \<b>one\</b>
 
     ```text
     fn a() {
@@ -34,7 +34,7 @@ plain
     <b>not</b> picked
     ```
 
-  メモ: 1. keep \<it\> short
+  メモ: 1. keep \<it> short
 - B?
   - [ ] c
 

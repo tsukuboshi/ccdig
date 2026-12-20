@@ -8,15 +8,18 @@ use proptest::char::range;
 use proptest::collection::vec;
 use proptest::prop_oneof;
 
+use pulldown_cmark::{Event, Parser, Tag as PTag, TagEnd};
+
 use crate::testing::{TestResult, check_eq, drives_the_terminal, for_all, hostile_text};
 use crate::text::{
     clean_text, code_span, escape_inline, escape_pipes, fenced, marked_parts, one_line,
     one_line_head, one_line_spans, shell_quote,
 };
 
-/// The characters `CommonMark` gives meaning in inline text, written out
-/// here rather than taken from the code under test.
-const SPECIAL: &str = "\\`*_[]<>!&|";
+/// The characters `CommonMark` gives meaning in inline text, apart from
+/// `&` before a character reference, written out here rather than taken
+/// from the code under test.
+const SPECIAL: &str = "\\`*_[]<|";
 
 /// Reverses an inline escape, or returns `None` when a special character is
 /// left unescaped or a backslash escapes an ordinary one.
@@ -25,7 +28,9 @@ fn unescape(text: &str) -> Option<String> {
     let mut chars = text.chars();
     while let Some(ch) = chars.next() {
         if ch == '\\' {
-            let escaped = chars.next().filter(|&next| SPECIAL.contains(next))?;
+            let escaped = chars
+                .next()
+                .filter(|&next| SPECIAL.contains(next) || next == '&')?;
             plain.push(escaped);
         } else if SPECIAL.contains(ch) {
             return None;
@@ -34,6 +39,26 @@ fn unescape(text: &str) -> Option<String> {
         }
     }
     Some(plain)
+}
+
+/// What `CommonMark` reads in `markdown`, one paragraph of inline text: its
+/// text, or `None` when it reads anything else, as emphasis, a link, an
+/// image, code, or raw HTML.
+fn read_inline(markdown: &str) -> Option<String> {
+    let mut read = String::new();
+    for event in Parser::new(markdown) {
+        if let Event::Text(ref text) = event {
+            read.push_str(text);
+        } else if !matches!(
+            event,
+            Event::Start(PTag::Paragraph) | Event::End(TagEnd::Paragraph)
+        ) {
+            return None;
+        } else {
+            // The paragraph around the text.
+        }
+    }
+    Some(read)
 }
 
 /// Reads `word` as one word of a POSIX shell, or returns `None` when it is
@@ -190,6 +215,22 @@ fn marked_parts_join_back_into_the_text_and_mark_what_the_spans_hold() -> TestRe
 fn escape_inline_escapes_every_special_character_and_nothing_else() -> TestResult {
     for_all(&hostile_text(), |text| {
         check_eq(&unescape(&escape_inline(&text)), &Some(text), "unescaped")?;
+        Ok(())
+    })
+}
+
+#[test]
+fn markdown_reads_an_inline_escape_back_as_the_text() -> TestResult {
+    let ch = prop_oneof![
+        3 => select(vec!['!', '>', '&', '#', ';', 'x', '[', ']', '(', ')', '<', '*', '`', ' ', '1']),
+        1 => any::<char>(),
+    ];
+    let texts = prop_oneof![vec(ch, 0..=24).prop_map(String::from_iter), hostile_text(),];
+    for_all(&texts, |text| {
+        // In a line, so that nothing it starts with can start a block.
+        let line = format!("a {} b", one_line(&text));
+        let escaped = format!("a {} b", escape_inline(&one_line(&text)));
+        check_eq(&read_inline(&escaped), &Some(line), &escaped)?;
         Ok(())
     })
 }

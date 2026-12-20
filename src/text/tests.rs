@@ -123,11 +123,28 @@ fn one_line_spans_follow_the_text_as_its_whitespace_collapses() -> TestResult {
 
 #[test]
 fn escape_inline_escapes_each_inline_markdown_character_but_not_hash() -> TestResult {
-    check_eq(
-        escape_inline("\\`*_[]<>!&|#").as_str(),
-        "\\\\\\`\\*\\_\\[\\]\\<\\>\\!\\&\\|#",
-        "special characters",
-    )?;
+    for (name, text, want) in [
+        (
+            "special characters",
+            "\\`*_[]<|#",
+            "\\\\\\`\\*\\_\\[\\]\\<\\|#",
+        ),
+        (
+            "a bang, a quote mark, and an ampersand alone",
+            "!gps > a & b",
+            "!gps > a & b",
+        ),
+        ("an image", "![x](y)", "!\\[x\\](y)"),
+        ("a named reference", "&amp; &copy;", "\\&amp; \\&copy;"),
+        ("a number reference", "&#60; &#x3C;", "\\&#60; \\&#x3C;"),
+        (
+            "no reference",
+            "&; &# &#x; &a b; a&b",
+            "&; &# &#x; &a b; a&b",
+        ),
+    ] {
+        check_eq(escape_inline(text).as_str(), want, name)?;
+    }
     Ok(())
 }
 

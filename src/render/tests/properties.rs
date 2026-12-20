@@ -1,6 +1,7 @@
 //! Properties of the writers that hold for any records.
 
 use core::error::Error;
+use core::{iter, mem};
 use std::collections::HashSet;
 
 use proptest::bool::ANY;
@@ -8,6 +9,7 @@ use proptest::collection::vec;
 use proptest::prop_oneof;
 use proptest::sample::select;
 use proptest::strategy::Strategy;
+use pulldown_cmark::{Event, Options, Parser, Tag as PTag, TagEnd};
 use serde_json::{Value, json};
 
 use super::{
@@ -52,6 +54,10 @@ const ATTACKS: &[&str] = &[
     "&lt;script&gt; &#60;b&#62;",
     "\"' onmouseover=alert(1) x='",
     "run &#x202E;txt.exe&#x202C; [a&#x1b;](https://ok.example/ \"&#x202E;\")",
+    "> quoted\n>> nested",
+    "!gps > out & done",
+    "!\\[x](y) !<b> &amp &copy; &#60 &#x3c;",
+    "a > b && c ! d &;",
 ];
 
 /// The elements the page may hold.
@@ -750,6 +756,85 @@ fn the_page_has_only_the_elements_and_attributes_it_writes_and_no_id_twice() -> 
                 }
             }
         }
+        Ok(())
+    })
+}
+
+/// What `CommonMark` with tables reads in the cells of the rows of the table
+/// in `markdown`, each row's cells as their text; `None` when a cell reads
+/// anything but text, as emphasis, a link, an image, code, or raw HTML.
+#[expect(
+    clippy::unneeded_field_pattern,
+    reason = "naming each field of a heading keeps the rest pattern, which is denied, out"
+)]
+fn table_cells(markdown: &str) -> Option<Vec<Vec<String>>> {
+    let mut rows = Vec::new();
+    let mut cells: Vec<String> = Vec::new();
+    for event in Parser::new_ext(markdown, Options::ENABLE_TABLES) {
+        if let Event::Text(ref text) = event {
+            if let Some(cell) = cells.last_mut() {
+                cell.push_str(text);
+            }
+        } else if matches!(event, Event::Start(PTag::TableCell)) {
+            cells.push(String::new());
+        } else if matches!(event, Event::End(TagEnd::TableRow | TagEnd::TableHead)) {
+            rows.push(mem::take(&mut cells));
+        } else if !matches!(
+            event,
+            Event::Start(
+                PTag::Table(_)
+                    | PTag::TableHead
+                    | PTag::TableRow
+                    | PTag::Paragraph
+                    | PTag::Item
+                    | PTag::List(_)
+                    | PTag::Heading {
+                        level: _,
+                        id: _,
+                        classes: _,
+                        attrs: _,
+                    }
+            ) | Event::End(
+                TagEnd::Table
+                    | TagEnd::TableCell
+                    | TagEnd::Paragraph
+                    | TagEnd::Heading(_)
+                    | TagEnd::Item
+                    | TagEnd::List(_)
+            )
+        ) {
+            return None;
+        } else {
+            // The table and the lines around it.
+        }
+    }
+    Some(rows)
+}
+
+#[test]
+fn a_first_prompt_reads_back_whole_in_its_own_cell() -> TestResult {
+    let attacks = prop_oneof![hostile_text(), select(ATTACKS).prop_map(str::to_owned)];
+    for_all(&vec(attacks, 1..4), |prompts| {
+        let sessions: Vec<Session> = prompts
+            .iter()
+            .map(|text| {
+                sample_session().map(|session| Session {
+                    first_prompt: text.clone(),
+                    ..session
+                })
+            })
+            .collect::<Result<_, _>>()?;
+        let fields = Fields {
+            exclude: Vec::new(),
+            include: vec!["first_prompt".to_owned()],
+        };
+        let out = markdown::sessions(&sessions, &tokyo()?, (false, &[]), &fields, Lang::En)?;
+        let rows =
+            table_cells(&out).ok_or_else(|| format!("a cell reads more than text:\n{out}"))?;
+        let want: Vec<Vec<String>> = iter::once(vec!["First prompt".to_owned()])
+            .chain(prompts.iter().map(|text| vec![one_line(text)]))
+            .collect();
+        check_eq(&rows, &want, &out)?;
         Ok(())
     })
 }

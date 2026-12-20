@@ -80,6 +80,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   background ends, starts a response whose last reply is `final` too,
   and `--final true` says on stderr how many of the prompts listed, typed
   as plain text, have no reply in their turn in the whole file.
+- Markdown escapes only what would change it: a `!`, a `>` in a line,
+  and an `&` that starts no character reference stay as they are, so a
+  first prompt such as `!gps` no longer shows as `\!gps`.
 
 ### Documentation
 
