@@ -784,10 +784,10 @@ fn records_in_markdown_read_as_one_thread() -> TestResult {
     let positions: Vec<Option<usize>> = [
         "# Records",
         "## List posts",
-        "- Prompt - `c0c0`\n\n```text\nlist the posts",
-        "- Reply (final) - `c0c0`\n\n```text\nListing them.",
-        "- Tool call - `Bash` (ok) - `c0c0`\n\n- Tool: `Bash`",
-        "- Prompt - `c0c0`\n\n```text\nthanks",
+        "- Prompt - `c0c0`\n```text\nlist the posts",
+        "- Reply (final) - `c0c0`\n```text\nListing them.",
+        "- Tool call - `Bash` (ok) - `c0c0`\n- Tool: `Bash`",
+        "- Prompt - `c0c0`\n```text\nthanks",
     ]
     .iter()
     .map(|part| out.find(part))

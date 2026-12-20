@@ -296,7 +296,7 @@ fn results_in_markdown_carry_the_tool_and_the_status() -> TestResult {
         .out;
     check_eq(&out.starts_with("# Records\n"), &true, "heading")?;
     check_eq(
-        &out.contains(" - Tool result - `dddddddd`\n\n- Tool: `Bash`\n- Error: yes\n"),
+        &out.contains(" - Tool result - `dddddddd`\n- Tool: `Bash`\n- Error: yes\n"),
         &true,
         "failed call",
     )?;
@@ -628,7 +628,7 @@ fn markdown_shows_a_result_under_its_call_and_not_again() -> TestResult {
     check_eq(&ran.code, &0, &ran.err)?;
     check_eq(
         &ran.out
-            .contains("```\n\n- Result: error\n\n```text\ntest failed: cart is empty\n```\n"),
+            .contains("```\n- Result: error\n```text\ntest failed: cart is empty\n```\n"),
         &true,
         &ran.out,
     )?;
@@ -668,7 +668,7 @@ fn markdown_says_when_a_call_has_no_result() -> TestResult {
         "md",
     ]);
     check_eq(
-        &ran.out.ends_with("```\n\n- Result: (none)\n"),
+        &ran.out.ends_with("```\n- Result: (none)\n"),
         &true,
         &ran.out,
     )?;
@@ -1304,7 +1304,7 @@ fn stats_count_the_thinking_blocks_without_text_apart() -> TestResult {
     ]);
     check_eq(&table.code, &0, &table.err)?;
     check_eq(
-        &table.out.lines().skip(5).collect::<Vec<_>>(),
+        &table.out.lines().skip(4).collect::<Vec<_>>(),
         &vec![
             "| Model | Count | Empty thinking count | Chars |",
             "| --- | ---: | ---: | ---: |",

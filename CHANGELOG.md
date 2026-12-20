@@ -83,6 +83,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Markdown escapes only what would change it: a `!`, a `>` in a line,
   and an `&` that starts no character reference stay as they are, so a
   first prompt such as `!gps` no longer shows as `\!gps`.
+- Markdown, the digest included, puts no blank line next to a heading or
+  a code fence, which need none, and keeps those between paragraphs,
+  before a table, and before `---`, so it reads in fewer lines.
 
 ### Documentation
 

@@ -2,7 +2,6 @@
 source: src/testing.rs
 ---
 # Stats
-
 - Groups: 1
 - Chars: the characters of the text, and of a call's input as compact JSON, after masking
 

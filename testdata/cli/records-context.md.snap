@@ -2,51 +2,36 @@
 source: src/testing.rs
 ---
 # Records
-
 - Records: 3 (reply 1, call 1, result 1), 1 call with its result
-
 ## (untitled)
-
 - Project: `-Users-alice-blog`
 - Session: `eeee`
-
 ### 2026-10-15 09:00:10 JST - turn 1 - Reply (final) - `eeee`
-
 - Lines 2-4, matched 3 (`Cloud edition`)
-
 ```text
 line two
 The Cloud edition was left out.
 line four
 ```
-
 - Lines 6-8, matched 7 (`cloud edition`)
-
 ```text
 line six
 The cloud edition uses zip.
 line eight
 ```
-
 ### 2026-10-15 09:00:20 JST - turn 1 - Tool call - `Write` (ok) - `eeee`
-
 - Tool: `Write`
 - `input.content` lines 2-4, matched 3 (`cloud edition`)
-
 ```text
 
 The cloud edition
 ships later.
 ```
-
 - Result: ok
-
 ### 2026-10-15 09:00:30 JST - turn 1 - Tool result - `eeee`
-
 - Tool: `Write`
 - Error: no
 - Lines 1-3, matched 2 (`cloud edition`)
-
 ```text
    483	fn a() {}
    484	cloud edition

@@ -65,7 +65,7 @@ fn a_match_left_in_the_output_stops_the_run_before_it_writes_anything() -> TestR
         (
             vec!["--forbid", "bob", "--format", "md"],
             3,
-            format!("ccdig: --forbid \"bob\" matches 1 time, first on line 19: \"bob\"\n{STOPPED}"),
+            format!("ccdig: --forbid \"bob\" matches 1 time, first on line 12: \"bob\"\n{STOPPED}"),
         ),
         // Masking runs first, so a value it hides is not found.
         (

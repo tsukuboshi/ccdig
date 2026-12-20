@@ -426,7 +426,6 @@ fn markdown_is_a_table() -> TestResult {
         &ran.out.lines().collect::<Vec<_>>(),
         &vec![
             "# Stats",
-            "",
             "- Groups: 1",
             "- Chars: the characters of the text, and of a call's input as compact JSON, after masking",
             "",

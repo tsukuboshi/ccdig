@@ -356,9 +356,7 @@ fn markdown_shows_the_plan_under_an_approval_unless_left_out() -> TestResult {
         .run(&["records", "--session", "xxxx", "--format", "md"])
         .out;
     check_eq(
-        &md.contains(
-            "  - [ ] Reject\n\n- Plan\n\n```text\n# Plan\n\n- step one\n- step two\n```\n",
-        ),
+        &md.contains("  - [ ] Reject\n\n- Plan\n```text\n# Plan\n\n- step one\n- step two\n```\n"),
         &true,
         &md,
     )?;
@@ -530,7 +528,7 @@ fn markdown_shows_a_plan_in_a_call_s_input_as_text() -> TestResult {
         .out;
     check_eq(
         &md.contains(
-            "- Tool: `ExitPlanMode`\n- `input.plan`\n\n```text\n# Plan\n\n- step one\n- step two\n```\n",
+            "- Tool: `ExitPlanMode`\n- `input.plan`\n```text\n# Plan\n\n- step one\n- step two\n```\n",
         ),
         &true,
         &md,

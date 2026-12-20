@@ -60,6 +60,25 @@ const ATTACKS: &[&str] = &[
     "a > b && c ! d &;",
 ];
 
+/// The blocks of Markdown `tight` may meet, each as its lines.
+const BLOCKS: &[&str] = &[
+    "## heading",
+    "###### six",
+    "####### seven",
+    "#tag",
+    "a paragraph\nthat goes on",
+    "- a\n- b",
+    "- a\n\n    ```text\n    x\n\n    y\n    ```",
+    "```text\nx\n\n# y\n```",
+    "````\n```\nz\n````",
+    "~~~\nz\n\nw\n~~~",
+    "   ```\n   q\n   ```",
+    "``` a`b",
+    "| a | b |\n| --- | --- |\n| c | d |",
+    "---",
+    "> quoted",
+];
+
 /// The elements the page may hold.
 const ELEMENTS: &[&str] = &[
     "a",
@@ -288,7 +307,7 @@ fn the_digest_lists_or_counts_every_prompt_within_the_limits() -> TestResult {
     });
     for_all(&(sessions_of_prompts(), all_limits), |(groups, limits)| {
         let out = digest(&prompts(&groups)?, &tokyo()?, limits, Lang::En)?;
-        let sections: Vec<&str> = out.split("\n\n").collect();
+        let sections: Vec<&str> = out.split("\n## ").collect();
         check_eq(&sections.len(), &groups.len(), "sections")?;
         for (section, group) in sections.iter().zip(&groups) {
             let mut listed = 0_usize;
@@ -835,6 +854,32 @@ fn a_first_prompt_reads_back_whole_in_its_own_cell() -> TestResult {
             .chain(prompts.iter().map(|text| vec![one_line(text)]))
             .collect();
         check_eq(&rows, &want, &out)?;
+        Ok(())
+    })
+}
+
+/// What `CommonMark` with tables reads in `markdown`, as its events.
+fn events(markdown: &str) -> Vec<String> {
+    Parser::new_ext(markdown, Options::ENABLE_TABLES)
+        .map(|event| format!("{event:?}"))
+        .collect()
+}
+
+#[test]
+fn tight_keeps_what_markdown_reads() -> TestResult {
+    let gaps = select(&["\n", "\n\n", "\n\n\n"][..]);
+    for_all(&vec((select(BLOCKS), gaps), 1..8), |blocks| {
+        let mut markdown = String::new();
+        for &(block, gap) in &blocks {
+            markdown.push_str(block);
+            markdown.push_str(gap);
+        }
+        let tightened = markdown::tight(&markdown);
+        check_eq(
+            &events(&tightened),
+            &events(&markdown),
+            &format!("{markdown:?}\n{tightened:?}"),
+        )?;
         Ok(())
     })
 }

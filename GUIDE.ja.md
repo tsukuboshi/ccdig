@@ -925,7 +925,8 @@ Markdown と HTML の見出しは、最初の 4 つが `Prompt`、`answer` が `
 `- Records: 0` です。`sessions` と `stats` は、出すセッションかグループの
 件数を最初に示し、`sessions` の検索では一致の件数も種類別に示します。
 セッションの表には、`records --session` と `--project` に渡せる
-`Session` 列と `Cwd` 列があります。
+`Session` 列と `Cwd` 列があります。Markdown は、ダイジェストも含めて、見出しとコードフェンスの
+前後には要らない空行を入れず、段落の間、表の前、`---` の前の空行は残します。
 
 `records --format md` は、履歴ファイルごとのレコードを 1 つの見出しの下にまとめ、
 見出しにはプロジェクト、セッションと、表示しているレコードに出てくるモデル・権限モード・
@@ -961,7 +962,6 @@ Markdown と HTML には上限より少ないレコードが出ることがあ�
 
 ````markdown
 - Lines 41-43, matched 42
-
 ```text
 ...
 ```

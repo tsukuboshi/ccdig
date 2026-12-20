@@ -977,7 +977,9 @@ so an empty list reads
 `- Records: 0`. `sessions` and `stats` start with how many sessions or
 groups they list, and a search of `sessions` with how many matches, by
 type. The sessions table has a `Session` and a `Cwd` column, which
-`records --session` and `--project` take.
+`records --session` and `--project` take. Markdown, the digest included,
+puts no blank line next to a heading or a code fence, which need none,
+and keeps those between paragraphs, before a table, and before `---`.
 
 `records --format md` puts the records of each transcript file under one
 heading with the project, the session, and the models, permission modes,
@@ -1016,7 +1018,6 @@ as those of a file a tool read:
 
 ````markdown
 - Lines 41-43, matched 42
-
 ```text
 ...
 ```

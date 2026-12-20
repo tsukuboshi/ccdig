@@ -234,7 +234,7 @@ fn fields_picks_what_markdown_shows_by_the_same_keys() -> TestResult {
     check_eq(
         &only_text
             .out
-            .contains("\n### Prompt\n\n```text\n/weekly-report last week\n```\n"),
+            .contains("\n### Prompt\n```text\n/weekly-report last week\n```\n"),
         &true,
         &only_text.out,
     )?;
@@ -319,7 +319,7 @@ fn markdown_leaves_out_a_table_with_no_column_and_shows_matches_on_their_own() -
         .run(&[&base[..], &["--fields", "matches"]].concat())
         .out;
     check_eq(
-        &matches.contains("- Line 1 (`weekly`)\n\n```text\n/weekly-report last week\n```\n"),
+        &matches.contains("- Line 1 (`weekly`)\n```text\n/weekly-report last week\n```\n"),
         &true,
         &matches,
     )?;

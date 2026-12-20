@@ -2,7 +2,6 @@
 source: src/testing.rs
 ---
 # セッション
-
 - セッション: 1
 - 一致: 0
 

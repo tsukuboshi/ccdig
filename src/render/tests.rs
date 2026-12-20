@@ -435,14 +435,14 @@ fn stats_by_week_without_usage_have_its_days_and_no_token_columns() -> TestResul
         Lang::En,
     )?;
     check_eq(
-        &out.lines().nth(5),
+        &out.lines().nth(4),
         &Some(
             "| Week | Week start | Week end | Count | Chars | Session count | First at | Last at |",
         ),
         &out,
     )?;
     check_eq(
-        &out.lines().nth(7),
+        &out.lines().nth(6),
         &Some(
             "| `2026-W53` | `2026-12-28` | `2027-01-03` | 1 | 0 | 1 | 2026-10-14 00:05 UTC | 2026-10-14 00:05 UTC |",
         ),
@@ -1358,7 +1358,7 @@ fn markdown_counts_the_records_by_type_with_the_context_apart() -> TestResult {
     let zone = TimeZone::UTC;
     check_eq(
         &markdown::records(&[], &zone, &Fields::default(), Lang::En, 0)?,
-        &"# Records\n\n- Records: 0\n".to_owned(),
+        &"# Records\n- Records: 0\n".to_owned(),
         "no records",
     )?;
     let head = blog_head("2026-10-13T01:00:00Z")?;
@@ -1380,7 +1380,7 @@ fn markdown_counts_the_records_by_type_with_the_context_apart() -> TestResult {
     ];
     let out = markdown::records(&turns, &zone, &Fields::default(), Lang::En, 0)?;
     check_eq(
-        &out.starts_with("# Records\n\n- Records: 3 (prompt 2, summary 1) + 1 context\n\n## "),
+        &out.starts_with("# Records\n- Records: 3 (prompt 2, summary 1) + 1 context\n## "),
         &true,
         &out,
     )?;
@@ -1615,7 +1615,7 @@ fn markdown_counts_the_sessions_the_matches_and_the_groups() -> TestResult {
         Lang::En,
     )?;
     check_eq(
-        &plain.starts_with("# Sessions\n\n- Sessions: 1\n\n| Started |"),
+        &plain.starts_with("# Sessions\n- Sessions: 1\n\n| Started |"),
         &true,
         &plain,
     )?;
@@ -1627,20 +1627,19 @@ fn markdown_counts_the_sessions_the_matches_and_the_groups() -> TestResult {
         Lang::En,
     )?;
     check_eq(
-        &searched
-            .starts_with("# Sessions\n\n- Sessions: 2\n- Matches: 6 (prompt 6)\n\n| Started |"),
+        &searched.starts_with("# Sessions\n- Sessions: 2\n- Matches: 6 (prompt 6)\n\n| Started |"),
         &true,
         &searched,
     )?;
     let none = markdown::sessions(&[], &zone, (true, &[]), &Fields::default(), Lang::En)?;
     check_eq(
-        &none.starts_with("# Sessions\n\n- Sessions: 0\n- Matches: 0\n\n| Started |"),
+        &none.starts_with("# Sessions\n- Sessions: 0\n- Matches: 0\n\n| Started |"),
         &true,
         &none,
     )?;
     let stats = markdown::stats(&sample_groups()?, &[], &zone, &Fields::default(), Lang::En)?;
     check_eq(
-        &stats.starts_with("# Stats\n\n- Groups: 2\n- Chars: "),
+        &stats.starts_with("# Stats\n- Groups: 2\n- Chars: "),
         &true,
         &stats,
     )?;
@@ -1696,7 +1695,7 @@ fn markdown_shows_an_edit_as_one_diff_block() -> TestResult {
     )?)];
     let out = markdown::records(&turns, &tokyo()?, &Fields::default(), Lang::En, 0)?;
     let want = concat!(
-        "- `input.old_string` \u{2192} `input.new_string`\n\n",
+        "- `input.old_string` \u{2192} `input.new_string`\n",
         "```diff\n-let total = 0;\n+let mut total = 0;\n+total += 1;\n```\n",
     );
     check_eq(&out.contains(want), &true, &out)?;
@@ -1747,5 +1746,54 @@ fn a_typed_answer_with_lone_carriage_returns_starts_no_block() -> TestResult {
         &(false, 1),
         &format!("{out}\n{page}"),
     )?;
+    Ok(())
+}
+
+#[test]
+fn tight_leaves_the_blank_lines_a_paragraph_or_a_fence_it_does_not_know_needs() -> TestResult {
+    for (name, markdown, want) in [
+        (
+            "a word after a #, which is no heading",
+            "para one\n\n#tag\n\npara two\n",
+            "para one\n\n#tag\n\npara two\n",
+        ),
+        (
+            "a heading of six #",
+            "para\n\n###### six\n\nnext\n",
+            "para\n###### six\nnext\n",
+        ),
+        (
+            "seven # make no heading",
+            "para\n\n####### seven\n\nnext\n",
+            "para\n\n####### seven\n\nnext\n",
+        ),
+        (
+            "a fence of tildes, with a blank line in it",
+            "- a\n\n~~~text\nx\n\ny\n~~~\n\nz\n",
+            "- a\n~~~text\nx\n\ny\n~~~\nz\n",
+        ),
+        (
+            "backticks in the info string open no fence",
+            "para\n\n``` a`b\n\nnext\n",
+            "para\n\n``` a`b\n\nnext\n",
+        ),
+        (
+            "a fence indented by three spaces, which could join a list item",
+            "para\n\n   ```\n   x\n   ```\n\nnext\n",
+            "para\n\n   ```\n   x\n   ```\n\nnext\n",
+        ),
+        (
+            "a fence indented by four, in a list item",
+            "- a\n\n    ```text\n    x\n\n    y\n    ```\n\n- b\n",
+            "- a\n\n    ```text\n    x\n\n    y\n    ```\n\n- b\n",
+        ),
+        (
+            "a heading as text in a fence",
+            "```text\nx\n\n# not a heading\n\ny\n```\n",
+            "```text\nx\n\n# not a heading\n\ny\n```\n",
+        ),
+    ] {
+        check_eq(markdown::tight(markdown).as_str(), want, name)?;
+    }
     Ok(())
 }

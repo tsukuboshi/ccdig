@@ -2,7 +2,6 @@
 source: src/testing.rs
 ---
 # Sessions
-
 - Sessions: 1
 
 | Started | Ended | Session | Project | Cwd | Branch | Prompts | Models | First prompt | Title |

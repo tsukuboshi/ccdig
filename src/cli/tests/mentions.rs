@@ -1006,7 +1006,7 @@ fn sessions_type_and_subagents_pick_what_grep_counts() -> TestResult {
     ]);
     check_eq(
         &md.out
-            .starts_with("# Sessions\n\n- Sessions: 1\n- Matches: 2 (call 1, result 1)\n"),
+            .starts_with("# Sessions\n- Sessions: 1\n- Matches: 2 (call 1, result 1)\n"),
         &true,
         &md.out,
     )?;
