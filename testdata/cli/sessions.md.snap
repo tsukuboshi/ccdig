@@ -3,9 +3,9 @@ source: src/testing.rs
 ---
 # Sessions
 - Sessions: 2
-- Started, Cwd, Branch, Prompts, and First prompt are of the prompts --since and --until keep
+- Started and Prompts are of the prompts --since and --until keep
 
-| Started | Ended | Session | Project | Cwd | Branch | Prompts | Models | First prompt | Title |
-| --- | --- | --- | --- | --- | --- | ---: | --- | --- | --- |
-| 2026-10-14T09:05:00+09:00 | 2026-10-14T09:05:00+09:00 | `bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb` | `-Users-alice-work-notes` | `/Users/alice/work/notes` | `feat/reader` | 1 |  | why does the reader stop at 64 KiB? | First title → Reader buffer size |
-| 2026-10-13T10:00:01+09:00 | 2026-10-13T10:30:00+09:00 | `aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa` | `-Users-alice-blog` | `/Users/alice/blog` | `main` | 2 |  | /weekly-report last week | Weekly report draft |
+| Started | Session | Project | Prompts | Title |
+| --- | --- | --- | ---: | --- |
+| 2026-10-14T09:05:00+09:00 | `bbbbbbbb` | `-Users-alice-work-notes` | 1 | First title → Reader buffer size |
+| 2026-10-13T10:00:01+09:00 | `aaaaaaaa` | `-Users-alice-blog` | 2 | Weekly report draft |

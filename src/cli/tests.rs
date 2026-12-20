@@ -8,6 +8,7 @@
 mod around;
 mod around_turns;
 mod branches;
+mod columns;
 mod commits;
 mod context;
 mod denials;

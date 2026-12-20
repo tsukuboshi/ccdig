@@ -405,8 +405,8 @@ pub fn sessions(
     if let Some((total, ref types)) = shown.matches {
         out.push_str(&words::match_count(lang, total, &words::by_type(types)));
     }
-    if !narrowed.is_empty() {
-        out.push_str(&words::narrowed(lang, narrowed));
+    if !narrowed.is_empty() && !shown.narrowed.is_empty() {
+        out.push_str(&words::narrowed(lang, &shown.narrowed, narrowed));
     }
     write_table(&mut out, &shown.table, zone, lang)?;
     Ok(tight(&out))

@@ -152,6 +152,8 @@ fn first_prompt_folds_each_paste_so_the_words_typed_after_it_show() -> TestResul
             "ffff",
             "--format",
             "md",
+            "--fields",
+            "first_prompt",
             "--lang",
             "ja",
         ])

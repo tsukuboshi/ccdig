@@ -222,8 +222,8 @@ the prompts. `--format` takes `jsonl` (default), `json`, `md`, or `html`.
 - `started_at`, `first_prompt`, `cwd`, `branch`, and `prompt_count` are of
   the selected prompts, so `--since`, `--until`, and `--branch` change
   them, and Markdown says above the table which of those flags were
-  given, as in
-  `- Started, Cwd, Branch, Prompts, and First prompt are of the prompts --branch keeps`.
+  given, naming the columns of those keys the table shows, as in
+  `- Started and Prompts are of the prompts --branch keeps`.
 - `first_prompt` is the first selected prompt, masked, on one line and
   cut to 200 characters, as the `text` of `first_match` is, so a session
   without a title can be told apart. A paste and its `<pasted_content>`
@@ -269,11 +269,19 @@ the prompts. `--format` takes `jsonl` (default), `json`, `md`, or `html`.
   sub-agents. Markdown and HTML show them as a column only when
   `--fields` names `commits`, as in
   `sessions --fields session,session_titles,commits --format md`.
-- Markdown and HTML show `started_at`, `ended_at`, `session`,
-  `project`, `cwd`, `branch`, `prompt_count`, `models`,
-  `first_prompt`, and `session_titles` as a table in this order, with
-  `match_counts` and `first_match` after `prompt_count` when there are
-  matches. `--fields` leaves out the columns of the keys it leaves out.
+- The table of sessions in Markdown and HTML shows `started_at`,
+  `session`, `project`, `prompt_count`, and `session_titles` by default,
+  in this order, with `match_counts` and `first_match` after
+  `prompt_count` when there are matches. Its Session column is the first
+  8 characters of the ID, as the headings of the records write it, or
+  more where another ID in the table starts the same, up to the first
+  character they differ in, and its Project column is `project_name`,
+  which `--fields` names or leaves out as `project` or `project_name`;
+  JSON and JSON Lines have both whole. `ended_at`, `cwd`, `branch`, `models`, and `first_prompt` are
+  columns only when `--fields` names them, in the order of the keys of a
+  record, as in
+  `ccdig sessions --fields started_at,ended_at,session,project,cwd,branch,prompt_count,session_titles --format md`.
+  `--fields` leaves out the columns of the keys it leaves out.
   The Title column shows the first title and the last, as
   `Plan the move → Move the blog`, or one when they are the same, whether
   `--fields` names `session_titles` or not, as `--fields` picks the
@@ -979,7 +987,7 @@ results, as in
 so an empty list reads
 `- Records: 0`. `sessions` and `stats` start with how many sessions or
 groups they list, and a search of `sessions` with how many matches, by
-type. The sessions table has a `Session` and a `Cwd` column, which
+type. The sessions table has a `Session` and a `Project` column, which
 `records --session` and `--project` take. Markdown, the digest included,
 puts no blank line next to a heading or a code fence, which need none,
 and keeps those between paragraphs, before a table, and before `---`.

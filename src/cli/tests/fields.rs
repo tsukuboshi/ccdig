@@ -263,7 +263,7 @@ fn fields_picks_what_markdown_shows_by_the_same_keys() -> TestResult {
     check_eq(
         &sessions
             .out
-            .contains("\n| Session | Title |\n| --- | --- |\n| `aaaaaaaa-"),
+            .contains("\n| Session | Title |\n| --- | --- |\n| `aaaaaaaa` |"),
         &true,
         &sessions.out,
     )?;

@@ -84,7 +84,7 @@ fn sessions_say_which_flags_the_keys_of_the_prompts_selected_count_from() -> Tes
             "started_at, first_prompt, cwd, and branch are those of the first prompt selected, and prompt_count counts the prompts selected, so --since, --until, and --branch change them",
         ],
     )?;
-    let lead = "- Started, Cwd, Branch, Prompts, and First prompt are of the prompts ";
+    let lead = "- Started and Prompts are of the prompts ";
     // (flags, what follows the lead, or none for no line)
     for (flags, want) in [
         (&[][..], None),

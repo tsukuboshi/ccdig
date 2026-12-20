@@ -489,6 +489,10 @@ pub enum Command {
                       agent, keep it small with --fields and --limit, or read a table, as in\n\
                       \x20 ccdig sessions --fields session,started_at,session_titles --limit 20\n\
                       \x20 ccdig sessions --started-since 2026-11-16 --format md\n\
+                      Markdown and HTML show Started, Session (the start of its ID), Project (project_name),\n\
+                      Prompts, and Title, with Matches and First match after a search; name the others,\n\
+                      as Ended, Cwd, and Branch, in --fields to add them, as in\n\
+                      \x20 ccdig sessions --fields started_at,ended_at,session,project,cwd,branch,prompt_count,session_titles --format md\n\
                       In Markdown and HTML, a table shows only the columns of the keys --fields names, as in\n\
                       \x20 ccdig sessions --igrep deploy --fields session,match_counts,first_match,session_titles --format md\n\
                       Keys for --fields: agent, session, session_title, session_titles, project, project_name, cwd, branch,\n\

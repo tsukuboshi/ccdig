@@ -36,6 +36,13 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- The table of `sessions` in Markdown and HTML shows Started, Session,
+  Project, Prompts, and Title, with Matches and First match after a
+  search. Session is the first 8 characters of the ID, more where
+  another ID in the table starts the same, and Project is
+  `project_name`; Ended, Cwd, Branch, Models, and First prompt are
+  columns when `--fields` names them. The line above the table of
+  Markdown names only the columns of the prompts selected it shows.
 - Markdown writes each time, in the headings of the records and the cells
   of the tables, as RFC 3339 with whole seconds and the offset of `--tz`,
   such as `2026-10-13T10:25:01+09:00`, which `--since` takes as written,

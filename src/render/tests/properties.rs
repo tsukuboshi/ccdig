@@ -13,7 +13,7 @@ use pulldown_cmark::{Event, Options, Parser, Tag as PTag, TagEnd};
 use serde_json::{Value, json};
 
 use super::{
-    AGENT_FILE, BLOG_FILE, at, bare_prompt, blog_head, call_at, found, outcome, reply_at,
+    AGENT_FILE, BLOG_FILE, at, bare_prompt, blog_head, call_at, fields, found, outcome, reply_at,
     result_at, sample_session, source, tokyo,
 };
 use crate::record::{
@@ -474,6 +474,7 @@ fn every_session_row_has_ten_cells_or_twelve_with_matches() -> TestResult {
                     sample_session().map(|session| Session {
                         titles: vec![row.0.clone()],
                         project: row.1.clone(),
+                        project_name: row.1.clone(),
                         id: row.3.clone(),
                         cwd: row.4.clone(),
                         first_prompt: row.5.clone(),
@@ -495,7 +496,24 @@ fn every_session_row_has_ten_cells_or_twelve_with_matches() -> TestResult {
                 &sessions,
                 &tokyo()?,
                 (matches, &[]),
-                &Fields::default(),
+                // Every column, so each hostile text lands in a cell.
+                &fields(
+                    &[
+                        "started_at",
+                        "ended_at",
+                        "session",
+                        "project",
+                        "cwd",
+                        "branch",
+                        "prompt_count",
+                        "match_counts",
+                        "first_match",
+                        "models",
+                        "first_prompt",
+                        "session_titles",
+                    ],
+                    &[],
+                ),
                 Lang::En,
             )?;
             let table: Vec<&str> = out.lines().filter(|line| line.starts_with('|')).collect();

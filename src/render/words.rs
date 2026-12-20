@@ -18,19 +18,19 @@ use crate::text::{Lang, escape_inline, one_line};
 /// The columns of the `sessions` table, in the order they are shown.
 pub const SESSION_COLUMNS: [Column; 15] = [
     Column::text("started_at", "Started", "開始"),
-    Column::text("ended_at", "Ended", "終了"),
+    Column::named("ended_at", "Ended", "終了"),
     Column::text("session", "Session", "セッション"),
     Column::text("project", "Project", "プロジェクト"),
-    Column::text("cwd", "Cwd", "作業ディレクトリ"),
-    Column::text("branch", "Branch", "ブランチ"),
+    Column::named("cwd", "Cwd", "作業ディレクトリ"),
+    Column::named("branch", "Branch", "ブランチ"),
     Column::named("branches", "Branches", "ブランチ一覧"),
     Column::number("prompt_count", "Prompts", "プロンプト数"),
     Column::number("match_counts", "Matches", "一致数"),
     Column::text("first_match", "First match", "最初の一致"),
     Column::named("read_match_command", "Read match", "続きを読むコマンド"),
-    Column::text("models", "Models", "モデル"),
+    Column::named("models", "Models", "モデル"),
     Column::named("commits", "Commits", "コミット"),
-    Column::text("first_prompt", "First prompt", "最初のプロンプト"),
+    Column::named("first_prompt", "First prompt", "最初のプロンプト"),
     Column::text("session_titles", "Title", "タイトル"),
 ];
 
@@ -224,16 +224,22 @@ pub fn sessions_counted(lang: Lang, sessions: usize) -> String {
 }
 
 /// The line above the table of `sessions` that says the columns of the
-/// prompts selected are of the prompts `flags`, which narrowed them, keep.
-pub fn narrowed(lang: Lang, flags: &[&str]) -> String {
-    let given = listed(flags);
+/// prompts selected, by their `headings`, are of the prompts `flags`,
+/// which narrowed them, keep.
+pub fn narrowed(lang: Lang, headings: &[&str], flags: &[&str]) -> String {
     let keep = if flags.len() == 1 { "keeps" } else { "keep" };
     match lang {
-        Lang::En => format!(
-            "- Started, Cwd, Branch, Prompts, and First prompt are of the prompts {given} {keep}\n"
-        ),
+        Lang::En => {
+            let are = if headings.len() == 1 { "is" } else { "are" };
+            format!(
+                "- {} {are} of the prompts {} {keep}\n",
+                listed(headings),
+                listed(flags)
+            )
+        }
         Lang::Ja => format!(
-            "- 開始・作業ディレクトリ・ブランチ・プロンプト数・最初のプロンプトは {} で残した依頼文のものです\n",
+            "- {}は {} で残した依頼文のものです\n",
+            headings.join("・"),
             flags.join("・")
         ),
     }

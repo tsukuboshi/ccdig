@@ -203,8 +203,9 @@ Claude Code は多くの思考ブロックで署名だけを残し、本文を�
   質問への回答、プランへの応答、`!` で打ったシェルコマンドも同じです。
 - `started_at`・`first_prompt`・`cwd`・`branch`・`prompt_count` は選ばれた依頼文の
   ものなので、`--since`・`--until`・`--branch` で変わります。Markdown は、
-  これらのうち指定したフラグを表の上に 1 行で示します。英語では
-  `- Started, Cwd, Branch, Prompts, and First prompt are of the prompts --branch keeps`
+  これらのうち指定したフラグを、表に出ているこれらの列の名前とともに、表の上に
+  1 行で示します。英語では
+  `- Started and Prompts are of the prompts --branch keeps`
   のように書きます。
 - `first_prompt` は、選ばれた最初の依頼文です。`first_match` の `text` と
   同じく、マスク後、1 行にまとめて 200 文字で切ります。タイトルの無い
@@ -247,10 +248,17 @@ Claude Code は多くの思考ブロックで署名だけを残し、本文を�
   問いません。`--subagents` を付けると、サブエージェントのコミットも加えます。
   Markdown と HTML は、`--fields` で `commits` を名指ししたときだけ列にします
   （例: `sessions --fields session,session_titles,commits --format md`）。
-- Markdown と HTML は、`started_at`・`ended_at`・`session`・
-  `project`・`cwd`・`branch`・`prompt_count`・`models`・
-  `first_prompt`・`session_titles` をこの順に表にします。一致があれば
-  `match_counts` と `first_match` を `prompt_count` の後に加えます。
+- Markdown と HTML のセッションの表は、既定で `started_at`・
+  `session`・`project`・`prompt_count`・`session_titles` をこの順に
+  出します。一致があれば `match_counts` と `first_match` を
+  `prompt_count` の後に加えます。Session 列はレコードの見出しと同じく ID の
+  先頭 8 文字で、表の中に先頭が同じ ID があれば、違う文字まで伸ばします。
+  Project 列は `project_name` で、`--fields` では `project` でも
+  `project_name` でも名指し・除外できます。JSON と JSON Lines には
+  どちらも全体が入ります。`ended_at`・`cwd`・`branch`・`models`・
+  `first_prompt` は、`--fields` で名指ししたときだけ、レコードのキーの順に列に
+  します（例:
+  `ccdig sessions --fields started_at,ended_at,session,project,cwd,branch,prompt_count,session_titles --format md`）。
   `--fields` で除いたキーの列は出しません。
   Title 列は `Plan the move → Move the blog` のように最初と最後のタイトルを
   出し、同じなら 1 つだけ出します。`--fields` で `session_titles` を指定しても
@@ -928,7 +936,7 @@ Markdown と HTML の見出しは、最初の 4 つが `Prompt`、`answer` が `
 `- Records: 0` です。`sessions` と `stats` は、出すセッションかグループの
 件数を最初に示し、`sessions` の検索では一致の件数も種類別に示します。
 セッションの表には、`records --session` と `--project` に渡せる
-`Session` 列と `Cwd` 列があります。Markdown は、ダイジェストも含めて、見出しとコードフェンスの
+`Session` 列と `Project` 列があります。Markdown は、ダイジェストも含めて、見出しとコードフェンスの
 前後には要らない空行を入れず、段落の間、表の前、`---` の前の空行は残します。
 
 `records --format md` は、履歴ファイルごとのレコードを 1 つの見出しの下にまとめ、

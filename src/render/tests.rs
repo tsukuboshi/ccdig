@@ -318,17 +318,34 @@ fn sessions_as_a_markdown_table() -> TestResult {
 }
 
 #[test]
-fn the_sessions_table_shows_when_each_ended_its_branch_models_and_first_prompt() -> TestResult {
+fn the_sessions_table_shows_when_each_ended_its_branch_models_and_first_prompt_when_named()
+-> TestResult {
     let table = markdown::sessions(
         &[sample_session()?],
         &tokyo()?,
         (false, &[]),
-        &Fields::default(),
+        &fields(
+            &[
+                "started_at",
+                "ended_at",
+                "session",
+                "project",
+                "cwd",
+                "branch",
+                "prompt_count",
+                "match_counts",
+                "first_match",
+                "models",
+                "first_prompt",
+                "session_titles",
+            ],
+            &[],
+        ),
         Lang::En,
     )?;
     let header = "| Started | Ended | Session | Project | Cwd | Branch | Prompts | Models | First prompt | Title |";
     check_eq(&table.contains(header), &true, &table)?;
-    let row = "| 2026-10-13T10:23:45+09:00 | 2026-10-13T10:30:00+09:00 | `11111111-1111-4111-8111-111111111111` | `-Users-alice-blog` | `/Users/alice/blog` | `main` | 2 | `claude-fable-5-2`, `claude-haiku-5-5` | Draft the weekly report from these notes | Weekly report \\| draft |";
+    let row = "| 2026-10-13T10:23:45+09:00 | 2026-10-13T10:30:00+09:00 | `11111111` | `blog` | `/Users/alice/blog` | `main` | 2 | `claude-fable-5-2`, `claude-haiku-5-5` | Draft the weekly report from these notes | Weekly report \\| draft |";
     check_eq(&table.contains(row), &true, &table)?;
     let mut bare = sample_session()?;
     bare.models.clear();
@@ -338,7 +355,19 @@ fn the_sessions_table_shows_when_each_ended_its_branch_models_and_first_prompt()
         &[bare],
         &tokyo()?,
         (false, &[]),
-        &fields(&[], &["first_prompt", "ended_at"]),
+        &fields(
+            &[
+                "started_at",
+                "session",
+                "project",
+                "cwd",
+                "branch",
+                "prompt_count",
+                "models",
+                "session_titles",
+            ],
+            &[],
+        ),
         Lang::En,
     )?;
     check_eq(
@@ -348,7 +377,7 @@ fn the_sessions_table_shows_when_each_ended_its_branch_models_and_first_prompt()
         &format!("--fields leaves the columns out: {narrow}"),
     )?;
     check_eq(
-        &narrow.contains("| `-Users-alice-blog` |  |  | 2 |  | Weekly report"),
+        &narrow.contains("| `blog` |  |  | 2 |  | Weekly report"),
         &true,
         &format!("no cwd, branch, or models leaves the cells empty: {narrow}"),
     )?;
