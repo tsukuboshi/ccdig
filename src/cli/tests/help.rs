@@ -75,6 +75,17 @@ fn records_help_says_what_around_records_lists_and_shows_a_plan_with_the_next_pr
 }
 
 #[test]
+fn sessions_say_prompt_count_is_not_the_number_of_turns() -> TestResult {
+    check_help(
+        &History::new("root")?,
+        &["sessions"],
+        &[
+            "prompt_count also counts plans approved or turned down, answers to questions, and comments on tool calls turned down, which stay in the turn they answer, so it can be more than the turns records numbers in its headings",
+        ],
+    )
+}
+
+#[test]
 fn sessions_say_which_flags_the_keys_of_the_prompts_selected_count_from() -> TestResult {
     let history = History::new("root")?;
     check_help(
@@ -251,5 +262,48 @@ fn records_help_shows_how_to_take_out_the_writes_and_edits_of_a_file() -> TestRe
         &vec!["Write".to_owned(), "Edit".to_owned()],
         &ran.out,
     )?;
+    Ok(())
+}
+
+#[test]
+fn the_help_shows_how_to_read_where_a_session_is_and_how_to_resume_it() -> TestResult {
+    let history = History::new("root")?;
+    let example =
+        "ccdig sessions --session <id> --format json --fields session,cwd,file,resume_command";
+    let top = history.run(&["--help"]).out;
+    for part in [
+        "# Where a session is: its full ID, the directory it started in, its transcript, and the command that resumes it",
+        example,
+    ] {
+        check_eq(
+            &as_words(&top).contains(part),
+            &true,
+            &format!("{part}\n{top}"),
+        )?;
+    }
+    check_help(
+        &history,
+        &["sessions"],
+        &[
+            "The Session column of md and html is the first 8 characters of its ID; read the full ID, with the directory it started in, its transcript, and the command that resumes it, from json, as in",
+            example,
+        ],
+    )
+}
+
+#[test]
+fn the_top_help_shows_how_to_search_for_several_words_at_once() -> TestResult {
+    let history = History::new("root")?;
+    let top = history.run(&["--help"]).out;
+    for part in [
+        "# Find the sessions that mention any of several words; --igrep given once per word finds the same",
+        "ccdig sessions --session '!current' --igrep 'old-name|new-name' --sort prompt-matches --format md",
+    ] {
+        check_eq(
+            &as_words(&top).contains(part),
+            &true,
+            &format!("{part}\n{top}"),
+        )?;
+    }
     Ok(())
 }

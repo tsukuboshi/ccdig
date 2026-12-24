@@ -19,8 +19,10 @@ use crate::render::html::{self, Masking};
 use crate::render::json::{self, Fields, Run, document, lines, version};
 use crate::render::lines::lines as render_lines;
 use crate::render::markdown;
+use crate::render::{Omitted, chars_shown};
 use crate::stats::{Grouping, columns, tally};
 use crate::when::Stamp;
+use jiff::tz::TimeZone;
 use regex::Regex;
 
 /// The version of this build.
@@ -270,12 +272,7 @@ fn records(
             plans_cut = plans_cut.saturating_add(1);
         }
     }
-    let omitted = max_chars.map_or(0, |max| {
-        let fit = fitting(&corpus.records, max, fields.keeps("result"));
-        let rest = corpus.records.len().saturating_sub(fit);
-        corpus.records.truncate(fit);
-        rest
-    });
+    let omitted = left_out_by(max_chars, &mut corpus.records, fields, &shared.zone);
     let out = if format == Format::Lines {
         render_lines(&corpus.records, columns)?
     } else {
@@ -293,11 +290,11 @@ fn records(
                         fields,
                         shared.lang,
                         &masking(shared, masked),
-                        omitted,
+                        &omitted,
                     )
                 },
                 markdown: |records: &[_]| {
-                    markdown::records(records, &shared.zone, fields, shared.lang, omitted)
+                    markdown::records(records, &shared.zone, fields, shared.lang, &omitted)
                 },
             },
         )?
@@ -311,16 +308,8 @@ fn records(
     )?;
     done.notes
         .extend(limit_left_out(shared.limit, left_out.records, "record"));
-    if let Some(max) = max_chars.filter(|_| omitted > 0) {
-        let next = if omitted == 1 {
-            "record".to_owned()
-        } else {
-            format!("{omitted} records")
-        };
-        done.notes.push(format!(
-            "ccdig: --max-chars {max} left out the next {next}; raise it, or narrow the records with --turn or --limit"
-        ));
-    }
+    done.notes
+        .extend(max_chars.and_then(|max| max_chars_left_out(max, &omitted)));
     done.notes.extend(current_found(
         shared,
         !shared.query.grep.include.is_empty(),
@@ -354,16 +343,74 @@ fn records(
     Ok(done)
 }
 
+/// Leaves out of `records` those after `max_chars` characters, counted as
+/// `fitting` counts them with `fields`, saying how many and the time in
+/// `zone` that `--since` reads on from; none when `max_chars` is `None`.
+fn left_out_by(
+    max_chars: Option<usize>,
+    records: &mut Vec<Turn>,
+    fields: &Fields,
+    zone: &TimeZone,
+) -> Omitted {
+    let Some(max) = max_chars else {
+        return Omitted::default();
+    };
+    let fit = fitting(records, max, fields);
+    let since = reads_on_from(records, fit, fields).map(|stamp| stamp.shown_in(zone).rfc3339());
+    let count = records.len().saturating_sub(fit);
+    records.truncate(fit);
+    Omitted { count, since }
+}
+
+/// The note that `--max-chars`, given as `max`, left out the records
+/// `omitted` counts, with the `--since` that reads on when it has one;
+/// `None` when it left out none.
+fn max_chars_left_out(max: usize, omitted: &Omitted) -> Option<String> {
+    let next = match omitted.count {
+        0 => return None,
+        1 => "record".to_owned(),
+        count => format!("{count} records"),
+    };
+    let read_on = omitted
+        .since
+        .as_ref()
+        .map_or_else(String::new, |at| format!("read on with --since {at}, "));
+    Some(format!(
+        "ccdig: --max-chars {max} left out the next {next}; {read_on}raise it, or narrow the records with --turn or --limit"
+    ))
+}
+
+/// The time of the first of `records` that `--max-chars` leaves out when
+/// `fit` of them fit, which `--since` reads on from: `None` when none is
+/// left out; when `fields` leaves the time out, as the output does not
+/// show it; when the records are not in time order, as those of several
+/// sessions, or of a session and its sub-agents, list file by file; and
+/// when the first record listed was written at the same instant, as the
+/// same output would come again.
+fn reads_on_from(records: &[Turn], fit: usize, fields: &Fields) -> Option<Stamp> {
+    let left_out = records.get(fit)?.head().timestamp;
+    let first = records.first()?.head().timestamp;
+    let in_time = records
+        .iter()
+        .zip(records.iter().skip(1))
+        .all(|(earlier, later)| {
+            earlier.head().timestamp.instant() <= later.head().timestamp.instant()
+        });
+    (fields.keeps("timestamp") && in_time && first.instant() < left_out.instant())
+        .then_some(left_out)
+}
+
 /// How many of `records`, from the first, have at most `max` characters of
-/// text between them, counting the result a call carries when `results`;
+/// the text they show as `fields` keeps their parts, counted as
+/// `chars_shown` counts them;
 /// none when those are context alone, as `--around-records` or
 /// `--around-turns` puts ahead of a match that does not fit.
-fn fitting(records: &[Turn], max: usize, results: bool) -> usize {
+fn fitting(records: &[Turn], max: usize, fields: &Fields) -> usize {
     let mut total = 0_usize;
     let fit = records
         .iter()
         .take_while(|turn| {
-            total = total.saturating_add(turn.chars_shown(results));
+            total = total.saturating_add(chars_shown(turn, fields));
             total <= max
         })
         .count();

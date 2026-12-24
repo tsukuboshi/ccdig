@@ -21,6 +21,7 @@ use crate::record::{
     ToolResult, Turn,
 };
 use crate::redact::Counts;
+use crate::render::Omitted;
 use crate::render::digest::{Limits, digest};
 use crate::render::html::{self, Masking};
 use crate::render::json::{Fields, Run, document, lines};
@@ -232,7 +233,13 @@ fn outside_fences(markdown: &str) -> Vec<&str> {
 /// The Markdown `records` writes of `turns`, with the times in Tokyo, and
 /// its headings outside fenced code blocks.
 fn record_headings(turns: &[Turn]) -> Result<(String, Vec<String>), Box<dyn Error>> {
-    let out = markdown::records(turns, &tokyo()?, &Fields::default(), Lang::En, 0)?;
+    let out = markdown::records(
+        turns,
+        &tokyo()?,
+        &Fields::default(),
+        Lang::En,
+        &Omitted::default(),
+    )?;
     let headings = outside_fences(&out)
         .into_iter()
         .filter(|line| line.trim_start().starts_with('#'))
@@ -558,7 +565,8 @@ fn japanese_markdown_and_digest_are_built_as_the_english_ones_are() -> TestResul
         let all = prompts(&groups)?;
         let turns: Vec<Turn> = all.iter().cloned().map(Turn::Prompt).collect();
         let zone = tokyo()?;
-        let records = |lang| markdown::records(&turns, &zone, &Fields::default(), lang, 0);
+        let records =
+            |lang| markdown::records(&turns, &zone, &Fields::default(), lang, &Omitted::default());
         check_eq(
             &skeleton(&records(Lang::Ja)?),
             &skeleton(&records(Lang::En)?),
@@ -759,7 +767,14 @@ fn the_page_has_only_the_elements_and_attributes_it_writes_and_no_id_twice() -> 
     for_all(&vec(hostile_markdown(), 14..=14), |texts| {
         let turns = hostile_turns(&texts)?;
         let masking = Masking::On(vec![(texts.first().cloned().unwrap_or_default(), 1)]);
-        let page = html::records(&turns, &tokyo()?, &Fields::default(), Lang::En, &masking, 0)?;
+        let page = html::records(
+            &turns,
+            &tokyo()?,
+            &Fields::default(),
+            Lang::En,
+            &masking,
+            &Omitted::default(),
+        )?;
         // Nothing that drives a terminal or reorders the text, not even
         // what a character reference in the Markdown stands for.
         check_eq(&clean_text(&page), &page, "a control character")?;

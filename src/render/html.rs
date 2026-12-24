@@ -11,6 +11,7 @@ use std::collections::{HashMap, HashSet};
 
 use jiff::tz::TimeZone;
 
+use super::Omitted;
 use super::json::Fields;
 use super::table::{self, Cell, Table};
 use super::view::{
@@ -276,7 +277,7 @@ impl Writer<'_> {
         page.text(words::label(self.lang, item.label));
         if item.is_final {
             page.tag(" <span class=\"note\">");
-            page.text(words::final_reply(self.lang));
+            page.text(words::final_reply(self.lang, item.to_notification));
             page.tag("</span>");
         }
         if !item.matched {
@@ -449,7 +450,7 @@ pub fn records(
     fields: &Fields,
     lang: Lang,
     masking: &Masking,
-    omitted: usize,
+    omitted: &Omitted,
 ) -> Result<String, Failure> {
     let view = view::records(records, fields)?;
     let mut page = Page::new();
@@ -478,9 +479,13 @@ pub fn records(
             writer.section(&mut page, at)?;
         }
     }
-    if omitted > 0 {
+    if omitted.count > 0 {
         page.tag("<p class=\"note\">");
-        page.text(&words::records_omitted(lang, omitted));
+        page.text(&words::records_omitted(
+            lang,
+            omitted.count,
+            omitted.since.as_deref(),
+        ));
         page.tag("</p>\n");
     }
     page.tag("</body>\n</html>\n");

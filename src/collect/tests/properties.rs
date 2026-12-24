@@ -14,6 +14,7 @@ use crate::collect::mask::Mask;
 use crate::collect::{Around, Corpus, Reading, collect};
 use crate::filter::{Query, patterns};
 use crate::record::{MatchCounts, Record as _, Session, Turn};
+use crate::render::Omitted;
 use crate::render::html::{self, Masking};
 use crate::render::json::Fields;
 use crate::testing::{TestResult, check_eq, for_all_cases, hostile_text};
@@ -102,7 +103,7 @@ fn printed(found: &Corpus<Turn>, mask: &Mask) -> Result<String, Box<dyn Error>> 
         &Fields::default(),
         Lang::En,
         &Masking::On(Vec::new()),
-        0,
+        &Omitted::default(),
     )?;
     Ok(format!(
         "{}\n{}\n{page}",
