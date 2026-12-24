@@ -104,6 +104,11 @@ Claude Code の中から実行すれば、Claude 自身にほかのセッショ�
 ccdig sessions --session '!current' --igrep deploy --sort prompt-matches \
   --fields '!usage' --limit 10
 
+# 見つけたセッションの場所を出す: フルの ID、開始したディレクトリ、
+# transcript のパス、再開するコマンド
+# （Markdown の Session 列は ID の先頭 8 文字）
+ccdig sessions --session b799 --format json --fields session,cwd,file,resume_command
+
 # "deploy" に触れたセッションを、細い表で出す
 # --fields: 選んだ列だけにし、どのセッションでも同じになる列を省く
 ccdig sessions --igrep deploy --fields session,match_counts,first_match,session_titles \

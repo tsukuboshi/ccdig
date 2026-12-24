@@ -108,6 +108,11 @@ later which request a change came from.
 ccdig sessions --session '!current' --igrep deploy --sort prompt-matches \
   --fields '!usage' --limit 10
 
+# Where a session found is: its full ID, the directory it started in, its
+# transcript, and the command that resumes it
+# (the Session column of Markdown shows the first 8 characters of the ID)
+ccdig sessions --session b799 --format json --fields session,cwd,file,resume_command
+
 # The sessions that mention "deploy", as a narrow table
 # --fields: only the columns named, without those each session repeats
 ccdig sessions --igrep deploy --fields session,match_counts,first_match,session_titles \

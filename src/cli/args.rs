@@ -42,14 +42,14 @@ const KIND_FLAGS: [&str; 2] = ["--kind", "--kinds"];
     after_help = "Recipes:\n\
                   \x20 # Read only what the user wrote, short; --superseded false keeps the last of a prompt sent again\n\
                   \x20 ccdig records --type prompt --kind text --superseded false --message-chars 300\n\
-                  \x20 # Read how a session went: its prompts and the last reply of each turn\n\
-                  \x20 ccdig records --session <id> --type prompt,reply --final true --format md\n\
+                  \x20 # Read how a session went, or pick one up: what was asked and what each turn came to\n\
+                  \x20 ccdig records --session <id> --type prompt,reply --final true --superseded false --format md\n\
                   \x20 # Read some turns only\n\
                   \x20 ccdig records --session <id> --turn 76,95 --type reply --final true\n\
                   \x20 # Read on where a cut left off\n\
                   \x20 ccdig records --session <id> --turn 76 --type reply --message-chars 301-1500\n\
-                  \x20 # Pick up another session: what was asked and what each turn came to\n\
-                  \x20 ccdig records --session <id> --type prompt,reply --final true --superseded false --format md\n\
+                  \x20 # Where a session is: its full ID, the directory it started in, its transcript, and the command that resumes it\n\
+                  \x20 ccdig sessions --session <id> --format json --fields session,cwd,file,resume_command\n\
                   \x20 # Find a word, with the lines around each match\n\
                   \x20 ccdig records --igrep <word> --around-lines 2 --format md\n\
                   \x20 # Find the commands run before, in past sessions\n\
@@ -498,6 +498,10 @@ pub enum Command {
                       Prompts, and Title, with Matches and First match after a search; name the others,\n\
                       as Ended, Cwd, and Branch, in --fields to add them, as in\n\
                       \x20 ccdig sessions --fields started_at,ended_at,session,project,cwd,branch,prompt_count,session_titles --format md\n\
+                      The Session column of md and html is the first 8 characters of its ID; read the full ID,\n\
+                      with the directory it started in, its transcript, and the command that resumes it, from\n\
+                      json, as in\n\
+                      \x20 ccdig sessions --session <id> --format json --fields session,cwd,file,resume_command\n\
                       In Markdown and HTML, a table shows only the columns of the keys --fields names, as in\n\
                       \x20 ccdig sessions --igrep deploy --fields session,match_counts,first_match,session_titles --format md\n\
                       Keys for --fields: agent, session, session_title, session_titles, project, project_name, cwd, branch,\n\

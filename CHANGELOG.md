@@ -30,6 +30,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   `(最終、通知への回答)`, after the last reply to a task notification,
   whose `reply_to` is `notification`, so it stands apart from the reply
   the turn came to, which keeps `(final)`.
+- The top-level help and `sessions --help` show how to read where a
+  session is, `ccdig sessions --session <id> --format json --fields
+  session,cwd,file,resume_command`, and `sessions --help` says that the
+  Session column of Markdown and HTML is the first 8 characters of the ID.
 
 ## [0.1.4] - 2026-12-20
 

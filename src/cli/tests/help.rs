@@ -253,3 +253,29 @@ fn records_help_shows_how_to_take_out_the_writes_and_edits_of_a_file() -> TestRe
     )?;
     Ok(())
 }
+
+#[test]
+fn the_help_shows_how_to_read_where_a_session_is_and_how_to_resume_it() -> TestResult {
+    let history = History::new("root")?;
+    let example =
+        "ccdig sessions --session <id> --format json --fields session,cwd,file,resume_command";
+    let top = history.run(&["--help"]).out;
+    for part in [
+        "# Where a session is: its full ID, the directory it started in, its transcript, and the command that resumes it",
+        example,
+    ] {
+        check_eq(
+            &as_words(&top).contains(part),
+            &true,
+            &format!("{part}\n{top}"),
+        )?;
+    }
+    check_help(
+        &history,
+        &["sessions"],
+        &[
+            "The Session column of md and html is the first 8 characters of its ID; read the full ID, with the directory it started in, its transcript, and the command that resumes it, from json, as in",
+            example,
+        ],
+    )
+}
