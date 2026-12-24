@@ -52,6 +52,8 @@ const KIND_FLAGS: [&str; 2] = ["--kind", "--kinds"];
                   \x20 ccdig sessions --session <id> --format json --fields session,cwd,file,resume_command\n\
                   \x20 # Find a word, with the lines around each match\n\
                   \x20 ccdig records --igrep <word> --around-lines 2 --format md\n\
+                  \x20 # Find the sessions that mention any of several words; --igrep given once per word finds the same\n\
+                  \x20 ccdig sessions --session '!current' --igrep 'old-name|new-name' --sort prompt-matches --format md\n\
                   \x20 # Find the commands run before, in past sessions\n\
                   \x20 ccdig records --session '!current' --type call --tool Bash --igrep <word>\n\
                   \n\

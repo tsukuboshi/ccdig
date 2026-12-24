@@ -279,3 +279,20 @@ fn the_help_shows_how_to_read_where_a_session_is_and_how_to_resume_it() -> TestR
         ],
     )
 }
+
+#[test]
+fn the_top_help_shows_how_to_search_for_several_words_at_once() -> TestResult {
+    let history = History::new("root")?;
+    let top = history.run(&["--help"]).out;
+    for part in [
+        "# Find the sessions that mention any of several words; --igrep given once per word finds the same",
+        "ccdig sessions --session '!current' --igrep 'old-name|new-name' --sort prompt-matches --format md",
+    ] {
+        check_eq(
+            &as_words(&top).contains(part),
+            &true,
+            &format!("{part}\n{top}"),
+        )?;
+    }
+    Ok(())
+}

@@ -34,6 +34,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   session is, `ccdig sessions --session <id> --format json --fields
   session,cwd,file,resume_command`, and `sessions --help` says that the
   Session column of Markdown and HTML is the first 8 characters of the ID.
+- The top-level help shows how to search for several words at once,
+  `--igrep 'old-name|new-name'`, which finds the same sessions as
+  `--igrep` given once per word.
 
 ## [0.1.4] - 2026-12-20
 

@@ -123,6 +123,11 @@ ccdig sessions --igrep deploy --fields session,match_counts,first_match,session_
 # ~/work/blog and ~/src/blog
 ccdig sessions --project blog --format md
 
+# The sessions that mention a name or the one it replaced, in one search
+# (--igrep old-name --igrep new-name finds the same sessions)
+ccdig sessions --session '!current' --igrep 'old-name|new-name' --sort prompt-matches \
+  --format md
+
 # The sessions that mention both "deploy" and "rollback"
 # --grep-mode all: every pattern matches, each in any record
 ccdig sessions --igrep deploy --igrep rollback --grep-mode all --format md

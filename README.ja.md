@@ -119,6 +119,11 @@ ccdig sessions --igrep deploy --fields session,match_counts,first_match,session_
 # ディレクトリ名の一部で選ぶ
 ccdig sessions --project blog --format md
 
+# 名前と、それが置き換えた前の名前のどちらかに触れたセッションを 1 回で探す
+# （--igrep old-name --igrep new-name でも同じセッションが出る）
+ccdig sessions --session '!current' --igrep 'old-name|new-name' --sort prompt-matches \
+  --format md
+
 # "deploy" と "rollback" の両方に触れたセッションを出す
 # --grep-mode all: どのパターンにも、どこかのレコードで一致したものに絞る
 ccdig sessions --igrep deploy --igrep rollback --grep-mode all --format md
