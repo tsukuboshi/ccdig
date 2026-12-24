@@ -26,6 +26,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   from it, as in `read on with --since 2026-10-15T09:01:00.25+09:00`.
   They name none when `--fields` leaves out `timestamp`, or when the
   first record listed was written at that same instant.
+- Markdown and HTML write `(final, to notification)`, or with `--lang ja`
+  `(最終、通知への回答)`, after the last reply to a task notification,
+  whose `reply_to` is `notification`, so it stands apart from the reply
+  the turn came to, which keeps `(final)`.
 
 ## [0.1.4] - 2026-12-20
 

@@ -584,11 +584,14 @@ pub const fn context(lang: Lang) -> &'static str {
     }
 }
 
-/// What follows the label of a reply that is the last of its turn.
-pub const fn final_reply(lang: Lang) -> &'static str {
-    match lang {
-        Lang::En => "(final)",
-        Lang::Ja => "(最終)",
+/// What follows the label of a reply that is the last of its turn, or
+/// with `to_notification`, of the response to a notification.
+pub const fn final_reply(lang: Lang, to_notification: bool) -> &'static str {
+    match (lang, to_notification) {
+        (Lang::En, false) => "(final)",
+        (Lang::En, true) => "(final, to notification)",
+        (Lang::Ja, false) => "(最終)",
+        (Lang::Ja, true) => "(最終、通知への回答)",
     }
 }
 

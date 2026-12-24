@@ -259,7 +259,7 @@ fn item_heading(item: &view::Item<'_>, zone: &TimeZone, lang: Lang) -> Result<St
     parts.push(words::label(lang, item.label).to_owned());
     let mut out = format!("\n### {}", parts.join(" - "));
     if item.is_final {
-        out.extend([" ", words::final_reply(lang)]);
+        out.extend([" ", words::final_reply(lang, item.to_notification)]);
     }
     if !item.matched {
         out.extend([" ", words::context(lang)]);

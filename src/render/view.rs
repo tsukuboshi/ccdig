@@ -163,6 +163,9 @@ pub struct Item<'records> {
     pub stamp: Option<Stamp>,
     /// The sub-agent the record comes from.
     pub subagent: Option<&'records str>,
+    /// Whether the reply's response answers a notification, such as a
+    /// task in the background ending, rather than a prompt.
+    pub to_notification: bool,
     /// The record's turn, when it follows a prompt.
     pub turn: Option<usize>,
     /// For a plan, whether the user approved it, when `--fields` keeps
@@ -721,6 +724,7 @@ fn item<'records>(
         session: fields.keeps("session").then(|| short_id(&head.session_id)),
         stamp: fields.keeps("timestamp").then_some(head.timestamp),
         subagent: subagent(turn, fields),
+        to_notification: matches!(*turn, Turn::Reply(ref reply) if reply.answers == Some("notification")),
         turn: (head.turn > 0 && fields.keeps("turn")).then_some(head.turn),
         verdict: said.verdict,
     })

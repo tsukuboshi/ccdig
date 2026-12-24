@@ -277,7 +277,7 @@ impl Writer<'_> {
         page.text(words::label(self.lang, item.label));
         if item.is_final {
             page.tag(" <span class=\"note\">");
-            page.text(words::final_reply(self.lang));
+            page.text(words::final_reply(self.lang, item.to_notification));
             page.tag("</span>");
         }
         if !item.matched {

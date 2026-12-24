@@ -171,3 +171,51 @@ fn final_true_counts_only_the_typed_turns_that_have_no_reply_in_the_file() -> Te
     )?;
     Ok(())
 }
+
+#[test]
+#[expect(
+    clippy::non_ascii_literal,
+    reason = "the Japanese headings are what --lang ja writes"
+)]
+fn md_and_html_headings_tell_a_final_reply_to_a_notification_apart() -> TestResult {
+    let history = history_with_notifications()?;
+    for (format, lang, to_prompt, to_notification) in [
+        (
+            "md",
+            "en",
+            "Reply (final) - `nnnn`",
+            "Reply (final, to notification) - `nnnn`",
+        ),
+        (
+            "md",
+            "ja",
+            "返答 (最終) - `nnnn`",
+            "返答 (最終、通知への回答) - `nnnn`",
+        ),
+        (
+            "html",
+            "en",
+            "Reply <span class=\"note\">(final)</span>",
+            "Reply <span class=\"note\">(final, to notification)</span>",
+        ),
+    ] {
+        let ran = history.run_week(&[
+            "records",
+            "--session",
+            "nnnn",
+            "--type",
+            "reply",
+            "--final",
+            "true",
+            "--format",
+            format,
+            "--lang",
+            lang,
+        ]);
+        check_eq(&ran.code, &0, &ran.err)?;
+        let name = format!("{format} {lang}");
+        check_eq(&ran.out.matches(to_prompt).count(), &1, &name)?;
+        check_eq(&ran.out.matches(to_notification).count(), &2, &ran.out)?;
+    }
+    Ok(())
+}

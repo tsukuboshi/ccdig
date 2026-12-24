@@ -160,7 +160,8 @@ pub struct Turned {
     /// stay. Last is in the whole history, whatever the filters keep,
     /// and in a turn still running, the last so far; a task notification
     /// starts a response whose last reply is final too, and `reply_to` says
-    /// what a reply answers.
+    /// what a reply answers; md and html write "(final, to notification)"
+    /// after the last reply to a notification, "(final)" after the others.
     #[arg(
         long = "final",
         value_name = "BOOL",

@@ -849,11 +849,14 @@ the first four `Prompt`, an `answer` `Answer`, and a `plan` `Plan`.
   ends, starts a response too, so the last reply to each notification is
   `final` as well. `reply_to` says what the response of a reply answers:
   `prompt` or `notification`; it is `null` before either, as in a
-  sub-agent's transcript, and for a thinking block. With `--final true`,
-  a line on stderr says how many of the prompts listed, typed as plain
-  text, have no reply in their turn in the whole file, whatever the
-  filters keep, as when a turn was interrupted; a shell command or a slash
-  command, which wants no reply, is not counted.
+  sub-agent's transcript, and for a thinking block. Markdown and HTML
+  write `(final, to notification)`, or with `--lang ja`
+  `(最終、通知への回答)`, after the last reply to a notification, so the
+  reply a turn came to stands apart from those to the notifications in
+  it. With `--final true`, a line on stderr says how many of the prompts
+  listed, typed as plain text, have no reply in their turn in the whole
+  file, whatever the filters keep, as when a turn was interrupted; a shell
+  command or a slash command, which wants no reply, is not counted.
 - `superseded` is `true` for a prompt the user sent another prompt in
   place of, later in the file: one that follows the same line, as when
   they press Esc and edit the prompt, or interrupt the reply and send it
