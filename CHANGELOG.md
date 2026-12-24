@@ -8,6 +8,15 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Fixed
+
+- `records --max-chars` counts what Markdown shows of a prompt: its
+  `plan`, its `bash_output`, and the words of the `questions` it answers
+  and their options, as far as `--fields` keeps them, which it showed
+  without counting, so an output with approved plans went far over the
+  cap. The questions and a plan's verdict stand in place of the prompt's
+  text, which is not counted then.
+
 ## [0.1.4] - 2026-12-20
 
 ### Added

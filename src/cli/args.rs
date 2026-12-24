@@ -420,8 +420,11 @@ pub enum Command {
         message_chars: Option<String>,
         /// List the records only while the characters of their texts, as
         /// stats counts them after --message-chars and --tool-chars, and the
-        /// result a call carries, add up to at most this many; say on
-        /// stderr, and at the end of md and html, how many more there were.
+        /// result a call carries, and of a prompt, what md shows of the plan,
+        /// `bash_output`, and questions --fields keeps, the questions and a
+        /// plan's verdict in place of its text, add up to at most this many;
+        /// say on stderr, and at the end of md and html, how many more there
+        /// were.
         #[arg(long, value_name = "N", help_heading = "Output", display_order = 64)]
         max_chars: Option<usize>,
         /// Leave out the previews of the options a question offered, the

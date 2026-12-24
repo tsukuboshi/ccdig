@@ -726,6 +726,62 @@ fn item<'records>(
     })
 }
 
+/// How many characters of text `turn` shows as `fields` keeps its parts:
+/// for a prompt shown whole, its text unless what it says beyond it stands
+/// in its place, and its plan, what its shell command wrote, the words of
+/// the questions it answers, and what the user typed when they turned the
+/// dialog down, by the rules the Markdown and the HTML follow; for a prompt
+/// a search matched, its text alone, as only its lines show; and for the
+/// other records, `Turn::chars_shown`, with the result a call carries when
+/// `fields` keeps `result`.
+pub fn chars_shown(turn: &Turn, fields: &Fields) -> usize {
+    let Turn::Prompt(ref prompt) = *turn else {
+        return turn.chars_shown(fields.keeps("result"));
+    };
+    let shown = passage(&prompt.text, &prompt.search.matches, fields);
+    if matches!(shown, Passage::Lines(_)) {
+        return turn.chars();
+    }
+    let said = said_of(prompt, fields);
+    let count = |text: &str| text.chars().count();
+    let text = match shown {
+        Passage::Text(text) if !said.replaces_text() => count(text),
+        Passage::Hidden | Passage::Lines(_) | Passage::Text(_) => 0,
+    };
+    let words = said
+        .options
+        .iter()
+        .enumerate()
+        .fold(0_usize, |total, (at, asked)| {
+            // A comment stands in place of what the last question says was typed.
+            let typed = if said.comment.is_empty() || at.saturating_add(1) < said.options.len() {
+                count(&asked.typed)
+            } else {
+                0
+            };
+            asked.choices.iter().fold(
+                total
+                    .saturating_add(count(&asked.question))
+                    .saturating_add(typed)
+                    .saturating_add(count(&asked.notes)),
+                |sum, choice| {
+                    sum.saturating_add(count(&choice.label))
+                        .saturating_add(count(&choice.description))
+                        .saturating_add(count(&choice.preview))
+                },
+            )
+        });
+    [
+        text,
+        count(said.plan),
+        count(said.output),
+        words,
+        count(said.comment),
+    ]
+    .into_iter()
+    .fold(0, usize::saturating_add)
+}
+
 /// The first `SESSION_CHARS` characters of `id`.
 fn short_id(id: &str) -> &str {
     id.char_indices()

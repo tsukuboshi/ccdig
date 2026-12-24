@@ -14,6 +14,7 @@ use crate::config::{Config, Format, MaskReport, OnSkip, SessionSort, Shared, Ver
 use crate::failure::Failure;
 use crate::record::{Cuts, Group, MatchCounts, Record, Session, Turn};
 use crate::redact::Counts;
+use crate::render::chars_shown;
 use crate::render::digest::digest;
 use crate::render::html::{self, Masking};
 use crate::render::json::{self, Fields, Run, document, lines, version};
@@ -271,7 +272,7 @@ fn records(
         }
     }
     let omitted = max_chars.map_or(0, |max| {
-        let fit = fitting(&corpus.records, max, fields.keeps("result"));
+        let fit = fitting(&corpus.records, max, fields);
         let rest = corpus.records.len().saturating_sub(fit);
         corpus.records.truncate(fit);
         rest
@@ -355,15 +356,16 @@ fn records(
 }
 
 /// How many of `records`, from the first, have at most `max` characters of
-/// text between them, counting the result a call carries when `results`;
+/// the text they show as `fields` keeps their parts, counted as
+/// `chars_shown` counts them;
 /// none when those are context alone, as `--around-records` or
 /// `--around-turns` puts ahead of a match that does not fit.
-fn fitting(records: &[Turn], max: usize, results: bool) -> usize {
+fn fitting(records: &[Turn], max: usize, fields: &Fields) -> usize {
     let mut total = 0_usize;
     let fit = records
         .iter()
         .take_while(|turn| {
-            total = total.saturating_add(turn.chars_shown(results));
+            total = total.saturating_add(chars_shown(turn, fields));
             total <= max
         })
         .count();

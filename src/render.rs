@@ -13,3 +13,13 @@ mod words;
 
 #[cfg(test)]
 mod tests;
+
+use crate::record::Turn;
+use json::Fields;
+
+/// How many characters of text `turn` shows as `fields` keeps its parts,
+/// by the rules the Markdown and the HTML of `records` follow, which
+/// `--max-chars` counts.
+pub fn chars_shown(turn: &Turn, fields: &Fields) -> usize {
+    view::chars_shown(turn, fields)
+}

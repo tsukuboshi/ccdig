@@ -249,3 +249,162 @@ fn max_chars_lists_no_context_without_its_match() -> TestResult {
     )?;
     Ok(())
 }
+
+/// A history with a session for each prompt that shows more than its text:
+/// `pppp`, a plan approved, `bbbb`, a shell command and what it wrote, and
+/// `qqqq`, an answer to a question with the options offered.
+fn history_with_more_than_text() -> Result<History, Box<dyn Error>> {
+    let history = History::new("root")?;
+    history.write(
+        "-Users-alice-blog/pppp.jsonl",
+        fixture_time()?,
+        &[
+            r#"{"type":"assistant","uuid":"p-1","sessionId":"pppp","timestamp":"2026-10-15T00:00:00Z","message":{"content":[{"type":"tool_use","id":"t-p1","name":"ExitPlanMode","input":{"plan":"Plan"}}]}}"#,
+            r#"{"type":"user","uuid":"p-2","sessionId":"pppp","timestamp":"2026-10-15T00:00:10Z","message":{"role":"user","content":[{"type":"tool_result","tool_use_id":"t-p1","content":"User has approved your plan. You can now start coding.\n\nApproved Plan:\n# Plan\n\n- step one, then step two, then step three\n"}]}}"#,
+        ],
+    )?;
+    history.write(
+        "-Users-alice-blog/bbbb.jsonl",
+        fixture_time()?,
+        &[
+            r#"{"type":"user","uuid":"b-1","sessionId":"bbbb","timestamp":"2026-10-15T00:00:00Z","message":{"role":"user","content":"<bash-input>ls</bash-input>"}}"#,
+            r#"{"type":"user","uuid":"b-2","parentUuid":"b-1","sessionId":"bbbb","timestamp":"2026-10-15T00:00:01Z","message":{"role":"user","content":"<bash-stdout>Cargo.toml Cargo.lock README.md src tests</bash-stdout><bash-stderr></bash-stderr>"}}"#,
+        ],
+    )?;
+    history.write(
+        "-Users-alice-blog/qqqq.jsonl",
+        fixture_time()?,
+        &[
+            r#"{"type":"assistant","uuid":"q-1","sessionId":"qqqq","timestamp":"2026-10-15T00:00:00Z","message":{"content":[{"type":"tool_use","id":"t-q1","name":"AskUserQuestion","input":{"questions":[{"question":"Which branch?","header":"Branch","multiSelect":false,"options":[{"label":"main (Recommended)","description":"The default branch, which every release is cut from"},{"label":"develop","description":"The branch for the next release"}]}]}}]}}"#,
+            r#"{"type":"user","uuid":"q-2","sessionId":"qqqq","timestamp":"2026-10-15T00:00:10Z","message":{"role":"user","content":[{"type":"tool_result","tool_use_id":"t-q1","content":"Your questions have been answered: \"Which branch?\"=\"develop\". You can now continue with these answers in mind."}]},"toolUseResult":{"questions":[],"answers":{"Which branch?":"develop"},"annotations":{}}}"#,
+        ],
+    )?;
+    Ok(history)
+}
+
+/// The characters of `keys` of the one prompt of `session`, as JSON
+/// writes it: each a string, or for `questions`, the words of every
+/// question and option.
+fn chars_of(history: &History, session: &str, keys: &[&str]) -> Result<usize, Box<dyn Error>> {
+    let records =
+        json_lines(history.run_week(&["records", "--session", session, "--type", "prompt"]))?;
+    let prompt = records.first().ok_or("no prompt")?;
+    let mut texts = Vec::new();
+    for &key in keys {
+        if key == "questions" {
+            for asked in prompt
+                .get(key)
+                .and_then(Value::as_array)
+                .ok_or("no questions")?
+            {
+                texts.extend(["question", "typed", "notes"].map(|name| asked.get(name)));
+                for choice in asked
+                    .get("options")
+                    .and_then(Value::as_array)
+                    .ok_or("no options")?
+                {
+                    texts.extend(["label", "description", "preview"].map(|name| choice.get(name)));
+                }
+            }
+        } else {
+            texts.push(Some(
+                prompt
+                    .get(key)
+                    .ok_or_else(|| format!("{session} has no {key}"))?,
+            ));
+        }
+    }
+    Ok(texts.into_iter().fold(0_usize, |total, text| {
+        total.saturating_add(
+            text.and_then(Value::as_str)
+                .map_or(0, |found| found.chars().count()),
+        )
+    }))
+}
+
+#[test]
+fn max_chars_counts_what_a_prompt_shows_beyond_its_text() -> TestResult {
+    let history = history_with_more_than_text()?;
+    // (session, flags, the keys md shows, the prompt's uuid)
+    for (session, flags, keys, uuid) in [
+        // A plan shows whether it was approved in place of its text.
+        ("pppp", &[][..], &["plan"][..], "p-2"),
+        ("pppp", &["--fields", "!plan"][..], &[][..], "p-2"),
+        // The lines a search matched stand alone.
+        ("pppp", &["--igrep", "approved"][..], &["text"][..], "p-2"),
+        ("bbbb", &[][..], &["text", "bash_output"][..], "b-1"),
+        (
+            "bbbb",
+            &["--fields", "!bash_output"][..],
+            &["text"][..],
+            "b-1",
+        ),
+        // An answer shows the questions and options in place of its text.
+        ("qqqq", &[][..], &["questions"][..], "q-2"),
+        (
+            "qqqq",
+            &["--fields", "!questions"][..],
+            &["text"][..],
+            "q-2",
+        ),
+    ] {
+        let shown = chars_of(&history, session, keys)?;
+        let mut caps = vec![(shown, owned(&[uuid]))];
+        if let Some(less) = shown.checked_sub(1) {
+            caps.push((less, Vec::new()));
+        }
+        for (cap, want) in caps {
+            let max = cap.to_string();
+            let mut args = vec![
+                "records",
+                "--session",
+                session,
+                "--type",
+                "prompt",
+                "--max-chars",
+                &max,
+            ];
+            args.extend_from_slice(flags);
+            let (uuids, _) = listed(&history, &args)?;
+            check_eq(&uuids, &want, &format!("{session} {flags:?} {max}"))?;
+        }
+    }
+    Ok(())
+}
+
+#[test]
+fn an_answer_counts_the_words_md_shows_in_place_of_its_text() -> TestResult {
+    let history = history_with_more_than_text()?;
+    let ran = history.run_week(&[
+        "records",
+        "--session",
+        "qqqq",
+        "--type",
+        "prompt",
+        "--format",
+        "md",
+    ]);
+    check_eq(&ran.code, &0, &ran.err)?;
+    for (part, shown) in [
+        ("Your questions have been answered", false),
+        ("The default branch, which every release is cut from", true),
+    ] {
+        check_eq(&ran.out.contains(part), &shown, &ran.out)?;
+    }
+    let words = chars_of(&history, "qqqq", &["questions"])?;
+    let max = words.to_string();
+    let (uuids, _) = listed(
+        &history,
+        &[
+            "records",
+            "--session",
+            "qqqq",
+            "--type",
+            "prompt",
+            "--max-chars",
+            &max,
+        ],
+    )?;
+    check_eq(&uuids, &owned(&["q-2"]), &max)?;
+    Ok(())
+}
