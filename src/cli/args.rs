@@ -482,6 +482,9 @@ pub enum Command {
                       --since lists it from the prompt it resumed with;\n\
                       keep the sessions that started in a week, from their first prompt, with\n\
                       \x20 ccdig sessions --started-since 2026-11-16 --started-until 2026-11-22\n\
+                      prompt_count also counts plans approved or turned down, answers to questions, and\n\
+                      comments on tool calls turned down, which stay in the turn they answer, so it can be\n\
+                      more than the turns records numbers in its headings.\n\
                       --project matches part of the directory name of a project, so a repository\n\
                       that moved, as from ~/work/blog to ~/src/blog, is found in both places by the\n\
                       part they share, as in\n\

@@ -37,6 +37,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - The top-level help shows how to search for several words at once,
   `--igrep 'old-name|new-name'`, which finds the same sessions as
   `--igrep` given once per word.
+- `sessions --help` and the guide say that `prompt_count` also counts
+  plans approved or turned down, answers to questions, and comments on
+  tool calls turned down, which stay in the turn they answer, so it can
+  be more than the turns `records` numbers in its headings.
 
 ## [0.1.4] - 2026-12-20
 

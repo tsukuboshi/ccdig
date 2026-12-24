@@ -218,7 +218,9 @@ the prompts. `--format` takes `jsonl` (default), `json`, `md`, or `html`.
   work ended even when a session has one prompt. A comment the user typed
   when they turned a tool call down counts as a prompt, and so do the
   answers to a question and a plan approved or turned down, and the shell
-  commands typed with `!`.
+  commands typed with `!`. A comment, an answer, and a plan stay in the
+  turn they answer, so `prompt_count` can be more than the turns
+  `records` numbers in its headings.
 - `started_at`, `first_prompt`, `cwd`, `branch`, and `prompt_count` are of
   the selected prompts, so `--since`, `--until`, and `--branch` change
   them, and Markdown says above the table which of those flags were

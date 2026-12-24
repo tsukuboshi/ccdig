@@ -75,6 +75,17 @@ fn records_help_says_what_around_records_lists_and_shows_a_plan_with_the_next_pr
 }
 
 #[test]
+fn sessions_say_prompt_count_is_not_the_number_of_turns() -> TestResult {
+    check_help(
+        &History::new("root")?,
+        &["sessions"],
+        &[
+            "prompt_count also counts plans approved or turned down, answers to questions, and comments on tool calls turned down, which stay in the turn they answer, so it can be more than the turns records numbers in its headings",
+        ],
+    )
+}
+
+#[test]
 fn sessions_say_which_flags_the_keys_of_the_prompts_selected_count_from() -> TestResult {
     let history = History::new("root")?;
     check_help(
