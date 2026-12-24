@@ -17,6 +17,16 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   cap. The questions and a plan's verdict stand in place of the prompt's
   text, which is not counted then.
 
+### Changed
+
+- When `records --max-chars` leaves records out of a list in time order,
+  as of one session without its sub-agents, the note on stderr and the
+  line at the end of Markdown and HTML name the `--since` time of the
+  first record left out, with its fraction of a second, which reads on
+  from it, as in `read on with --since 2026-10-15T09:01:00.25+09:00`.
+  They name none when `--fields` leaves out `timestamp`, or when the
+  first record listed was written at that same instant.
+
 ## [0.1.4] - 2026-12-20
 
 ### Added

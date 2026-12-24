@@ -153,7 +153,7 @@ ccdig records --session '!current' --type prompt,reply,call --igrep deploy \
 
 # セッションを依頼文と最後の返答で読む
 # --max-chars: 本文を 20000 字までに収め、
-# 収まらなかった件数を stderr に出す
+# 収まらなかった件数と、続きを読む --since を stderr に出す
 ccdig records --session b799 --type prompt,reply --final true --max-chars 20000
 
 # "deploy" に触れた行を 1 行ずつ並べ、たくさんの一致をざっと見る

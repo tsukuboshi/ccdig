@@ -157,7 +157,7 @@ ccdig records --session '!current' --type prompt,reply,call --igrep deploy \
 
 # A session as its prompts and final replies
 # --max-chars: fits the texts in 20000 characters, saying on stderr how
-# many did not fit
+# many did not fit and the --since that reads on from the first of them
 ccdig records --session b799 --type prompt,reply --final true --max-chars 20000
 
 # Every line that mentions "deploy", one line each, to scan many matches

@@ -13,6 +13,7 @@ use crate::record::{
     ToolCall, ToolResult, Turn,
 };
 use crate::redact::Counts;
+use crate::render::Omitted;
 use crate::render::html::{Masking, records, sessions, stats};
 use crate::render::json::Fields;
 use crate::stats::{By, columns};
@@ -28,7 +29,7 @@ fn page(turns: &[Turn]) -> Result<String, Box<dyn Error>> {
         &Fields::default(),
         Lang::En,
         &Masking::On(Vec::new()),
-        0,
+        &Omitted::default(),
     )?)
 }
 
@@ -257,7 +258,7 @@ fn each_record_has_an_id_from_its_line_or_its_place() -> TestResult {
         &fields(&[], &["source"]),
         Lang::En,
         &Masking::On(Vec::new()),
-        0,
+        &Omitted::default(),
     )?;
     check_eq(
         &ids(&hidden),
@@ -333,7 +334,7 @@ fn a_section_names_its_branch_and_the_span_of_the_records_shown() -> TestResult 
         &fields(&[], &["branch", "timestamp"]),
         Lang::En,
         &Masking::On(Vec::new()),
-        0,
+        &Omitted::default(),
     )?;
     for (what, markup) in [
         ("the branch", "<dt>Branch"),
@@ -518,7 +519,14 @@ fn the_page_shows_each_part_fields_keeps() -> TestResult {
     ] {
         snapshot(
             &format!("render/{name}.html"),
-            &without_style(&records(&turns, &zone, &kept, Lang::En, &masking, 0)?)?,
+            &without_style(&records(
+                &turns,
+                &zone,
+                &kept,
+                Lang::En,
+                &masking,
+                &Omitted::default(),
+            )?)?,
         )?;
     }
     Ok(())
@@ -534,7 +542,7 @@ fn the_page_in_japanese() -> TestResult {
             &Fields::default(),
             Lang::Ja,
             &Masking::Off,
-            0,
+            &Omitted::default(),
         )?)?,
     )
 }

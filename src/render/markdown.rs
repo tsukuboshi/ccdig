@@ -3,6 +3,7 @@
 
 use jiff::tz::TimeZone;
 
+use super::Omitted;
 use super::json::Fields;
 use super::table::{self, Cell, Table};
 use super::view::{
@@ -70,8 +71,9 @@ impl Fence {
 /// heading, and the call says only how it ended. Only the parts `fields`
 /// keeps are shown; the type in each heading stays, and the session's
 /// title, when `fields` keeps it.
-/// The words around the records are in `lang`. When `omitted` is not 0,
-/// a line at the end says how many more did not fit in `--max-chars`.
+/// The words around the records are in `lang`. When `omitted` counts any,
+/// a line at the end says how many more did not fit in `--max-chars`, and
+/// the `--since` that reads on when it has one.
 ///
 /// # Errors
 ///
@@ -81,11 +83,12 @@ pub fn records(
     zone: &TimeZone,
     fields: &Fields,
     lang: Lang,
-    omitted: usize,
+    omitted: &Omitted,
 ) -> Result<String, Failure> {
     let mut out = write_view(&view::records(records, fields)?, zone, lang)?;
-    if omitted > 0 {
-        out.extend(["\n- ", &words::records_omitted(lang, omitted), "\n"]);
+    if omitted.count > 0 {
+        let line = words::records_omitted(lang, omitted.count, omitted.since.as_deref());
+        out.extend(["\n- ", &line, "\n"]);
     }
     Ok(tight(&out))
 }

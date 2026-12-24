@@ -424,7 +424,8 @@ pub enum Command {
         /// `bash_output`, and questions --fields keeps, the questions and a
         /// plan's verdict in place of its text, add up to at most this many;
         /// say on stderr, and at the end of md and html, how many more there
-        /// were.
+        /// were, and when the records listed are in time order and show
+        /// their times, the --since that reads on from the first of them.
         #[arg(long, value_name = "N", help_heading = "Output", display_order = 64)]
         max_chars: Option<usize>,
         /// Leave out the previews of the options a question offered, the
