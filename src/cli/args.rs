@@ -42,16 +42,18 @@ const KIND_FLAGS: [&str; 2] = ["--kind", "--kinds"];
     after_help = "Recipes:\n\
                   \x20 # Read only what the user wrote, short; --superseded false keeps the last of a prompt sent again\n\
                   \x20 ccdig records --type prompt --kind text --superseded false --message-chars 300\n\
-                  \x20 # Read how a session went: its prompts and the last reply of each turn\n\
-                  \x20 ccdig records --session <id> --type prompt,reply --final true --format md\n\
+                  \x20 # Read how a session went, or pick one up: what was asked and what each turn came to\n\
+                  \x20 ccdig records --session <id> --type prompt,reply --final true --superseded false --format md\n\
                   \x20 # Read some turns only\n\
                   \x20 ccdig records --session <id> --turn 76,95 --type reply --final true\n\
                   \x20 # Read on where a cut left off\n\
                   \x20 ccdig records --session <id> --turn 76 --type reply --message-chars 301-1500\n\
-                  \x20 # Pick up another session: what was asked and what each turn came to\n\
-                  \x20 ccdig records --session <id> --type prompt,reply --final true --superseded false --format md\n\
+                  \x20 # Where a session is: its full ID, the directory it started in, its transcript, and the command that resumes it\n\
+                  \x20 ccdig sessions --session <id> --format json --fields session,cwd,file,resume_command\n\
                   \x20 # Find a word, with the lines around each match\n\
                   \x20 ccdig records --igrep <word> --around-lines 2 --format md\n\
+                  \x20 # Find the sessions that mention any of several words; --igrep given once per word finds the same\n\
+                  \x20 ccdig sessions --session '!current' --igrep 'old-name|new-name' --sort prompt-matches --format md\n\
                   \x20 # Find the commands run before, in past sessions\n\
                   \x20 ccdig records --session '!current' --type call --tool Bash --igrep <word>\n\
                   \n\
@@ -160,7 +162,8 @@ pub struct Turned {
     /// stay. Last is in the whole history, whatever the filters keep,
     /// and in a turn still running, the last so far; a task notification
     /// starts a response whose last reply is final too, and `reply_to` says
-    /// what a reply answers.
+    /// what a reply answers; md and html write "(final, to notification)"
+    /// after the last reply to a notification, "(final)" after the others.
     #[arg(
         long = "final",
         value_name = "BOOL",
@@ -420,8 +423,12 @@ pub enum Command {
         message_chars: Option<String>,
         /// List the records only while the characters of their texts, as
         /// stats counts them after --message-chars and --tool-chars, and the
-        /// result a call carries, add up to at most this many; say on
-        /// stderr, and at the end of md and html, how many more there were.
+        /// result a call carries, and of a prompt, what md shows of the plan,
+        /// `bash_output`, and questions --fields keeps, the questions and a
+        /// plan's verdict in place of its text, add up to at most this many;
+        /// say on stderr, and at the end of md and html, how many more there
+        /// were, and when the records listed are in time order and show
+        /// their times, the --since that reads on from the first of them.
         #[arg(long, value_name = "N", help_heading = "Output", display_order = 64)]
         max_chars: Option<usize>,
         /// Leave out the previews of the options a question offered, the
@@ -475,6 +482,9 @@ pub enum Command {
                       --since lists it from the prompt it resumed with;\n\
                       keep the sessions that started in a week, from their first prompt, with\n\
                       \x20 ccdig sessions --started-since 2026-11-16 --started-until 2026-11-22\n\
+                      prompt_count also counts plans approved or turned down, answers to questions, and\n\
+                      comments on tool calls turned down, which stay in the turn they answer, so it can be\n\
+                      more than the turns records numbers in its headings.\n\
                       --project matches part of the directory name of a project, so a repository\n\
                       that moved, as from ~/work/blog to ~/src/blog, is found in both places by the\n\
                       part they share, as in\n\
@@ -493,6 +503,10 @@ pub enum Command {
                       Prompts, and Title, with Matches and First match after a search; name the others,\n\
                       as Ended, Cwd, and Branch, in --fields to add them, as in\n\
                       \x20 ccdig sessions --fields started_at,ended_at,session,project,cwd,branch,prompt_count,session_titles --format md\n\
+                      The Session column of md and html is the first 8 characters of its ID; read the full ID,\n\
+                      with the directory it started in, its transcript, and the command that resumes it, from\n\
+                      json, as in\n\
+                      \x20 ccdig sessions --session <id> --format json --fields session,cwd,file,resume_command\n\
                       In Markdown and HTML, a table shows only the columns of the keys --fields names, as in\n\
                       \x20 ccdig sessions --igrep deploy --fields session,match_counts,first_match,session_titles --format md\n\
                       Keys for --fields: agent, session, session_title, session_titles, project, project_name, cwd, branch,\n\

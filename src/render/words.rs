@@ -584,11 +584,14 @@ pub const fn context(lang: Lang) -> &'static str {
     }
 }
 
-/// What follows the label of a reply that is the last of its turn.
-pub const fn final_reply(lang: Lang) -> &'static str {
-    match lang {
-        Lang::En => "(final)",
-        Lang::Ja => "(最終)",
+/// What follows the label of a reply that is the last of its turn, or
+/// with `to_notification`, of the response to a notification.
+pub const fn final_reply(lang: Lang, to_notification: bool) -> &'static str {
+    match (lang, to_notification) {
+        (Lang::En, false) => "(final)",
+        (Lang::En, true) => "(final, to notification)",
+        (Lang::Ja, false) => "(最終)",
+        (Lang::Ja, true) => "(最終、通知への回答)",
     }
 }
 
@@ -723,14 +726,23 @@ pub const fn after(lang: Lang) -> &'static str {
 }
 
 /// The line that ends a document of records for the `count` records that
-/// did not fit in `--max-chars`.
-pub fn records_omitted(lang: Lang, count: usize) -> String {
-    match lang {
-        Lang::En if count == 1 => "(1 more record omitted; raise --max-chars)".to_owned(),
-        Lang::En => format!("({count} more records omitted; raise --max-chars)"),
-        Lang::Ja => {
-            format!("(ほか {count} 件のレコードを省略。--max-chars を上げると表示されます)")
+/// did not fit in `--max-chars`, with the `--since` that reads on from the
+/// first of them when there is one.
+pub fn records_omitted(lang: Lang, count: usize, since: Option<&str>) -> String {
+    let what = match lang {
+        Lang::En if count == 1 => "1 more record omitted".to_owned(),
+        Lang::En => format!("{count} more records omitted"),
+        Lang::Ja => format!("ほか {count} 件のレコードを省略"),
+    };
+    match (lang, since) {
+        (Lang::En, Some(at)) => {
+            format!("({what}; read on with --since {at}, or raise --max-chars)")
         }
+        (Lang::En, None) => format!("({what}; raise --max-chars)"),
+        (Lang::Ja, Some(at)) => {
+            format!("({what}。--since {at} で続きを読むか、--max-chars を上げると表示されます)")
+        }
+        (Lang::Ja, None) => format!("({what}。--max-chars を上げると表示されます)"),
     }
 }
 

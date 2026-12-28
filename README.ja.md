@@ -104,6 +104,11 @@ Claude Code の中から実行すれば、Claude 自身にほかのセッショ�
 ccdig sessions --session '!current' --igrep deploy --sort prompt-matches \
   --fields '!usage' --limit 10
 
+# 見つけたセッションの場所を出す: フルの ID、開始したディレクトリ、
+# transcript のパス、再開するコマンド
+# （Markdown の Session 列は ID の先頭 8 文字）
+ccdig sessions --session b799 --format json --fields session,cwd,file,resume_command
+
 # "deploy" に触れたセッションを、細い表で出す
 # --fields: 選んだ列だけにし、どのセッションでも同じになる列を省く
 ccdig sessions --igrep deploy --fields session,match_counts,first_match,session_titles \
@@ -113,6 +118,11 @@ ccdig sessions --igrep deploy --fields session,match_counts,first_match,session_
 # --project: ~/work/blog と ~/src/blog の blog のように、
 # ディレクトリ名の一部で選ぶ
 ccdig sessions --project blog --format md
+
+# 名前と、それが置き換えた前の名前のどちらかに触れたセッションを 1 回で探す
+# （--igrep old-name --igrep new-name でも同じセッションが出る）
+ccdig sessions --session '!current' --igrep 'old-name|new-name' --sort prompt-matches \
+  --format md
 
 # "deploy" と "rollback" の両方に触れたセッションを出す
 # --grep-mode all: どのパターンにも、どこかのレコードで一致したものに絞る
@@ -153,7 +163,7 @@ ccdig records --session '!current' --type prompt,reply,call --igrep deploy \
 
 # セッションを依頼文と最後の返答で読む
 # --max-chars: 本文を 20000 字までに収め、
-# 収まらなかった件数を stderr に出す
+# 収まらなかった件数と、続きを読む --since を stderr に出す
 ccdig records --session b799 --type prompt,reply --final true --max-chars 20000
 
 # "deploy" に触れた行を 1 行ずつ並べ、たくさんの一致をざっと見る

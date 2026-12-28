@@ -8,6 +8,40 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Fixed
+
+- `records --max-chars` counts what Markdown shows of a prompt: its
+  `plan`, its `bash_output`, and the words of the `questions` it answers
+  and their options, as far as `--fields` keeps them, which it showed
+  without counting, so an output with approved plans went far over the
+  cap. The questions and a plan's verdict stand in place of the prompt's
+  text, which is not counted then.
+
+### Changed
+
+- When `records --max-chars` leaves records out of a list in time order,
+  as of one session without its sub-agents, the note on stderr and the
+  line at the end of Markdown and HTML name the `--since` time of the
+  first record left out, with its fraction of a second, which reads on
+  from it, as in `read on with --since 2026-10-15T09:01:00.25+09:00`.
+  They name none when `--fields` leaves out `timestamp`, or when the
+  first record listed was written at that same instant.
+- Markdown and HTML write `(final, to notification)`, or with `--lang ja`
+  `(最終、通知への回答)`, after the last reply to a task notification,
+  whose `reply_to` is `notification`, so it stands apart from the reply
+  the turn came to, which keeps `(final)`.
+- The top-level help and `sessions --help` show how to read where a
+  session is, `ccdig sessions --session <id> --format json --fields
+  session,cwd,file,resume_command`, and `sessions --help` says that the
+  Session column of Markdown and HTML is the first 8 characters of the ID.
+- The top-level help shows how to search for several words at once,
+  `--igrep 'old-name|new-name'`, which finds the same sessions as
+  `--igrep` given once per word.
+- `sessions --help` and the guide say that `prompt_count` also counts
+  plans approved or turned down, answers to questions, and comments on
+  tool calls turned down, which stay in the turn they answer, so it can
+  be more than the turns `records` numbers in its headings.
+
 ## [0.1.4] - 2026-12-20
 
 ### Added
