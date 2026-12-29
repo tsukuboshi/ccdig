@@ -1,0 +1,79 @@
+---
+name: Build on macOS
+
+# Tests, builds, and packages the macOS binary on macOS, and installs the
+# package with install.sh. macos-latest is Apple silicon, so the binary is
+# built natively and run. The release calls it first, and macos.yml each
+# week, so the release's own path is known to work between releases.
+on:
+  workflow_call:
+    inputs:
+      upload:
+        description: Upload the package as the release-assets artifact
+        type: boolean
+        default: false
+    outputs:
+      started:
+        description: >-
+          true once a runner started the job, so a caller can tell a build
+          that failed from one no runner ever picked up
+        value: ${{ jobs.build.outputs.started }}
+
+permissions:
+  contents: read
+
+env:
+  TARGET: aarch64-apple-darwin
+  # Keep in step with build-cross.yml, so both builds run on the same Macs.
+  MACOSX_DEPLOYMENT_TARGET: "11.0"
+
+jobs:
+  build:
+    name: cargo build
+    runs-on: macos-latest
+    outputs:
+      started: ${{ steps.started.outputs.started }}
+    steps:
+      # First, so the output is set as soon as a runner picks the job up.
+      - id: started
+        run: echo "started=true" >>"$GITHUB_OUTPUT"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install
+      # check-binary.sh reads the Mach-O headers with its llvm-objdump.
+      - run: rustup component add llvm-tools
+      - run: cargo test --locked
+      - run: cargo build --release --locked --target "$TARGET"
+      - run: .github/scripts/package.sh
+      - run: .github/scripts/check-binary.sh "target/$TARGET/release/ccdig"
+      # Install the package with install.sh, served from disk as a release
+      # of the version in Cargo.toml would serve it. The release checks
+      # that its tag names that version. /bin/bash is the bash most people
+      # pipe install.sh to.
+      - name: Check install.sh against the package
+        run: |
+          version=$(cargo metadata --no-deps --format-version 1 --locked |
+            jq -r '.packages[0].version')
+          tag="v$version"
+          releases="$RUNNER_TEMP/releases"
+          mkdir -p "$releases/download/$tag"
+          cp "ccdig-$TARGET.tar.gz" "ccdig-$TARGET.tar.gz.sha256" \
+            "$releases/download/$tag/"
+          dir="$RUNNER_TEMP/installed"
+          CCDIG_DOWNLOAD_BASE="file://$releases" CCDIG_INSTALL_DIR="$dir" \
+            /bin/bash install.sh "$tag"
+          installed=$("$dir/ccdig" version --format json | jq -r .version)
+          if [[ "$installed" != "$version" ]]; then
+            echo "::error::install.sh installed version $installed, not $version"
+            exit 1
+          fi
+      - if: inputs.upload
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: release-assets
+          path: |
+            ccdig-${{ env.TARGET }}.tar.gz
+            ccdig-${{ env.TARGET }}.tar.gz.sha256
+          if-no-files-found: error
+          retention-days: 1

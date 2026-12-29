@@ -12,14 +12,13 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: false
 
+# The target build-macos.yml and build-cross.yml build for.
 env:
   TARGET: aarch64-apple-darwin
-  # Keep in step with build-cross.yml, so both builds run on the same Macs.
-  MACOSX_DEPLOYMENT_TARGET: "11.0"
 
 jobs:
   check:
-    name: Check the tag
+    name: check
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -46,63 +45,24 @@ jobs:
             exit 1
           fi
 
-  # macos-latest is Apple silicon, so the binary is built natively and run
-  # before anything is published.
+  # macOS first: the binary is built natively and run before anything is
+  # published.
   build-macos:
-    name: Build on macOS
+    name: build (macos)
     needs: check
-    runs-on: macos-latest
     permissions:
       contents: read
-    outputs:
-      started: ${{ steps.started.outputs.started }}
-    steps:
-      # First, so build-linux can tell a job that failed from one no
-      # runner ever picked up, which leaves this output unset.
-      - id: started
-        run: echo "started=true" >>"$GITHUB_OUTPUT"
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
-        with:
-          persist-credentials: false
-      - run: rustup toolchain install
-      # check-binary.sh reads the Mach-O headers with its llvm-objdump.
-      - run: rustup component add llvm-tools
-      - run: cargo test --locked
-      - run: cargo build --release --locked --target "$TARGET"
-      - run: .github/scripts/package.sh
-      - run: .github/scripts/check-binary.sh "target/$TARGET/release/ccdig"
-      # Install the package with install.sh, served from disk as the release
-      # will serve it, before anything is published. /bin/bash is the bash
-      # most people pipe install.sh to.
-      - name: Check install.sh against the package
-        run: |
-          releases="$RUNNER_TEMP/releases"
-          mkdir -p "$releases/download/$GITHUB_REF_NAME"
-          cp "ccdig-$TARGET.tar.gz" "ccdig-$TARGET.tar.gz.sha256" \
-            "$releases/download/$GITHUB_REF_NAME/"
-          dir="$RUNNER_TEMP/installed"
-          CCDIG_DOWNLOAD_BASE="file://$releases" CCDIG_INSTALL_DIR="$dir" \
-            /bin/bash install.sh "$GITHUB_REF_NAME"
-          version=$("$dir/ccdig" version --format json | jq -r .version)
-          if [[ "v$version" != "$GITHUB_REF_NAME" ]]; then
-            echo "::error::install.sh installed version $version, not $GITHUB_REF_NAME"
-            exit 1
-          fi
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
-        with:
-          name: release-assets
-          path: |
-            ccdig-${{ env.TARGET }}.tar.gz
-            ccdig-${{ env.TARGET }}.tar.gz.sha256
-          if-no-files-found: error
-          retention-days: 1
+    # A reusable workflow called with ./ comes from the caller's commit.
+    uses: ./.github/workflows/build-macos.yml  # zizmor: ignore[self-repository]
+    with:
+      upload: true
 
   # Only when no macOS runner picked build-macos up, which GitHub gives up
   # on after about 15 minutes. A build that started on macOS and failed
   # stops the release: a Linux build would pass over what broke there. The
   # binary cannot run on Linux; check-binary.sh checks what it can.
   build-linux:
-    name: Build on Linux
+    name: build (linux)
     needs: [check, build-macos]
     if: >-
       !cancelled()
@@ -111,13 +71,12 @@ jobs:
       && needs.build-macos.outputs.started != 'true'
     permissions:
       contents: read
-    # A reusable workflow called with ./ comes from the caller's commit.
     uses: ./.github/workflows/build-cross.yml  # zizmor: ignore[self-repository]
     with:
       upload: true
 
   publish:
-    name: Publish
+    name: publish
     needs: [build-macos, build-linux]
     if: >-
       !cancelled()

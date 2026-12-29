@@ -136,7 +136,7 @@ jobs:
   # On Linux, as uname is stubbed. macos.yml runs it each week under the
   # bash 3.2 and BSD tools of macOS, which the people who run it have.
   test-install:
-    name: test-install
+    name: test-install (linux)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
@@ -156,5 +156,5 @@ jobs:
   # The release builds on Linux when no macOS runner starts, so build that
   # way on every change too.
   build-cross:
-    name: build-cross
+    name: build (linux)
     uses: ./.github/workflows/build-cross.yml  # zizmor: ignore[self-repository]

@@ -17,13 +17,13 @@ permissions:
 
 env:
   TARGET: aarch64-apple-darwin
-  # Keep in step with release.yml. Left to the linker, the minimum version
+  # Keep in step with build-macos.yml. Left to the linker, the minimum version
   # follows the SDK it finds; check-binary.sh holds the binary to this one.
   MACOSX_DEPLOYMENT_TARGET: "11.0"
 
 jobs:
   build:
-    name: Build and package
+    name: cargo zigbuild
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
