@@ -819,7 +819,8 @@ pub struct Common {
     )]
     pub grep_mode: Option<GrepMode>,
     /// Transcript root, a directory or a zip of one; `<zip>#<dir>` reads
-    /// from the directory `<dir>` in the zip, and a zip with only
+    /// from the directory `<dir>` in the zip, split at the last `#`, and
+    /// a zip with only
     /// `projects/` at its top is read from there [default:
     /// `$CLAUDE_CONFIG_DIR/projects`, or ~/.claude/projects] [env:
     /// `CCDIG_ROOT`].

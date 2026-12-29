@@ -326,7 +326,7 @@ fn the_help_says_the_root_can_be_a_zip_and_shows_one() -> TestResult {
         &history,
         &["records", "sessions", "stats", "digest"],
         &[
-            "Transcript root, a directory or a zip of one; `<zip>#<dir>` reads from the directory `<dir>` in the zip",
+            "Transcript root, a directory or a zip of one; `<zip>#<dir>` reads from the directory `<dir>` in the zip, split at the last `#`",
         ],
     )
 }

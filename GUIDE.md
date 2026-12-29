@@ -542,7 +542,7 @@ of a repeatable flag on both sides add up.
 
 | Flag | Does |
 | --- | --- |
-| `--root` | Reads the transcripts under this directory, or in a zip of it, without extracting it (see Files). `<zip>#<dir>` reads from the directory `<dir>` in the zip. Defaults to what Environment variables set, else `~/.claude/projects` |
+| `--root` | Reads the transcripts under this directory, or in a zip of it, without extracting it (see Files). `<zip>#<dir>` reads from the directory `<dir>` in the zip, split at the last `#`. Defaults to what Environment variables set, else `~/.claude/projects` |
 | `--on-skip` | Says what to do when a file or line cannot be read: `warn` (default) reports it and goes on, and `fail` also ends with status 4 after writing the output. See Skipped lines |
 
 ### Masking
@@ -1147,11 +1147,13 @@ Code wrote `origin` skip rule 2. Thinking blocks are printed only with
   `.zip`. A file that is not a zip, a zip whose central directory is cut
   short, and a zip split over several disks end the run with status 1.
   The root in the zip is its top, or `projects/` when that is the only
-  thing there, as a zip of `~/.claude` made with `zip -r` holds;
-  `<zip>#<dir>` names the directory instead, and `<zip>#` the top; a
-  directory the zip does not have ends the run with status 1. When
-  a file is at the whole path, that file is read and `#` is part of its
-  name.
+  thing there, as in a zip made by running `zip -r x.zip projects` in
+  `~/.claude`; `<zip>#<dir>` names the directory instead, such as
+  `x.zip#.claude/projects` for a zip made in your home directory, and
+  `<zip>#` the top; a directory the zip does not have ends the run with
+  status 1. The value is split at its last `#`, so a `#` in the zip's
+  path needs no escape, but `<dir>` cannot hold one; when a file is at
+  the whole path, that file is read and `#` is part of its name.
 - In a zip, the same entries are read as in a directory. Entries that
   are symlinks, whose names are absolute or have a `..` part, or whose
   data overlaps another entry's, as in a zip bomb that has the same data

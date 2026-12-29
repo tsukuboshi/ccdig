@@ -11,9 +11,9 @@ stage in between is a function of the values it is given.
 argv, env ──► args ─► resolve ─► Config ──► collect ──► render ──► stdout, stderr
                ▲        ▲                     │
             clap only  environment         transcript
-                        (env, git, TZ,     (walk, reader:
-                         --mask-values      the files)
-                         files)
+                        (env, git, TZ,     (walk, archive,
+                         --mask-values      reader: the files
+                         files)             or a zip of them)
 ```
 
 ## Code map
