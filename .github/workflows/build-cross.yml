@@ -52,7 +52,8 @@ jobs:
           echo "$SHA256  $archive" | sha256sum -c -
           tar -xJf "$archive" -C "$RUNNER_TEMP"
           echo "$RUNNER_TEMP/$name" >>"$GITHUB_PATH"
-      - run: cargo zigbuild --version
+      # The subcommand takes no --version; the binary does.
+      - run: cargo-zigbuild --version
       - run: cargo zigbuild --release --locked --target "$TARGET"
       - run: .github/scripts/package.sh
       - run: .github/scripts/check-binary.sh "target/$TARGET/release/ccdig"
