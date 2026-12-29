@@ -1,5 +1,5 @@
 ---
-name: macOS
+name: CI (macos)
 
 # GitHub-hosted macOS runners are at times too few to pick a job up, so
 # what only macOS shows runs here each week and by hand, not on every

@@ -133,8 +133,8 @@ jobs:
       - run: shellcheck --version
       - run: shellcheck install.sh .github/scripts/*.sh
 
-  # On Linux, as uname is stubbed. macos.yml runs it each week under the
-  # bash 3.2 and BSD tools of macOS, which the people who run it have.
+  # On Linux, as uname is stubbed. ci-macos.yml runs it each week under
+  # the bash 3.2 and BSD tools of macOS, which the people who run it have.
   test-install:
     name: test-install (linux)
     runs-on: ubuntu-latest

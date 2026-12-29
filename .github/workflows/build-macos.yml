@@ -3,8 +3,8 @@ name: Build on macOS
 
 # Tests, builds, and packages the macOS binary on macOS, and installs the
 # package with install.sh. macos-latest is Apple silicon, so the binary is
-# built natively and run. The release calls it first, and macos.yml each
-# week, so the release's own path is known to work between releases.
+# built natively and run. The release calls it first, and ci-macos.yml
+# each week, so the release's own path is known to work between releases.
 on:
   workflow_call:
     inputs:
