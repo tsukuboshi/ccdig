@@ -2,12 +2,12 @@
 # Checks that a release binary is an arm64 macOS executable that runs on
 # macOS $MACOSX_DEPLOYMENT_TARGET and later.
 #
-# The release builds on Linux with cargo-zigbuild, where the binary
-# cannot run, and ci-macos.yml builds it natively on macOS. A minimum
-# version left to the linker follows the SDK it finds, 15.0 on a recent
-# Mac, which would shut out older ones, so both builds name the version
-# and are held to it here. Reads the headers with the llvm-objdump of the
-# rustup llvm-tools component, which runs on both systems.
+# The release builds on macOS and, when no macOS runner starts, on Linux
+# with cargo-zigbuild, where the binary cannot run. A minimum version
+# left to the linker follows the SDK it finds, 15.0 on a recent Mac, which
+# would shut out older ones, so both builds name the version and are held
+# to it here. Reads the headers with the llvm-objdump of the rustup
+# llvm-tools component, which runs on both systems.
 #
 # Usage: MACOSX_DEPLOYMENT_TARGET=11.0 .github/scripts/check-binary.sh <binary>
 
