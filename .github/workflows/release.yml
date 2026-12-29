@@ -12,15 +12,17 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: false
 
+env:
+  TARGET: aarch64-apple-darwin
+  # Keep in step with build-cross.yml, so both builds run on the same Macs.
+  MACOSX_DEPLOYMENT_TARGET: "11.0"
+
 jobs:
-  release:
-    name: Build and publish
-    # macos-latest is Apple silicon, so the binary is built natively.
-    runs-on: macos-latest
+  check:
+    name: Check the tag
+    runs-on: ubuntu-latest
     permissions:
-      contents: write
-    env:
-      TARGET: aarch64-apple-darwin
+      contents: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
@@ -43,22 +45,32 @@ jobs:
             echo "::error::Tag $GITHUB_REF_NAME does not match version $version in Cargo.toml"
             exit 1
           fi
+
+  # macos-latest is Apple silicon, so the binary is built natively and run
+  # before anything is published.
+  build-macos:
+    name: Build on macOS
+    needs: check
+    runs-on: macos-latest
+    permissions:
+      contents: read
+    outputs:
+      started: ${{ steps.started.outputs.started }}
+    steps:
+      # First, so build-linux can tell a job that failed from one no
+      # runner ever picked up, which leaves this output unset.
+      - id: started
+        run: echo "started=true" >>"$GITHUB_OUTPUT"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install
+      # check-binary.sh reads the Mach-O headers with its llvm-objdump.
+      - run: rustup component add llvm-tools
       - run: cargo test --locked
       - run: cargo build --release --locked --target "$TARGET"
-      # The asset names carry no version, so the README can link to
-      # releases/latest/download/. Leave out extended attributes and ._
-      # files, so extracting does not bring back a quarantine flag. The
-      # formula in tsukuboshi/homebrew-tap downloads this tarball by name
-      # and installs ccdig from the one directory in it, so keep both.
-      # GUIDE.md goes next to README.md, whose links point to it.
-      - name: Package
-        run: |
-          name="ccdig-$TARGET"
-          mkdir "$name"
-          cp "target/$TARGET/release/ccdig" LICENSE README.md GUIDE.md "$name/"
-          COPYFILE_DISABLE=1 tar --no-xattrs --no-mac-metadata \
-            -czf "$name.tar.gz" "$name"
-          shasum -a 256 "$name.tar.gz" > "$name.tar.gz.sha256"
+      - run: .github/scripts/package.sh
+      - run: .github/scripts/check-binary.sh "target/$TARGET/release/ccdig"
       # Install the package with install.sh, served from disk as the release
       # will serve it, before anything is published. /bin/bash is the bash
       # most people pipe install.sh to.
@@ -76,11 +88,59 @@ jobs:
             echo "::error::install.sh installed version $version, not $GITHUB_REF_NAME"
             exit 1
           fi
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: release-assets
+          path: |
+            ccdig-${{ env.TARGET }}.tar.gz
+            ccdig-${{ env.TARGET }}.tar.gz.sha256
+          if-no-files-found: error
+          retention-days: 1
+
+  # Only when no macOS runner picked build-macos up, which GitHub gives up
+  # on after about 15 minutes. A build that started on macOS and failed
+  # stops the release: a Linux build would pass over what broke there. The
+  # binary cannot run on Linux; check-binary.sh checks what it can.
+  build-linux:
+    name: Build on Linux
+    needs: [check, build-macos]
+    if: >-
+      !cancelled()
+      && needs.check.result == 'success'
+      && needs.build-macos.result == 'failure'
+      && needs.build-macos.outputs.started != 'true'
+    permissions:
+      contents: read
+    # A reusable workflow called with ./ comes from the caller's commit.
+    uses: ./.github/workflows/build-cross.yml  # zizmor: ignore[self-repository]
+    with:
+      upload: true
+
+  publish:
+    name: Publish
+    needs: [build-macos, build-linux]
+    if: >-
+      !cancelled()
+      && (needs.build-macos.result == 'success'
+        || needs.build-linux.result == 'success')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      # For install.sh, which the release carries.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
+        with:
+          name: release-assets
+      - run: shasum -a 256 -c "ccdig-$TARGET.tar.gz.sha256"
       # On a re-run after a failed upload, replace the assets of the
       # release the first run created.
       - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
         run: |
           assets=("ccdig-$TARGET.tar.gz" "ccdig-$TARGET.tar.gz.sha256" install.sh)
           if gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1; then
