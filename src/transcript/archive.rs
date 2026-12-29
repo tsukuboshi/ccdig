@@ -67,8 +67,9 @@ const LOCAL: u32 = 0x0403_4b50;
 /// The size of a local file header without its name and extra field.
 const LOCAL_BYTES: usize = 30;
 
-/// The host a Unix zip writes in the high byte of "version made by".
-const UNIX_HOST: u16 = 3;
+/// The hosts that write a Unix mode in the external attributes, in the
+/// high byte of "version made by": Unix and OS X.
+const UNIX_HOSTS: [u16; 2] = [3, 19];
 
 /// The bits of a Unix mode that give the file type.
 const S_IFMT: u32 = 0o170_000;
@@ -392,11 +393,11 @@ fn entry(fields: &mut Fields<'_>, zone: &TimeZone) -> Option<(Entry, bool)> {
     let extra = fields.bytes(extra_bytes.into())?;
     fields.bytes(comment_bytes.into())?;
     let name = decode_name(raw_name);
-    // A Unix host keeps the mode in the high half of the external
-    // attributes.
+    // A Unix or OS X host keeps the mode in the high half of the
+    // external attributes.
     let (wide_size, wide_compressed, wide_offset) = zip64_sizes(extra, (size, compressed, offset));
     let written = extended_time(extra);
-    let link = made_by >> 8_u16 == UNIX_HOST && (external >> 16_u32) & S_IFMT == S_IFLNK;
+    let link = UNIX_HOSTS.contains(&(made_by >> 8_u16)) && (external >> 16_u32) & S_IFMT == S_IFLNK;
     let safe = !link && stays_inside(&name);
     let read = Entry {
         compressed: wide_compressed,

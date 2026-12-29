@@ -125,6 +125,9 @@ pub struct ZipEntry {
     pub dos: (u16, u16),
     /// The general purpose flags.
     pub flags: u16,
+    /// The host written in "version made by" with `unix_mode`; `None`
+    /// writes Unix, 3.
+    pub host: Option<u16>,
     /// The compression method written; `None` writes the one `deflate`
     /// says.
     pub method: Option<u16>,
@@ -167,6 +170,7 @@ impl ZipEntry {
             deflate: false,
             dos: (0x0021, 0),
             flags: 0,
+            host: None,
             method: None,
             name: name.as_bytes().to_vec(),
             size: None,
@@ -460,12 +464,9 @@ pub fn zip_bytes(entries: &[ZipEntry], zip64: bool) -> Result<Vec<u8>, Box<dyn E
             .bytes(&entry.name)
             .bytes(&extra.0)
             .bytes(&body);
-        // Made by Unix (3) or DOS (0), version 2.0.
-        let made_by: u16 = if entry.unix_mode.is_some() {
-            0x031E
-        } else {
-            0x001E
-        };
+        // Made by Unix (3), or the host given, or DOS (0), version 2.0.
+        let host = entry.unix_mode.map_or(0, |_| entry.host.unwrap_or(3));
+        let made_by: u16 = (host << 8_u16) | 0x1E;
         central
             .u32(0x0201_4b50)
             .u16(made_by)

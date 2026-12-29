@@ -137,6 +137,11 @@ fn links_and_names_that_leave_the_archive_are_not_listed() -> TestResult {
                 unix_mode: Some(0o120_777),
                 ..ZipEntry::new("p/link.jsonl", b"/etc/passwd")
             },
+            ZipEntry {
+                host: Some(19),
+                unix_mode: Some(0o120_755),
+                ..ZipEntry::new("p/mac-link.jsonl", b"/etc/passwd")
+            },
             ZipEntry::new("../up.jsonl", b""),
             ZipEntry::new("p/../../up.jsonl", b""),
             ZipEntry::new("p\\..\\up.jsonl", b""),
