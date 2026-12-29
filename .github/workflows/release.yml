@@ -12,15 +12,16 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: false
 
+# The target build-macos.yml and build-cross.yml build for.
+env:
+  TARGET: aarch64-apple-darwin
+
 jobs:
-  release:
-    name: Build and publish
-    # macos-latest is Apple silicon, so the binary is built natively.
-    runs-on: macos-latest
+  check:
+    name: check
+    runs-on: ubuntu-latest
     permissions:
-      contents: write
-    env:
-      TARGET: aarch64-apple-darwin
+      contents: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
@@ -43,44 +44,62 @@ jobs:
             echo "::error::Tag $GITHUB_REF_NAME does not match version $version in Cargo.toml"
             exit 1
           fi
-      - run: cargo test --locked
-      - run: cargo build --release --locked --target "$TARGET"
-      # The asset names carry no version, so the README can link to
-      # releases/latest/download/. Leave out extended attributes and ._
-      # files, so extracting does not bring back a quarantine flag. The
-      # formula in tsukuboshi/homebrew-tap downloads this tarball by name
-      # and installs ccdig from the one directory in it, so keep both.
-      # GUIDE.md goes next to README.md, whose links point to it.
-      - name: Package
-        run: |
-          name="ccdig-$TARGET"
-          mkdir "$name"
-          cp "target/$TARGET/release/ccdig" LICENSE README.md GUIDE.md "$name/"
-          COPYFILE_DISABLE=1 tar --no-xattrs --no-mac-metadata \
-            -czf "$name.tar.gz" "$name"
-          shasum -a 256 "$name.tar.gz" > "$name.tar.gz.sha256"
-      # Install the package with install.sh, served from disk as the release
-      # will serve it, before anything is published. /bin/bash is the bash
-      # most people pipe install.sh to.
-      - name: Check install.sh against the package
-        run: |
-          releases="$RUNNER_TEMP/releases"
-          mkdir -p "$releases/download/$GITHUB_REF_NAME"
-          cp "ccdig-$TARGET.tar.gz" "ccdig-$TARGET.tar.gz.sha256" \
-            "$releases/download/$GITHUB_REF_NAME/"
-          dir="$RUNNER_TEMP/installed"
-          CCDIG_DOWNLOAD_BASE="file://$releases" CCDIG_INSTALL_DIR="$dir" \
-            /bin/bash install.sh "$GITHUB_REF_NAME"
-          version=$("$dir/ccdig" version --format json | jq -r .version)
-          if [[ "v$version" != "$GITHUB_REF_NAME" ]]; then
-            echo "::error::install.sh installed version $version, not $GITHUB_REF_NAME"
-            exit 1
-          fi
+
+  # macOS first: the binary is built natively and run before anything is
+  # published.
+  build-macos:
+    name: build (macos)
+    needs: check
+    permissions:
+      contents: read
+    # A reusable workflow called with ./ comes from the caller's commit.
+    uses: ./.github/workflows/build-macos.yml  # zizmor: ignore[self-repository]
+    with:
+      upload: true
+
+  # Only when no macOS runner picked build-macos up, which GitHub gives up
+  # on after about 15 minutes. A build that started on macOS and failed
+  # stops the release: a Linux build would pass over what broke there. The
+  # binary cannot run on Linux; check-binary.sh checks what it can.
+  build-linux:
+    name: build (linux)
+    needs: [check, build-macos]
+    if: >-
+      !cancelled()
+      && needs.check.result == 'success'
+      && needs.build-macos.result == 'failure'
+      && needs.build-macos.outputs.started != 'true'
+    permissions:
+      contents: read
+    uses: ./.github/workflows/build-cross.yml  # zizmor: ignore[self-repository]
+    with:
+      upload: true
+
+  publish:
+    name: publish
+    needs: [build-macos, build-linux]
+    if: >-
+      !cancelled()
+      && (needs.build-macos.result == 'success'
+        || needs.build-linux.result == 'success')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      # For install.sh, which the release carries.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
+        with:
+          name: release-assets
+      - run: shasum -a 256 -c "ccdig-$TARGET.tar.gz.sha256"
       # On a re-run after a failed upload, replace the assets of the
       # release the first run created.
       - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
         run: |
           assets=("ccdig-$TARGET.tar.gz" "ccdig-$TARGET.tar.gz.sha256" install.sh)
           if gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1; then

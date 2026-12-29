@@ -1,0 +1,68 @@
+---
+name: Build on Linux
+
+# Builds and packages the macOS binary on Linux with cargo-zigbuild. The
+# release falls back to it when no macOS runner starts, and CI runs it on
+# every change, so the fallback is known to work before a tag needs it.
+on:
+  workflow_call:
+    inputs:
+      upload:
+        description: Upload the package as the release-assets artifact
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+env:
+  TARGET: aarch64-apple-darwin
+  # Keep in step with build-macos.yml. Left to the linker, the minimum version
+  # follows the SDK it finds; check-binary.sh holds the binary to this one.
+  MACOSX_DEPLOYMENT_TARGET: "11.0"
+
+jobs:
+  build:
+    name: cargo zigbuild
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install
+      - run: rustup target add "$TARGET"
+      # check-binary.sh reads the Mach-O headers with its llvm-objdump.
+      - run: rustup component add llvm-tools
+      # No cache: what a release builds should not come from a cache that
+      # other runs write to.
+      - uses: mlugg/setup-zig@d1434d08867e3ee9daa34448df10607b98908d29  # v2.2.1
+        with:
+          version: 0.17.1
+          use-cache: false
+      # The release binary, checked against the SHA-256 the release lists.
+      # To bump it, change the version and the hash together.
+      - name: Install cargo-zigbuild
+        env:
+          VERSION: 0.25.1
+          SHA256: 20a4b392889ff06823585df5df214db0ba10d083763efe2aa52f097f3fbb6715
+        run: |
+          name=cargo-zigbuild-x86_64-unknown-linux-musl
+          archive=$RUNNER_TEMP/$name.tar.xz
+          curl -fsSL -o "$archive" "https://github.com/rust-cross/cargo-zigbuild/releases/download/v$VERSION/$name.tar.xz"
+          echo "$SHA256  $archive" | sha256sum -c -
+          tar -xJf "$archive" -C "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/$name" >>"$GITHUB_PATH"
+      # The subcommand takes no --version; the binary does.
+      - run: cargo-zigbuild --version
+      - run: cargo zigbuild --release --locked --target "$TARGET"
+      - run: .github/scripts/package.sh
+      - run: .github/scripts/check-binary.sh "target/$TARGET/release/ccdig"
+      - if: inputs.upload
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: release-assets
+          path: |
+            ccdig-${{ env.TARGET }}.tar.gz
+            ccdig-${{ env.TARGET }}.tar.gz.sha256
+          if-no-files-found: error
+          retention-days: 1

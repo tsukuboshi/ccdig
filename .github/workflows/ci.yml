@@ -47,17 +47,6 @@ jobs:
       - run: rustup toolchain install
       - run: cargo test --locked
 
-  # Releases are built on macOS, so a failure there shows up before a tag.
-  cargo-test-macos:
-    name: cargo test (macos)
-    runs-on: macos-latest
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
-        with:
-          persist-credentials: false
-      - run: rustup toolchain install
-      - run: cargo test --locked
-
   # Fails on a snapshot under testdata that no test compares with any more.
   # cargo insta test takes no --locked; the jobs above catch a stale
   # Cargo.lock.
@@ -144,11 +133,11 @@ jobs:
       - run: shellcheck --version
       - run: shellcheck install.sh .github/scripts/*.sh
 
-  # On macOS, so install.sh runs with the BSD tar, shasum, and install the
-  # people who run it have.
-  install-sh:
-    name: install.sh
-    runs-on: macos-latest
+  # On Linux, as uname is stubbed. ci-macos.yml runs it each week under
+  # the bash 3.2 and BSD tools of macOS, which the people who run it have.
+  test-install:
+    name: test-install (linux)
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
@@ -163,3 +152,9 @@ jobs:
         with:
           persist-credentials: false
       - run: .github/scripts/check-translation-sync.sh
+
+  # The release builds on Linux when no macOS runner starts, so build that
+  # way on every change too.
+  build-cross:
+    name: build (linux)
+    uses: ./.github/workflows/build-cross.yml  # zizmor: ignore[self-repository]
