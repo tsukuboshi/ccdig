@@ -135,7 +135,6 @@ fn the_root_in_a_zip_is_projects_alone_at_its_top_or_the_directory_named_after_a
         (format!("{dir}/nested.zip#"), 0),
         (format!("{dir}/flat.zip"), 2),
         (format!("{dir}/flat.zip#"), 2),
-        (format!("{dir}/flat.zip#projects"), 0),
         (format!("{dir}/beside.zip"), 0),
     ] {
         check_eq(&sessions_in(&history, &root)?.len(), &count, &root)?;
@@ -392,5 +391,23 @@ fn macos_resource_forks_a_leading_dot_slash_and_backslashes_do_not_hide_sessions
         &vec![r#""$ROOT.zip#-p/zzzz.jsonl""#.to_owned()],
         "Finder, the root at the top",
     )?;
+    Ok(())
+}
+
+#[test]
+fn a_directory_named_after_a_hash_that_the_zip_does_not_have_ends_the_run() -> TestResult {
+    let history = History::new("root")?;
+    let zip = zip_history(&history, "projects/")?;
+    for inside in ["#projectz", "#projects/-Users-nobody", "#-Users-alice-blog"] {
+        let root = format!("{}{inside}", zip.to_string_lossy());
+        let ran = run_on(&history, &root, &["sessions"]);
+        check_eq(&ran.code, &1, inside)?;
+        let named = inside.trim_start_matches('#');
+        check_eq(
+            &ran.err,
+            &format!("ccdig: read archive $ROOT.zip: no directory {named}/ in it\n"),
+            inside,
+        )?;
+    }
     Ok(())
 }

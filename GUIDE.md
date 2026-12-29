@@ -1148,7 +1148,8 @@ Code wrote `origin` skip rule 2. Thinking blocks are printed only with
   short, and a zip split over several disks end the run with status 1.
   The root in the zip is its top, or `projects/` when that is the only
   thing there, as a zip of `~/.claude` made with `zip -r` holds;
-  `<zip>#<dir>` names the directory instead, and `<zip>#` the top. When
+  `<zip>#<dir>` names the directory instead, and `<zip>#` the top; a
+  directory the zip does not have ends the run with status 1. When
   a file is at the whole path, that file is read and `#` is part of its
   name.
 - In a zip, the same entries are read as in a directory. Entries that

@@ -203,7 +203,8 @@ impl Root {
     /// # Errors
     ///
     /// When `root` names nothing, or neither a directory nor a regular
-    /// file, or a file that is not a zip archive ccdig can list.
+    /// file, or a file that is not a zip archive ccdig can list, or
+    /// `<zip>#<dir>` names a directory the zip does not have.
     pub fn open(root: &Path, zone: &TimeZone) -> Result<Self, Failure> {
         let not_found = match fs::metadata(root) {
             Ok(metadata) if metadata.is_dir() => return Ok(Self::Dir(root.to_path_buf())),
@@ -341,6 +342,18 @@ impl Zip {
                 }
             },
         );
+        // A directory named that the zip does not have is a mistake, as a
+        // missing directory root is.
+        if !prefix.is_empty()
+            && !entries
+                .iter()
+                .any(|entry| entry.name().starts_with(&prefix))
+        {
+            return Err(failure(io::Error::new(
+                ErrorKind::NotFound,
+                format!("no directory {prefix} in it"),
+            )));
+        }
         let names = entries
             .iter()
             .enumerate()
