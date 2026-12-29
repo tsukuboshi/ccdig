@@ -39,6 +39,11 @@ pub struct SessionFile {
     pub entry: Option<usize>,
     /// When the file was last written to.
     pub modified: SystemTime,
+    /// Whether `modified` tells when the file was last written well
+    /// enough to skip it for a range that starts later: not for an entry
+    /// of a zip with only a DOS time, a local time in a zone the zip does
+    /// not name, which some writers set to 1980-01-01.
+    pub modified_exact: bool,
     /// The transcript of the session a sub-agent's transcript belongs to,
     /// `<project>/<session>.jsonl`; `None` for the session itself.
     pub parent: Option<PathBuf>,
@@ -83,6 +88,7 @@ impl Found {
         self.sessions.push(SessionFile {
             modified,
             parent: parent.map(Path::to_path_buf),
+            modified_exact: true,
             path,
             project: project.to_owned(),
             entry: None,
@@ -281,6 +287,7 @@ impl Zip {
                 .map(|_| self.virtual_path(&format!("{}{project}/{session}.jsonl", self.start)));
             found.sessions.push(SessionFile {
                 modified: entry.modified(),
+                modified_exact: entry.exact_time(),
                 parent,
                 path: self.virtual_path(entry.name()),
                 project: project.to_owned(),

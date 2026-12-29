@@ -238,6 +238,7 @@ fn open_reports_a_missing_file_and_reading_a_directory_fails() -> TestResult {
     let mut source = Root::Dir(dir.path().to_path_buf());
     let file = |path: &Path| SessionFile {
         modified: SystemTime::UNIX_EPOCH,
+        modified_exact: true,
         parent: None,
         path: path.to_path_buf(),
         project: String::new(),

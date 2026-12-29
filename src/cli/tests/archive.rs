@@ -323,3 +323,28 @@ fn a_sub_agent_meta_file_over_the_limit_in_a_zip_is_a_warning() -> TestResult {
     )?;
     Ok(())
 }
+
+#[test]
+fn an_entry_with_only_a_dos_time_is_read_whatever_since_says() -> TestResult {
+    let history = History::new("root")?;
+    let zip = history.root.with_extension("zip");
+    // No extended timestamp, and the DOS time some writers pin to
+    // 1980-01-01 00:00, long before the week.
+    fs::write(
+        &zip,
+        zip_bytes(
+            &[ZipEntry::new(
+                "projects/-p/zzzz.jsonl",
+                format!("{PROMPT}\n").as_bytes(),
+            )],
+            false,
+        )?,
+    )?;
+    let sessions = sessions_in(&history, &zip.to_string_lossy())?;
+    check_eq(
+        &values(&sessions, "modified_at"),
+        &vec![r#""1980-01-01T00:00:00+09:00""#.to_owned()],
+        "modified_at, the DOS time in the run's zone",
+    )?;
+    Ok(())
+}

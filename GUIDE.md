@@ -1160,10 +1160,12 @@ Code wrote `origin` skip rule 2. Thinking blocks are printed only with
   counts, and no more than the declared size is read. The `file` key
   names an entry as `<zip>#<name>`, such as
   `backup.zip#projects/-Users-alice-blog/<session id>.jsonl`.
-- When an entry was last written, which `--since` reads to skip it and
-  `modified_at` shows, is the Info-ZIP extended timestamp the zip holds,
-  in UTC. Without one, it is the DOS time, read in the zone of `--tz`,
-  `TZ`, or the system.
+- When an entry was last written, which `modified_at` shows, is the
+  Info-ZIP extended timestamp the zip holds, in UTC; `--since` skips an
+  entry written before its first day unread, as it does a file. Without
+  one, it is the DOS time, read in the zone of `--tz`, `TZ`, or the
+  system, and the entry is always read: a DOS time names no zone, so it
+  can be a day off, and some writers set it to 1980-01-01.
 - A resumed session repeats earlier entries; each entry (by `uuid` and
   position in the line) is listed once, in the original session, when the
   run reads both transcripts. Claude Code writes the new session's ID on

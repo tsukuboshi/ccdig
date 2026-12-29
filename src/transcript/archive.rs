@@ -174,6 +174,10 @@ pub struct Entry {
     compressed: u64,
     /// The CRC-32 of what it holds.
     crc: u32,
+    /// Whether `modified` is an instant, from an extended timestamp, and
+    /// not a DOS time, a local time read in a zone the archive does not
+    /// name.
+    exact: bool,
     /// The general purpose flags.
     flags: u16,
     /// The compression method.
@@ -189,6 +193,14 @@ pub struct Entry {
 }
 
 impl Entry {
+    /// Whether `modified` is an instant the archive wrote, from an
+    /// Info-ZIP extended timestamp, rather than a DOS time, which is a
+    /// local time in a zone the archive does not name, read in the zone
+    /// given to `entries`, and which some writers set to 1980-01-01.
+    pub const fn exact_time(&self) -> bool {
+        self.exact
+    }
+
     /// When it was last written to.
     pub const fn modified(&self) -> SystemTime {
         self.modified
@@ -383,6 +395,7 @@ fn entry(fields: &mut Fields<'_>, zone: &TimeZone) -> Option<(Entry, bool)> {
     // A Unix host keeps the mode in the high half of the external
     // attributes.
     let (wide_size, wide_compressed, wide_offset) = zip64_sizes(extra, (size, compressed, offset));
+    let written = extended_time(extra);
     let link = made_by >> 8_u16 == UNIX_HOST && (external >> 16_u32) & S_IFMT == S_IFLNK;
     let safe = !link && stays_inside(&name);
     let read = Entry {
@@ -390,7 +403,8 @@ fn entry(fields: &mut Fields<'_>, zone: &TimeZone) -> Option<(Entry, bool)> {
         crc,
         flags,
         method,
-        modified: extended_time(extra).unwrap_or_else(|| dos_time(date, time, zone)),
+        exact: written.is_some(),
+        modified: written.unwrap_or_else(|| dos_time(date, time, zone)),
         name,
         offset: wide_offset,
         size: wide_size,

@@ -661,13 +661,14 @@ fn list(root: &Path, zone: &TimeZone, subagents: bool) -> Result<(Root, Found), 
 
 /// Whether `file`, last written at `modified`, holds nothing `query` can
 /// keep, so it need not be read: it was last written before the first day,
-/// or it is of a session `--session` leaves out. To tell when sessions
+/// as far as `modified` is exact, or it is of a session `--session` leaves
+/// out. To tell when sessions
 /// started, every file is read all the same, as a later copy of a session
 /// needs its prompts; the filters still drop its records then.
 fn cannot_hold(file: &SessionFile, modified: Stamp, query: &Query) -> bool {
     // A sub-agent's transcript belongs to its parent's session.
     let session = file.parent.as_deref().unwrap_or(&file.path).file_stem();
-    query.range.starts_after(modified.instant())
+    (file.modified_exact && query.range.starts_after(modified.instant()))
         || !session.is_none_or(|id| query.may_hold_session(&id.to_string_lossy()))
 }
 
