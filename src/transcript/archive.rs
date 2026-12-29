@@ -67,6 +67,12 @@ const LOCAL: u32 = 0x0403_4b50;
 /// The size of a local file header without its name and extra field.
 const LOCAL_BYTES: usize = 30;
 
+/// `LOCAL_BYTES`, to add to an offset in the archive.
+const LOCAL_HEADER: u64 = 30;
+
+/// Why an entry whose data overlaps another's is not read.
+const OVERLAPS: &str = "its data overlaps another entry's";
+
 /// The hosts that write a Unix mode in the external attributes, in the
 /// high byte of "version made by": Unix and OS X.
 const UNIX_HOSTS: [u16; 2] = [3, 19];
@@ -181,6 +187,9 @@ pub struct Entry {
     exact: bool,
     /// The general purpose flags.
     flags: u16,
+    /// Where the next local header, or the central directory, starts:
+    /// its local header and data end there at the latest.
+    limit: u64,
     /// The compression method.
     method: u16,
     /// When it was last written to.
@@ -368,7 +377,34 @@ where
     for _ in 0..found.count {
         listed.push(entry(&mut fields, zone).ok_or_else(truncated)?);
     }
+    keep_apart(&mut listed, found.offset);
     Ok(listed)
+}
+
+/// Marks each of `listed` whose local header and data cannot be told
+/// apart from another's, as an overlapping zip bomb has many central
+/// records point at the same data to have it inflated again and again: one
+/// whose header is where another's is, or past `central`, where the
+/// central directory starts, or whose data cannot end before the next
+/// header. Sets each one's `limit` for `open` to check the data against.
+fn keep_apart(listed: &mut [Entry], central: u64) {
+    let mut starts: Vec<u64> = listed.iter().map(|entry| entry.offset).collect();
+    starts.sort_unstable();
+    for entry in listed.iter_mut() {
+        let at = starts.partition_point(|&start| start <= entry.offset);
+        let shared = starts
+            .get(at.saturating_sub(2))
+            .is_some_and(|&before| at >= 2 && before == entry.offset);
+        entry.limit = starts.get(at).copied().unwrap_or(central).min(central);
+        let shortest = entry
+            .offset
+            .checked_add(LOCAL_HEADER)
+            .and_then(|start| start.checked_add(entry.compressed));
+        let spills = shortest.is_none_or(|end| end > entry.limit);
+        if entry.problem.is_none() && (shared || spills) {
+            entry.problem = Some(OVERLAPS);
+        }
+    }
 }
 
 /// The next central directory file header in `fields`, with what keeps
@@ -417,6 +453,7 @@ fn entry(fields: &mut Fields<'_>, zone: &TimeZone) -> Option<Entry> {
         flags,
         method,
         exact: written.is_some(),
+        limit: u64::MAX,
         modified: written.unwrap_or_else(|| dos_time(date, time, zone)),
         name,
         offset: wide_offset,
@@ -624,6 +661,15 @@ where
         .flatten()
         .ok_or_else(|| invalid("no local file header where the central directory says"))?;
     let skip = i64::from(lengths.0).saturating_add(lengths.1.into());
+    let end = entry
+        .offset
+        .checked_add(LOCAL_HEADER)
+        .and_then(|start| start.checked_add(u64::from(lengths.0)))
+        .and_then(|start| start.checked_add(u64::from(lengths.1)))
+        .and_then(|start| start.checked_add(entry.compressed));
+    if end.is_none_or(|last| last > entry.limit) {
+        return Err(invalid(OVERLAPS));
+    }
     archive.seek(SeekFrom::Current(skip))?;
     let data = archive.take(entry.compressed);
     let body = match entry.method {

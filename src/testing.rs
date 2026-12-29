@@ -115,6 +115,9 @@ impl Le {
 /// One file a test zip holds, written by `zip_bytes`.
 #[derive(Clone, Debug)]
 pub struct ZipEntry {
+    /// Where its central record says its local header is, with no local
+    /// record of its own written; `None` writes one and points there.
+    pub at: Option<u64>,
     /// The CRC-32 written for it; `None` writes the right one.
     pub crc: Option<u32>,
     /// What it holds.
@@ -165,6 +168,7 @@ impl ZipEntry {
     /// written at 1980-01-01 00:00.
     pub fn new(name: &str, data: &[u8]) -> Self {
         Self {
+            at: None,
             crc: None,
             data: data.to_vec(),
             deflate: false,
@@ -431,7 +435,7 @@ pub fn zip_bytes(entries: &[ZipEntry], zip64: bool) -> Result<Vec<u8>, Box<dyn E
     let mut out = Le::default();
     let mut central = Le::default();
     for entry in entries {
-        let offset = u64::try_from(out.0.len())?;
+        let offset = entry.at.map_or_else(|| u64::try_from(out.0.len()), Ok)?;
         let (body, crc, method) = entry.body()?;
         let size = entry.size.unwrap_or(u64::try_from(entry.data.len())?);
         let compressed = u64::try_from(body.len())?;
@@ -457,13 +461,15 @@ pub fn zip_bytes(entries: &[ZipEntry], zip64: bool) -> Result<Vec<u8>, Box<dyn E
         };
         let shared = entry.shared(method, crc, (compressed32, size32));
         let name_bytes = u16::try_from(entry.name.len())?;
-        out.u32(0x0403_4b50)
-            .bytes(&shared.0)
-            .u16(name_bytes)
-            .u16(u16::try_from(extra.0.len())?)
-            .bytes(&entry.name)
-            .bytes(&extra.0)
-            .bytes(&body);
+        if entry.at.is_none() {
+            out.u32(0x0403_4b50)
+                .bytes(&shared.0)
+                .u16(name_bytes)
+                .u16(u16::try_from(extra.0.len())?)
+                .bytes(&entry.name)
+                .bytes(&extra.0)
+                .bytes(&body);
+        }
         // Made by Unix (3), or the host given, or DOS (0), version 2.0.
         let host = entry.unix_mode.map_or(0, |_| entry.host.unwrap_or(3));
         let made_by: u16 = (host << 8_u16) | 0x1E;

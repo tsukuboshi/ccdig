@@ -340,3 +340,43 @@ fn an_entry_that_does_not_match_what_is_declared_fails_to_read() -> TestResult {
     }
     Ok(())
 }
+
+#[test]
+fn an_entry_whose_data_runs_into_another_header_is_not_read() -> TestResult {
+    // The second central record points into the first entry's data, so
+    // the first entry's data runs past where the second's header is.
+    let (mut archive, found) = listed(
+        &[
+            ZipEntry::new("p/a.jsonl", &b"x".repeat(100)),
+            ZipEntry {
+                at: Some(40),
+                ..ZipEntry::new("p/b.jsonl", b"y")
+            },
+        ],
+        false,
+    )?;
+    let [ref first, ref second] = found[..] else {
+        return Err("two entries".into());
+    };
+    check_eq(
+        &first.problem(),
+        &Some("its data overlaps another entry's"),
+        "the first",
+    )?;
+    let refused = contents(&mut archive, first)
+        .err()
+        .map(|error| error.to_string());
+    check_eq(
+        &refused,
+        &Some("its data overlaps another entry's".to_owned()),
+        "opening the first",
+    )?;
+    check_eq(
+        &contents(&mut archive, second)
+            .err()
+            .map(|error| error.to_string()),
+        &Some("no local file header where the central directory says".to_owned()),
+        "the second",
+    )?;
+    Ok(())
+}

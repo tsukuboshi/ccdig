@@ -481,3 +481,37 @@ fn an_entry_under_the_root_that_is_not_read_is_a_warning() -> TestResult {
     check_eq(&failed.code, &4, &failed.err)?;
     Ok(())
 }
+
+#[test]
+fn entries_whose_data_overlaps_are_warnings_and_not_read() -> TestResult {
+    let history = History::new("root")?;
+    let zip = history.root.with_extension("zip");
+    let line = format!("{PROMPT}\n");
+    let entries = [
+        ZipEntry::new("projects/-p/zzzz.jsonl", line.as_bytes()),
+        // An overlapping zip bomb: another central record that points at
+        // the same local header, to have it inflated once more.
+        ZipEntry {
+            at: Some(0),
+            ..ZipEntry::new("projects/-p/yyyy.jsonl", line.as_bytes())
+        },
+        ZipEntry::new("projects/-q/xxxx.jsonl", line.as_bytes()),
+    ];
+    fs::write(&zip, zip_bytes(&entries, false)?)?;
+    let ran = run_on(&history, &zip.to_string_lossy(), &in_week(&["sessions"]));
+    check_eq(
+        &ran.err,
+        &[
+            "ccdig: warning: skipping $ROOT.zip#projects/-p/yyyy.jsonl: its data overlaps another entry's\n",
+            "ccdig: warning: skipping $ROOT.zip#projects/-p/zzzz.jsonl: its data overlaps another entry's\n",
+        ]
+        .concat(),
+        "stderr",
+    )?;
+    check_eq(
+        &values(&sessions_in(&history, &zip.to_string_lossy())?, "file"),
+        &vec![r#""$ROOT.zip#projects/-q/xxxx.jsonl""#.to_owned()],
+        "the session read",
+    )?;
+    Ok(())
+}

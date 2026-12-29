@@ -1153,8 +1153,10 @@ Code wrote `origin` skip rule 2. Thinking blocks are printed only with
   a file is at the whole path, that file is read and `#` is part of its
   name.
 - In a zip, the same entries are read as in a directory. Entries that
-  are symlinks, or whose names are absolute or have a `..` part, are
-  not read, and are a warning when under the root; nor is anything
+  are symlinks, whose names are absolute or have a `..` part, or whose
+  data overlaps another entry's, as in a zip bomb that has the same data
+  inflated many times, are not read, and are a warning when under the
+  root; nor is anything
   under `__MACOSX/`, where the Finder keeps resource forks. A name is read as UTF-8, or as code page 437 when it
   is not UTF-8, with `/` for a `\` between its parts and without a
   leading `./`. A name the zip holds more than once, as an update that
