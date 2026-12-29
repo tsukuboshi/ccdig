@@ -1157,7 +1157,8 @@ Code wrote `origin` skip rule 2. Thinking blocks are printed only with
   not read, nor anything under `__MACOSX/`, where the Finder keeps
   resource forks. A name is read as UTF-8, or as code page 437 when it
   is not UTF-8, with `/` for a `\` between its parts and without a
-  leading `./`. Only stored and deflated entries are read; one that is
+  leading `./`. A name the zip holds more than once, as an update that
+  appends a newer copy leaves it, is read from its last entry. Only stored and deflated entries are read; one that is
   encrypted, compressed another way, or whose size or CRC-32 does not
   match what the zip declares is a warning, which `--on-skip fail`
   counts, and no more than the declared size is read. The `file` key

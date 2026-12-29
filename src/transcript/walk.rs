@@ -5,7 +5,7 @@
     reason = "listing the transcript files is the start of the pipeline"
 )]
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::ffi::OsString;
 use std::fs::{self, DirEntry, File};
 use std::io::{self, BufReader, ErrorKind, Read};
@@ -315,12 +315,7 @@ impl Zip {
             source,
         };
         let mut archive = BufReader::new(File::open(path).map_err(failure)?);
-        // The resource forks the Finder and ditto add are not the history.
-        let entries: Vec<Entry> = archive::entries(&mut archive, zone)
-            .map_err(failure)?
-            .into_iter()
-            .filter(|entry| !entry.name().starts_with(RESOURCE_FORKS))
-            .collect();
+        let entries = latest(archive::entries(&mut archive, zone).map_err(failure)?);
         let prefix = start.map_or_else(
             || {
                 let under_projects = !entries.is_empty()
@@ -415,6 +410,22 @@ impl Zip {
         path.push(name);
         PathBuf::from(path)
     }
+}
+
+/// The entries of `listed` that hold the history: the last of each name,
+/// as an update that appends a newer copy of a file leaves the older one
+/// in the zip, without the resource forks the Finder and ditto add.
+fn latest(listed: Vec<Entry>) -> Vec<Entry> {
+    let mut seen = HashSet::new();
+    let mut kept: Vec<Entry> = listed
+        .into_iter()
+        .rev()
+        .filter(|entry| {
+            !entry.name().starts_with(RESOURCE_FORKS) && seen.insert(entry.name().to_owned())
+        })
+        .collect();
+    kept.reverse();
+    kept
 }
 
 /// The bytes of `path`, which compare the way Go compares path strings.

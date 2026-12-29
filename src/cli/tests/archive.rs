@@ -411,3 +411,33 @@ fn a_directory_named_after_a_hash_that_the_zip_does_not_have_ends_the_run() -> T
     }
     Ok(())
 }
+
+#[test]
+fn a_name_the_zip_holds_twice_is_read_once_from_its_last_entry() -> TestResult {
+    let history = History::new("root")?;
+    let copy = |words: &str| {
+        let line = PROMPT.replace("from the zip", words);
+        ZipEntry::new("projects/-p/zzzz.jsonl", format!("{line}\n").as_bytes())
+    };
+    // As an update that appends a newer copy leaves the older one in.
+    let entries = [copy("older copy"), copy("newer copy")];
+    check_eq(
+        &files_in(&history, &entries, "")?,
+        &vec![r#""$ROOT.zip#projects/-p/zzzz.jsonl""#.to_owned()],
+        "sessions",
+    )?;
+    let ran = run_on(
+        &history,
+        &history.root.with_extension("zip").to_string_lossy(),
+        &in_week(&["records"]),
+    );
+    check_eq(
+        &(
+            ran.out.contains("newer copy"),
+            ran.out.contains("older copy"),
+        ),
+        &(true, false),
+        &ran.out,
+    )?;
+    Ok(())
+}
