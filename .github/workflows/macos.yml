@@ -1,0 +1,36 @@
+---
+name: macOS
+
+# GitHub-hosted macOS runners are at times too few to pick a job up, so
+# what only macOS shows runs here each week and by hand, not on every
+# change. The release still builds and tests on macOS whenever a runner
+# starts.
+on:
+  schedule:
+    - cron: "0 0 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  cargo-test-macos:
+    name: cargo test (macos)
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install
+      - run: cargo test --locked
+
+  # Under /bin/bash, the bash 3.2 most people pipe install.sh to, and the
+  # BSD tar, shasum, and install they have.
+  test-install-macos:
+    name: test-install (macos)
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - run: .github/scripts/test-install.sh
