@@ -186,6 +186,12 @@ fn ccdig_root_takes_a_zip_too() -> TestResult {
 /// A zip with session `zzzz` in project `-p`, and `broken`, an entry
 /// whose CRC-32 is wrong, last written at the Unix time `broken_time`.
 fn zip_with_broken_entry(broken_time: i32) -> Result<Vec<u8>, Box<dyn Error>> {
+    // Another session, whose one line reads whole before the CRC-32 is
+    // found wrong at the end of the entry.
+    let broken = PROMPT
+        .replace("from the zip", "from the broken entry")
+        .replace("zzzz", "bbbb")
+        .replace("z-1", "b-1");
     zip_bytes(
         &[
             ZipEntry {
@@ -196,7 +202,7 @@ fn zip_with_broken_entry(broken_time: i32) -> Result<Vec<u8>, Box<dyn Error>> {
             ZipEntry {
                 crc: Some(7),
                 ut: Some(broken_time),
-                ..ZipEntry::new("projects/-p/broken.jsonl", format!("{PROMPT}\n").as_bytes())
+                ..ZipEntry::new("projects/-p/broken.jsonl", format!("{broken}\n").as_bytes())
             },
         ],
         false,
@@ -214,6 +220,11 @@ fn a_broken_entry_is_skipped_with_a_warning_unless_since_leaves_it_unread() -> T
         let ran = run_on(&history, &root, &in_week(&["records"]));
         check_eq(&ran.code, &0, &ran.err)?;
         check_eq(&ran.out.contains("from the zip"), &true, "the other entry")?;
+        check_eq(
+            &ran.out.contains("from the broken entry"),
+            &false,
+            "a record read before the CRC-32 is found wrong",
+        )?;
         let warning = "ccdig: warning: skipping $ROOT.zip#projects/-p/broken.jsonl: read transcript: the entry's CRC-32 does not match";
         check_eq(&ran.err.contains(warning), &warned, &ran.err)?;
         let failed = run_on(&history, &root, &in_week(&["records", "--on-skip", "fail"]));
