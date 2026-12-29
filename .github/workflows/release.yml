@@ -57,17 +57,19 @@ jobs:
     with:
       upload: true
 
-  # Only when no macOS runner picked build-macos up, which GitHub gives up
-  # on after about 15 minutes. A build that started on macOS and failed
-  # stops the release: a Linux build would pass over what broke there. The
-  # binary cannot run on Linux; check-binary.sh checks what it can.
+  # Only when no macOS runner picked build-macos up: GitHub gives up on it
+  # after about 15 minutes and ends it cancelled, not failed. A build that
+  # started on macOS and failed or was cancelled stops the release: a Linux
+  # build would pass over what broke there. Nor does one start when the run
+  # itself was cancelled. The binary cannot run on Linux; check-binary.sh
+  # checks what it can.
   build-linux:
     name: build (linux)
     needs: [check, build-macos]
     if: >-
       !cancelled()
       && needs.check.result == 'success'
-      && needs.build-macos.result == 'failure'
+      && needs.build-macos.result == 'cancelled'
       && needs.build-macos.outputs.started != 'true'
     permissions:
       contents: read
