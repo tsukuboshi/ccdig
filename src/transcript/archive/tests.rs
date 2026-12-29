@@ -29,9 +29,13 @@ fn contents(archive: &mut Cursor<Vec<u8>>, entry: &Entry) -> Result<Vec<u8>, Box
     Ok(bytes)
 }
 
-/// The names of `found`.
+/// The names of the entries of `found` that may be read.
 fn names(found: &[Entry]) -> Vec<&str> {
-    found.iter().map(Entry::name).collect()
+    found
+        .iter()
+        .filter(|entry| entry.problem().is_none())
+        .map(Entry::name)
+        .collect()
 }
 
 #[test]

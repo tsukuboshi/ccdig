@@ -189,6 +189,8 @@ pub struct Entry {
     name: String,
     /// Where its local header starts.
     offset: u64,
+    /// Why it must not be read, when it must not.
+    problem: Option<&'static str>,
     /// The size of what it holds, as the archive declares it.
     size: u64,
 }
@@ -210,6 +212,12 @@ impl Entry {
     /// Its name, with `/` between the parts; a directory's ends in `/`.
     pub fn name(&self) -> &str {
         &self.name
+    }
+
+    /// Why it must not be read, as a symlink or a name that leads out of
+    /// the archive does not; `None` when it may be.
+    pub const fn problem(&self) -> Option<&'static str> {
+        self.problem
     }
 
     /// The size of what it holds, as the archive declares it.
@@ -335,7 +343,8 @@ fn end_record(bytes: &[u8]) -> Option<((u16, u16), Directory)> {
     ))
 }
 
-/// The files in `archive`, in the order its central directory lists them.
+/// The files in `archive`, in the order its central directory lists them,
+/// those that must not be read with the reason why.
 ///
 /// # Errors
 ///
@@ -357,18 +366,15 @@ where
     let mut fields = Fields { rest: &bytes };
     let mut listed = Vec::new();
     for _ in 0..found.count {
-        let (read, safe) = entry(&mut fields, zone).ok_or_else(truncated)?;
-        if safe {
-            listed.push(read);
-        }
+        listed.push(entry(&mut fields, zone).ok_or_else(truncated)?);
     }
     Ok(listed)
 }
 
-/// The next central directory file header in `fields`, and whether it is
-/// safe to list: not a symlink, and with a name that stays inside the
-/// archive; `None` when it is cut short.
-fn entry(fields: &mut Fields<'_>, zone: &TimeZone) -> Option<(Entry, bool)> {
+/// The next central directory file header in `fields`, with what keeps
+/// it from being read, if anything: being a symlink, or a name that leads
+/// out of the archive; `None` when it is cut short.
+fn entry(fields: &mut Fields<'_>, zone: &TimeZone) -> Option<Entry> {
     let mut head = Fields {
         rest: fields.bytes(CENTRAL_BYTES)?,
     };
@@ -398,8 +404,14 @@ fn entry(fields: &mut Fields<'_>, zone: &TimeZone) -> Option<(Entry, bool)> {
     let (wide_size, wide_compressed, wide_offset) = zip64_sizes(extra, (size, compressed, offset));
     let written = extended_time(extra);
     let link = UNIX_HOSTS.contains(&(made_by >> 8_u16)) && (external >> 16_u32) & S_IFMT == S_IFLNK;
-    let safe = !link && stays_inside(&name);
-    let read = Entry {
+    let problem = if link {
+        Some("it is a symlink")
+    } else if stays_inside(&name) {
+        None
+    } else {
+        Some("its name leads out of the zip")
+    };
+    Some(Entry {
         compressed: wide_compressed,
         crc,
         flags,
@@ -408,9 +420,9 @@ fn entry(fields: &mut Fields<'_>, zone: &TimeZone) -> Option<(Entry, bool)> {
         modified: written.unwrap_or_else(|| dos_time(date, time, zone)),
         name,
         offset: wide_offset,
+        problem,
         size: wide_size,
-    };
-    Some((read, safe))
+    })
 }
 
 /// The name `raw`, read as UTF-8, or as code page 437 when it is not
@@ -594,6 +606,9 @@ pub fn open<'archive, R>(
 where
     R: Read + Seek,
 {
+    if let Some(problem) = entry.problem {
+        return Err(invalid(problem));
+    }
     if entry.flags & ENCRYPTED != 0 {
         return Err(invalid("the entry is encrypted"));
     }

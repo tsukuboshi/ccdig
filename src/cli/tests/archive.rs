@@ -441,3 +441,43 @@ fn a_name_the_zip_holds_twice_is_read_once_from_its_last_entry() -> TestResult {
     )?;
     Ok(())
 }
+
+#[test]
+fn an_entry_under_the_root_that_is_not_read_is_a_warning() -> TestResult {
+    let history = History::new("root")?;
+    let zip = history.root.with_extension("zip");
+    let entries = [
+        ZipEntry::new("projects/-p/zzzz.jsonl", format!("{PROMPT}\n").as_bytes()),
+        ZipEntry {
+            unix_mode: Some(0o120_777),
+            ..ZipEntry::new("projects/-p/link.jsonl", b"/etc/passwd")
+        },
+        ZipEntry::new("projects/-p/../../up.jsonl", b""),
+        // Outside the root: not a warning.
+        ZipEntry {
+            unix_mode: Some(0o120_777),
+            ..ZipEntry::new("debug/latest", b"/tmp/x")
+        },
+    ];
+    fs::write(&zip, zip_bytes(&entries, false)?)?;
+    let root = format!("{}#projects", zip.to_string_lossy());
+    let ran = run_on(&history, &root, &in_week(&["sessions"]));
+    check_eq(&ran.code, &0, &ran.err)?;
+    check_eq(
+        &ran.err,
+        &[
+            "ccdig: warning: skipping $ROOT.zip#projects/-p/../../up.jsonl: its name leads out of the zip\n",
+            "ccdig: warning: skipping $ROOT.zip#projects/-p/link.jsonl: it is a symlink\n",
+        ]
+        .concat(),
+        "stderr",
+    )?;
+    check_eq(&ran.out.contains("zzzz"), &true, "the session")?;
+    let failed = run_on(
+        &history,
+        &root,
+        &in_week(&["sessions", "--on-skip", "fail"]),
+    );
+    check_eq(&failed.code, &4, &failed.err)?;
+    Ok(())
+}

@@ -267,13 +267,23 @@ pub struct Zip {
 
 impl Zip {
     /// Lists the transcripts under `start`, as `find_sessions` lists them
-    /// under a directory.
+    /// under a directory, with a warning for each file under it that must
+    /// not be read, as a symlink.
     fn find_sessions(&self, subagents: bool) -> Found {
         let mut found = Found::default();
         for (index, entry) in self.entries.iter().enumerate() {
             let Some(relative) = entry.name().strip_prefix(&self.start) else {
                 continue;
             };
+            if let Some(problem) = entry.problem() {
+                if !relative.is_empty() && !relative.ends_with('/') {
+                    found.warn(
+                        &self.virtual_path(entry.name()),
+                        io::Error::new(ErrorKind::InvalidData, problem),
+                    );
+                }
+                continue;
+            }
             let parts: Vec<&str> = relative.split('/').collect();
             let (project, session, agent) = match parts[..] {
                 [project, file] => (project, file, None),
@@ -302,6 +312,9 @@ impl Zip {
         }
         found
             .sessions
+            .sort_by(|left, right| bytes(&left.path).cmp(bytes(&right.path)));
+        found
+            .warnings
             .sort_by(|left, right| bytes(&left.path).cmp(bytes(&right.path)));
         found
     }
@@ -349,9 +362,12 @@ impl Zip {
                 format!("no directory {prefix} in it"),
             )));
         }
+        // A `.meta.json` that must not be read is warned about with the
+        // transcripts, and read as missing.
         let names = entries
             .iter()
             .enumerate()
+            .filter(|&(_, entry)| entry.problem().is_none())
             .map(|(index, entry)| (entry.name().to_owned(), index))
             .collect();
         Ok(Root::Zip(Box::new(Self {
