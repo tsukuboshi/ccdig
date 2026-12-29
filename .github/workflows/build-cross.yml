@@ -1,9 +1,9 @@
 ---
 name: Build on Linux
 
-# Builds and packages the macOS binary on Linux with cargo-zigbuild. The
-# release falls back to it when no macOS runner starts, and CI runs it on
-# every change, so the fallback is known to work before a tag needs it.
+# Builds and packages the macOS binary on Linux with cargo-zigbuild, so
+# no build waits for a macOS runner. The release builds with it, and CI
+# runs it on every change, so a tag finds it working.
 on:
   workflow_call:
     inputs:

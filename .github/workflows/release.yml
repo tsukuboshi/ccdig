@@ -12,7 +12,7 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: false
 
-# The target build-macos.yml and build-cross.yml build for.
+# The target build-cross.yml builds for.
 env:
   TARGET: aarch64-apple-darwin
 
@@ -44,44 +44,25 @@ jobs:
             echo "::error::Tag $GITHUB_REF_NAME does not match version $version in Cargo.toml"
             exit 1
           fi
+      - run: cargo test --locked
 
-  # macOS first: the binary is built natively and run before anything is
-  # published.
-  build-macos:
-    name: build (macos)
+  # On Linux with cargo-zigbuild, so no release waits for a macOS runner,
+  # which GitHub at times has none of. The binary cannot run on Linux;
+  # check-binary.sh checks what it can, and ci-macos.yml builds natively
+  # and runs the binary on macOS each week.
+  build-linux:
+    name: build (linux)
     needs: check
     permissions:
       contents: read
     # A reusable workflow called with ./ comes from the caller's commit.
-    uses: ./.github/workflows/build-macos.yml  # zizmor: ignore[self-repository]
-    with:
-      upload: true
-
-  # Only when no macOS runner picked build-macos up, which GitHub gives up
-  # on after about 15 minutes. A build that started on macOS and failed
-  # stops the release: a Linux build would pass over what broke there. The
-  # binary cannot run on Linux; check-binary.sh checks what it can.
-  build-linux:
-    name: build (linux)
-    needs: [check, build-macos]
-    if: >-
-      !cancelled()
-      && needs.check.result == 'success'
-      && needs.build-macos.result == 'failure'
-      && needs.build-macos.outputs.started != 'true'
-    permissions:
-      contents: read
     uses: ./.github/workflows/build-cross.yml  # zizmor: ignore[self-repository]
     with:
       upload: true
 
   publish:
     name: publish
-    needs: [build-macos, build-linux]
-    if: >-
-      !cancelled()
-      && (needs.build-macos.result == 'success'
-        || needs.build-linux.result == 'success')
+    needs: build-linux
     runs-on: ubuntu-latest
     permissions:
       contents: write
