@@ -1153,8 +1153,10 @@ Code wrote `origin` skip rule 2. Thinking blocks are printed only with
   name.
 - In a zip, the same entries are read as in a directory. Entries that
   are symlinks, or whose names are absolute or have a `..` part, are
-  not read. A name is read as UTF-8, or as code page 437 when it is not
-  UTF-8. Only stored and deflated entries are read; one that is
+  not read, nor anything under `__MACOSX/`, where the Finder keeps
+  resource forks. A name is read as UTF-8, or as code page 437 when it
+  is not UTF-8, with `/` for a `\` between its parts and without a
+  leading `./`. Only stored and deflated entries are read; one that is
   encrypted, compressed another way, or whose size or CRC-32 does not
   match what the zip declares is a warning, which `--on-skip fail`
   counts, and no more than the declared size is read. The `file` key

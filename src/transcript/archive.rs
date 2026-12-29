@@ -413,10 +413,12 @@ fn entry(fields: &mut Fields<'_>, zone: &TimeZone) -> Option<(Entry, bool)> {
 }
 
 /// The name `raw`, read as UTF-8, or as code page 437 when it is not
-/// UTF-8. Info-ZIP writes a UTF-8 name without the flag that says so, so
-/// the flag is not looked at.
+/// UTF-8, with `/` between its parts, as some writers on Windows put
+/// `\`, and without the `./` bsdtar starts it with. Info-ZIP writes a
+/// UTF-8 name without the flag that says so, so the flag is not looked
+/// at.
 fn decode_name(raw: &[u8]) -> String {
-    str::from_utf8(raw).map_or_else(
+    let decoded = str::from_utf8(raw).map_or_else(
         |_| {
             raw.iter()
                 .map(|&byte| {
@@ -432,7 +434,13 @@ fn decode_name(raw: &[u8]) -> String {
                 .collect()
         },
         str::to_owned,
-    )
+    );
+    let slashed = decoded.replace('\\', "/");
+    let mut name = slashed.as_str();
+    while let Some(rest) = name.strip_prefix("./") {
+        name = rest;
+    }
+    name.to_owned()
 }
 
 /// The time of a DOS `date` and `time`, local times in `zone`; a date or

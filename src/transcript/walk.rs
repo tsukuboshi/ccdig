@@ -22,6 +22,10 @@ use crate::transcript::meta::{self, Spawn};
 /// short values; a larger file is not one.
 pub const MAX_META_BYTES: u64 = 0x0010_0000;
 
+/// The directory the Finder and ditto put a file's resource fork and
+/// extended attributes in, in a zip they write.
+const RESOURCE_FORKS: &str = "__MACOSX/";
+
 /// The transcripts under a root, and what could not be listed.
 #[derive(Debug, Default)]
 pub struct Found {
@@ -310,7 +314,12 @@ impl Zip {
             source,
         };
         let mut archive = BufReader::new(File::open(path).map_err(failure)?);
-        let entries = archive::entries(&mut archive, zone).map_err(failure)?;
+        // The resource forks the Finder and ditto add are not the history.
+        let entries: Vec<Entry> = archive::entries(&mut archive, zone)
+            .map_err(failure)?
+            .into_iter()
+            .filter(|entry| !entry.name().starts_with(RESOURCE_FORKS))
+            .collect();
         let prefix = start.map_or_else(
             || {
                 let under_projects = !entries.is_empty()

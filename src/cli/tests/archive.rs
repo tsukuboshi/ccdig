@@ -348,3 +348,49 @@ fn an_entry_with_only_a_dos_time_is_read_whatever_since_says() -> TestResult {
     )?;
     Ok(())
 }
+
+/// The `file` of each session in a zip of `entries`, at `<root>.zip`,
+/// with `--root` set to it followed by `inside`.
+fn files_in(
+    history: &History,
+    entries: &[ZipEntry],
+    inside: &str,
+) -> Result<Vec<String>, Box<dyn Error>> {
+    let zip = history.root.with_extension("zip");
+    fs::write(&zip, zip_bytes(entries, false)?)?;
+    let sessions = sessions_in(history, &format!("{}{inside}", zip.to_string_lossy()))?;
+    Ok(values(&sessions, "file"))
+}
+
+#[test]
+fn macos_resource_forks_a_leading_dot_slash_and_backslashes_do_not_hide_sessions() -> TestResult {
+    let history = History::new("root")?;
+    let line = format!("{PROMPT}\n");
+    let session = |name: &str| ZipEntry::new(name, line.as_bytes());
+    let fork = |name: &str| ZipEntry::new(name, b"\x00\x05\x16\x07");
+    let want = vec![r#""$ROOT.zip#projects/-p/zzzz.jsonl""#.to_owned()];
+    // (what the zip holds, as the tool that wrote it names the files)
+    for (writer, entries) in [
+        (
+            "Finder",
+            vec![
+                session("projects/-p/zzzz.jsonl"),
+                fork("__MACOSX/projects/-p/._zzzz.jsonl"),
+            ],
+        ),
+        ("bsdtar", vec![session("./projects/-p/zzzz.jsonl")]),
+        (
+            "Compress-Archive",
+            vec![session("projects\\-p\\zzzz.jsonl")],
+        ),
+    ] {
+        check_eq(&files_in(&history, &entries, "")?, &want, writer)?;
+    }
+    let top = [session("-p/zzzz.jsonl"), fork("__MACOSX/-p/._zzzz.jsonl")];
+    check_eq(
+        &files_in(&history, &top, "")?,
+        &vec![r#""$ROOT.zip#-p/zzzz.jsonl""#.to_owned()],
+        "Finder, the root at the top",
+    )?;
+    Ok(())
+}
