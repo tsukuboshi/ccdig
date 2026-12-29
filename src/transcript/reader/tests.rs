@@ -4,10 +4,13 @@
 mod properties;
 
 use std::io::{BufReader, ErrorKind};
+use std::path::Path;
+use std::time::SystemTime;
 
 use super::{Lines, MAX_LINE_BYTES, ReadStats, Roles, open};
 use crate::testing::{TestResult, check_eq};
 use crate::transcript::entry::Role;
+use crate::transcript::walk::{Root, SessionFile};
 
 /// The roles the prompt subcommands read.
 const PROMPTS: Roles = Roles::USER;
@@ -232,11 +235,25 @@ fn blank_lines_count_and_a_last_line_needs_no_newline() -> TestResult {
 #[test]
 fn open_reports_a_missing_file_and_reading_a_directory_fails() -> TestResult {
     let dir = tempfile::tempdir()?;
-    let missing = open(&dir.path().join("missing.jsonl"), MAX_LINE_BYTES, PROMPTS)
-        .err()
-        .map(|error| error.kind());
+    let mut source = Root::Dir(dir.path().to_path_buf());
+    let file = |path: &Path| SessionFile {
+        modified: SystemTime::UNIX_EPOCH,
+        parent: None,
+        path: path.to_path_buf(),
+        project: String::new(),
+        entry: None,
+        subagent: None,
+    };
+    let missing = open(
+        &mut source,
+        &file(&dir.path().join("missing.jsonl")),
+        MAX_LINE_BYTES,
+        PROMPTS,
+    )
+    .err()
+    .map(|error| error.kind());
     check_eq(&missing, &Some(ErrorKind::NotFound), "missing file")?;
-    let first = open(dir.path(), MAX_LINE_BYTES, PROMPTS)?.next();
+    let first = open(&mut source, &file(dir.path()), MAX_LINE_BYTES, PROMPTS)?.next();
     check_eq(&first.is_some_and(|item| item.is_err()), &true, "directory")?;
     Ok(())
 }

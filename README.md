@@ -303,6 +303,11 @@ ccdig sessions --since 2026-10-01 --until 2026-10-31 --time-format unix \
 ccdig stats --by project,month --since 2026-10-01 --until 2026-10-31 \
   --root ~/backup/claude/projects --format json --on-skip fail > usage.json.new &&
   mv usage.json.new usage.json
+
+# Sessions Claude Code has since cleaned up, from a backup zip
+# --root: also takes a zip of ~/.claude/projects, read without
+# extracting it
+ccdig sessions --root ~/backup/claude-projects.zip --since 2025-01-01 --format md
 ```
 
 ### Review how you use Claude Code

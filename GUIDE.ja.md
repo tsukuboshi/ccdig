@@ -305,7 +305,8 @@ Claude Code は多くの思考ブロックで署名だけを残し、本文を�
   ごとに保存するため、そこで実行する形にしています。コマンドを
   作れないときは `resume_command` が `null` になり、`resume_unavailable` が理由を示します。
   transcript に `cwd` が無ければ `no-cwd`、マスクで書き換わるなら `cwd-masked`、
-  worktree を消した後のように今はディレクトリが無ければ `cwd-missing` です。
+  worktree を消した後のように今はディレクトリが無ければ `cwd-missing`、
+  `--root` が zip で、Claude Code がそこから再開できなければ `in-archive` です。
   Markdown にはどちらも出しません。
 
 レコードは次のキーをこの順に持ちます。
@@ -512,7 +513,7 @@ ccdig digest --kind text --since 2026-11-16 --session '!current'
 
 | フラグ | 働き |
 | --- | --- |
-| `--root` | このディレクトリの下の履歴を読む。既定は「環境変数」の節の変数で決まり、なければ `~/.claude/projects` |
+| `--root` | このディレクトリの下の履歴を読む。ディレクトリを固めた zip も展開せずに読む（「ファイル」の節）。`<zip>#<dir>` は zip の中のディレクトリ `<dir>` から読む。既定は「環境変数」の節の変数で決まり、なければ `~/.claude/projects` |
 | `--on-skip` | ファイルや行を読めなかったときの扱い。`warn`（既定）は報告して続け、`fail` は出力を書いたうえで終了コード 4 で終える。「読み飛ばす行」の節を参照 |
 
 ### マスクの指定
@@ -586,7 +587,7 @@ Markdown は時刻を、秒までの RFC 3339 に `--tz` のオフセットを�
 
 | 変数 | 既定値を与えるフラグ | 値 |
 | --- | --- | --- |
-| `CCDIG_ROOT` | `--root` | ディレクトリ。`CLAUDE_CONFIG_DIR` より優先する |
+| `CCDIG_ROOT` | `--root` | ディレクトリか、それを固めた zip。`CLAUDE_CONFIG_DIR` より優先する |
 | `CLAUDE_CONFIG_DIR` | `--root` | Claude Code 自身の変数。その下の `projects` ディレクトリをルートにする |
 | `CLAUDE_CODE_SESSION_ID` | `--session current` | Claude Code 自身の変数。ccdig を実行しているセッションの ID |
 | `CCDIG_ON_SKIP` | `--on-skip` | `warn` か `fail` |
@@ -1075,6 +1076,25 @@ ID・パス・名前は折り返さず、ページより広い表はその中で
   ないものは何も表さず、読めないものやデコードできないものは警告します
   （`--on-skip fail` はこの警告も数えます）。
 - シンボリックリンクはたどりません。
+- `--root` が通常のファイルなら、名前によらず zip として読みます。名前が
+  `.zip` で終わってもディレクトリならディレクトリとして読みます。zip でない
+  ファイル、central directory が途中で切れた zip、複数のディスクに分けた zip は、
+  終了ステータス 1 で止まります。zip の中のルートは zip の直下で、直下に
+  `projects/` だけがあるときは（`~/.claude` を `zip -r` で固めた zip の形）
+  そこです。`<zip>#<dir>` はディレクトリを指定し、`<zip>#` は直下を指します。
+  値の全体と同じパスのファイルがあれば、そのファイルを読み、`#` は名前の
+  一部とみなします。
+- zip でも、ディレクトリと同じエントリを読みます。シンボリックリンクの
+  エントリと、名前が絶対パスのものや `..` を含むものは読みません。名前は
+  UTF-8 として読み、UTF-8 でなければコードページ 437 として読みます。
+  読むのは stored と deflate のエントリだけです。暗号化したもの、ほかの方式で
+  圧縮したもの、サイズや CRC-32 が zip の宣言と合わないものは警告し
+  （`--on-skip fail` はこの警告も数えます）、宣言したサイズより多くは
+  読みません。`file` キーはエントリを `<zip>#<name>` の形で示します。例えば
+  `backup.zip#projects/-Users-alice-blog/<session id>.jsonl` です。
+- エントリの最終更新時刻（`--since` が読み飛ばしに使い、`modified_at` に出る）は、
+  zip にある Info-ZIP の拡張タイムスタンプ（UTC）です。無ければ DOS 時刻を、
+  `--tz`、`TZ`、システムの順に決まるゾーンで読みます。
 - 再開したセッションは以前のエントリを繰り返しますが、両方の transcript を
   同じ実行で読めば、各エントリ（`uuid` と行内の位置で識別）は元の
   セッションで 1 回だけ出力されます。Claude Code はコピーに新しい

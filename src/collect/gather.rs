@@ -140,7 +140,12 @@ where
         }
         // `printed` counted the path with the first record.
         let shown_file = mask.meta(&session.file.path.to_string_lossy(), &mut Counts::default());
-        let (resume, resume_unavailable) = resume(&head.session_id, &session.cwd, mask, &mut dirs);
+        let (resume, resume_unavailable) = if session.file.entry.is_some() {
+            // Only a zip holds it, so Claude Code cannot resume it.
+            (None, Some("in-archive"))
+        } else {
+            resume(&head.session_id, &session.cwd, mask, &mut dirs)
+        };
         // One left out still marks its records seen and its responses
         // priced above, so a copy of it lists as it does without it.
         if session.opened {

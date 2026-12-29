@@ -307,3 +307,26 @@ fn the_top_help_shows_how_to_search_for_several_words_at_once() -> TestResult {
     }
     Ok(())
 }
+
+#[test]
+fn the_help_says_the_root_can_be_a_zip_and_shows_one() -> TestResult {
+    let history = History::new("root")?;
+    let top = history.run(&["--help"]).out;
+    for part in [
+        "# Read a backup zip of the history without extracting it; <zip>#<dir> names the root in it",
+        "ccdig sessions --root ~/backup/claude-projects.zip --since 2025-01-01 --format md",
+    ] {
+        check_eq(
+            &as_words(&top).contains(part),
+            &true,
+            &format!("{part}\n{top}"),
+        )?;
+    }
+    check_help(
+        &history,
+        &["records", "sessions", "stats", "digest"],
+        &[
+            "Transcript root, a directory or a zip of one; `<zip>#<dir>` reads from the directory `<dir>` in the zip",
+        ],
+    )
+}

@@ -509,6 +509,7 @@ where
 {
     let mut corpus = collect(
         &shared.root,
+        &shared.zone,
         shared.reading,
         &shared.query,
         &shared.mask,

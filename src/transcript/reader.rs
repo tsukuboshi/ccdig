@@ -7,14 +7,14 @@
 
 use std::collections::HashMap;
 use std::fs::File;
-use std::io::{self, BufRead, BufReader, ErrorKind};
-use std::path::Path;
+use std::io::{self, BufRead, BufReader, ErrorKind, Read};
 
 use memchr::memchr;
 use memchr::memmem;
 use serde_json::{Map, Value};
 
 use super::entry::{Block, Entry, PLAN_TOOL, Role, decode_line};
+use super::walk::{Root, SessionFile};
 
 /// The part of the path of a plan file Claude Code writes, in the
 /// directory it keeps the plans in, with `/` between the names.
@@ -341,15 +341,23 @@ impl Roles {
     };
 }
 
-/// Opens the transcript at `path` for reading with `Lines`.
+/// Opens `file`, a transcript `source` found, for reading with `Lines`.
 ///
 /// # Errors
 ///
 /// When the file cannot be opened. Read errors come from the iterator.
-pub fn open(path: &Path, max: usize, roles: Roles) -> io::Result<Lines<BufReader<File>>> {
-    let file = File::open(path)?;
+pub fn open<'source>(
+    source: &'source mut Root,
+    file: &SessionFile,
+    max: usize,
+    roles: Roles,
+) -> io::Result<Lines<Box<dyn BufRead + 'source>>> {
+    let inner: Box<dyn Read + 'source> = match source.contents(file) {
+        Some(contents) => contents?,
+        None => Box::new(File::open(&file.path)?),
+    };
     Ok(Lines::new(
-        BufReader::with_capacity(BUFFER_BYTES, file),
+        Box::new(BufReader::with_capacity(BUFFER_BYTES, inner)),
         max,
         roles,
     ))

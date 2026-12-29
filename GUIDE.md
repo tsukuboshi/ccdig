@@ -330,8 +330,9 @@ the prompts. `--format` takes `jsonl` (default), `json`, `md`, or `html`.
   session under that directory, so the command runs there. When there is
   no such command, `resume_command` is `null` and `resume_unavailable` says why:
   `no-cwd` when the transcript has no `cwd`, `cwd-masked` when a mask
-  would change it, and `cwd-missing` when it is not a directory now, as
-  after its worktree was removed. Markdown leaves both out.
+  would change it, `cwd-missing` when it is not a directory now, as
+  after its worktree was removed, and `in-archive` when `--root` is a
+  zip, which Claude Code does not resume from. Markdown leaves both out.
 
 A record has these keys, in this order:
 
@@ -541,7 +542,7 @@ of a repeatable flag on both sides add up.
 
 | Flag | Does |
 | --- | --- |
-| `--root` | Reads the transcripts under this directory. Defaults to what Environment variables set, else `~/.claude/projects` |
+| `--root` | Reads the transcripts under this directory, or in a zip of it, without extracting it (see Files). `<zip>#<dir>` reads from the directory `<dir>` in the zip. Defaults to what Environment variables set, else `~/.claude/projects` |
 | `--on-skip` | Says what to do when a file or line cannot be read: `warn` (default) reports it and goes on, and `fail` also ends with status 4 after writing the output. See Skipped lines |
 
 ### Masking
@@ -616,7 +617,7 @@ for people, as `2026-10-13 10:25:01 JST`. Neither takes another form, so
 
 | Variable | Sets the default of | Value |
 | --- | --- | --- |
-| `CCDIG_ROOT` | `--root` | A directory. It comes before `CLAUDE_CONFIG_DIR` |
+| `CCDIG_ROOT` | `--root` | A directory, or a zip of one. It comes before `CLAUDE_CONFIG_DIR` |
 | `CLAUDE_CONFIG_DIR` | `--root` | Claude Code's own variable; its `projects` directory is the root |
 | `CLAUDE_CODE_SESSION_ID` | `--session current` | Claude Code's own variable; the ID of the session it runs ccdig in |
 | `CCDIG_ON_SKIP` | `--on-skip` | `warn` or `fail` |
@@ -1141,6 +1142,28 @@ Code wrote `origin` skip rule 2. Thinking blocks are printed only with
   is not a regular file, says nothing; one that cannot be read or decoded
   is a warning, which `--on-skip fail` counts.
 - Symlinks are not followed.
+- A `--root` that is a regular file is read as a zip archive, whatever
+  its name; a directory is read as one even when its name ends in
+  `.zip`. A file that is not a zip, a zip whose central directory is cut
+  short, and a zip split over several disks end the run with status 1.
+  The root in the zip is its top, or `projects/` when that is the only
+  thing there, as a zip of `~/.claude` made with `zip -r` holds;
+  `<zip>#<dir>` names the directory instead, and `<zip>#` the top. When
+  a file is at the whole path, that file is read and `#` is part of its
+  name.
+- In a zip, the same entries are read as in a directory. Entries that
+  are symlinks, or whose names are absolute or have a `..` part, are
+  not read. A name is read as UTF-8, or as code page 437 when it is not
+  UTF-8. Only stored and deflated entries are read; one that is
+  encrypted, compressed another way, or whose size or CRC-32 does not
+  match what the zip declares is a warning, which `--on-skip fail`
+  counts, and no more than the declared size is read. The `file` key
+  names an entry as `<zip>#<name>`, such as
+  `backup.zip#projects/-Users-alice-blog/<session id>.jsonl`.
+- When an entry was last written, which `--since` reads to skip it and
+  `modified_at` shows, is the Info-ZIP extended timestamp the zip holds,
+  in UTC. Without one, it is the DOS time, read in the zone of `--tz`,
+  `TZ`, or the system.
 - A resumed session repeats earlier entries; each entry (by `uuid` and
   position in the line) is listed once, in the original session, when the
   run reads both transcripts. Claude Code writes the new session's ID on

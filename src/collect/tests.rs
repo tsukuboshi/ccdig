@@ -117,9 +117,14 @@ fn grep_sees_the_masked_text_and_project_sees_the_real_path() -> TestResult {
             projects: Filter::names(vec!["corp-hidden".to_owned()]),
             ..Query::default()
         };
-        collect(root.path(), Reading::default(), &query, &mask, || {
-            Records::new(ALL)
-        })
+        collect(
+            root.path(),
+            &TimeZone::UTC,
+            Reading::default(),
+            &query,
+            &mask,
+            || Records::new(ALL),
+        )
     };
     let masked = run("repo1")?;
     let record = masked
@@ -161,6 +166,7 @@ fn a_subagent_takes_the_title_of_its_session() -> TestResult {
     )?;
     let corpus = collect(
         root.path(),
+        &TimeZone::UTC,
         Reading {
             around: None,
             commits: false,
@@ -261,6 +267,7 @@ fn a_subagent_record_names_the_call_that_started_it_with_its_masked_type_and_des
     )?;
     let corpus = collect(
         root.path(),
+        &TimeZone::UTC,
         Reading {
             spawns: true,
             subagents: true,
@@ -356,6 +363,7 @@ fn a_subagent_names_the_call_that_started_it_when_its_session_is_not_read() -> T
     )?;
     let corpus = collect(
         root.path(),
+        &TimeZone::UTC,
         Reading {
             spawns: true,
             subagents: true,
@@ -409,6 +417,7 @@ fn a_subagent_is_not_said_how_it_was_started_unless_asked_for() -> TestResult {
     let read = |spawns| {
         collect(
             root.path(),
+            &TimeZone::UTC,
             Reading {
                 spawns,
                 subagents: true,
@@ -447,6 +456,7 @@ fn a_record_copied_into_a_resumed_session_is_kept_once_from_the_original() -> Te
     )?;
     let corpus = collect(
         root.path(),
+        &TimeZone::UTC,
         Reading::default(),
         &Query::default(),
         &masking(&[])?,
@@ -491,6 +501,7 @@ fn each_copy_of_a_resumed_session_ends_at_its_own_last_record() -> TestResult {
     )?;
     let corpus = collect(
         root.path(),
+        &TimeZone::UTC,
         Reading {
             usage: true,
             ..Reading::default()
@@ -548,6 +559,7 @@ fn a_resumed_copy_s_first_match_is_one_of_its_own() -> TestResult {
     )?;
     let corpus = collect(
         root.path(),
+        &TimeZone::UTC,
         Reading {
             mentions: Some(Types::CONVERSATION),
             usage: true,
@@ -620,6 +632,7 @@ fn a_response_s_tokens_go_to_its_first_record_and_count_once_per_session() -> Te
     )?;
     let corpus = collect(
         root.path(),
+        &TimeZone::UTC,
         Reading {
             around: None,
             commits: false,
@@ -738,6 +751,7 @@ fn first_match_of(content: &str, grep: &[&str]) -> Result<FirstMatch, Box<dyn Er
     root.write("-Users-alice-m/m.jsonl", "2026-10-15T01:00:00Z", &[&line])?;
     let corpus = collect(
         root.path(),
+        &TimeZone::UTC,
         Reading {
             mentions: Some(Types::CONVERSATION),
             ..Reading::default()
@@ -868,6 +882,7 @@ fn a_line_without_a_response_id_is_a_response_of_its_own() -> TestResult {
     )?;
     let corpus = collect(
         root.path(),
+        &TimeZone::UTC,
         Reading::default(),
         &Query::default(),
         &masking(&[])?,
@@ -896,6 +911,7 @@ fn commits_read_the_calls_and_their_results_without_the_tokens() -> TestResult {
     )?;
     let corpus = collect(
         root.path(),
+        &TimeZone::UTC,
         Reading {
             commits: true,
             ..Reading::default()

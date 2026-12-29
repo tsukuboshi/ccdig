@@ -26,7 +26,7 @@ those before it.
 | `failure` | The one error type, `Failure`. |
 | `text` | Sanitizing text for the terminal, Markdown, and HTML. |
 | `when` | Timestamps, the ranges of `--since` and `--until`, and named time zones. |
-| `transcript` | Producer: `walk` lists the files and reads each sub-agent's `.meta.json`, which `meta` decodes; `reader` streams their lines, giving a call of `ExitPlanMode` written without the plan the plan file written before it, `entry` decodes one line. |
+| `transcript` | Producer: `walk` lists the files, in the history root or in a zip of it that `archive` reads, and reads each sub-agent's `.meta.json`, which `meta` decodes; `reader` streams their lines, giving a call of `ExitPlanMode` written without the plan the plan file written before it, `entry` decodes one line. |
 | `classify` | Whether a user line is something a person typed and a reply one the harness wrote, folding slash commands back, why a tool call did not run, what the user answered through a dialog, and the commits a Bash call made, from what `git commit` printed. |
 | `redact` | The masking rules: what each replaces and with what, and what they counted. `collect::mask` decides where in the pipeline they apply. |
 | `record` | The records that flow between the stages and that the JSON schema prints. |
@@ -97,6 +97,7 @@ there are.
   transcript or the command line holds say what must hold whatever it is,
   in a properties file next to their tests:
   `text/tests/properties.rs`, `when/tests/properties.rs`,
+  `transcript/archive/tests/properties.rs`,
   `transcript/entry/tests/properties.rs`,
   `transcript/reader/tests/properties.rs`,
   `classify/denial/tests/properties.rs`,
