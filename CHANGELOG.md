@@ -8,6 +8,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.1.6] - 2026-12-29
+
 ### Added
 
 - `--root` and `CCDIG_ROOT` take a zip of the history root, such as a
@@ -1101,7 +1103,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Slack workflow and trigger webhook URLs longer than 56 characters are
   masked to the end.
 
-[Unreleased]: https://github.com/tsukuboshi/ccdig/compare/v0.1.5...HEAD
+[Unreleased]: https://github.com/tsukuboshi/ccdig/compare/v0.1.6...HEAD
+[0.1.6]: https://github.com/tsukuboshi/ccdig/compare/v0.1.5...v0.1.6
 [0.1.5]: https://github.com/tsukuboshi/ccdig/compare/v0.1.4...v0.1.5
 [0.1.4]: https://github.com/tsukuboshi/ccdig/compare/v0.1.3...v0.1.4
 [0.1.3]: https://github.com/tsukuboshi/ccdig/compare/v0.1.2...v0.1.3
