@@ -5,6 +5,7 @@
     reason = "the tests build transcript trees on disk"
 )]
 
+mod archive;
 mod around;
 mod around_turns;
 mod branches;
@@ -1638,7 +1639,7 @@ fn help_lists_the_commands_and_the_flags_by_use() -> TestResult {
                 "--superseded <true|false|any>",
                 "--touched <PATH>",
                 "Input:\n",
-                "--root <DIR>",
+                "--root <PATH>",
                 "--subagents",
                 "Masking:\n",
                 "--mask <NAME>",

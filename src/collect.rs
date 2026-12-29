@@ -15,6 +15,8 @@ use core::mem;
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 
+use jiff::tz::TimeZone;
+
 use self::gather::{
     FileRecords, gather, in_session_order, inherit_title, mark_opened, mark_touched,
 };
@@ -29,7 +31,7 @@ use crate::text::{Lang, clean_text};
 use crate::transcript::entry::{Entry, Usage};
 use crate::transcript::meta::Spawn;
 use crate::transcript::reader::{MAX_LINE_BYTES, Roles};
-use crate::transcript::walk::{self, SessionFile};
+use crate::transcript::walk::{Found, Root, SessionFile};
 use crate::when::{DayRange, Stamp};
 
 /// The selected records, and the sessions they came from, in output order.
@@ -395,11 +397,17 @@ impl Started {
     /// How the sub-agent of `file` was started, read from its meta file
     /// when `reading` asks for it, with a warning when that file cannot be
     /// used; empty for a session's own transcript.
-    fn read(file: &SessionFile, reading: Reading, mask: &Mask, warnings: &mut Vec<String>) -> Self {
+    fn read(
+        source: &mut Root,
+        file: &SessionFile,
+        reading: Reading,
+        mask: &Mask,
+        warnings: &mut Vec<String>,
+    ) -> Self {
         if !reading.spawns || file.parent.is_none() {
             return Self::default();
         }
-        match walk::read_spawn(&file.path) {
+        match source.read_spawn(file) {
             Ok(spawn) => Self::of(spawn, mask),
             Err(warning) => {
                 warnings.push(warning_line(&warning.path, &warning.error.to_string()));
@@ -510,18 +518,19 @@ impl Elsewhere {
     }
 }
 
-/// Reads every transcript under `root` and keeps the records that
-/// `new_picker` picks and `query` lets through, reading them as `reading`
-/// says. A file that cannot
-/// be read is skipped with a warning, so one bad file does not hide the
-/// rest.
+/// Reads every transcript under `root`, a directory or a zip of one whose
+/// DOS times are read in `zone`, and keeps the records that `new_picker`
+/// picks and `query` lets through, reading them as `reading` says. A file
+/// that cannot be read is skipped with a warning, so one bad file does not
+/// hide the rest.
 ///
 /// # Errors
 ///
-/// When `root` cannot be listed. A file whose modification time cannot be
-/// shown is skipped with a warning.
+/// When `root` cannot be listed or read as a zip archive. A file whose
+/// modification time cannot be shown is skipped with a warning.
 pub fn collect<P, F>(
     root: &Path,
+    zone: &TimeZone,
     reading: Reading,
     given: &Query,
     mask: &Mask,
@@ -531,7 +540,7 @@ where
     P: Pick,
     F: Fn() -> P,
 {
-    let found = walk::find_sessions(root, reading.subagents).map_err(Failure::ListProjects)?;
+    let (mut source, found) = list(root, zone, reading.subagents)?;
     let query = &Query {
         whole_sessions: whole_sessions(&found.sessions, given),
         ..given.clone()
@@ -565,8 +574,9 @@ where
         if reading.started.is_none() && cannot_hold(file, modified, query) {
             continue;
         }
-        let started = Started::read(file, reading, mask, &mut warnings);
-        match read_file(file, &started, query, mask, new_picker(), reading) {
+        let started = Started::read(&mut source, file, reading, mask, &mut warnings);
+        let picker = new_picker();
+        match read_file(&mut source, file, &started, query, mask, picker, reading) {
             Ok(mut read) => {
                 elsewhere.add(mem::take(&mut read.elsewhere));
                 delegated.take_from(file, &mut read);
@@ -634,15 +644,31 @@ where
     Ok(corpus)
 }
 
+/// Opens `root`, a directory or a zip of one whose DOS times are read in
+/// `zone`, and lists its transcripts, with the sub-agents' when
+/// `subagents` is set.
+///
+/// # Errors
+///
+/// When `root` cannot be listed or read as a zip archive.
+fn list(root: &Path, zone: &TimeZone, subagents: bool) -> Result<(Root, Found), Failure> {
+    let source = Root::open(root, zone)?;
+    let found = source
+        .find_sessions(subagents)
+        .map_err(Failure::ListProjects)?;
+    Ok((source, found))
+}
+
 /// Whether `file`, last written at `modified`, holds nothing `query` can
 /// keep, so it need not be read: it was last written before the first day,
-/// or it is of a session `--session` leaves out. To tell when sessions
+/// as far as `modified` is exact, or it is of a session `--session` leaves
+/// out. To tell when sessions
 /// started, every file is read all the same, as a later copy of a session
 /// needs its prompts; the filters still drop its records then.
 fn cannot_hold(file: &SessionFile, modified: Stamp, query: &Query) -> bool {
     // A sub-agent's transcript belongs to its parent's session.
     let session = file.parent.as_deref().unwrap_or(&file.path).file_stem();
-    query.range.starts_after(modified.instant())
+    (file.modified_exact && query.range.starts_after(modified.instant()))
         || !session.is_none_or(|id| query.may_hold_session(&id.to_string_lossy()))
 }
 

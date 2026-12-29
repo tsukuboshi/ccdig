@@ -23,7 +23,7 @@ use crate::redact::Counts;
 use crate::text::{Lang, cut_text, one_line, one_line_head, one_line_spans, shell_quote};
 use crate::transcript::entry::{Block, Entry, Role, Usage};
 use crate::transcript::reader::{self, MAX_LINE_BYTES, ReadStats, Roles};
-use crate::transcript::walk::SessionFile;
+use crate::transcript::walk::{Root, SessionFile};
 use crate::when::Stamp;
 
 /// What a transcript file yielded.
@@ -983,7 +983,7 @@ where
     found
 }
 
-/// Reads one transcript, whose sub-agent was `started` so, and returns its
+/// Reads one transcript `source` found, whose sub-agent was `started` so, and returns its
 /// selected records in file order, with the lines `--grep` matched when
 /// `reading` asks for an excerpt, and when it asks for usage, the tokens of
 /// each response in the range, once.
@@ -992,6 +992,7 @@ where
 ///
 /// When the file cannot be opened or read, as a message for the warning.
 pub fn read_file<P>(
+    source: &mut Root,
     file: &SessionFile,
     started: &Started,
     query: &Query,
@@ -1005,7 +1006,7 @@ where
     let wanted = picker.roles();
     let mut others = reading.elsewhere.map(Records::new);
     let roles = reader_roles(wanted, reading, others.as_ref());
-    let mut lines = reader::open(&file.path, MAX_LINE_BYTES, roles)
+    let mut lines = reader::open(source, file, MAX_LINE_BYTES, roles)
         .map_err(|error| format!("open transcript: {error}"))?;
     let mut titles = Titles::default();
     let mut kept = Kept::new();

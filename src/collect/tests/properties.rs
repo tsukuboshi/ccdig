@@ -160,21 +160,13 @@ fn a_masked_value_reaches_no_record_nor_the_page_and_a_resumed_copy_adds_none() 
             for (excerpt, query) in [(None, Query::default()), (Some(1), excerpting)] {
                 let found = collect(
                     root.path(),
+                    &TimeZone::UTC,
                     Reading {
-                        around: None,
-                        commits: false,
-                        elsewhere: None,
                         excerpt,
-                        hits: false,
-                        keep_pastes: false,
-                        lang: Lang::En,
-                        mentions: None,
-                        mentions_all: false,
                         spawns: true,
-                        started: None,
                         subagents: true,
-                        touches: false,
                         usage: true,
+                        ..Reading::default()
                     },
                     &query,
                     &mask,
@@ -247,6 +239,7 @@ fn around_adds_only_context_and_lists_each_record_once() -> TestResult {
         let run = |window| {
             collect(
                 root.path(),
+                &TimeZone::UTC,
                 Reading {
                     around: window,
                     ..Reading::default()
@@ -341,6 +334,7 @@ fn a_search_of_sessions_keeps_their_rows_and_counts_what_mentions_it() -> TestRe
         // and the time of the last record.
         let plain = collect(
             root.path(),
+            &TimeZone::UTC,
             Reading {
                 usage: true,
                 ..Reading::default()
@@ -351,6 +345,7 @@ fn a_search_of_sessions_keeps_their_rows_and_counts_what_mentions_it() -> TestRe
         )?;
         let searched = collect(
             root.path(),
+            &TimeZone::UTC,
             Reading {
                 mentions: Some(Types::CONVERSATION),
                 usage: true,

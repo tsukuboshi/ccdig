@@ -56,6 +56,8 @@ const KIND_FLAGS: [&str; 2] = ["--kind", "--kinds"];
                   \x20 ccdig sessions --session '!current' --igrep 'old-name|new-name' --sort prompt-matches --format md\n\
                   \x20 # Find the commands run before, in past sessions\n\
                   \x20 ccdig records --session '!current' --type call --tool Bash --igrep <word>\n\
+                  \x20 # Read a backup zip of the history without extracting it; <zip>#<dir> names the root in it\n\
+                  \x20 ccdig sessions --root ~/backup/claude-projects.zip --since 2025-01-01 --format md\n\
                   \n\
                   Examples:\n\
                   \x20 # Search past sessions\n\
@@ -816,9 +818,13 @@ pub struct Common {
         display_order = 27
     )]
     pub grep_mode: Option<GrepMode>,
-    /// Transcript root [default: `$CLAUDE_CONFIG_DIR/projects`, or
-    /// ~/.claude/projects] [env: `CCDIG_ROOT`].
-    #[arg(long, value_name = "DIR", help_heading = "Input", display_order = 40)]
+    /// Transcript root, a directory or a zip of one; `<zip>#<dir>` reads
+    /// from the directory `<dir>` in the zip, split at the last `#`, and
+    /// a zip with only
+    /// `projects/` at its top is read from there [default:
+    /// `$CLAUDE_CONFIG_DIR/projects`, or ~/.claude/projects] [env:
+    /// `CCDIG_ROOT`].
+    #[arg(long, value_name = "PATH", help_heading = "Input", display_order = 40)]
     pub root: Option<PathBuf>,
     /// What to do when a file or line cannot be read: warn and go on, or
     /// also end with status 4 after writing the output [default: warn]

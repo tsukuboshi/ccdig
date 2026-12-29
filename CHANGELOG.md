@@ -8,6 +8,16 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- `--root` and `CCDIG_ROOT` take a zip of the history root, such as a
+  backup of `~/.claude/projects`, and read it without extracting it.
+  A zip with only `projects/` at its top is read from there, and
+  `<zip>#<dir>` names the directory in it. `file` names a session as
+  `<zip>#<name>`, and `resume_command` is `null` with
+  `resume_unavailable` `in-archive`, since Claude Code does not resume
+  from a zip.
+
 ## [0.1.5] - 2026-12-29
 
 ### Fixed

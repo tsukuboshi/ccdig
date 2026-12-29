@@ -290,6 +290,11 @@ ccdig sessions --since 2026-10-01 --until 2026-10-31 --time-format unix \
 ccdig stats --by project,month --since 2026-10-01 --until 2026-10-31 \
   --root ~/backup/claude/projects --format json --on-skip fail > usage.json.new &&
   mv usage.json.new usage.json
+
+# Claude Code が消したセッションを、バックアップの zip から一覧する
+# --root: ~/.claude/projects を固めた zip も、展開せずに
+# そのまま読む
+ccdig sessions --root ~/backup/claude-projects.zip --since 2025-01-01 --format md
 ```
 
 ### Claude Code の使い方を見直す

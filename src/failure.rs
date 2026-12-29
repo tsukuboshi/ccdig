@@ -212,6 +212,15 @@ pub enum Failure {
         "--session current: CLAUDE_CODE_SESSION_ID is not set; run ccdig inside Claude Code or give a session ID"
     )]
     NoCurrentSession,
+    /// The history root is a file that cannot be read as a zip archive.
+    #[error("read archive {path}: {source}")]
+    ReadArchive {
+        /// The file.
+        path: String,
+        /// Why it could not be read.
+        #[source]
+        source: io::Error,
+    },
     /// `--fields` names a key by the name it had before it was renamed.
     #[error("--fields: {name:?} is now {now:?}")]
     RenamedField {
@@ -417,6 +426,7 @@ impl Failure {
             | Self::MaskUser
             | Self::NoCurrentDir
             | Self::NoCurrentSession
+            | Self::ReadArchive { path: _, source: _ }
             | Self::Rules(_)
             | Self::TimeFormat(_) => false,
         }
