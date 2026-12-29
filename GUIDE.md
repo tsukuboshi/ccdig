@@ -487,7 +487,7 @@ prints the version together with `schema_version` and `filter_version`, describe
 JSON envelope:
 
 ```json
-{"version":"0.1.5","schema_version":26,"filter_version":"strict-v6"}
+{"version":"0.1.6","schema_version":26,"filter_version":"strict-v6"}
 ```
 
 ## Shared options
@@ -966,7 +966,7 @@ the first four `Prompt`, an `answer` `Answer`, and a `plan` `Plan`.
 run:
 
 ```json
-{"schema_version":26,"filter_version":"strict-v6","version":"0.1.5",
+{"schema_version":26,"filter_version":"strict-v6","version":"0.1.6",
  "run":{"since":"2026-10-05","until":"2026-10-11","tz":"Asia/Tokyo",
         "mask":["email","user"],"mask_values":["repo","person"],
         "no_mask":false},
@@ -1201,7 +1201,7 @@ The exit status tells a script why a run ended, so it can tell a name
 | 3 | `--forbid` found what it looks for; nothing was written |
 | 4 | `--on-skip fail` and input was skipped; the output was written |
 
-An error is one line on stderr after `ccdig: `. For a value a flag does not
+An error is one line on stderr after `ccdig:`. For a value a flag does not
 take, the line lists the values it takes, as in
 `invalid value 'tool_call' for '--type <TYPE>': use call, prompt, reply, result, summary, or thinking`.
 
